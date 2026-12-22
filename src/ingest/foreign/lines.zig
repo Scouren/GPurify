@@ -5,9 +5,10 @@
 //! answers the path it needs next). A directive the front end cannot
 //! evaluate (`#if` over an expression), an encrypted block, an include that
 //! cannot be read and an unknown directive are `not_lowered` rows of the
-//! program, never skipped in silence; the lines of a branch it cannot
-//! evaluate are handed on as not read, for what they could set. Cites docs/src/reference/deck/svrf.md
-//! (Preprocessor and includes).
+//! program, never skipped in silence, and the text of a block or an include
+//! not read is a row of `Program.unread`; the lines of a branch it cannot
+//! evaluate are handed on as not read, for what they could set. Cites
+//! docs/src/reference/deck/svrf.md (Preprocessor and includes).
 //!
 //! Contents:
 //! - `pub const Dialect`, `pub const File`, `pub const Line`, `pub const max_depth`, `pub const max_files`
@@ -103,8 +104,8 @@ const State = struct {
                 const arg = words.next() orelse "";
                 if (eqlAny(word, &.{ "ifdef", "ifndef", "if" })) {
                     if (depth_c == max_nesting) {
-                        try s.prog.refuse(s.arena, at, "#if nested too deep", .E3812);
-                        return null;
+                        // The rest of the file is not read.
+                        return s.unreadable(at, "#if nested too deep", .E3812);
                     }
                     const evaluable = !std.ascii.eqlIgnoreCase(word, "if") and words.next() == null and arg.len > 0;
                     const holds = if (evaluable) s.isDefined(arg) else null;
@@ -142,8 +143,7 @@ const State = struct {
                         try s.prog.refuse(s.arena, at, try std.fmt.allocPrint(s.arena, "#{s}", .{word}), .E3802);
                     } else try s.define(arg, at, std.ascii.eqlIgnoreCase(word, "define"), reading == .yes);
                 } else if (eqlAny(word, &.{ "encrypt", "decrypt" })) {
-                    try s.prog.refuse(s.arena, at, try std.fmt.allocPrint(s.arena, "#{s}", .{word}), .E3810);
-                    s.opaque_text = true;
+                    _ = try s.unreadable(at, try std.fmt.allocPrint(s.arena, "#{s}", .{word}), .E3810);
                     crypt = true;
                 } else if (std.ascii.eqlIgnoreCase(word, "include")) {
                     if (try s.include(line[1 + word.len ..], at, depth, reading)) |need| return need;
@@ -212,9 +212,11 @@ const State = struct {
         return s.file(@intCast(index), depth + 1, reading);
     }
 
-    /// Refuses an include whose lines are never seen.
+    /// Refuses an include or a block whose lines are never seen.
     fn unreadable(s: *State, at: Where, shown: []const u8, code: Code) Allocator.Error!?[]const u8 {
         s.opaque_text = true;
+        const what = try std.fmt.allocPrint(s.arena, "{s} at {s}:{d}", .{ shown, s.files[at.file].name, at.line });
+        try s.prog.unread.append(s.arena, .{ .at = at, .what = what, .text = shown, .line = @intCast(s.out.items.len) });
         try s.prog.refuse(s.arena, at, shown, code);
         return null;
     }

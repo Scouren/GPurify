@@ -7,14 +7,17 @@
 const std = @import("std");
 const foreign = @import("ingest").foreign;
 
-/// `rules`: every `rule` line the translation may hold, no more, no fewer.
-const Case = struct { dialect: foreign.Dialect, text: []const u8, rules: []const u8 };
+/// `rules`: every `rule` line the translation may hold, no more, no fewer;
+/// `assumed`: those of the same deck when text not read is taken to set
+/// nothing. A file a case includes cannot be read.
+const Case = struct { dialect: foreign.Dialect, text: []const u8, rules: []const u8, assumed: ?[]const u8 = null };
 
 const svrf_head = "PRECISION 1000\nLAYER M1 1\nLAYER M2 2\nLAYER V1 3\n";
 const pxl_head = "m1 = assign({{1, 0}});\nm2 = assign({{2, 0}});\n";
 const magic_types = "planes\n a\n b\nend\ntypes\n a m1,x1\n a m2\n b via\nend\n";
 const magic_cif = "cifinput\nstyle s\n scalefactor 1\n layer m1 L1\n layer m2 L2\n layer via LV\n calma L1 1 0\n calma L2 2 0\n calma LV 3 0\n";
 const magic_width = "end\ndrc\n width m1 3 \"w (r1)\"\n width m2 3 \"w (r2)\"\nend\n";
+const wide = "rule a width(m1) >= 0.2um\n";
 const both = "rule r1 width(m1) >= 0.03um\nrule r2 width(m2) >= 0.03um\n";
 const second = "rule r2 width(m2) >= 0.03um\n";
 
@@ -56,6 +59,16 @@ const cases = [_]Case{
     .{ .dialect = .pxl, .rules = "rule b width(m2) >= 0.2um\n", .text = pxl_head ++ "grow : function (out g : polygon_layer) returning void { g = size(g, 1); }\ngrow(m1);\na @= { internal1(m1, < 0.2); }\nb @= { internal1(m2, < 0.2); }\n" },
     .{ .dialect = .pxl, .rules = "rule b width(m2) >= 0.2um\n", .text = pxl_head ++ "#define m1 m2\na @= { internal1(m1, < 0.2); }\nb @= { internal1(m2, < 0.2); }\n" },
     .{ .dialect = .pxl, .rules = "rule b width(b_x) >= 0.2um\n", .text = pxl_head ++ "a @= { x = m1 and m2; if (c) { x = m1; } internal1(x, < 0.2); }\nb @= { x = m1 and m2; if (c) { z = m1; } internal1(x, < 0.2); }\n" },
+    // Text not read that may set a variable, or a layer: an include, an encrypted block.
+    .{ .dialect = .svrf, .rules = "", .assumed = wide, .text = svrf_head ++ "VARIABLE W 0.2\nINCLUDE sub.rul\na { INTERNAL M1 < W }\n" },
+    .{ .dialect = .svrf, .rules = "", .assumed = wide, .text = svrf_head ++ "a { INTERNAL M1 < 0.2 }\nINCLUDE $DIR/sub.rul\n" },
+    .{ .dialect = .svrf, .rules = "", .assumed = "rule a width(y) >= 0.2um\n", .text = svrf_head ++ "Y = M1 NOT M2\nINCLUDE sub.rul\na { INTERNAL Y < 0.2 }\n" },
+    .{ .dialect = .svrf, .rules = "", .assumed = wide, .text = svrf_head ++ "VARIABLE W 0.2\n#ENCRYPT\nx9\n#ENDCRYPT\na { INTERNAL M1 < W }\n" },
+    .{ .dialect = .svrf, .rules = "", .assumed = "rule a width(y) >= 0.2um\n", .text = svrf_head ++ "Y = M1 NOT M2\n#DECRYPT\nx9\n#ENDCRYPT\na { INTERNAL Y < 0.2 }\n" },
+    .{ .dialect = .pxl, .rules = "rule b width(m1) >= 0.2um\n", .assumed = "rule b width(m1) >= 0.2um\nrule a width(m1) >= 0.2um\n", .text = pxl_head ++ "b @= { internal1(m1, < 0.2); }\nw = 0.2;\n#include \"sub.rh\"\na @= { internal1(m1, < w); }\n" },
+    .{ .dialect = .pxl, .rules = "", .assumed = "rule a width(y) >= 0.2um\n", .text = pxl_head ++ "y = m1 not m2;\n#include <sub.rh>\na @= { internal1(y, < 0.2); }\n" },
+    .{ .dialect = .pxl, .rules = "", .assumed = "rule a width(y) >= 0.2um\n", .text = pxl_head ++ "y = m1 not m2;\na @= {\n#encrypt\nx9\n#endcrypt\ninternal1(y, < 0.2); }\n" },
+    .{ .dialect = .pxl, .rules = "", .assumed = wide, .text = pxl_head ++ "w = 0.2;\n#encrypt\nx9\n#endcrypt\na @= { internal1(m1, < w); }\n" },
     // Magic: an alias, a contact, a calma line, a scalefactor, a layer block.
     .{ .dialect = .magic, .rules = both, .text = magic_types ++ magic_cif ++ magic_width },
     .{ .dialect = .magic, .rules = second, .text = magic_types ++ "aliases\n q m1\n q m2,nope\nend\n" ++ magic_cif ++ "end\ndrc\n width q 3 \"w (r1)\"\n width m2 3 \"w (r2)\"\nend\n" },
@@ -67,6 +80,17 @@ const cases = [_]Case{
 };
 
 // ---- private ----
+
+/// `text` translated, every file it includes one that cannot be read.
+fn read(a: std.mem.Allocator, dialect: foreign.Dialect, text: []const u8, assumed: bool) !foreign.Translation {
+    var files: std.ArrayList(foreign.File) = .empty;
+    try files.append(a, .{ .name = "deck", .text = text });
+    while (files.items.len < 4) switch (try foreign.translate(a, std.testing.allocator, dialect, files.items, .{ .precision = .{ .m = 1000, .e = 0 }, .assume_unread_unrelated = assumed })) {
+        .need => |name| try files.append(a, .{ .name = name, .text = null }),
+        .done => |t| return t,
+    };
+    return error.TestUnexpectedResult;
+}
 
 /// The `rule` lines of a translated deck.
 fn ruleLines(a: std.mem.Allocator, deck: []const u8) ![]const u8 {
@@ -81,24 +105,54 @@ fn ruleLines(a: std.mem.Allocator, deck: []const u8) ![]const u8 {
 test "no rule takes a value that a statement not read could have changed" {
     // Oracle: hand-derived: in each deck the refused statement or branch
     // may have set the name the first rule reads, so that rule's value is
-    // not known, and a rule reading none of it is as written. A deck that
-    // refuses nothing is the control.
+    // not known, and a rule reading none of it is as written. Text not
+    // read may set every name, in SVRF wherever it stands, in PXL after it.
+    // A deck that refuses nothing is the control.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     var wrong: u32 = 0;
-    for (cases) |c| {
-        const files = [_]foreign.File{.{ .name = "deck", .text = c.text }};
-        const t = switch (try foreign.translate(a, std.testing.allocator, c.dialect, &files, .{ .precision = .{ .m = 1000, .e = 0 } })) {
-            .need => return error.TestUnexpectedResult,
-            .done => |t| t,
-        };
+    for (cases) |c| for ([_]bool{ false, true }) |assumed| {
+        const want = if (assumed) c.assumed orelse continue else c.rules;
+        const t = try read(a, c.dialect, c.text, assumed);
         const got = try ruleLines(a, t.text orelse "");
-        const control = std.mem.eql(u8, c.rules, both);
-        if (std.mem.eql(u8, got, c.rules) and (control or foreign.refused(t.notes) > 0)) continue;
+        const control = std.mem.eql(u8, want, both);
+        if (std.mem.eql(u8, got, want) and (control or foreign.refused(t.notes) > 0)) continue;
         wrong += 1;
-        std.debug.print("---- {t}\n{s}-- got\n{s}-- want\n{s}-- notes\n", .{ c.dialect, c.text, got, c.rules });
+        std.debug.print("---- {t}\n{s}-- got\n{s}-- want\n{s}-- notes\n", .{ c.dialect, c.text, got, want });
         for (t.notes) |n| std.debug.print("{d} {t} {s}\n", .{ n.line, n.code, n.what });
-    }
+    };
     try std.testing.expectEqual(0, wrong);
+}
+
+test "a PVL deck with text not read declares no layer from it, or says what it assumes" {
+    // Oracle: hand-derived: the text not read may map M1's number, name
+    // the layer again or join it, so nothing of the deck is known; assumed
+    // unrelated, each line is as docs/src/reference/deck/svrf.md's PVL
+    // table reads it, under the assumption and the line it is about.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_][2][]const u8{ .{ "include sub.pvl;\n", "include sub.pvl" }, .{ "#encrypt\nx9\n#endcrypt\n", "#encrypt" } }) |unread| {
+        const text = try std.fmt.allocPrint(a, "input_scale 1000;\nlayer_def M1 19;\nlayer_def M2 20;\n{s}and M1 M2 M12;\n", .{unread[0]});
+        const strict = try read(a, .pvl, text, false);
+        try std.testing.expectEqualStrings("grid 0.001um\n", strict.text.?);
+        try std.testing.expectEqual(4, foreign.refused(strict.notes));
+        for (strict.notes) |n| {
+            if (n.code != .E3807) continue;
+            try std.testing.expect(std.mem.indexOf(u8, n.what, try std.fmt.allocPrint(a, "`{s} at deck:4`, not read", .{unread[1]})) != null);
+        }
+        const assumed = try read(a, .pvl, text, true);
+        try std.testing.expectEqualStrings(try std.fmt.allocPrint(a,
+            \\# Assumed (--assume-unread-unrelated): this text, not read, sets nothing the deck reads:
+            \\#   {s} at deck:4
+            \\grid 0.001um
+            \\layer m1 = gds(19, 0)
+            \\layer m2 = gds(20, 0)
+            \\layer m12 = m1 and m2
+            \\
+        , .{unread[1]}), assumed.text.?);
+        try std.testing.expectEqual(1, foreign.refused(assumed.notes));
+        try std.testing.expectEqual(foreign.Code.N3857, assumed.notes[1].code);
+    }
 }

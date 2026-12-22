@@ -194,9 +194,15 @@ test "an encrypted block is refused by name and none of its lines is read" {
         \\m1.s { EXTERNAL m1 < 0.1 }
         \\
     ;
-    const t = try one(a, .svrf, src, .{});
-    try std.testing.expectEqualStrings("3 E3810 #DECRYPT\n", try noteLines(a, t.notes));
+    const t = try one(a, .svrf, src, .{ .assume_unread_unrelated = true });
     try std.testing.expectEqualStrings(
+        \\3 E3810 #DECRYPT
+        \\3 N3857 #DECRYPT: not read, assumed to set nothing the rest of the deck reads
+        \\
+    , try noteLines(a, t.notes));
+    try std.testing.expectEqualStrings(
+        \\# Assumed (--assume-unread-unrelated): this text, not read, sets nothing the deck reads:
+        \\#   #DECRYPT at deck.svrf:3
         \\grid 0.001um
         \\layer m1 = gds(11, 0)
         \\rule m1.s space(m1) >= 0.1um

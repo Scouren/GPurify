@@ -95,6 +95,40 @@ test "deck --from svrf writes the translation, names what it leaves out, and drc
     try testing.expect(std.mem.endsWith(u8, ruleLine(drc[1], "M1.S.notch").?, "found 0 violations"));
 }
 
+test "deck leaves out what a missing include may set, and says so when told to assume it sets nothing" {
+    // Oracle: spec example, written by hand from
+    // docs/src/reference/deck/svrf.md (Text not read): rules.svrf does not
+    // exist, so its `VARIABLE W` could be another number.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "top.svrf", .data = "PRECISION 1000\nLAYER M1 1\nVARIABLE W 0.1\nINCLUDE rules.svrf\na { INTERNAL M1 < W }\n" });
+    const strict = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf", "--partial" });
+    try testing.expectEqualStrings("grid 0.001um\n", strict[1]);
+    try testing.expectEqualStrings(
+        \\top.svrf:2: E3807: LAYER m1: `include rules.svrf at top.svrf:4`, not read, may set what it reads
+        \\top.svrf:4: E3808: include rules.svrf
+        \\top.svrf:5: E3807: rule check a: `include rules.svrf at top.svrf:4`, not read, may set what it reads
+        \\
+    , strict[2]);
+    const assumed = try runIn(arena, tmp.dir, &.{ "deck", "top.svrf", "--from", "svrf", "--assume-unread-unrelated", "--partial" });
+    try testing.expectEqualStrings(
+        \\# Assumed (--assume-unread-unrelated): this text, not read, sets nothing the deck reads:
+        \\#   include rules.svrf at top.svrf:4
+        \\grid 0.001um
+        \\layer m1 = gds(1, 0)
+        \\rule a width(m1) >= 0.1um
+        \\
+    , assumed[1]);
+    try testing.expectEqualStrings(
+        \\top.svrf:4: E3808: include rules.svrf
+        \\top.svrf:4: N3857: include rules.svrf: not read, assumed to set nothing the rest of the deck reads
+        \\
+    , assumed[2]);
+}
+
 test "deck refuses --precision and --partial without --from, and --from with --format" {
     // Oracle: spec example (docs/src/reference/cli.md, `deck`): the
     // translation options go with --from alone, and --from writes no JSON;
@@ -109,6 +143,8 @@ test "deck refuses --precision and --partial without --from, and --from with --f
     for ([_][]const []const u8{
         &.{ "deck", "top.svrf", "--partial" },
         &.{ "deck", "top.svrf", "--precision", "1000" },
+        &.{ "deck", "top.svrf", "--assume-unread-unrelated" },
+        &.{ "deck", "top.svrf", "--from", "magic", "--assume-unread-unrelated" },
         &.{ "deck", "top.svrf", "--from", "svrf", "--format", "json" },
         &.{ "deck", "top.svrf", "--from", "calibre" },
         &.{ "deck", "top.svrf", "--from", "svrf", "--precision", "0" },

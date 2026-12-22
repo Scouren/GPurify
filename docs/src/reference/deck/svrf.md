@@ -7,7 +7,7 @@ its file, its line and a code. No statement is dropped without a line saying so.
 scripts have [their own page](klayout.md), and so do [Magic technology files](magic.md).
 
 ```sh
-gpurify deck <deck> --from <svrf|pvl|pxl> [--precision <units>] [--partial]
+gpurify deck <deck> --from <svrf|pvl|pxl> [--precision <units>] [--assume-unread-unrelated] [--partial]
 ```
 
 ```sh
@@ -60,7 +60,7 @@ statement as after it.
 
 | Not read | Refused with it |
 |---|---|
-| `VARIABLE w ...`, or two `VARIABLE w` | Every statement that reads `w`. Calibre rejects a name defined twice. |
+| `VARIABLE w ...`, or two `VARIABLE w` | Every statement that reads `w`. |
 | `x = ...`, `LAYER x ...`, `POLYGON ... x`, or two of them | Every use of the layer `x`; inside a rule check, that check's own `x`, never an `x` outside it. |
 | `CMACRO m a b` | The arguments the macro's body assigns; all of them when the body is not in the deck. |
 | `LAYER MAP ... n` | The layer number `n`; every number when `n` cannot be read. |
@@ -71,10 +71,29 @@ statement as after it.
 | PVL: any command that writes a layer | The last layer name on it, its output. |
 | PXL: a name set twice, in an `if`, or in a function | The name; the arguments of a call of a function the deck defines; a word `#define` replaces. |
 
-One thing is assumed: a file that cannot be read (E3808) or an encrypted block (E3810) holds no
-statement that changes what the rest of the deck states, such as a `LAYER MAP`, a `CONNECT` or a
-second value in PXL. Neither its text nor its names can be known, so check the refusal before you
-trust the rules beside it. Conditions on names it may define are not evaluated.
+### Text not read
+
+A file that cannot be read (E3808), an encrypted block (E3810), and the rest of a file whose
+conditions nest too deep (E3812) may hold any statement: another `LAYER MAP`, a second `VARIABLE`,
+a `CONNECT`, a word `#define` replaces. GPurify can know neither the text nor the names in it.
+
+- **SVRF and PVL.** A deck's layers and settings apply wherever they stand, so every layer, rule
+  check, connection, device and option of the deck is refused, before the line as after it (E3807).
+- **PXL.** A runset runs in order, so every one of them after the line is refused, with a statement
+  or rule block the line stands in.
+
+Each refusal names the first such line. Give GPurify the file, or decrypt the block, and translate
+again.
+
+```text
+top.svrf:5: E3807: rule check M1.W: `include sub.rul at top.svrf:3`, not read, may set what it reads
+```
+
+When you know that the text sets nothing the rest reads (a tool's own header, say), pass
+`--assume-unread-unrelated`. The rest is then translated as it stands. The assumption is written
+down twice: the deck's first lines name every line not read, and standard error has a note for
+each (N3857). The line itself is still left out, so `--partial` is still needed. Conditions on
+names the text may define are not evaluated either way (E3809).
 
 Comments are removed first: `//` to the end of the line and `/* ... */`, in all three languages.
 
@@ -335,6 +354,7 @@ an SVRF rule check does. A function definition is refused as a whole. Names keep
 | N3853 | `LAYOUT USE DATABASE PRECISION`: GPurify always reads on the layout's grid. |
 | N3854 | A statement that states the reading the translation already makes. |
 | N3855 | An option set to what GPurify does without it. |
+| N3857 | Text not read, taken to set nothing the rest of the deck reads (`--assume-unread-unrelated`). |
 
 ## What it was checked against
 

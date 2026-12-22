@@ -11,7 +11,7 @@
 //! as written. Cites docs/src/reference/deck/svrf.md (PXL).
 //!
 //! Contents:
-//! - `pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void`
+//! - `pub fn read(arena: Allocator, lines: []const Line, prog: *Program, assumed: bool) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -40,6 +40,8 @@ const Reader = struct {
     /// Words the preprocessor replaces.
     words: std.StringHashMapUnmanaged(void) = .empty,
     in_rule: bool = false,
+    /// The first text not read, until the rows it reaches begin.
+    unread: ?program.Unread = null,
 
     fn punct(r: *const Reader, i: u32, s: []const u8) bool {
         return i < r.toks.len() and r.toks.tags.items[i] == .punct and std.mem.eql(u8, r.toks.text(i), s);
@@ -56,6 +58,11 @@ const Reader = struct {
         const at = r.where(i);
         const block = r.toks.tags.items[i] == .word and r.punct(i + 1, "@=") and r.punct(i + 2, "{");
         const end = if (block) r.blockEnd(i) else r.statementEnd(i);
+        // Every statement or block that ends after it: it may set what they read.
+        if (r.unread) |u| if (end > i and r.toks.lines.items[end - 1] >= u.line) {
+            try p.lose(r.arena, u.at, .everything, u.what);
+            r.unread = null;
+        };
         var seen: u32 = 0;
         for (r.toks.lines.items[i..end]) |l| seen += @intFromBool(r.lines[l].read);
         // A block with any of its braces in a branch not read is read as nothing.
@@ -387,12 +394,14 @@ const Reader = struct {
     }
 };
 
-/// Reads every statement of `lines` into `prog`.
-pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void {
+/// Reads every statement of `lines` into `prog`; unless `assumed`, those
+/// after text not read are lost to what it may set.
+pub fn read(arena: Allocator, lines: []const Line, prog: *Program, assumed: bool) Allocator.Error!void {
     var toks: Tokens = .{};
     try lex.lex(arena, .pxl, lines, &toks);
     var vars: cursor.Vars = .{};
     var r: Reader = .{ .arena = arena, .p = prog, .toks = &toks, .lines = lines, .vars = &vars };
+    if (!assumed and prog.unread.items.len > 0) r.unread = prog.unread.items[0];
     for (prog.stmts.items(.tag), prog.stmts.items(.a), prog.stmts.items(.b)) |tag, a, b| {
         if (tag == .lost and b == @backingInt(program.Lost.word)) try r.words.put(arena, prog.name(@fromBackingInt(@intCast(a))), {});
     }

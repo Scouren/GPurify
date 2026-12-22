@@ -53,6 +53,11 @@ pub const Options = struct {
     /// KLayout script `name=value`, the global `$name` as `-rd` sets it;
     /// for a Magic file `cifinput=<style>` and `variant=<drc variant>`.
     defines: []const []const u8 = &.{},
+    /// SVRF, PVL and PXL: an include or an encrypted block that cannot be
+    /// read sets nothing the rest of the deck reads. Not assumed, every
+    /// statement that might read what it sets is refused; assumed, the
+    /// deck's first lines and the notes say so.
+    assume_unread_unrelated: bool = false,
 };
 
 /// A statement the translation does not carry: refused (`E` code) or
@@ -92,10 +97,19 @@ pub fn translate(arena: Allocator, gpa: Allocator, dialect: Dialect, files: []co
                 .need => |path| return .{ .need = path },
                 .done => {},
             }
+            // SVRF and PVL read their settings and layers in any order, so
+            // unread text reaches the statements before it too; PXL runs in order.
+            if (!options.assume_unread_unrelated and as != .pxl and prog.unread.items.len > 0) {
+                const u = prog.unread.items[0];
+                try prog.lose(arena, u.at, .everything, u.what);
+            }
+            if (options.assume_unread_unrelated) for (prog.unread.items) |u| {
+                try prog.refuse(arena, u.at, try std.fmt.allocPrint(arena, "{s}: not read, assumed to set nothing the rest of the deck reads", .{u.text}), .N3857);
+            };
             switch (as) {
                 .svrf => try svrf.read(arena, out.items, &prog),
                 .pvl => try pvl.read(arena, out.items, &prog),
-                .pxl => try pxl.read(arena, out.items, &prog),
+                .pxl => try pxl.read(arena, out.items, &prog, options.assume_unread_unrelated),
             }
         },
         .@"klayout-drc", .@"klayout-lvs" => {
@@ -113,7 +127,7 @@ pub fn translate(arena: Allocator, gpa: Allocator, dialect: Dialect, files: []co
             try magic.read(arena, text, &prog, .{ .precision = precision.?, .defines = options.defines });
         },
     }
-    const lowered = try lower.lower(arena, gpa, &prog, .{ .precision = precision });
+    const lowered = try lower.lower(arena, gpa, &prog, .{ .precision = precision, .assumed = if (options.assume_unread_unrelated) prog.unread.items else &.{} });
     const notes = try arena.alloc(Note, lowered.notes.len);
     const order = try arena.alloc(usize, notes.len);
     for (order, 0..) |*o, k| o.* = k;

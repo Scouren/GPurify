@@ -72,6 +72,9 @@ pub const Code = enum(u16) {
     /// A Magic rule over types no `cifinput` layer reads from GDS: it can
     /// never fire on a layout read from GDS.
     N3856 = 3856,
+    /// Text the reader cannot read, assumed to set nothing the rest of the
+    /// deck reads because the caller said so (`Options.assume_unread_unrelated`).
+    N3857 = 3857,
 
     /// What the code means, one line.
     pub fn title(c: Code) []const u8 {
@@ -99,6 +102,7 @@ pub const Code = enum(u16) {
             .N3854 => "states the reading the translation already makes",
             .N3855 => "an option set to what GPurify does without it",
             .N3856 => "a rule over types no GDS layer is read into: it never fires",
+            .N3857 => "unread text, assumed to set nothing the rest of the deck reads",
         };
     }
 
@@ -107,7 +111,7 @@ pub const Code = enum(u16) {
     pub fn refuses(c: Code) bool {
         return switch (c) {
             .E3801, .E3802, .E3803, .E3804, .E3805, .E3806, .E3807, .E3808, .E3809, .E3810, .E3811, .E3812, .E3813, .E3820, .E3821, .E3822, .E3823 => true,
-            .N3851, .N3852, .N3853, .N3854, .N3855, .N3856 => false,
+            .N3851, .N3852, .N3853, .N3854, .N3855, .N3856, .N3857 => false,
         };
     }
 };

@@ -17,6 +17,7 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const program = @import("../program.zig");
 const Program = program.Program;
+const StrId = program.StrId;
 const none = program.none;
 const Code = @import("../code.zig").Code;
 const Dec = @import("../../deck/units.zig").Dec;
@@ -36,6 +37,9 @@ pub const Note = stmt.Note;
 pub const Options = struct {
     /// Database units per micrometre, for a deck that states none.
     precision: ?Dec = null,
+    /// Text not read that the caller says sets nothing the deck reads: the
+    /// deck's first lines name it.
+    assumed: []const program.Unread = &.{},
 };
 
 /// The translated deck and every statement it does not carry.
@@ -72,6 +76,7 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
             try maps.put(arena, row.a, grown);
         }
     }
+    try unreadReach(arena, prog, &forced);
     const read = try setters(arena, prog);
     // A `PRECISION` refused or not read: the caller's is the one known.
     if (precision == null or read.lost.precision) precision = options.precision;
@@ -90,6 +95,8 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
             .lost = &read.lost,
             .connect_lost = read.lost.connect,
         };
+        if (options.assumed.len > 0) try pass.s.line(none, "# Assumed (--assume-unread-unrelated): this text, not read, sets nothing the deck reads:", .{});
+        for (options.assumed) |u| try pass.s.line(none, "#   {s}", .{u.what});
         try pass.s.line(none, "grid {s}um", .{try num.text(arena, num.gridOf(p).?)});
         try layersFirst(arena, &pass, top);
         for (0..n) |k| if (!top[k]) try pass.statement(@intCast(k));
@@ -122,6 +129,28 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
 }
 
 // ---- private ----
+
+/// Refuses each statement after an `everything` row that reads a name or a
+/// setting: the text not read may have set it.
+fn unreadReach(arena: Allocator, prog: *const Program, forced: *std.AutoHashMapUnmanaged(u32, state.Why)) Allocator.Error!void {
+    var by: ?[]const u8 = null;
+    var rule: ?StrId = null;
+    for (0..prog.stmts.len) |k| {
+        const row = prog.stmts.get(k);
+        if (row.tag == .rule_begin) rule = @fromBackingInt(@intCast(row.a));
+        if (row.tag == .rule_end) rule = null;
+        switch (row.tag) {
+            .lost => if (row.b == @backingInt(program.Lost.everything) and by == null) {
+                by = try std.fmt.allocPrint(arena, "`{s}`, not read, may set what it reads", .{prog.name(@fromBackingInt(@intCast(row.a)))});
+            },
+            .layer_map, .precision, .rule_end, .not_lowered => {},
+            .layer, .assign, .derived, .rule_begin, .check, .output, .ratio, .connect, .label, .group, .device, .control => {
+                const why = by orelse continue;
+                try forced.put(arena, @intCast(k), .{ .what = try stmt.label(arena, prog, row, rule, why), .code = .E3807 });
+            },
+        }
+    }
+}
 
 /// How many statements set each name, and what the refused ones leave
 /// unknown: known before the first line is written, as a value set twice is
@@ -163,7 +192,7 @@ fn setters(arena: Allocator, prog: *const Program) Allocator.Error!Setters {
             .unit => out.lost.unit = true,
             .precision => out.lost.precision = true,
             .connect => out.lost.connect = true,
-            .layer, .rule, .group, .word => {},
+            .layer, .rule, .group, .word, .everything => {},
         };
     }
     return out;

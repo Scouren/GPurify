@@ -3,7 +3,9 @@
 # statement. Measured by tests/ingest/foreign/coverage.zig and reviewed
 # against the deck by statement kind; rewrite with -Dupdate-goldens=true.
 FreePDK3_main.drc.rs	00013	E3808	include <icv.rh>
+FreePDK3_main.drc.rs	00013	N3857	include <icv.rh>: not read, assumed to set nothing the rest of the deck reads
 FreePDK3_main.drc.rs	00014	E3808	include "string.rh"
+FreePDK3_main.drc.rs	00014	N3857	include "string.rh": not read, assumed to set nothing the rest of the deck reads
 FreePDK3_main.drc.rs	00016	N3851	error_options
 FreePDK3_main.drc.rs	00018	E3809	#if d_ENV_ERROR_LIMITATION == dx_UNLIMITED
 FreePDK3_main.drc.rs	00031	E3803	out_color1 : string

@@ -11,7 +11,7 @@ gpurify xor <layout> <other> --deck <deck> [options]
 gpurify <fill|enhance> <layout> <output.gds|output.oas> --deck <deck> [options]
 gpurify system <system.json> --reference <netlist> [options]
 gpurify compare <reference> <candidate> [--spec <compare.json>]
-gpurify deck <deck> [--format json | --from <svrf|pvl|pxl|klayout-drc|klayout-lvs|magic> [--precision <units>] [--rd <name=value>]... [--partial]]
+gpurify deck <deck> [--format json | --from <svrf|pvl|pxl|klayout-drc|klayout-lvs|magic> [--precision <units>] [--rd <name=value>]... [--assume-unread-unrelated] [--partial]]
 gpurify characterise <deck> [--threads <count>]
 gpurify serve --deck <deck> [--threads <count>]
 gpurify --help | gpurify <command> --help | gpurify --version
@@ -77,6 +77,7 @@ OASIS, so its output must be named `*.oas`.
 | `--from` | `svrf`, `pvl`, `pxl`, `klayout-drc`, `klayout-lvs`, `magic` | None | `deck` | Reads the deck as Calibre SVRF, Pegasus PVL, IC Validator PXL, a KLayout DRC or LVS script or a Magic technology file and writes it as a GPurify deck on standard output. Standard error names each statement left out, `file:line: code: what`. See [Foreign decks](deck/svrf.md), [KLayout scripts](deck/klayout.md) and [Magic technology files](deck/magic.md). |
 | `--precision` | whole number, 1 or more | the deck's own `PRECISION` or `input_scale` | `deck` with `--from` | Database units per um, for a deck that states none. The translated deck's grid is one such unit. |
 | `--rd` | `name=value`, or a name for `magic`; repeatable | None | `deck` with `--from klayout-drc`, `klayout-lvs` or `magic` | For a KLayout script, sets the global `$name` to the string `value`, as KLayout's `-rd` does. For a Magic file, defines a name its `#ifdef` lines test, or chooses `cifinput=<style>` or `variant=<drc variant>`. |
+| `--assume-unread-unrelated` | none | | `deck` with `--from svrf`, `pvl` or `pxl` | Takes an include or an encrypted block that cannot be read to set nothing the rest of the deck reads, and says so in the deck's first lines and on standard error (N3857). Without it, every statement such text may reach is left out (E3807). See [Text not read](deck/svrf.md#text-not-read). |
 | `--partial` | none | | `deck` with `--from` | Writes the GPurify deck even when statements were left out, and exits 0. Without it, a statement refused exits 1 with standard output empty. |
 | `-o` | file | None | `pex` and `all` with `--format spef`, `dspf` or `spice` | Also writes each process corner, alone, to `<file>.<corner>`: one physical state per file. |
 | `--triplet` | `<min>,<typ>,<max>` | None | `pex` and `all` with `--format spef` | Writes these three corners' own values as each `min:typ:max` triplet (`nominal` names the nominal stack). Without it, a triplet is the envelope over every corner. |
@@ -256,7 +257,7 @@ it cannot be back-annotated.
 `serve` takes only `--deck` and `--threads`. It writes one JSON line per request, and each check's
 answer carries the JSON report ([Resident process](serve.md)).
 
-`deck` takes `--format json`, which is also its default, or `--from` with `--precision`, `--rd` and `--partial`. It names the deck as `--deck` does, by path or shipped name, and refuses a deck with the message `drc` gives for it. With `--from` it reads a foreign deck file and the files it includes instead, and writes no JSON.
+`deck` takes `--format json`, which is also its default, or `--from` with `--precision`, `--rd`, `--assume-unread-unrelated` and `--partial`. It names the deck as `--deck` does, by path or shipped name, and refuses a deck with the message `drc` gives for it. With `--from` it reads a foreign deck file and the files it includes instead, and writes no JSON.
 
 ### Refused options
 

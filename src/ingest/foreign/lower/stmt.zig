@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const Note`, `pub const Connect`, `pub const Label`, `pub const Group`, `pub const Option`, `pub const Ratio`, `pub const Lost`
 //! - `pub const Pass`, `Pass.statement`, `Pass.attempt`, `Pass.note`
+//! - `pub fn label(a: Allocator, p: *const Program, row: program.Stmt, rule: ?StrId, why: []const u8) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -151,28 +152,10 @@ pub const Pass = struct {
                     if (pass.rule == null) pass.open(i, row, true) else pass.rule_refused = true;
                 }
                 if (row.tag == .connect) pass.connect_lost = true;
-                try pass.note(i, try pass.label(row), pass.s.why.code);
+                try pass.note(i, try label(pass.s.arena, p, row, pass.rule, pass.s.why.what), pass.s.why.code);
             },
         };
         return true;
-    }
-
-    fn label(pass: *Pass, row: program.Stmt) Allocator.Error![]const u8 {
-        const p = pass.s.prog;
-        const a = pass.s.arena;
-        const why = pass.s.why.what;
-        return switch (row.tag) {
-            .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .check, .output, .ratio => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (pass.rule) |r| p.name(r) else "?", why }),
-            .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
-            .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
-            .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .device => std.fmt.allocPrint(a, "DEVICE {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
-            .control => std.fmt.allocPrint(a, "LVS option {s}: {s}", .{ @tagName(@as(program.Control, @fromBackingInt(@intCast(row.a)))), why }),
-            .layer_map, .precision, .rule_end, .lost, .not_lowered => why,
-        };
     }
 
     fn open(pass: *Pass, i: u32, row: program.Stmt, refused: bool) void {
@@ -483,6 +466,23 @@ pub const Pass = struct {
         };
     }
 };
+
+/// What a note says of the refused statement `row`, inside rule check
+/// `rule`: its kind, its name and `why`.
+pub fn label(a: Allocator, p: *const Program, row: program.Stmt, rule: ?StrId, why: []const u8) Allocator.Error![]const u8 {
+    return switch (row.tag) {
+        .layer, .assign => std.fmt.allocPrint(a, "LAYER {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .derived => std.fmt.allocPrint(a, "{s} = ...: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .rule_begin => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .check, .output, .ratio => std.fmt.allocPrint(a, "rule check {s}: {s}", .{ if (rule) |r| p.name(r) else "?", why }),
+        .connect => std.fmt.allocPrint(a, "CONNECT: {s}", .{why}),
+        .label => std.fmt.allocPrint(a, "TEXT LAYER or ATTACH: {s}", .{why}),
+        .group => std.fmt.allocPrint(a, "GROUP {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .device => std.fmt.allocPrint(a, "DEVICE {s}: {s}", .{ p.name(@fromBackingInt(@intCast(row.a))), why }),
+        .control => std.fmt.allocPrint(a, "LVS option {s}: {s}", .{ @tagName(@as(program.Control, @fromBackingInt(@intCast(row.a)))), why }),
+        .layer_map, .precision, .rule_end, .lost, .not_lowered => why,
+    };
+}
 
 // ---- private ----
 

@@ -14,7 +14,7 @@
 //! Contents:
 //! - `pub const StrId`, `pub const NodeId`, `pub const NumId`, `pub const none`
 //! - `pub const Node`, `Node.Tag`, `pub const Select`, `pub const SizeMode`, `pub const Cmp`, `pub const Bound`
-//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`, `pub const Lost`
+//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`, `pub const Lost`, `pub const Unread`
 //! - `pub const Program`, `Program.intern`, `Program.name`, `Program.number`, `Program.node`,
 //!   `Program.stmt`, `Program.list`, `Program.items`, `Program.num`, `Program.lose`, `Program.refuse`
 
@@ -203,7 +203,14 @@ pub const Lost = enum(u8) {
     group,
     /// A word the preprocessor replaces, `a` = its `StrId` (PXL).
     word,
+    /// Every name and setting the rows after this one read: text the reader
+    /// could not read may set any. `a` = `StrId` of that text and its place.
+    everything,
 };
+
+/// Text the reader could not read: an include or an encrypted block, `what`
+/// naming it, its file and its line; `line` counts the logical lines before it.
+pub const Unread = struct { at: Where, what: []const u8, text: []const u8, line: u32 };
 
 /// Where a row came from: the file (index into the translation's files)
 /// and the 1-based line.
@@ -278,6 +285,8 @@ pub const Program = struct {
     nodes: std.MultiArrayList(Node) = .empty,
     stmts: std.MultiArrayList(Stmt) = .empty,
     extra: std.ArrayList(u32) = .empty,
+    /// In reading order.
+    unread: std.ArrayList(Unread) = .empty,
 
     /// The id of `text`, added on first sight. `text` must outlive the
     /// program only until this call returns: its bytes are copied.
