@@ -130,6 +130,13 @@ internal. The run still loads and traces the flat layout.
   every instance.
 - 1 and 4 threads write the same bytes; a deck line from the list above runs flat and says why.
 
+`tests/gpurify/hier_pex_placements.zig`, on two placements the parent draws over differently:
+
+- A derived shape with the same box and corner count but a wider or a shallower notch at one
+  placement is extracted in context, and the network is the flat run's.
+- A transistor with another width or another model at one placement refuses the hierarchical
+  netlist, naming both placements.
+
 **In the deck.** Nothing changes in the deck.
 
 ```sh
