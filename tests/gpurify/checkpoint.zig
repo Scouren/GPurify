@@ -51,6 +51,7 @@ const changed_options = .{
     .{ "loops", @as(@FieldType(gpurify.RunOptions, "loops"), .{ .ladder = true }) },
     .{ "drc_mode", .flat },
     .{ "erc_mode", .hierarchical },
+    .{ "pex_hierarchical", true },
     .{ "tile_um", 2.0 },
     .{ "shorts", @as(@FieldType(gpurify.RunOptions, "shorts"), .{ .supplies_first = true }) },
     .{ "reads_layout", true },

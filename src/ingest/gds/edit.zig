@@ -9,9 +9,13 @@
 //! - `pub const StreamBox = struct { stream: [2]u16, box: Bbox }`
 //! - `pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8`
 //! - `pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8`
+//! - `pub const Placed = struct { drawn, span }`
+//! - `pub fn boxesOnInto(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, streams: []const [2]u16, out: *std.ArrayList(Placed), diag: *Diagnostic) Error!void`
+//! - `pub fn withoutSpans(gpa: Allocator, bytes: []const u8, spans: []const [2]usize) Allocator.Error![]u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const gds = @import("root.zig");
@@ -22,6 +26,9 @@ const oasis = @import("../oasis/root.zig");
 
 /// One box to add, on its GDS layer/datatype pair.
 pub const StreamBox = struct { stream: [2]u16, box: Bbox };
+
+/// A box a root structure draws, and the bytes of its element.
+pub const Placed = struct { drawn: StreamBox, span: [2]usize };
 
 /// `bytes` with `boxes` added to the first structure (in file order) that no
 /// reference places; the caller owns the result. `Truncated` for a stream
@@ -37,34 +44,7 @@ pub fn withBoxes(gpa: Allocator, bytes: []const u8, boxes: []const StreamBox, di
 /// also when no root has that name.
 pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, boxes: []const StreamBox, diag: *Diagnostic) Error![]u8 {
     if (oasis.isOasis(bytes)) return oasis.withBoxesIn(gpa, bytes, root_name, boxes, diag);
-    var ends: std.ArrayList(struct { name: []const u8, at: usize }) = .empty;
-    defer ends.deinit(gpa);
-    var placed: std.ArrayList([]const u8) = .empty;
-    defer placed.deinit(gpa);
-    var name: []const u8 = "";
-    var at: usize = 0;
-    while (true) {
-        const r = try rec.record(bytes, at, diag);
-        switch (r.tag) {
-            .strname => name = rec.ascii(r.payload),
-            .sname => try placed.append(gpa, rec.ascii(r.payload)),
-            .endstr => {
-                try ends.append(gpa, .{ .name = name, .at = at });
-                name = "";
-            },
-            .endlib => break,
-            // else: the tag set is open; only the names and ends matter here
-            else => {},
-        }
-        at = r.next;
-    }
-    const root = for (ends.items) |e| {
-        const is_placed = for (placed.items) |p| {
-            if (std.mem.eql(u8, p, e.name)) break true;
-        } else false;
-        const named = if (root_name) |want| std.mem.eql(u8, want, e.name) else true;
-        if (!is_placed and named) break e.at;
-    } else return rec.truncated(diag, at);
+    const root = (try rootOf(gpa, bytes, root_name, diag))[1];
 
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
@@ -91,7 +71,111 @@ pub fn withBoxesIn(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, bo
     return out.toOwnedSlice(gpa);
 }
 
+/// Every `BOUNDARY` of GDSII `bytes` that is a rectangle on one of
+/// `streams` and drawn in the root `withBoxesIn` would edit, in file order:
+/// what an earlier edit added, to be left out by `withoutSpans`.
+pub fn boxesOnInto(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, streams: []const [2]u16, out: *std.ArrayList(Placed), diag: *Diagnostic) Error!void {
+    assert(!oasis.isOasis(bytes)); // its records lean on the ones before them
+    const begin, const end = try rootOf(gpa, bytes, root_name, diag);
+    var at = begin;
+    while (at < end) {
+        const first = try rec.record(bytes, at, diag);
+        if (first.tag != .boundary) {
+            at = first.next;
+            continue;
+        }
+        const start = at;
+        var stream: [2]u16 = @splat(0);
+        var box: ?Bbox = null;
+        at = first.next;
+        while (true) {
+            const r = try rec.record(bytes, at, diag);
+            switch (r.tag) {
+                .layer => stream[0] = try rec.word(r.payload, at, diag),
+                .datatype => stream[1] = try rec.word(r.payload, at, diag),
+                .xy => box = rectangleOf(r.payload),
+                // else: a plex, a property: part of the element, not of its box
+                else => {},
+            }
+            at = r.next;
+            if (r.tag == .endel) break;
+        }
+        const wanted = for (streams) |s| (if (std.meta.eql(s, stream)) break true) else false;
+        if (!wanted) continue;
+        try out.append(gpa, .{ .drawn = .{ .stream = stream, .box = box orelse continue }, .span = .{ start, at } });
+    }
+}
+
+/// `bytes` without `spans` (ascending, disjoint); the caller owns the result.
+pub fn withoutSpans(gpa: Allocator, bytes: []const u8, spans: []const [2]usize) Allocator.Error![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    try out.ensureTotalCapacity(gpa, bytes.len);
+    var at: usize = 0;
+    for (spans) |s| {
+        assert(at <= s[0] and s[0] < s[1]);
+        out.appendSliceAssumeCapacity(bytes[at..s[0]]);
+        at = s[1];
+    }
+    assert(at <= bytes.len);
+    out.appendSliceAssumeCapacity(bytes[at..]);
+    return out.toOwnedSlice(gpa);
+}
+
 // ---- private ----
+
+/// Where the structure `withBoxesIn` edits has its elements: from after its
+/// name to its `ENDSTR`.
+fn rootOf(gpa: Allocator, bytes: []const u8, root_name: ?[]const u8, diag: *Diagnostic) Error![2]usize {
+    var ends: std.ArrayList(struct { name: []const u8, span: [2]usize }) = .empty;
+    defer ends.deinit(gpa);
+    var placed: std.ArrayList([]const u8) = .empty;
+    defer placed.deinit(gpa);
+    var name: []const u8 = "";
+    var begin: usize = 0;
+    var at: usize = 0;
+    while (true) {
+        const r = try rec.record(bytes, at, diag);
+        switch (r.tag) {
+            .strname => {
+                name = rec.ascii(r.payload);
+                begin = r.next;
+            },
+            .sname => try placed.append(gpa, rec.ascii(r.payload)),
+            .endstr => {
+                try ends.append(gpa, .{ .name = name, .span = .{ begin, at } });
+                name = "";
+            },
+            .endlib => break,
+            // else: the tag set is open; only the names and ends matter here
+            else => {},
+        }
+        at = r.next;
+    }
+    return for (ends.items) |e| {
+        const is_placed = for (placed.items) |p| {
+            if (std.mem.eql(u8, p, e.name)) break true;
+        } else false;
+        const named = if (root_name) |want| std.mem.eql(u8, want, e.name) else true;
+        if (!is_placed and named) break e.span;
+    } else rec.truncated(diag, at);
+}
+
+/// The rectangle an `XY` payload draws, null when it draws none: four
+/// corners and the first again, each step along one axis.
+fn rectangleOf(payload: []const u8) ?Bbox {
+    if (payload.len != 40) return null;
+    var p: [5][2]i64 = undefined;
+    for (&p, 0..) |*q, i| q.* = rec.xy(payload[i * 8 ..][0..8]);
+    if (!std.meta.eql(p[0], p[4])) return null;
+    const flat_first = p[0][1] == p[1][1];
+    for (0..4) |i| {
+        // The steps alternate between the axes, each of some length.
+        const along: usize = if ((i % 2 == 0) == flat_first) 0 else 1;
+        if (p[i][1 - along] != p[i + 1][1 - along] or p[i][along] == p[i + 1][along]) return null;
+    }
+    return .{ .xlo = @min(p[0][0], p[2][0]), .ylo = @min(p[0][1], p[2][1]), .xhi = @max(p[0][0], p[2][0]), .yhi = @max(p[0][1], p[2][1]) };
+}
 
 fn put(gpa: Allocator, out: *std.ArrayList(u8), tag: rec.Tag, payload: []const u8) Allocator.Error!void {
     const head = [2]u16{ @intCast(payload.len + 4), @backingInt(tag) };
@@ -154,4 +238,31 @@ test "boxes land in the named root, and a name no root has is refused" {
         try testing.expectEqual(want, cell.elem_end - cell.elem_start);
     }
     try testing.expectError(error.Truncated, withBoxesIn(tgpa, bytes, "LEAF", &.{box}, &diag));
+}
+
+test "boxes added are found again, and left out give the bytes before" {
+    // Oracle: round trip. Adding boxes, finding them by stream pair and
+    // leaving their spans out restores every byte; a triangle and a box on
+    // another pair are not found.
+    const fixture = @import("fixture.zig");
+    const testing = std.testing;
+    const tgpa = testing.allocator;
+    const tri: fixture.Boundary = .{ .layer = 1, .datatype = 2, .xs = &.{ 0, 400, 400 }, .ys = &.{ 0, 0, 400 } };
+    const sq: fixture.Boundary = .{ .layer = 1, .datatype = 3, .xs = &.{ 0, 400, 400, 0 }, .ys = &.{ 0, 0, 400, 400 } };
+    const bytes = try fixture.library(tgpa, &.{ .{ .name = "A", .boundaries = &.{ tri, sq } }, .{ .name = "B", .boundaries = &.{ sq, tri } } }, 1e-9);
+    defer tgpa.free(bytes);
+    var diag: Diagnostic = .{};
+    const boxes = [_]StreamBox{ .{ .stream = .{ 1, 2 }, .box = .{ .xlo = -5, .ylo = 0, .xhi = 10, .yhi = 20 } }, .{ .stream = .{ 1, 2 }, .box = .{ .xlo = 30, .ylo = 0, .xhi = 40, .yhi = 10 } } };
+    const edited = try withBoxesIn(tgpa, bytes, "B", &boxes, &diag);
+    defer tgpa.free(edited);
+    var found: std.ArrayList(Placed) = .empty;
+    defer found.deinit(tgpa);
+    try boxesOnInto(tgpa, edited, "A", &.{.{ 1, 2 }}, &found, &diag);
+    try testing.expectEqual(0, found.items.len);
+    try boxesOnInto(tgpa, edited, "B", &.{.{ 1, 2 }}, &found, &diag);
+    try testing.expectEqual(2, found.items.len);
+    for (found.items, boxes) |f, b| try testing.expectEqual(b, f.drawn);
+    const back = try withoutSpans(tgpa, edited, &.{ found.items[0].span, found.items[1].span });
+    defer tgpa.free(back);
+    try testing.expectEqualSlices(u8, bytes, back);
 }

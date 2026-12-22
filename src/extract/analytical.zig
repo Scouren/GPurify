@@ -163,7 +163,7 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     try refuseUndescribed(gpa, problem, refusal);
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, &regions, refusal);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, null, &regions, refusal);
     for (problem.effects.layers) |e| {
         const moves = e.bias != null or !e.profile.isPlain() or if (e.colour) |c| c.shift_nm[0] != 0.0 or c.shift_nm[1] != 0.0 else false;
         if (moves and pattern.covers(problem.patterns, e.layer)) {
@@ -199,7 +199,7 @@ pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flag
     flags.clearRetainingCapacity();
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, &regions, refusal);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .octilinear, null, &regions, refusal);
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
     for (node_of, 0..) |*n, r| n.* = .at(r);
@@ -233,7 +233,7 @@ pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(Node
     rect.clearRetainingCapacity();
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, problem.store, problem.nets, problem.global, .rectilinear, &regions, refusal);
+    try regionsInto(gpa, problem.store, problem.nets, problem.global, .rectilinear, null, &regions, refusal);
     var next: usize = 0;
     for (0..regions.len()) |r| {
         const rects = regions.rectsOf(@intCast(r));
@@ -254,40 +254,94 @@ pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(Node
 /// touches). A corner is no touch. Errors: `InvalidGeometry`, as
 /// `extractInto` gives it.
 ///
-/// ponytail: each site scans its net's regions; a spatial index per net
-/// when a net of thousands of regions carries thousands of sites.
+/// A net's sites and regions are swept together along x, so a site is
+/// measured against the regions its x span may meet, not all of its net's;
+/// nets with no site are not read.
 pub fn siteNodesInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, sites: Sites, out: []u32, refusal: *Refusal) Error!void {
     assert(out.len == sites.net.len and sites.box.len == sites.net.len and sites.layer_start.len == sites.net.len + 1);
+    @memset(out, no_site);
+    const net_count = nets.start.items.len -| 1;
+    const order = try gpa.alloc(u32, sites.net.len);
+    defer gpa.free(order);
+    for (order, 0..) |*o, i| o.* = @intCast(i);
+    std.mem.sortUnstable(u32, order, sites, siteLess);
+    const wanted = try gpa.alloc(bool, net_count);
+    defer gpa.free(wanted);
+    @memset(wanted, false);
+    for (sites.net) |n| if (n < net_count) {
+        wanted[n] = true;
+    };
     var regions: Regions = .empty;
     defer regions.deinit(gpa);
-    try regionsInto(gpa, store, nets, global, .octilinear, &regions, refusal);
-    // Each net's regions are one run: nets ascend, so a CSR over them.
-    const net_count = nets.start.items.len -| 1;
-    const first = try gpa.alloc(u32, net_count + 1);
-    defer gpa.free(first);
-    @memset(first, 0);
-    for (regions.net.items) |n| first[n + 1] += 1;
-    for (1..first.len) |n| first[n] += first[n - 1];
-    for (sites.net, sites.box, out, 0..) |net, box, *node, i| {
-        node.* = no_site;
-        if (net >= net_count) continue;
-        const layers = sites.layer[sites.layer_start[i]..sites.layer_start[i + 1]];
-        var best: i128 = 0;
-        for (first[net]..first[net + 1]) |r| {
-            if (std.mem.findScalar(LayerId, layers, regions.layer.items[r]) == null) continue;
-            var touch: i128 = 0;
-            for (regions.rectsOf(@intCast(r)), regions.slopesOf(@intCast(r))) |rect, slopes| {
-                touch += if (slopes.isFlat()) rect.contact(box) else trapezoid.contact(.of(rect, slopes), box);
+    try regionsInto(gpa, store, nets, global, .octilinear, wanted, &regions, refusal);
+    const box = try gpa.alloc(Bbox, regions.len());
+    defer gpa.free(box);
+    const by_x = try gpa.alloc(u32, regions.len());
+    defer gpa.free(by_x);
+    for (box, by_x, 0..) |*b, *x, r| {
+        const rects = regions.rectsOf(@intCast(r));
+        b.* = rects[0];
+        for (rects[1..]) |rect| b.* = b.merge(rect);
+        x.* = @intCast(r);
+    }
+    var active: std.ArrayList(u32) = .empty;
+    defer active.deinit(gpa);
+    var at: usize = 0;
+    var first: usize = 0;
+    while (at < order.len and sites.net[order[at]] < net_count) {
+        const net = sites.net[order[at]];
+        while (first < regions.len() and regions.net.items[first] < net) first += 1;
+        var end = first;
+        while (end < regions.len() and regions.net.items[end] == net) end += 1;
+        std.mem.sortUnstable(u32, by_x[first..end], box, boxLess);
+        active.clearRetainingCapacity();
+        var next = first;
+        while (at < order.len and sites.net[order[at]] == net) : (at += 1) {
+            const i = order[at];
+            const site = sites.box[i];
+            while (next < end and box[by_x[next]].xlo <= site.xhi) : (next += 1) try active.append(gpa, by_x[next]);
+            const layers = sites.layer[sites.layer_start[i]..sites.layer_start[i + 1]];
+            var best: i128 = 0;
+            var kept: usize = 0;
+            for (active.items) |r| {
+                // Sites ascend in x: a region behind this one is behind all.
+                if (box[r].xhi < site.xlo) continue;
+                active.items[kept] = r;
+                kept += 1;
+                if (!box[r].overlaps(site) or std.mem.findScalar(LayerId, layers, regions.layer.items[r]) == null) continue;
+                const touch = contactOf(&regions, r, site);
+                const node: u32 = @intCast(r - first);
+                if (touch > best or (touch == best and touch > 0 and node < out[i])) {
+                    best = touch;
+                    out[i] = node;
+                }
             }
-            if (touch > best) {
-                best = touch;
-                node.* = @intCast(r - first[net]);
-            }
+            active.shrinkRetainingCapacity(kept);
         }
+        first = end;
     }
 }
 
 // ---- private ----
+
+/// How much of `box` region `r` touches or covers.
+fn contactOf(regions: *const Regions, r: u32, box: Bbox) i128 {
+    var touch: i128 = 0;
+    for (regions.rectsOf(r), regions.slopesOf(r)) |rect, slopes| {
+        touch += if (slopes.isFlat()) rect.contact(box) else trapezoid.contact(.of(rect, slopes), box);
+    }
+    return touch;
+}
+
+fn siteLess(sites: Sites, a: u32, b: u32) bool {
+    if (sites.net[a] != sites.net[b]) return sites.net[a] < sites.net[b];
+    if (sites.box[a].xlo != sites.box[b].xlo) return sites.box[a].xlo < sites.box[b].xlo;
+    return a < b;
+}
+
+fn boxLess(box: []const Bbox, a: u32, b: u32) bool {
+    return if (box[a].xlo != box[b].xlo) box[a].xlo < box[b].xlo else a < b;
+}
 
 /// `rects` as the pattern lookup reads them.
 fn rectsOf(rects: *const joins.RectStore) pattern.Rects {
@@ -310,13 +364,15 @@ fn refuseUndescribed(gpa: Allocator, problem: Problem, refusal: *Refusal) Error!
 }
 
 /// Every net's regions, nets ascending, so the nodes `nodesInto` allocates
-/// are grouped by net. A global layer makes none.
-fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, angles: geom.view.Angles, regions: *Regions, refusal: *Refusal) Error!void {
+/// are grouped by net; with `wanted`, the nets it flags alone. A global
+/// layer makes none.
+fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, angles: geom.view.Angles, wanted: ?[]const bool, regions: *Regions, refusal: *Refusal) Error!void {
     const keep = try gpa.alloc(bool, store.layerCount());
     defer gpa.free(keep);
     for (keep, 0..) |*k, l| k.* = !stack_mod.isGlobal(global, @fromBackingInt(@intCast(l)));
     const net_count: u32 = @intCast(nets.start.items.len -| 1);
     for (0..net_count) |net| {
+        if (wanted) |w| if (!w[net]) continue;
         if (try regions.pushNet(gpa, store, nets.polysOf(@intCast(net)), @intCast(net), keep, angles)) |layer| {
             refusal.layer = layer;
             return error.InvalidGeometry;

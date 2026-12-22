@@ -120,10 +120,11 @@ test "virtual fill equals the fill gpurify fill draws, extracted" {
     const drawn_deck = try std.fmt.allocPrint(a, deck_text, .{""});
     try written(a, tmp.dir, "drawn.deck", drawn_deck);
     try tmp.dir.writeFile(io, .{ .sub_path = "virtual.deck", .data = try std.fmt.allocPrint(a, deck_text, .{" virtual"}) });
-    var counts: std.ArrayList(u32) = .empty;
+    var filled: std.ArrayList(gpurify.fill.Filled) = .empty;
     var diag: gpurify.fill.Diagnostic = .{};
-    const bytes = try gpurify.fill.fillGds(gpa, a, io, tmp.dir, .{ .layout = "in.gds", .deck = "drawn.deck" }, &.{}, &counts, &diag);
-    try testing.expectEqualSlices(u32, &.{4}, counts.items);
+    const bytes = try gpurify.fill.fillGds(gpa, a, io, tmp.dir, .{ .layout = "in.gds", .deck = "drawn.deck" }, &.{}, .{}, &filled, &diag);
+    try testing.expectEqual(1, filled.items.len);
+    try testing.expectEqual(4, filled.items[0].squares.len);
     try tmp.dir.writeFile(io, .{ .sub_path = "out.gds", .data = bytes });
     const want = try pexOf(a, tmp.dir, "out.gds", "drawn.deck");
     const got = try pexOf(a, tmp.dir, "in.gds", "virtual.deck");

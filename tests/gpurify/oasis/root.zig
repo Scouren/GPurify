@@ -102,17 +102,17 @@ test "fill writes OASIS for an .oas output and keeps an OASIS input OASIS" {
     const met1: fixture.Boundary = .{ .layer = 1, .datatype = 0, .xs = &.{ 0, 2_000, 2_000, 0 }, .ys = &.{ 0, 0, 10_000, 10_000 } };
     try tmp.dir.writeFile(io, .{ .sub_path = "in.gds", .data = try fixture.library(arena, &.{.{ .name = "TOP", .boundaries = &.{ die, met1 } }}, 1e-9) });
     try tmp.dir.writeFile(io, .{ .sub_path = "test.deck", .data = fill_deck });
-    var counts: std.ArrayList(u32) = .empty;
+    var counts: std.ArrayList(gpurify.fill.Filled) = .empty;
     var diag: gpurify.fill.Diagnostic = .{};
-    const filled = try gpurify.fill.fillGds(gpa, arena, io, tmp.dir, .{ .layout = "in.gds", .deck = "test.deck" }, &.{}, &counts, &diag);
-    try testing.expect(counts.items[0] > 0);
+    const filled = try gpurify.fill.fillGds(gpa, arena, io, tmp.dir, .{ .layout = "in.gds", .deck = "test.deck" }, &.{}, .{}, &counts, &diag);
+    try testing.expect(counts.items[0].squares.len > 0);
     var gdiag: ingest.gds.Diagnostic = .{};
     const as_gds = try gpurify.layout_file.encode(arena, filled, "out.gds", &gdiag);
     const as_oas = try gpurify.layout_file.encode(arena, filled, "out.oas", &gdiag);
     try testing.expect(!ingest.oasis.isOasis(as_gds) and ingest.oasis.isOasis(as_oas));
     try testing.expectEqualStrings(try report(arena, tmp.dir, "test.deck", "out", as_gds), try report(arena, tmp.dir, "test.deck", "out", as_oas));
     try tmp.dir.writeFile(io, .{ .sub_path = "out.oas", .data = as_oas });
-    const again = try gpurify.fill.fillGds(gpa, arena, io, tmp.dir, .{ .layout = "out.oas", .deck = "test.deck" }, &.{}, &counts, &diag);
+    const again = try gpurify.fill.fillGds(gpa, arena, io, tmp.dir, .{ .layout = "out.oas", .deck = "test.deck" }, &.{}, .{}, &counts, &diag);
     try testing.expect(ingest.oasis.isOasis(again));
     try testing.expectError(error.OasisAsGds, gpurify.layout_file.encode(arena, again, "again.gds", &gdiag));
 }
