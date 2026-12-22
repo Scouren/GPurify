@@ -97,6 +97,7 @@ test {
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
     _ = @import("gpurify/gf180_hv_esd.zig");
+    _ = @import("gpurify/gf180_bent.zig");
     _ = @import("gpurify/gf180_dies.zig");
     _ = @import("gpurify/gf180_rules.zig");
     _ = @import("gpurify/flow.zig");

@@ -716,25 +716,27 @@ lvs tolerance default relative 2%
 # An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
 # its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
 # sits on binds.
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub]
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell]
+# Each is measured by its gate's edges, as KLayout's MOS extractor measures it, so
+# a bent gate has a W and an L.
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub] measure edges
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con] measure edges
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con] measure edges
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell] measure edges
 # The 5 V devices (V5_XTOR) use the 6 V models [DRM 69].
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub]
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell]
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub]
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub]
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell]
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub]
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell]
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub] measure edges
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con] measure edges
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con] measure edges
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell] measure edges
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub] measure edges
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con] measure edges
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub] measure edges
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con] measure edges
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con] measure edges
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell] measure edges
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub] measure edges
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con] measure edges
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con] measure edges
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell] measure edges
 device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
 device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
 device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
