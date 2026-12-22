@@ -477,6 +477,17 @@ fn held(gpa: Allocator, a: Allocator, plan: Plan, problems: *Problems) !void {
     try record.heldInto(a, try std.fmt.allocPrint(a, "tests/xcheck/klayout_{s}.refused.tsv", .{plan.deck}), "refusal", refusals.items, problems);
 }
 
+/// Holds `plan`'s script to its ledger.
+fn agree(plan: Plan) !void {
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var problems: Problems = .empty;
+    try held(gpa, arena.allocator(), plan, &problems);
+    for (problems.items) |p| std.debug.print("{s}\n", .{p});
+    try testing.expectEqual(0, problems.items.len);
+}
+
 // ---- tests ----
 
 test "a Magic box past the edge matches the point of the same finding and no other" {
@@ -515,23 +526,28 @@ test "a rule Magic never fired still has a row, and a category is one word" {
     try testing.expectEqualStrings("V1_must_be_inside", (try worded(a, &raw)).markers.keys()[0]);
 }
 
-test "each translated KLayout DRC script and the script itself in KLayout agree rule by rule as its ledger says" {
-    // Oracle: a second implementation. KLayout runs the script itself; the
-    // translation is run by GPurify's own engines; neither verdict is
-    // computed from the other. Each difference is a ledger row with its
-    // cause, each line of it recorded.
-    const gpa = testing.allocator;
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const a = arena.allocator();
-    var problems: Problems = .empty;
-    const plans = [_]Plan{
-        .{ .deck = "sky130_magic", .tool = .magic },
-        .{ .deck = "freepdk45", .report_switch = "output" },
-        .{ .deck = "asap7", .report_switch = "report_file", .extra = &.{.{ "in_gds", "" }} },
-        .{ .deck = "sky130_mr" },
-    };
-    for (plans) |p| try held(gpa, a, p, &problems);
-    for (problems.items) |p| std.debug.print("{s}\n", .{p});
-    try testing.expectEqual(@as(usize, 0), problems.items.len);
+// Oracle, for the four ledgers below: a second implementation. The script
+// itself runs in KLayout or Magic; the translation is run by GPurify's own
+// engines; neither verdict is computed from the other. Each difference is a
+// ledger row with its cause, each line of it recorded. One test per script,
+// so that a filter runs one.
+
+test "ledger sky130_magic: the translated sky130 technology file and Magic agree rule by rule" {
+    // Oracle: Magic itself, as above.
+    try agree(.{ .deck = "sky130_magic", .tool = .magic });
+}
+
+test "ledger freepdk45: the translated FreePDK45 script and KLayout agree rule by rule" {
+    // Oracle: KLayout itself, as above.
+    try agree(.{ .deck = "freepdk45", .report_switch = "output" });
+}
+
+test "ledger asap7: the translated ASAP7 script and KLayout agree rule by rule" {
+    // Oracle: KLayout itself, as above.
+    try agree(.{ .deck = "asap7", .report_switch = "report_file", .extra = &.{.{ "in_gds", "" }} });
+}
+
+test "ledger sky130_mr: the translated sky130 script and KLayout agree rule by rule" {
+    // Oracle: KLayout itself, as above.
+    try agree(.{ .deck = "sky130_mr" });
 }

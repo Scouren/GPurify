@@ -247,8 +247,20 @@ const Writer = struct {
                 w.plain += 1;
             },
             1 => {
-                try w.line("def g{d}_{d}(l)", .{ w.k, w.taking });
-                try w.line("  l.size({s})", .{try w.literal()});
+                // It changes the layer, keeps or answers it, or only reads it.
+                try w.line("def g{d}_{d}(n, l)", .{ w.k, w.taking });
+                try w.line("  {s}", .{w.pick(&.{
+                    "l.size(n)",
+                    "[l].each { |q| q.size(n) }",
+                    "p = l; p.size(n)",
+                    "$g0 = 0.3; l",
+                    "n > 0.2 ? l : l.sized(n)",
+                    "l = l.sized(n)",
+                    "l = l.sized(n); l.size(0.1); l",
+                    "[0.1, 0.2].collect { |d| l = l.sized(d) }",
+                    "l.sized(n).and(l)",
+                    "input(1, 0).join(l).size(n)",
+                })});
                 try w.line("end", .{});
                 w.taking += 1;
             },
@@ -257,7 +269,7 @@ const Writer = struct {
                 w.kept += 1;
             },
             3 => if (w.plain > 0) try w.line("f{d}_{d}", .{ w.k, w.rng.below(w.plain) }),
-            4 => if (w.taking > 0) try w.line("g{d}_{d}({s})", .{ w.k, w.rng.below(w.taking), w.pick(&layers) }),
+            4 => if (w.taking > 0) try w.line("{s}g{d}_{d}({s}, {s})", .{ w.pick(&.{ "", "", "m1 = ", "gate = " }), w.k, w.rng.below(w.taking), try w.value(0), w.pick(&layers) }),
             else => if (w.kept > 0) try w.line("h{d}.call", .{w.rng.below(w.kept)}),
         }
     }

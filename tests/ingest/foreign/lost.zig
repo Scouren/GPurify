@@ -18,6 +18,10 @@ const magic_width = "end\ndrc\n width m1 3 \"w (r1)\"\n width m2 3 \"w (r2)\"\ne
 const both = "rule r1 width(m1) >= 0.03um\nrule r2 width(m2) >= 0.03um\n";
 const second = "rule r2 width(m2) >= 0.03um\n";
 
+// A script that hands `m1` to a function: its body goes between.
+const grow = "m1 = input(1, 0)\ndef grow(layer, *dims)\n  ";
+const grown = "\nend\na, b, c = grow(m1, 0.1, 0.2)\na.width(0.3).output(\"a\")\nm1.width(0.3).output(\"b\")\n";
+
 const cases = [_]Case{
     // KLayout: a refused operator, a branch, a loop, a kept block, a method.
     .{ .dialect = .@"klayout-drc", .rules = "", .text = "m1 = input(1, 0)\nd = 0.1\nd += 0.05\nm1.width(d).output(\"a\")\n" },
@@ -25,6 +29,13 @@ const cases = [_]Case{
     .{ .dialect = .@"klayout-drc", .rules = "", .text = "m1 = input(1, 0)\nf = 0.3\n[1,2].each do |k| f = 0.5 end\nm1.width(f).output(\"a\")\n" },
     .{ .dialect = .@"klayout-drc", .rules = "rule b space(m1) >= 0.2um\nrule b.notch notch(m1) >= 0.2um\n", .text = "m1 = input(1, 0)\nm2 = m1\nm3 = input(1, 0)\nm3.space(0.2).output(\"b\")\nm2.size(0.1)\nm1.width(0.3).output(\"a\")\n" },
     .{ .dialect = .@"klayout-drc", .rules = "rule a width(m1) >= 0.3um\n", .text = "m1 = input(1, 0)\n$g = 0.2\nw = 0.3\ndef f\n  w = 0.9\n  $g = 0.5\nend\nm1.width(w).output(\"a\")\nm1.width($g).output(\"b\")\n$g = 0.1\nm1.width($g).output(\"c\")\n" },
+    // A function that only reads its layer leaves it; one that changes it, keeps it, answers it or hands it on does not.
+    .{ .dialect = .@"klayout-drc", .rules = "rule b width(m1) >= 0.3um\n", .text = grow ++ "dims.collect { |d| layer = layer.sized(-0.5 * (d - 1.dbu)).sized(0.5 * (d - 1.dbu)) }" ++ grown },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "dims.collect { |d| layer = layer.size(d) }" ++ grown },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "layer" ++ grown },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "[layer]" ++ grown },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "keep(layer)" ++ grown },
+    .{ .dialect = .@"klayout-drc", .rules = "", .text = grow ++ "if dims\n    layer = layer.sized(1)\n  end\n  \"#{layer.size(1)}\"" ++ grown },
     // SVRF: a variable, a layer, a map, a unit, a rule check, twice or once refused.
     .{ .dialect = .svrf, .rules = "rule b width(m1) >= 0.2um\n", .text = svrf_head ++ "VARIABLE W 0.1\nVARIABLE W FOO(3)\na { INTERNAL M1 < W }\nb { INTERNAL M1 < 0.2 }\n" },
     .{ .dialect = .svrf, .rules = "", .text = svrf_head ++ "VARIABLE S 0.2\n#IFDEF $NOPE 3\nVARIABLE S 0.5\n#ENDIF\na { EXTERNAL M1 < S }\n" },

@@ -11,6 +11,9 @@
 //! - `pub fn shape(arena: Allocator, toks: *const Tokens, span: Span) Allocator.Error!Shape`
 //! - `pub fn callee(toks: *const Tokens, start: u32, at: u32) []const u8`
 //! - `pub fn afterDot(toks: *const Tokens, start: u32, at: u32) bool`
+//! - `pub fn opening(toks: *const Tokens, start: u32, at: u32) ?u32`
+//! - `pub fn closing(toks: *const Tokens, at: u32) ?u32`
+//! - `pub fn parameter(toks: *const Tokens, name: u32, n: u32) ?u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -42,6 +45,9 @@ pub const Shape = struct {
     whole: bool,
 };
 
+/// The most tokens of a function's body the reader follows.
+const max_followed = 512;
+
 /// The blocks `span` opens and closes.
 pub fn shape(arena: Allocator, toks: *const Tokens, span: Span) Allocator.Error!Shape {
     assert(span.end > span.start);
@@ -52,7 +58,7 @@ pub fn shape(arena: Allocator, toks: *const Tokens, span: Span) Allocator.Error!
     var loop = false;
     var k = span.start;
     while (k < span.end) : (k += 1) {
-        if (toks.tags.items[k] == .soft) loop = false;
+        if (toks.tags.items[k] == .soft or toks.tags.items[k] == .newline) loop = false;
         if (toks.tags.items[k] != .word or afterDot(toks, span.start, k)) continue;
         // `{ end: 1 }`: a hash's key.
         if (k + 1 < span.end and toks.tags.items[k + 1] == .punct and eql(toks.text(k + 1), ":") and !eql(toks.text(k), "else")) continue;
@@ -108,6 +114,56 @@ pub fn afterDot(toks: *const Tokens, start: u32, at: u32) bool {
     if (at == start or toks.tags.items[at - 1] != .punct) return false;
     const t = toks.text(at - 1);
     return eql(t, ".") or eql(t, "&.") or eql(t, "::");
+}
+
+/// The bracket around the token at `at`, no further back than `start`.
+pub fn opening(toks: *const Tokens, start: u32, at: u32) ?u32 {
+    assert(at >= start);
+    var depth: u32 = 0;
+    var j = at;
+    while (j > start) {
+        j -= 1;
+        if (toks.tags.items[j] != .punct or toks.text(j).len != 1) continue;
+        const c = toks.text(j)[0];
+        if (c == ')' or c == ']' or c == '}') depth += 1;
+        if (c == '(' or c == '[' or c == '{') {
+            if (depth == 0) return j;
+            depth -= 1;
+        }
+    }
+    return null;
+}
+
+/// The `end` of the `def` at `at`; null where its lines are more than the
+/// reader follows, or none closes it.
+pub fn closing(toks: *const Tokens, at: u32) ?u32 {
+    assert(eql(toks.text(at), "def"));
+    var room: [max_followed * 128]u8 = undefined;
+    for (at + 1..@min(toks.len(), at + max_followed)) |i| {
+        const k: u32 = @intCast(i);
+        if (toks.tags.items[k] != .word or !eql(toks.text(k), "end")) continue;
+        var fixed: std.heap.FixedBufferAllocator = .init(&room);
+        const s = shape(fixed.allocator(), toks, .{ .start = at, .end = k + 1 }) catch return null;
+        if (s.opens.len == 0) return if (s.closes == 0) k else null;
+    }
+    return null;
+}
+
+/// The token of parameter `n` of the function named at `name`; null unless
+/// it and every one before it is a plain name.
+pub fn parameter(toks: *const Tokens, name: u32, n: u32) ?u32 {
+    const paren = eql(toks.text(name + 1), "(");
+    var k = name + 1 + @as(u32, @intFromBool(paren));
+    for (0..n + 1) |i| {
+        if (k + 1 >= toks.len() or toks.tags.items[k] != .word) return null;
+        const after = toks.text(k + 1);
+        const last = if (paren) eql(after, ")") else toks.tags.items[k + 1] == .newline or toks.tags.items[k + 1] == .soft;
+        if (!last and !eql(after, ",")) return null;
+        if (i == n) return k;
+        if (last) return null;
+        k += 2;
+    }
+    unreachable;
 }
 
 // ---- private ----

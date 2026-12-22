@@ -55,8 +55,10 @@ condition could change is refused from there on, by name (E3807):
   `rescue => e`, and an assignment inside a condition, a block, a string's `#{...}` or a here-doc,
   for variables and globals alike. A later assignment that is read gives the name a value again.
 - **A layer it could change in place.** `size`, `merge`, `insert`, `select_interacting`, `move`, any
-  method ending in `!`, a layer passed to a method the script defines: the layer is refused under
-  every name that holds it. `x.size(d)` on a layer no variable holds is read as `sized`; on a layer
+  method ending in `!`: the layer is refused under every name that holds it. So is a layer passed
+  to a function the script defines, unless the script defines it once and every use of that
+  parameter in it calls a method that only reads, or gives the parameter another value (FreePDK45's
+  `classify_by_width`). `x.size(d)` on a layer no variable holds is read as `sized`; on a layer
   a variable holds it is refused.
 - **What a method or a kept block could set.** The body of a `def`, `lambda`, `proc` or
   `define_method` runs when it is called, which the reader does not follow. A global it assigns,

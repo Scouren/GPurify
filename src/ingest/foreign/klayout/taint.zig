@@ -313,22 +313,80 @@ const Spoiler = struct {
         // An argument alone between its commas.
         if (!(s.isPunct(k - 1, "(") or s.isPunct(k - 1, ","))) return false;
         if (!(s.isPunct(n, ")") or s.isPunct(n, ","))) return false;
-        var depth: u32 = 0;
-        var j = k;
-        while (j > s.span.start) {
-            j -= 1;
-            if (toks.tags.items[j] != .punct or toks.text(j).len != 1) continue;
-            const c = toks.text(j)[0];
-            if (c == ')' or c == ']' or c == '}') depth += 1;
-            if (c == '(' or c == '[' or c == '{') {
-                if (depth == 0) break;
-                depth -= 1;
-            }
-        }
+        const j = blocks.opening(toks, s.span.start, k) orelse return false;
         if (!s.isPunct(j, "(") or j == s.span.start or toks.tags.items[j - 1] != .word) return false;
         if (blocks.afterDot(toks, s.span.start, j - 1)) return s.pureCall(j - 1);
         const callee = toks.text(j - 1);
-        return !s.r.redefined.contains(callee) and (among(callee, &state.control) or among(callee, &.{ "connect", "connect_global", "soft_connect" }));
+        if (s.r.redefined.contains(callee)) return s.spares(callee, s.position(j, k) orelse return false);
+        return among(callee, &state.control) or among(callee, &.{ "connect", "connect_global", "soft_connect" });
+    }
+
+    /// Which argument the name at `k` is of the call whose `(` is at `open`;
+    /// null after a splat, which may be any number of them.
+    fn position(s: *const Spoiler, open_at: u32, k: u32) ?u32 {
+        var depth: u32 = 0;
+        var n: u32 = 0;
+        for (open_at + 1..k) |i| {
+            const j: u32 = @intCast(i);
+            if (s.toks.tags.items[j] != .punct) continue;
+            const t = s.toks.text(j);
+            if (among(t, &.{ "(", "[", "{" })) depth += 1;
+            if (among(t, &.{ ")", "]", "}" })) depth -= 1;
+            if (depth > 0) continue;
+            if (eql(t, ",")) n += 1;
+            if (among(t, &.{ "*", "**" }) and among(s.toks.text(j - 1), &.{ "(", "," })) return null;
+        }
+        return n;
+    }
+
+    /// Whether the script's one function `name` leaves its argument `n` as
+    /// it was and keeps no hold of it: every use of the parameter in its
+    /// body reads it, or gives the parameter another value, which is the
+    /// function's own business.
+    fn spares(s: *const Spoiler, name_: []const u8, n: u32) bool {
+        const toks = s.toks;
+        var at: ?u32 = null;
+        for (toks.tags.items, 0..) |tag, i| {
+            const k: u32 = @intCast(i);
+            const t = toks.text(k);
+            // `define_method(:name)`: another body of it.
+            if (tag == .symbol and eql(t[1..], name_)) return false;
+            if (tag != .word or !eql(t, name_) or k == 0 or !eql(toks.text(k - 1), "def")) continue;
+            if (at != null) return false;
+            at = k;
+        }
+        const def = at orelse return false;
+        const end = blocks.closing(toks, def - 1) orelse return false;
+        const param = blocks.parameter(toks, def, n) orelse return false;
+        var line = param + 1;
+        for (param + 1..end) |i| {
+            const k: u32 = @intCast(i);
+            const t = toks.text(k);
+            switch (toks.tags.items[k]) {
+                .newline, .soft => line = k + 1,
+                .interp, .literal => if (std.mem.indexOf(u8, t, toks.text(param)) != null) return false,
+                .word => {
+                    // `super` hands every parameter on.
+                    if (eql(t, "super")) return false;
+                    if (!eql(t, toks.text(param)) or blocks.afterDot(toks, param, k)) continue;
+                    if (eql(toks.text(k + 1), "=")) continue;
+                    if (!eql(toks.text(k + 1), ".") and !among(toks.text(k - 1), &.{ "(", "," })) return false;
+                    const body: Spoiler = .{ .r = s.r, .toks = toks, .span = .{ .start = line, .end = end } };
+                    // A call of a function is not followed further.
+                    if (!body.reads(k)) return false;
+                },
+                else => {},
+            }
+        }
+        return true;
+    }
+
+    /// Whether the use at `k` calls a method that reads, or is an argument of one.
+    fn reads(s: *const Spoiler, k: u32) bool {
+        if (s.isPunct(k + 1, ".")) return s.toks.tags.items[k + 2] == .word and s.pureCall(k + 2) and !isAssign(s.toks, k + 3, s.span.end);
+        if (!(s.isPunct(k + 1, ")") or s.isPunct(k + 1, ","))) return false;
+        const j = blocks.opening(s.toks, s.span.start, k) orelse return false;
+        return s.isPunct(j, "(") and j > s.span.start and blocks.afterDot(s.toks, s.span.start, j - 1) and s.pureCall(j - 1);
     }
 
     fn pureCall(s: *const Spoiler, k: u32) bool {
