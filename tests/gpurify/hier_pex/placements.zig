@@ -10,7 +10,7 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const gpurify = @import("gpurify");
 const gds = @import("testgen").gds;
-const hier_pex = @import("hier_pex.zig");
+const hier_pex = @import("root.zig");
 const gpa = testing.allocator;
 
 /// Two met1 wires 300 apart and a third past the coupling reach of both.
