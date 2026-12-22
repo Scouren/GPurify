@@ -10,8 +10,8 @@ that a post-layout testbench includes in place of the schematic.
 - Your deck has a `pex` line for every conductor layer that carries a net and every via layer
   whose cuts join two conductors. The shipped decks have them, except asap7's middle of line.
   See [Shipped decks](../reference/shipped-decks.md).
-- Every net you want in a SPEF file carries a text label in the layout. SPEF names nets only by
-  their labels.
+- Every net you want to find by name carries a text label in the layout. A net with no label is
+  written as `n<number>`.
 - For DSPF or SPICE named in your schematic's terms, you have the reference netlist and LVS
   matches it. See [Run LVS against a SPICE or CDL netlist](run-lvs.md).
 
@@ -120,8 +120,7 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
    without coupling, capacitance alone, or resistance alone. Without one, everything is written.
 
 GPurify refuses rather than writes a file that reads as fewer parasitics than the layout has: a
-conductor layer with no `pex` line, a net with no label in SPEF, a label on two unconnected nets,
-and two labels on one net.
+conductor layer with no `pex` line, a label on two unconnected nets, and two labels on one net.
 
 ## What GPurify does not cover
 

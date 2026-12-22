@@ -115,7 +115,7 @@ const World = struct {
 
     fn spef(w: *World) ![]const u8 {
         w.out.clearRetainingCapacity();
-        try ex.spef.writeSpef(&w.out.writer, gpa, &w.parasitics, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
+        try ex.spef.writeSpef(&w.out.writer, gpa, &w.parasitics, .{ .ports = &w.ports, .strings = &w.strings, .pin_node = &w.pins }, &w.header, &w.diag);
         return w.out.written();
     }
 
@@ -441,7 +441,7 @@ test "process corners write min:typ:max triplets" {
     const plain = try gpa.dupe(u8, try w.spef());
     defer gpa.free(plain);
     w.out.clearRetainingCapacity();
-    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{}, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
+    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{}, .{ .ports = &w.ports, .strings = &w.strings, .pin_node = &w.pins }, &w.header, &w.diag);
     try testing.expectEqualStrings(plain, w.out.written());
 
     var corner: ParasiticNetwork = .empty;
@@ -452,7 +452,7 @@ test "process corners write min:typ:max triplets" {
     try corner.push(gpa, .at(0), .at(1), .resistance, 25.0);
     try corner.push(gpa, .at(0), .at(1), .resistance, 25.0);
     w.out.clearRetainingCapacity();
-    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, &w.ports, &w.strings, &w.pins, &w.header, &w.diag);
+    try ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, .{ .ports = &w.ports, .strings = &w.strings, .pin_node = &w.pins }, &w.header, &w.diag);
     const text = w.out.written();
     try testing.expectEqualStrings("*D_NET VDD 0.250000:0.375000:0.625000\n*CONN\n*P VDD B\n*CAP\n1 VDD 0.250000:0.250000:0.500000\n" ++
         "2 VDD:1 VSS 0.000000:0.125000:0.125000\n*RES\n1 VDD VDD:1 12.500000:12.500000:12.500000\n*INDUC\n*END\n\n" ++
@@ -463,21 +463,24 @@ test "process corners write min:typ:max triplets" {
     try corner.node_net.appendSlice(gpa, w.parasitics.node_net.items);
     try corner.node_layer.appendSlice(gpa, w.parasitics.node_layer.items);
     try corner.push(gpa, .at(0), .ground, .ground_cap, 0.5);
-    try testing.expectError(error.Unrepresentable, ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, &w.ports, &w.strings, &w.pins, &w.header, &w.diag));
+    try testing.expectError(error.Unrepresentable, ex.spef.writeSpefCorners(&w.out.writer, gpa, &w.parasitics, &.{&corner}, .{ .ports = &w.ports, .strings = &w.strings, .pin_node = &w.pins }, &w.header, &w.diag));
     try testing.expectEqualStrings("a resistance or inductance at one process corner and not another", w.diag.what);
 }
 
-test "both parasitic formats refuse an anonymous net" {
-    // Oracle: construct-from-answer. The upper net has no label, and a placeholder
-    // name would change between runs, so both formats refuse it by number.
+test "a net with no label is n<number> in both parasitic formats" {
+    // Oracle: hand-written: the upper net, id 1, is its number, SPEF's
+    // header counts it, and with no circuit to give its pins it has a port
+    // node where the caller placed one.
     var w: World = undefined;
     try w.init(null);
     defer w.deinit();
-    try testing.expectError(error.UnnamedNet, w.spef());
-    try testing.expectEqual(@backingInt(w.upper_net), w.diag.net);
-    w.diag = .{};
-    try testing.expectError(error.UnnamedNet, w.dspf());
-    try testing.expectEqual(@backingInt(w.upper_net), w.diag.net);
+    const spef = try w.spef();
+    try testing.expect(std.mem.find(u8, spef, "\n// gpurify named 1 nets that carry no name of their own: n<number>\n") != null);
+    try testing.expect(std.mem.find(u8, spef, "\n*D_NET n1 0.125000\n*CONN\n*P n1 B\n") != null);
+    try testing.expect(std.mem.find(u8, try w.dspf(), "\n*|NET n1 0.125000f\n*|P (n1 ") != null);
+    // No port node either: no `*CONN`, and the node by its number.
+    w.pins[@backingInt(w.upper_net)] = .ground;
+    try testing.expect(std.mem.find(u8, try w.spef(), "\n*D_NET n1 0.125000\n*CAP\n1 n1:0 VDD:1 0.125000\n") != null);
 }
 
 test "both parasitic formats refuse a resistor with no far node" {

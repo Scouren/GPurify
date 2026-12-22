@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const Header = struct`
-//! - `pub const Error = error{ Unrepresentable, UnnamedNet, SplitLabel, ShortedLabels } || std.Io.Writer.Error || std.mem.Allocator.Error`
+//! - `pub const Error = error{ Unrepresentable, SplitLabel, ShortedLabels } || std.Io.Writer.Error || std.mem.Allocator.Error`
 //! - `pub const Diagnostic = struct`
 //! - `pub fn writeState(w: *std.Io.Writer, comment: []const u8, head: *const Header) std.Io.Writer.Error!void`
 
@@ -52,9 +52,6 @@ pub const Error = error{
     /// with no far node, an element on a node outside the network, a port
     /// on a net outside the extraction. `Diagnostic.what` says which.
     Unrepresentable,
-    /// SPEF and DSPF name every node after its net, and net
-    /// `Diagnostic.net` has no label.
-    UnnamedNet,
     /// One label, `Diagnostic.labels[0]`, names several disconnected nets,
     /// and the file names nets by label, so the pieces would read as one.
     SplitLabel,
@@ -67,7 +64,7 @@ pub const Error = error{
 pub const Diagnostic = struct {
     /// `Unrepresentable`: what it was, as Rust's message spells it.
     what: []const u8 = "",
-    /// `UnnamedNet`: the net.
+    /// `Unrepresentable`: the net, when `what` is about one.
     net: u32 = 0,
     /// `SplitLabel` (one) or `ShortedLabels` (several, ascending): the
     /// labels, a slice of the port table's name column.

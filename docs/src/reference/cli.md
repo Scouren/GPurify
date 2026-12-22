@@ -239,7 +239,7 @@ the window. Waived findings are filtered the same way.
 |---|---|---|
 | `text` | every command but `lib`, `compare` and `serve` | The text report. |
 | `json` | every command but `lib`, `compare` and `serve` | The JSON report. |
-| `spef` | `pex`, `all`, `system` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). For `system`, the whole assembly's network in one file, each net named `<die>.<label>` as system LVS names it ([multi-die parasitics](pex/accuracy.md#pex-015-3d-ic-extraction)). |
+| `spef` | `pex`, `all`, `system` | A SPEF file, with `min:typ:max` triplets when the deck has process corners (the envelope, or the `--triplet` corners). For `system`, the whole assembly's network in one file, each net named `<die>.<label>` as system LVS names it, or `n<number>` with no label ([multi-die parasitics](pex/accuracy.md#pex-015-3d-ic-extraction)). |
 | `dspf` | `pex`, `all`, `system` | A DSPF file with an instance section; for `system`, the assembly's network without one. |
 | `spice` | `pex`, `all` | A `.subckt` of the extracted network and devices, for a simulator. |
 | `gpdb` | `pex`, `all` | The nominal and every corner's network in one binary [parasitic database](pex/database.md). |

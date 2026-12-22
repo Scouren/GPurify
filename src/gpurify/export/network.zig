@@ -13,6 +13,11 @@
 //! or a control byte has no escape a reader splitting on blanks can undo,
 //! so it is refused. Rust wrote names raw.
 //!
+//! Every net has a name in every format, so SPEF, DSPF and SPICE agree: a
+//! net nothing names is `n<number>`, its layout net's number, lengthened
+//! with `_` until no other net of the layout has that name in any case
+//! (`nameRestInto`, the one rule).
+//!
 //! Contents:
 //! - `pub const Card = struct { letter: u8, slot: u2, suffix: []const u8 }`, `pub fn card(kind: Kind) Card`
 //! - `pub const Coupling = struct { a: u32, b: u32, k: f64 }`
@@ -22,9 +27,11 @@
 //! - `pub fn mutualCouplingsInto(gpa: Allocator, network: *const ParasiticNetwork, out: *std.ArrayList(?Coupling), diag: *Diagnostic) Error!void`
 //! - `pub fn nodePlace(network: *const ParasiticNetwork, node: NodeId, diag: *Diagnostic) Error!struct { net: u32, index: u32 }`
 //! - `pub fn netRunEnd(node_net: []const u32, start: usize) usize`
-//! - `pub fn writeNodeName(w: *std.Io.Writer, network: *const ParasiticNetwork, node: NodeId, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, diag: *Diagnostic) Error!void`
-//! - `pub fn writeNetName(w: *std.Io.Writer, net: u32, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void`
 //! - `pub const Spelling = enum { dspf, spice }`, `pub const Names = struct { net_name, spelling, pin_node }`
+//! - `pub const Given = struct { name, generated }`
+//! - `pub fn nameRestInto(arena: Allocator, name: []?[]const u8, generated: []bool) Allocator.Error!void`
+//! - `pub fn labelNames(arena: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable) Allocator.Error!Given`
+//! - `pub fn writeGenerated(w: *std.Io.Writer, comment: []const u8, node_net: []const u32, generated: []const bool) std.Io.Writer.Error!void`
 //! - `pub fn writeNodeAs(w: *std.Io.Writer, network: *const ParasiticNetwork, node: NodeId, names: Names, diag: *Diagnostic) Error!void`
 //! - `pub fn writeNameAs(w: *std.Io.Writer, net: u32, names: Names, diag: *Diagnostic) Error!void`
 //! - `pub fn checkSpiceName(text: []const u8, diag: *Diagnostic) Error!void`
@@ -32,6 +39,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const StrTable = geom.StrTable;
@@ -66,13 +74,17 @@ pub const Spelling = enum {
     spice,
 };
 
-/// The names a writer gives nodes, by layout net: its name (null: none, so
-/// `UnnamedNet`) and its pin node (`.ground`: none).
+/// The names a writer gives nodes, by layout net: its name (null: a net
+/// the file never names) and its pin node (`.ground`: none).
 pub const Names = struct {
     net_name: []const ?[]const u8,
     spelling: Spelling,
     pin_node: []const NodeId = &.{},
 };
+
+/// Every net's name for one file, one row per layout net, and which rows
+/// are GPurify's own (`nameRestInto`).
+pub const Given = struct { name: []const ?[]const u8, generated: []const bool };
 
 pub fn card(kind: Kind) Card {
     return switch (kind) {
@@ -169,22 +181,45 @@ pub fn netRunEnd(node_net: []const u32, start: usize) usize {
     return end;
 }
 
-/// `net:index`, the name SPEF and DSPF give a node; the bare net name for
-/// the net's port node `pin_node[net]` (none when `pin_node` is empty).
-pub fn writeNodeName(w: *Writer, network: *const ParasiticNetwork, node: NodeId, ports: *const PortTable, strings: *const StrTable, pin_node: []const NodeId, diag: *Diagnostic) Error!void {
-    const place = try nodePlace(network, node, diag);
-    try writeNetName(w, place.net, ports, strings, diag);
-    if (place.net < pin_node.len and pin_node[place.net] == node) return;
-    try w.print(":{d}", .{place.index});
+/// `n<number>` for every null row of `name`, lengthened with `_` until no
+/// other row has that name in any case: SPICE reads node names case-blind,
+/// so a net labelled `N7` keeps its own. Sets `generated` for those rows
+/// and clears it for the others.
+pub fn nameRestInto(arena: Allocator, name: []?[]const u8, generated: []bool) Allocator.Error!void {
+    assert(name.len == generated.len);
+    var taken: std.StringHashMapUnmanaged(void) = .empty;
+    for (name) |n| if (n) |text| try taken.put(arena, try std.ascii.allocLowerString(arena, text), {});
+    for (name, generated, 0..) |*n, *g, id| {
+        g.* = n.* == null;
+        if (n.* != null) continue;
+        var text = try std.fmt.allocPrint(arena, "n{d}", .{id});
+        while (taken.contains(text)) text = try std.fmt.allocPrint(arena, "{s}_", .{text});
+        try taken.put(arena, text, {});
+        n.* = text;
+    }
 }
 
-/// A net's label, escaped; `UnnamedNet` for a net without one.
-pub fn writeNetName(w: *Writer, net: u32, ports: *const PortTable, strings: *const StrTable, diag: *Diagnostic) Error!void {
-    const name = ports.nameOf(@fromBackingInt(net)) orelse {
-        diag.net = net;
-        return error.UnnamedNet;
-    };
-    try writeEscaped(w, strings.resolve(name), diag);
+/// Each net's first label, else its generated name, over every net
+/// `network` or `ports` holds, in `arena`.
+pub fn labelNames(arena: Allocator, network: *const ParasiticNetwork, ports: *const PortTable, strings: *const StrTable) Allocator.Error!Given {
+    var count: usize = 0;
+    if (network.node_net.items.len > 0) count = @as(usize, std.mem.max(u32, network.node_net.items)) + 1;
+    if (ports.net.items.len > 0) count = @max(count, @as(usize, @backingInt(ports.net.items[ports.net.items.len - 1])) + 1);
+    const name = try arena.alloc(?[]const u8, count);
+    const generated = try arena.alloc(bool, count);
+    for (name, 0..) |*n, id| n.* = if (ports.nameOf(@fromBackingInt(@intCast(id)))) |label| strings.resolve(label) else null;
+    try nameRestInto(arena, name, generated);
+    return .{ .name = name, .generated = generated };
+}
+
+/// The comment saying how many of a file's nets (`node_net`'s runs)
+/// GPurify named; nothing when it named none.
+pub fn writeGenerated(w: *Writer, comment: []const u8, node_net: []const u32, generated: []const bool) Writer.Error!void {
+    var count: usize = 0;
+    var start: usize = 0;
+    while (start < node_net.len) : (start = netRunEnd(node_net, start)) count += @intFromBool(generated[node_net[start]]);
+    assert(count <= generated.len);
+    if (count > 0) try w.print("{s} gpurify named {d} nets that carry no name of their own: n<number>\n", .{ comment, count });
 }
 
 /// `node` as `names` spells it.
@@ -197,13 +232,10 @@ pub fn writeNodeAs(w: *Writer, network: *const ParasiticNetwork, node: NodeId, n
     }
 }
 
-/// Net `net`'s name as `names` spells it; `UnnamedNet` for none, and
-/// SPICE's refusal of a name `checkSpiceName` refuses.
+/// Net `net`'s name as `names` spells it. Asserts it has one; refuses one
+/// SPICE's `checkSpiceName` refuses.
 pub fn writeNameAs(w: *Writer, net: u32, names: Names, diag: *Diagnostic) Error!void {
-    const text = (if (net < names.net_name.len) names.net_name[net] else null) orelse {
-        diag.net = net;
-        return error.UnnamedNet;
-    };
+    const text = names.net_name[net].?;
     switch (names.spelling) {
         .dspf => try writeEscaped(w, text, diag),
         .spice => {
@@ -296,4 +328,22 @@ test "a network with no element is canonical" {
     // an empty subcircuit, never a crash.
     var diag: Diagnostic = .{};
     try checkCanonical(&ParasiticNetwork.empty, &diag);
+}
+
+test "a generated name steps past a label in any case" {
+    // Oracle: SPICE node names are case-blind (ngspice folds them to lower
+    // case), so net 1's name cannot be `n1` beside a net labelled `N1`,
+    // whichever of the two comes first, nor `n1_` beside that label; net
+    // 4's `n4` collides with nothing.
+    var arena_state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var name = [_]?[]const u8{ "N1", null, "n0", "n1_", null };
+    var generated: [5]bool = undefined;
+    try nameRestInto(arena, &name, &generated);
+    for ([_][]const u8{ "N1", "n1__", "n0", "n1_", "n4" }, name) |want, got| try std.testing.expectEqualStrings(want, got.?);
+    try std.testing.expectEqualSlices(bool, &.{ false, true, false, false, true }, &generated);
+    var later = [_]?[]const u8{ null, "n0" };
+    try nameRestInto(arena, &later, generated[0..2]);
+    try std.testing.expectEqualStrings("n0_", later[0].?);
 }

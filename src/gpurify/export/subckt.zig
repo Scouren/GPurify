@@ -7,6 +7,9 @@
 //! Contents:
 //! - `pub const Value = union(enum) { length, area, count, number }`
 //! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `paramsOf`
+//! - `pub const Terminal = struct { net, device, position }`
+//! - `pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(Terminal)) Allocator.Error!void`
+//! - `pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal`
 //! - `pub fn writeCard(w: *std.Io.Writer, network: *const ParasiticNetwork, s: *const Subckt, device: usize, names: Names, diag: *Diagnostic) Error!void`
 //! - `pub fn writeParams(w: *std.Io.Writer, s: *const Subckt, device: usize) std.Io.Writer.Error!void`
 //! - `pub fn writePin(w: *std.Io.Writer, kind: DeviceKind, position: u32) std.Io.Writer.Error!void`
@@ -41,8 +44,10 @@ pub const Subckt = struct {
     name: []const u8 = "",
     /// The pins in order, each a layout net.
     pin_net: std.ArrayList(u32) = .empty,
-    /// Each net's name; null for one the writers have no name for.
+    /// Each net's name, and whether GPurify made it up (network.zig
+    /// `nameRestInto`).
     net_name: std.ArrayList(?[]const u8) = .empty,
+    net_generated: std.ArrayList(bool) = .empty,
     /// Each pin net's pin node, which SPICE writes bare; `.ground` for a
     /// net that is no pin, or has no node.
     pin_node: std.ArrayList(NodeId) = .empty,
@@ -99,6 +104,30 @@ pub const Subckt = struct {
     }
 };
 
+/// A device terminal that sits on a node: its net, and its position on
+/// device `device`'s card.
+pub const Terminal = struct { net: u32, device: u32, position: u32 };
+
+/// Every terminal of `s` on a node into `out` (cleared), by net, then
+/// device, then card position.
+pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(Terminal)) Allocator.Error!void {
+    out.clearRetainingCapacity();
+    for (0..s.deviceCount()) |d| {
+        const t = s.terminalsOf(d);
+        for (t.nets, t.nodes, 0..) |n, node, position| if (node != .ground) {
+            try out.append(gpa, .{ .net = n, .device = @intCast(d), .position = @intCast(position) });
+        };
+    }
+    std.mem.sort(Terminal, out.items, {}, lessNet);
+    std.debug.assert(out.items.len <= s.terminal_net.items.len);
+}
+
+/// The run of `sorted` (`terminalsByNetInto`'s) on net `id`.
+pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal {
+    const range = std.sort.equalRange(Terminal, sorted, id, orderNet);
+    return sorted[range[0]..range[1]];
+}
+
 /// `device`'s card and a newline: its name, each terminal's node as
 /// `names` spells it (its net's bare name where the net has no node), its
 /// model and its parameters.
@@ -142,4 +171,15 @@ pub fn writeParams(w: *Writer, s: *const Subckt, device: usize) Writer.Error!voi
             .number => |x| try float.debug(w, x),
         }
     }
+}
+
+// ---- private ----
+
+/// Stable over the device order, so devices and positions stay ascending.
+fn lessNet(_: void, a: Terminal, b: Terminal) bool {
+    return a.net < b.net;
+}
+
+fn orderNet(id: u32, t: Terminal) std.math.Order {
+    return std.math.order(id, t.net);
 }

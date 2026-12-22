@@ -19,12 +19,11 @@ gpurify pex <layout> --deck <deck> --format spef > layout.spef
   `coupling_halo`, in thicknesses of each layer. Every type but `r` needs the reach. Without it,
   GPurify refuses the run, because no reach suits every process. The shipped decks state
   `extraction rcc coupling_halo 10`.
-- **Text labels on the nets.** SPEF names each net by its label. A net with no label has no name
-  to write, so GPurify refuses the SPEF file rather than invent one. DSPF and SPICE name such a net
-  `n<number>`.
+- **Optionally, text labels on the nets.** Every format names a net by its label. A net with no
+  label is `n<number>`, the same name in SPEF, DSPF and SPICE, and the SPEF header counts them.
 - **Optionally, a reference netlist.** With `--reference`, `pex` also runs LVS. The
-  `--format spice` netlist then uses the reference's subcircuit name, pin order, net names and
-  device names.
+  `--format spice` and `dspf` netlists then use the reference's subcircuit name, pin order, net
+  names and device names, and SPEF its net and device names.
 - **Optionally, `--quasistatic <net>`.** It field-solves the named nets' capacitance and inductance
   instead of using the closed forms. Repeat it for more nets.
 
