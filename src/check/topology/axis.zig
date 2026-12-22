@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Axis = enum(u8)`
-//! - `pub const Sides = struct`: `add`, `axis`
+//! - `pub const Sides = struct`: `add`, `axis`, `turns`, `axisOf`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -17,7 +17,9 @@ const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
+const DeviceKind = @import("ingest").deck.DeviceKind;
 const Holes = @import("../rects.zig").Holes;
+const areaAndPerimeter = @import("measure/root.zig").areaAndPerimeter;
 
 /// Which axis a MOS channel's or a resistor body's current flows along.
 pub const Axis = enum(u8) { unknown, x, y };
@@ -65,6 +67,23 @@ pub const Sides = struct {
         for (x, y) |a, b| if (a != b) return if (a > b) .x else .y;
         return s.offset;
     }
+
+    /// Whether terminals lie against sides of both axes, so the current
+    /// turns and no axis is its own.
+    pub fn turns(s: *const Sides) bool {
+        const n = s.length;
+        return (n[0] > 0 or n[1] > 0) and (n[2] > 0 or n[3] > 0);
+    }
+
+    /// `axis` for a `kind` device whose marker is `marker`, `unknown` for a
+    /// MOS whose gate is not its bounding box with source and drain on that
+    /// box's opposite sides: a bent, stepped or ring gate, or one a
+    /// diffusion wraps an end of, has a `w` and an `l` only by its edges.
+    pub fn axisOf(s: *const Sides, store: *const GeometryStore, holes: *const Holes, marker: PolyId, kind: DeviceKind) Axis {
+        if (kind != .mos) return s.axis();
+        const is_box = areaAndPerimeter(store, holes, marker).area == store.polyBbox(marker).area();
+        return if (is_box and !s.turns()) s.axis() else .unknown;
+    }
 };
 
 // ---- private ----
@@ -91,6 +110,24 @@ fn crossing(us: []const Dbu, vs: []const Dbu, at: Dbu, lo: Dbu, hi: Dbu) Dbu {
 }
 
 // ---- tests ----
+
+test "a marker's axis is the one with terminals on both sides, a third side aside" {
+    // Oracle: by hand: the current runs from a side to the opposite one.
+    // A third side touched, its whole length or part of it, leaves one axis
+    // with a side bare, whichever it is; `turns` says a third side is there.
+    const cases = [_]struct { [4]Dbu, Axis, bool }{
+        .{ .{ 100, 100, 0, 0 }, .x, false },  .{ .{ 0, 0, 100, 100 }, .y, false },
+        .{ .{ 100, 100, 500, 0 }, .x, true }, .{ .{ 100, 100, 0, 500 }, .x, true },
+        .{ .{ 500, 0, 100, 100 }, .y, true }, .{ .{ 0, 500, 100, 100 }, .y, true },
+        .{ .{ 100, 100, 100, 0 }, .x, true }, .{ .{ 0, 100, 100, 100 }, .y, true },
+        .{ .{ 60, 100, 100, 0 }, .x, true },  .{ .{ 100, 0, 100, 60 }, .y, true },
+    };
+    for (cases) |case| {
+        const s: Sides = .{ .length = case[0], .offset = if (case[1] == .x) .y else .x };
+        try std.testing.expectEqual(case[1], s.axis());
+        try std.testing.expectEqual(case[2], s.turns());
+    }
+}
 
 test "a ring covers the runs of a line it is inside of" {
     // Oracle: hand-worked on a U of 0..10 by 0..10 whose slot is 4..6 from

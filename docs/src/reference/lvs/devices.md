@@ -16,8 +16,11 @@ post-layout simulation reads.
 **How GPurify measures it.** Each shape on the gate marker is one transistor. `w` is the marker's
 extent across the current and `l` its extent along it, read from the marker's bounding box. The
 current runs between the two opposite sides of that box that the source and the drain lie against,
-so a diffusion that bends round the end of its gate, an L or a U, does not turn it. `nf` is
-1 for each drawn channel, and fingers merged in parallel add up. `as`, `ad`, `ps` and `pd` are the
+so a diffusion that bends round the end of its gate, an L or a U, does not turn it. The box is
+the channel only when the marker is a rectangle with diffusion on those two sides alone. A bent,
+stepped or ring gate, or one whose diffusion also touches its end, gets no `w` and no `l` from its
+box: a card that states them is reported as `lvs.undeclared_param`, and the deck needs
+`measure edges`. `nf` is 1 for each drawn channel, and fingers merged in parallel add up. `as`, `ad`, `ps` and `pd` are the
 area and perimeter of the source and drain shapes on their terminal layer, the edge along the gate
 included, as BSIM4 counts them with `perMod=1`. A diffusion shared by two fingers is split evenly
 between them. `area` and `perim` are the marker's own. GPurify compares only the parameters the
@@ -29,7 +32,7 @@ and the edge length it shares with its drain, and `l` is the gate's area over `w
 \\[ w = \frac{w_s + w_d}{2}, \qquad l = \frac{A_\mathit{gate}}{w} \\]
 A straight gate 1 µm across and 0.15 µm long reads `w` 1 µm and `l` 0.15 µm, as from its box. An
 L-shaped gate 0.15 µm thick whose source side runs 2.1 µm and drain side 1.8 µm reads `w`
-1.95 µm and `l` 0.15 µm, where its box would read 1.1 µm by 1 µm. The source and the drain are
+1.95 µm and `l` 0.15 µm. The source and the drain are
 each the whole connected diffusion on their terminal layer, however many touching pieces draw
 it, so `as`, `ad`, `ps` and `pd` measure a diffusion drawn as abutting rectangles as one shape.
 A diffusion shared by two fingers is still split evenly. The source and drain must abut the gate,
@@ -90,7 +93,7 @@ The drawn length, 0.15 µm, is 17% short of the card's 0.18 µm. The drain's 0.7
 3.4 µm agree, so they are not reported.
 
 **Status and limits.** Partial. Without `measure edges`, `w` and `l` come from the marker's
-bounding box, so a bent or L-shaped gate reads its box, and a source or drain drawn in more than
+bounding box, so a gate that is not a straight rectangle has neither, and a source or drain drawn in more than
 one touching piece is not measured. With it, a gate that shares no edge with its source or its
 drain has no `w` or `l`, so a card that states them is reported as `lvs.undeclared_param`, and a
 gate whose source and drain are one diffusion has no `as`, `ad`, `ps` or `pd`. Magic sizes a gate
