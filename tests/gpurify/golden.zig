@@ -10,7 +10,7 @@
 //!   regenerated; `-Dupdate-goldens=true` writes missing or changed files
 //!   and fails the run, so every regeneration is reviewed in the diff.
 //! - Determinism: every run is made twice and must be byte-identical; a
-//!   field-solved run is made again on one thread and must match (Rust's
+//!   field-solved run's second is on one thread (Rust's
 //!   `RAYON_NUM_THREADS=1`). The eight `PEX_NEG_*` field solves are the
 //!   slow cells: they run under `-Dslow-tests` only. Under `-Dgpu-tests`
 //!   every `all` run is made again with every kernel call on the GPU (the
@@ -126,8 +126,8 @@ fn lessString(_: void, a: []const u8, b: []const u8) bool {
 
 test "every corpus output is its golden and deterministic" {
     // Oracle: golden, Rust's snapshots under tests/golden/, and determinism:
-    // every run made twice, byte-identical, and a field solve on one thread
-    // equal to one on many (module doc).
+    // every run made twice, byte-identical, a field solve on many threads
+    // and on one (module doc).
     var root = try std.Io.Dir.cwd().openDir(io, paths.root, .{});
     defer root.close(io);
     _ = try fixtures.ensure(gpa, root);
@@ -159,7 +159,8 @@ test "every corpus output is its golden and deterministic" {
             jobs += 1;
             const job: Job = .{ .domain = case.domain, .id = case.id, .command = command, .qs_nets = qs_nets };
             const first = try render(arena, root, job, cpu(8));
-            if (!std.mem.eql(u8, first, try render(arena, root, job, cpu(8))))
+            // A field solve's second run is the one-thread run below.
+            if (command != .pex_qs and !std.mem.eql(u8, first, try render(arena, root, job, cpu(8))))
                 try failures.append(arena, try std.fmt.allocPrint(arena, "{s}: two runs of the same inputs differ", .{golden}));
             if (paths.gpu_tests and command == .all and !std.mem.eql(u8, first, try render(arena, root, job, try gpuDevice())))
                 try failures.append(arena, try std.fmt.allocPrint(arena, "{s}: the GPU run differs from the CPU run", .{golden}));

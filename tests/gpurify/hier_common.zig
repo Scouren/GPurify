@@ -8,6 +8,7 @@
 //! - `pub const test_layers`: the deck's drawn stream pairs
 //! - `pub fn loadCells(arena: Allocator, cells: []const gds.Structure, deck: []const u8) !gpurify.Loaded`
 //! - `pub const Both = struct`, `pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
+//! - `pub fn runHier(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both`
 //! - `pub fn expectSame(strings: *const StrTable, b: *const Both) !void`
 //! - `pub fn cpu(threads: u16) Device`
 //! - `pub const Json = struct { json, flatless }`, `pub fn runJson(a: Allocator, cells: []const gds.Structure, deck: []const u8, mode: gpurify.hier_drc.Mode) !Json`
@@ -228,12 +229,18 @@ pub fn loadCells(arena: Allocator, cells: []const gds.Structure, deck: []const u
 /// run calls) and hierarchical; no net column, so a net rule refuses both
 /// ways alike.
 pub fn runBoth(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both {
-    const rs = &loaded.deck.drc;
-    var b: Both = .{ .flat = .{}, .flat_runs = &.{}, .hier = .{}, .hier_runs = &.{}, .paths = &.{}, .reused = 0, .expanded = 0 };
+    var b = try runHier(arena, loaded, device);
     var runs: std.ArrayList(RuleRun) = .empty;
-    try check.drc.run(arena, device, null, rs, &loaded.store, null, &b.flat, &runs);
+    try check.drc.run(arena, device, null, &loaded.deck.drc, &loaded.store, null, &b.flat, &runs);
     b.flat_runs = runs.items;
     try b.flat.sortCanonical(arena);
+    return b;
+}
+
+/// `runBoth`'s hierarchical half alone, its flat half empty.
+pub fn runHier(arena: Allocator, loaded: *const gpurify.Loaded, device: Device) !Both {
+    const rs = &loaded.deck.drc;
+    var b: Both = .{ .flat = .{}, .flat_runs = &.{}, .hier = .{}, .hier_runs = &.{}, .paths = &.{}, .reused = 0, .expanded = 0 };
     var trace: gpurify.hier_drc.Trace = .{ .paths = try arena.alloc(Path, rs.len()) };
     var hruns: std.ArrayList(RuleRun) = .empty;
     var hs: geom.hier.HierStore = .empty;

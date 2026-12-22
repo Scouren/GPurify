@@ -126,7 +126,11 @@ pub fn run(s: Setup) !Result {
         .process = .{ .grid = grid, .stack = &cd.deck.stack, .connectivity = &cd.deck.connectivity },
         .temperature = common.operating_temperature,
     }, &scratch, &out, &runs);
-    return .{ .arena = arena, .rows = try rowsOf(a, &e.strings, runs.items), .found = try foundOf(a, &e, &out) };
+    // Both read back before `arena` is copied out: a node it grows after
+    // the copy would leak.
+    const rows = try rowsOf(a, &e.strings, runs.items);
+    const found = try foundOf(a, &e, &out);
+    return .{ .arena = arena, .rows = rows, .found = found };
 }
 
 /// The run row of rule `id`.

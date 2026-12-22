@@ -1,7 +1,8 @@
 name: test
 
 # The merge gate, on every OS a release ships for: every unit suite in
-# ReleaseSafe (LLVM with every safety check on), the CUDA and HIP compile of
+# ReleaseSafe (LLVM with every safety check on) with the slow tests off
+# (nightly.yml runs them; TESTING.md has the tiers), the CUDA and HIP compile of
 # every kernel root, `zig fmt`, and the code-style checker.
 on:
   push:
@@ -40,7 +41,7 @@ jobs:
       - name: Format
         run: nix develop -c zig fmt --check build.zig build.zig.zon src tests tools
       - name: Every suite
-        run: nix develop -c zig build test -Doptimize=ReleaseSafe --summary failures
+        run: nix develop -c zig build test -Doptimize=ReleaseSafe -Dslow-tests=false --summary failures
 
   # The mechanical rows of the code-style checklist (file order, headers,
   # separators, at most 500 code lines a file) over src, tests and tools.
