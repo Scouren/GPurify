@@ -42,15 +42,18 @@ test "a short window is packed from its own corner when its squares lie off it" 
 }
 
 test "off the lattice no window ends lower, the rules hold and a re-fill gives the bytes" {
-    // Oracle: laws, over every fill form of eco.zig on 6 random layouts
-    // each, at a minimum most windows cannot reach: against the lattice
-    // alone, by a plain area count, no window is lower (each counted up to
-    // the minimum) and many are higher; the deck's DRC finds only short
-    // windows; every square of the grounded form is on the ground net; any
-    // tiles and threads write the same bytes, and so does `--eco`.
+    // Oracle: laws, over every fill form of eco.zig, and grounded fill
+    // without links, on 6 random layouts each, at a minimum most of the
+    // overlapping windows cannot reach: against the lattice alone, by a
+    // plain area count, no window is lower (each counted up to the minimum)
+    // and many are higher; the deck's DRC finds only short windows; every
+    // square of a grounded form is on the ground net; any tiles and threads
+    // write the same bytes, and so does `--eco`.
+    const grounded = eco.lines.len - 1;
+    const unlinked = eco.lines[grounded][0 .. eco.lines[grounded].len - " link 200nm".len];
     const min = 0.5;
     var higher: usize = 0;
-    for (eco.lines, 0..) |line, form| for (0..6) |seed| {
+    for (eco.lines ++ [_][]const u8{unlinked}, 0..) |line, form| for (0..6) |seed| {
         var rng: testgen.Rng = .init(200 + seed);
         var rects: std.ArrayList(Rect) = .empty;
         defer rects.deinit(testing.allocator);
@@ -61,14 +64,14 @@ test "off the lattice no window ends lower, the rules hold and a re-fill gives t
             try rects.append(testing.allocator, .{ "met1", x, y, x + rng.range(4, 20) * 100, y + rng.range(4, 20) * 100 });
         }
         if (form == eco.timed_form) try rects.append(testing.allocator, eco.clock);
-        const text = try std.mem.concat(testing.allocator, u8, &.{ eco.head, line, "\nrule pd.high density(m1all, die; window: 5um, step: 5um) >= 0.5\n" });
+        const text = try std.mem.concat(testing.allocator, u8, &.{ eco.head, line, "\nrule pd.high density(m1all, die; window: 5um, step: 2500nm) >= 0.5\n" });
         var w: Work = try .init(text, rects.items, &eco.labels);
         defer w.deinit();
         const layers = [_][]const u8{ "met1", "fill1", "fill2" };
         _ = try w.fill(.{ .off_lattice = false });
-        const alone = try w.densities("out.gds", &layers, 5000, 5000, 4, 4);
+        const alone = try w.densities("out.gds", &layers, 5000, 2500, 7, 7);
         const got = try w.fill(.{});
-        const with = try w.densities("out.gds", &layers, 5000, 5000, 4, 4);
+        const with = try w.densities("out.gds", &layers, 5000, 2500, 7, 7);
         for (alone, with) |a, p| {
             try testing.expect(@min(p, min) >= @min(a, min) - 1e-12);
             higher += @intFromBool(@min(p, min) > @min(a, min) + 1e-12);
@@ -77,7 +80,7 @@ test "off the lattice no window ends lower, the rules hold and a re-fill gives t
             std.debug.print("form {d} seed {d}: {s}\n", .{ form, seed, rule });
             return error.TestUnexpectedFinding;
         };
-        if (form == eco.lines.len - 1) try testing.expectEqual(0, try w.off("out.gds", "fill1", "m1all", "VSS"));
+        if (form >= grounded) try testing.expectEqual(0, try w.off("out.gds", "fill1", "m1all", "VSS"));
         const bytes = got[1];
         try testing.expect(std.mem.eql(u8, bytes, (try w.fill(.{ .tile_sites = 8, .threads = 3 }))[1]));
         if (!std.mem.eql(u8, bytes, (try w.eco(bytes, .{}))[1])) {

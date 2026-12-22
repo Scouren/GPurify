@@ -284,10 +284,10 @@ test "metal drawn by hand on the fill layer survives a re-fill byte for byte" {
         var diag: ingest.gds.Diagnostic = .{};
         const edit = try ingest.layout.withBoxesIn(a, first, null, &by_hand, &diag);
         const got = try w.eco(edit, .{});
-        try testing.expectEqual(2, got[0][0].foreign);
         const before = try boxesOn(a, edit, &fill_streams);
         const after = try boxesOn(a, got[1], &fill_streams);
         for (by_hand) |b| try testing.expect(holds(after, b));
+        try testing.expectEqual(2, got[0][0].foreign);
         try testing.expect(got[0][0].removed > 0);
         try testing.expectEqualSlices(u8, try common(a, edit, before, after), try common(a, got[1], after, before));
         for (try w.drc("eco.gds")) |rule| try testing.expect(!std.mem.eql(u8, rule, "f.s"));
