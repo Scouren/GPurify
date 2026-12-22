@@ -9,7 +9,7 @@
 //! The problem both solve: conductors in one dielectric (`fixture.coarse`,
 //! k 3.9 everywhere) over a grounded substrate at z = 0. GPurify images
 //! every panel in that plane; FastCap has no ground plane, so each
-//! conductor is given its mirror image below z = 0 (fastcap_run.zig).
+//! conductor is given its mirror image below z = 0 (fastcap/run.zig).
 //! FastCap solves in vacuum and the matrix is multiplied by εr, exact in
 //! one dielectric: its own `-p` factor scales this build's matrix by the
 //! factor's square (measured: `-p3.9` gave 15.21 times the vacuum matrix).
@@ -47,7 +47,7 @@ const Box = fixture.Box;
 const Case = fixture.Case;
 const values = @import("../foundry/values.zig");
 const differential = @import("differential.zig");
-const fastcap_run = @import("fastcap_run.zig");
+const fastcap_run = @import("fastcap/run.zig");
 const Problems = @import("../foundry/ledger.zig").Problems;
 const gpa = testing.allocator;
 const io = testing.io;

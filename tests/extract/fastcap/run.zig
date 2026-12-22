@@ -1,6 +1,6 @@
 //! One FastCap 2.0 run: panels written as its `.qui` input, the tool run,
 //! its printed Maxwell matrix read back in fF. Shared by the differentials
-//! (fastcap.zig, ../gpurify/fastcap_3d.zig), which choose the panels.
+//! (../fastcap.zig, ../../gpurify/fastcap_3d.zig), which choose the panels.
 //!
 //! Coordinates are written in µm, which FastCap reads as metres, so its
 //! picofarads are attofarads here (C scales with length). FastCap solves

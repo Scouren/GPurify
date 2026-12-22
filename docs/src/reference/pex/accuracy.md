@@ -664,8 +664,11 @@ each bar's 980.9 aF to ground. With `grounded`, each bar's ground capacitance is
 | `ignored` | keyword | Fill is left out. |
 | `virtual` | keyword | Optional. The layer's `fill` line draws the fill inside the run; the deck must state one. |
 
-**Status and limits.** Partial. The treatment is the deck's; no open deck states one, and which a
-foundry signs off with is its own. Virtual fill is the deck's own `fill` line, not a foundry fill
+**Status and limits.** Partial. Done: drawn and virtual fill, floating, grounded or ignored; fill as
+conductors of the field solve; clusters of any size up to the coupling limit; and the sideways
+coupling of coplanar fill. Left is accuracy beside closed-form nets, which is the closed forms' own
+([capacitance](capacitance.md)), and a foundry's pattern. The treatment is the deck's; no open deck
+states one, and which a foundry signs off with is its own. Virtual fill is the deck's own `fill` line, not a foundry fill
 tool's pattern. A fill cluster that couples to a closed-form net is priced by
 the closed forms even beside a field-solved net. A coplanar fill piece's sideways coupling to a
 metal is the closed form's facing-sidewall term, with no fringe; field-solved, it is the field's.
@@ -826,11 +829,18 @@ refinements extrapolate to 2.14018 ± 0.00026 fF; two 1 µm plates 0.5 µm apart
 0.0936 fF where FastCap gives 0.0957 ± 0.0024 fF, and the plates' totals are 1.1 % and 1.2 % under
 FastCap's, inside its 2.5 % uncertainty on that structure.
 
-**Status and limits.** Partial. The values are the deck's; no open PDK has a TSV. Across a bond,
-only field-solved nets couple to the other die, the region is solved without fill that a die's own
-solve took into the field (that fill's effect stays as the die solved it), and a die in two
-face-to-face bonds takes each bond's change in turn. Not modelled: the loss in the silicon (its conductance), a third TSV's shielding of two others, and a
-bump's geometry: its resistance and capacitance are the system file's per pair.
+**Status and limits.** Partial. The values are the deck's and the system file's; no open PDK has a
+TSV. Done: TSV resistance, liner, depletion and pair coupling; interposer and redistribution wiring;
+a bump, pillar or hybrid bond by its values or its geometry; and coupling across a face-to-face
+bond, for the `pex_field` nets, or for every net with `"joint_region": "all"`. Left:
+
+- Coupling across the bond of a whole die. The region is one field solve, refused past the panel
+  limit, and nets left to the closed forms couple across the bond only under `all`.
+- The silicon's loss: its conductance, so TSV coupling is the high-frequency limit.
+- Shielding: a third TSV or pillar between two does not shield them, and pillars are not conductors
+  of the region.
+- The region is solved without fill that a die's own solve took into the field (that fill's effect
+  stays as the die solved it), and a die in two face-to-face bonds takes each bond's change in turn.
 
 **Sources.** Katti, Stucchi, De Meyer and Dehaene, "Electrical modeling and characterization of
 through silicon via for three-dimensional ICs", IEEE Transactions on Electron Devices 57(1), 2010,

@@ -1,6 +1,6 @@
 //! The 3D-IC extraction against FastCap 2.0 (catalog PEX-015): a TSV's
 //! liner capacitance and a face-to-face bond's joint field solve, each
-//! against FastCap on the same conductors (../extract/fastcap_run.zig),
+//! against FastCap on the same conductors (../extract/fastcap/run.zig),
 //! held to FastCap's own uncertainty (Richardson over three refinements,
 //! ../extract/differential.zig) by the ledger `tests/xcheck/fastcap_3d.tsv`.
 //! Built only with `-Dcomparison-tests=true`; a missing `fastcap` fails.
@@ -30,7 +30,7 @@ const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const paths = @import("paths");
 const extract = @import("extract");
-const fastcap_run = @import("../extract/fastcap_run.zig");
+const fastcap_run = @import("../extract/fastcap/run.zig");
 const differential = @import("../extract/differential.zig");
 const values = @import("../foundry/values.zig");
 const Problems = @import("../foundry/ledger.zig").Problems;
