@@ -629,7 +629,8 @@ layer iso_tap = tap.not_interacting(diff)
 layer licon_iso_tap = licon.interacting(iso_tap)
 layer ntap_licon = ntap.interacting(licon)
 layer gate_sc = gate.inside(areaid_sc)
-layer gate_nsc = gate.outside(areaid_sc)
+# A shape across a marker's edge is not inside it: it is held outside.
+layer gate_nsc = gate.interacting(gate not areaid_sc)
 layer poly_res = poly and poly_rs
 layer poly_plain = poly.not_interacting(poly_rs)
 layer poly_field = poly.not_interacting(diff)
@@ -638,8 +639,8 @@ layer poly_out_rpm = poly.outside(rpm)
 layer prec_rpm = (rpm and psdm) and poly.interacting(poly_rs)
 layer prec_res = ((rpm or urpm) and psdm) and poly.interacting(poly_rs)
 layer licon_prec = licon.inside(prec_res)
-layer licon_std = licon.outside(prec_res)
-layer poly_licon_nrpm = poly_licon.outside(rpm).outside(urpm)
+layer licon_std = licon.interacting(licon not prec_res)
+layer poly_licon_nrpm = poly_licon.interacting((poly_licon not rpm) not urpm)
 layer li_res = li and li_rs
 layer nwell_lv = nwell not hvi
 layer tap_nwell_lv = tap and nwell_lv
@@ -783,6 +784,7 @@ rule lvtn.1a width(lvtn) >= 380nm
 rule lvtn.2 space(lvtn) >= 380nm
 rule lvtn.2.notch notch(lvtn) >= 380nm
 rule lvtn.3a space(std_gate, lvtn) >= 180nm
+# lvtn.3b stands with the last rules, below.
 rule lvtn.4b enclosure(lvtn_gate, lvtn) >= 180nm
 rule lvtn.9 space(lvtn, hvtp) >= 380nm
 # lvtn.10, "Min enclosure of lvtn by (nwell not overlapping Var_channel)
@@ -1185,7 +1187,19 @@ rule ar.met5.1 antenna_electrical(gate, met5; max_ratio: 400, sidewall: 1200nm, 
     diode_reduce: none, diode_max_ratio: none, exempt: pantenna_short)
 
 # --- Electrical [S1] x.22, nwell.4; supplies and ESD ---
-rule x.22 unconnected_pin(poly_c, li_c, met1, met2, met3, met4, met5)
+# "Only metals outside areaid.stdcell are checked", and inductor.dg is exempt:
+# a shape the marker covers whole. One that also runs outside it is checked: a
+# wire over cells, and a lone cell's power rail, half of it past the marker.
+# areaid.stdcell is areaid.sc, 81/4, [S2]'s "Standard cell identifier"; poly and
+# li1 are no metals here, [S1] lists them apart. Not read: "_techCD_",
+# "capacitors" and "s8blerf", exempt names without a layer; modulecut, a layer
+# no layout may draw (moduleCut.1); floating capm, no conductor here; and the
+# labels that exempt a shape (poly_float to m5_float, poly_tie to m5_tie), which
+# [S1] calls "text labels" without a layer, where [S2] has a text layer per metal
+# (68/5, 68/23, 68/16) and one for all (83/44).
+rule x.22 unconnected_pin(poly_c, li_c; exempt: inductor)
+layer metal_exempt = areaid_sc or inductor
+rule x.22.metal unconnected_pin(met1, met2, met3, met4, met5; exempt: metal_exempt)
 rule nwell.4 floating_well(nwell, ntap_licon)
 # Only an n-tap in a well holding a PMOS biases that well: a PNP's base
 # n-tap shares a net with p-type nodes by design (a mirror's base, a
@@ -1405,9 +1419,19 @@ rule nsd.9 forbidden(difftap not (nsdm or psdm))
 rule rpm.8 forbidden((poly and rpm).interacting(poly not rpm))
 rule varac.7 forbidden(nwell.interacting(var_channel) and pdiff)
 rule nwell.9 inside(hv_nwell, hvi)
-# On one net the two wells may be as close as nwell.2a; [S1]'s wells tagged
-# shv_nwell or vhvi are not read.
+# On one net the two wells may be as close as nwell.2a.
 rule hvnwell.8 space(hv_nwell, nwell; nets: different) >= 2um
+# "Min space between nwell tagged with vhvi:dg and deep nwell, nwell, or n+diff
+# on a separate net (except for n+diff overlapping nwell tagged with vhvi:dg)".
+# dnwell is no conductor here: one that holds an n-well is on that well's net,
+# and the well at its edge is measured in its place; one with none is on no net
+# but its own.
+layer nwell_vhvi = nwell.interacting(vhvi)
+rule vhvi.1 width(vhvi) >= 20nm
+rule vhvi.2 forbidden(vhvi and areaid_ce)
+rule vhvi.8 space(nwell_vhvi, nwell; nets: different) >= 11.24um
+rule vhvi.8.diff space(nwell_vhvi, nsd.not_interacting(nwell_vhvi); nets: different) >= 11.24um
+rule vhvi.8.dnwell space(nwell_vhvi, dnwell.not_interacting(nwell)) >= 11.24um
 rule difftap.21 forbidden((difftap and hvi).interacting(difftap not hvi))
 rule hvi.4 forbidden(hvi and tunm)
 rule hvntm.9 forbidden(hvntm and areaid_ce)
@@ -1459,6 +1483,31 @@ rule licon.5b space(licon.inside(tap).edges(), butt) >= 60nm
 rule poly.6 space(gate, tap.interacting(diff)) >= 300nm
 rule hvntm.6b forbidden((ptap.edges() and diff.edges()).inside_part(hvntm))
 
+# --- lvtn.3b [S1], [S5], [S11] ---
+# After every rule but x.26: only the flat layout numbers the shapes of the
+# layers after an `.extended` one, and a rule that reads one runs per cell by
+# those numbers alone.
+# "Min spacing of lvtn to pfet along the S/D direction", 0.235um, the periphery
+# alone: from which edge is not said, and two public readings differ. Change
+# `true` for the other one.
+#   true:  Magic's (sky130.tech in [S5]'s repository at commit 0ec4fa67, an
+#          edge4way of 415): no gate under lvtn within 0.415um, lvtn.3b and the
+#          0.18um of lvtn.4b, out from the source and drain edges of a gate
+#          without lvtn, an n one too.
+#   false: the words on the drawn layers, as KLayout's projection measures: an
+#          lvtn edge facing an edge of such a pfet's gate, on any of its sides.
+# [S11] has 0.19um from the gate's edges on the diffusion's (manual and
+# Include/lvtn.drc.pvl lines 23-27).
+let lvtn_3b_magic = true
+if lvtn_3b_magic {
+    layer lvtn_3b_sd = ((gate not lvtn) not areaid_ce).edges() and (diff not poly).edges()
+    layer lvtn_3b_zone = lvtn_3b_sd.extended(begin: 0nm, end: 0nm, out: 415nm, in: 0nm)
+    rule lvtn.3b forbidden((lvtn_3b_zone and gate) and lvtn)
+}
+if not lvtn_3b_magic {
+    rule lvtn.3b space(lvtn, (pfet not areaid_ce).not_interacting(lvtn), projection) >= 235nm
+}
+
 # --- Seal-ring placements [S1] ---
 # The last rule: only the flat layout numbers the shapes of the layers after a
 # `placements` layer, and a rule that reads one would no longer run per cell.
@@ -1468,21 +1517,19 @@ rule x.26 forbidden(placements("advSeal_6um*").not_interacting(diff))
 # --- Rules waiting on a check kind ---
 # licon.16 on source diff: needs the source terminal as a layer.
 # nwell.7 (nwell to dnwell on separate nets, 4.5um): dnwell is no conductor here.
-# hv.nwell.1 (2.5um), vhvi.8 (11.24um): the wells their texts tag (shv_nwell,
-#   vhvi); which layer carries the text is not in the sources above.
+# hv.nwell.1, "Min spacing of nwell tagged with text "shv_nwell" to any nwell on
+#   different nets" (2.5um): neither it nor hv.X.6, which asks for the tag, names
+#   the layer of the text, where hv.X.3 and hv.X.5 say "text:dg label"; [S2] has
+#   three text layers for the n-well alone (64/5, 64/16, 64/0) beside 83/44.
 
 # --- Left out ---
 # Not expressible yet: difftap.16 (tap bound by diffusion), difftap.6 ("diff
 # and tap are not allowed to extend beyond their abutting edge": [S11]
 # Include/difftap.drc.pvl lines 176-181 selects every whole edge that has a
-# butting part, which no edge operation here does), hv.* and vhvi.* (hv.X.1
+# butting part, which no edge operation here does), hv.* and vhvi.3 to vhvi.7 (hv.X.1
 # would be `hv_tag(diff, diff:hv 65:8; voltage: ..)`, but [S1] puts the high
 # voltage range at "5.5 - 12V" and exempts "0 to 5.5V", so 5.5V itself is
 # both, and the rest needs net propagation of high voltage).
-# Not settled by the sources: lvtn.3b "spacing of lvtn to pfet along the S/D
-# direction": [S1] gives 0.235um, [S11] (manual and Include/lvtn.drc.pvl
-# lines 23-27) 0.19um measured from the gate's edges on the diffusion's
-# edge, and which edges "along the S/D direction" names is not said.
 # Held by another rule: varac.6 (VaracTap to difftap, 0.27um) is difftap.3,
 # which spaces every diff and tap shape 0.27um from every other.
 # Also left out: m1.pd.1-m4.pd.1 and x.18 (recommended only; pd.1's "oxide
@@ -1491,10 +1538,12 @@ rule x.26 forbidden(placements("advSeal_6um*").not_interacting(diff))
 # SKY130 DRM of 2025-07-22 lists m1-m4.RC.pd1-6 as obsolete and removed and
 # cmm*/waffleDrop as unsupported), the CU-flagged rules, ct/via*.irdrop among
 # them (Cu back end only; this deck is the Al back end), pwres.*, photo.*, denmos.*, depmos.*, extd.*, uhvi.*,
-# vpp.*, mf.*, indm.*, x.12-x.24 and x.27-x.29 (frame, die, seal ring;
-# x.27's exemption is a text whose layer the sources above do not name). Cell-name scoped rules not written: li.3a (above), licon.11c/11d
-# and x.15b (flow-specific), difftap.2a (no number for sky130), poly.2's
+# vpp.*, mf.*, indm.*, x.12-x.24 and x.29 (frame, die, seal ring; x.29 is
+# checked on a switch, nfet_in_dnwell). Cell-name scoped rules not written:
+# li.3a (above), licon.11c/11d and x.15b (flow-specific), difftap.2a (no number for sky130), poly.2's
 # sr_bltd_eq exemption (it defers to the core rule poly.c2, absent here).
+# N/A in [S1]'s SKY130 column: x.27 (a seal ring asks for a part number block,
+#   itself only "RR", recommended) and x.28 (the seal ring marker's width).
 # N/A in [S1] and absent from [S3]: capm.2b/6/8/10/12 as [S1] numbers them
 #   ([S3] gives capm.2b as a bottom-plate spacing of 1.2um that needs same-net
 #   selection).
@@ -1512,7 +1561,7 @@ rule x.26 forbidden(placements("advSeal_6um*").not_interacting(diff))
 # such region reads as clean. A line goes when its rules are written.
 # Ids with a prefix are [S3]'s; `x.*` is a family of [S1].
 unwritten core.unwritten areaid_ce rules ["poly.c2"]
-unwritten hv.unwritten [diff_hv, vhvi, areaid_hvnwell] rules ["hv.*", "vhvi.*"]
+unwritten hv.unwritten [diff_hv, vhvi, areaid_hvnwell] rules ["hv.*", "vhvi.3 to vhvi.7", "vhvi.vhv.5"]
 unwritten v20.unwritten [v20, areaid_extendedDrain, areaid_en20] rules ["uhvi.*", "extd.*", "denmos.*", "depmos.*"]
 unwritten photo.unwritten areaid_photo rules ["photo.*"]
 unwritten vpp.unwritten capacitor rules ["vpp.*"]
@@ -1524,7 +1573,7 @@ unwritten frame.unwritten [
     areaid_seal, areaid_frame, areaid_dieCut, areaid_frameRect,
     areaid_waffleWindow, areaid_notCritSide, padCenter, areaid_deadZon, areaid_critCorner,
     areaid_critSid, areaid_opcDrop, areaid_etest] rules [
-    "x.12 to x.24", "x.27 to x.29"]
+    "x.12 to x.24", "x.29"]
 unwritten latchup.unwritten [
     areaid_sigPadDiff, areaid_sigPadWell, areaid_sigPadMetNtr, areaid_lowTapDensity,
     areaid_injection] rules [

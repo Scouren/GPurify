@@ -70,8 +70,8 @@ rule x.27 forbidden(seal.not_interacting(chip_ok))
 ```
 
 **Status and limits.** Implemented. The part-number cell is found by its name, since no public
-deck marks it, so the pattern is the deck's. Rule x.27 is not in the shipped sky130 deck: its
-sources do not name the layer the exempting text is drawn on.
+deck marks it, so the pattern is the deck's. Rule x.27 is not in the shipped sky130 deck: the
+manual marks it "RR", recommended, and N/A for SKY130.
 
 **Sources.** IHP SG13G2 rules Seal.a to Seal.n
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); SkyWater SKY130 rules x.19 and x.27

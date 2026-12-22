@@ -47,7 +47,7 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  333 rules clean
+  339 rules clean
   1 violations: 1 errors, 0 warnings
 ```
 
@@ -97,7 +97,7 @@ which says what a `partial` or `missing` row lacks.
 
 | Domain | Implemented | Expressible | Partial | Missing |
 |---|---:|---:|---:|---:|
-| DRC | 61 | 4 | 41 | 0 |
+| DRC | 62 | 4 | 40 | 0 |
 | LVS | 36 | 1 | 24 | 0 |
 | ERC | 71 | 3 | 18 | 0 |
 | PEX | 8 | 0 | 11 | 0 |
@@ -121,7 +121,7 @@ Four decks ship in `pdks/`:
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 268 | 477 | 12 |
 | `gf180mcu` | 105 | 343 | 44 |
-| `sky130` | 390 | 371 | 32 |
+| `sky130` | 390 | 378 | 32 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the

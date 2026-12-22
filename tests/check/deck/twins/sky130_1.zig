@@ -133,7 +133,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("licon_iso_tap", l("licon").interacting(l("iso_tap")));
     try b.derived("ntap_licon", l("ntap").interacting(l("licon")));
     try b.derived("gate_sc", l("gate").inside(l("areaid_sc")));
-    try b.derived("gate_nsc", l("gate").outside(l("areaid_sc")));
+    try b.derived("gate_nsc", l("gate").interacting(l("gate").not(l("areaid_sc"))));
     try b.derived("poly_res", l("poly").@"and"(l("poly_rs")));
     try b.derived("poly_plain", l("poly").notInteracting(l("poly_rs")));
     try b.derived("poly_field", l("poly").notInteracting(l("diff")));
@@ -142,8 +142,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("prec_rpm", l("rpm").@"and"(l("psdm")).group().@"and"(l("poly").interacting(l("poly_rs"))));
     try b.derived("prec_res", l("rpm").@"or"(l("urpm")).group().@"and"(l("psdm")).group().@"and"(l("poly").interacting(l("poly_rs"))));
     try b.derived("licon_prec", l("licon").inside(l("prec_res")));
-    try b.derived("licon_std", l("licon").outside(l("prec_res")));
-    try b.derived("poly_licon_nrpm", l("poly_licon").outside(l("rpm")).outside(l("urpm")));
+    try b.derived("licon_std", l("licon").interacting(l("licon").not(l("prec_res"))));
+    try b.derived("poly_licon_nrpm", l("poly_licon").interacting(l("poly_licon").not(l("rpm")).group().not(l("urpm"))));
     try b.derived("li_res", l("li").@"and"(l("li_rs")));
     try b.derived("nwell_lv", l("nwell").not(l("hvi")));
     try b.derived("tap_nwell_lv", l("tap").@"and"(l("nwell_lv")));

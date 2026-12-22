@@ -99,8 +99,8 @@ rules:
   licon.18: ran, examined 2 shapes, found 2 violations
 ...
 violations: 4
-  licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 143
-  licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 144
+  licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 153
+  licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 154
   licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 92
   licon.18 error layer poly_licon at (2750 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 93
 summary:
@@ -109,7 +109,7 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  332 rules clean
+  338 rules clean
   4 violations: 4 errors, 0 warnings
 ```
 
@@ -178,11 +178,11 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  334 rules clean
+  340 rules clean
   0 violations: 0 errors, 0 warnings
 ```
 
-All 334 design rules ran, none was skipped and none found an error. The exit code 0 says the same.
+All 340 design rules ran, none was skipped and none found an error. The exit code 0 says the same.
 
 ## What you did
 

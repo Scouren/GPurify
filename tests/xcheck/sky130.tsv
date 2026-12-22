@@ -25,15 +25,15 @@
 # findings), on tests/foundry/sky130_rules.txt's structures (a pass at each
 # limit, a fail one grid step past it) and on every sky130_fd_sc_hd cell (held
 # clean).
-# What the 174 rules of the theirs_missing rows rest on, sources as
+# What the 181 rules of the theirs_missing rows rest on, sources as
 # pdks/sky130.deck's header names them:
-#   120  the periphery manual [S1], a rule of the same id each: wells, implants,
+#   126  the periphery manual [S1], a rule of the same id each: wells, implants,
 #        diffusion, poly, resistors, varactors, contacts, high voltage, presence
 #        and butting edges (sky130A_mr.drc states the current required rules, a
 #        shorter list). `.cross` is a P rule's number on a gap over the core's edge
 #    13  ar.*: the antenna table Ig [S4]
 #    15  *.oldfill.*: Cadence's SKY130 manual [S11], warnings
-#    16  x.22 and nwell.4 [S1], vgs.*, vds.* the operating voltages [S7], EM.* and
+#    17  x.22, x.22.metal and nwell.4 [S1], vgs.*, vds.* the operating voltages [S7], EM.* and
 #        the metal densities the technology LEF [S8]
 #     8  no written rule of the foundry: supply_short, soft_connection,
 #        floating_gate, tie_high_low, ir_drop, multiple_drivers, esd.pad, well_bias,
@@ -212,6 +212,7 @@ hvtp.5	hvtp.5	-	theirs_missing	sky130A_mr.drc has no check for it
 hvtp.6	hvtp.6	-	theirs_missing	sky130A_mr.drc has no check for it
 hvtr.3	hvtr.3	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.3a	lvtn.3a	-	theirs_missing	sky130A_mr.drc has no check for it
+lvtn.3b	lvtn.3b	-	theirs_missing	sky130A_mr.drc has no check for it. Magic's reading, held to Magic on tests/check/drc/lvtn_cases.zig's layouts (lvtn_3b_magic.tsv)
 lvtn.4b	lvtn.4b	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.9	lvtn.9	-	theirs_missing	sky130A_mr.drc has no check for it
 lvtn.10	lvtn.10	-	theirs_missing	sky130A_mr.drc has no enclosure check for it; its MR_lvtn.OVL.2 (lvtn straddling nwell) is another check, with a row of its own
@@ -304,7 +305,7 @@ ar.via3.1	ar.via3.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc ha
 ar.met4.1	ar.met4.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 ar.via4.1	ar.via4.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 ar.met5.1	ar.met5.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
-x.22	x.22	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
+x.22 x.22.metal	x.22	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 x.25	x.25	-	theirs_missing	sky130A_mr.drc has no check for it
 nwell.4	nwell.4	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 supply_short	supply_short	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
@@ -373,6 +374,9 @@ hvntm.6b	hvntm.6b	-	theirs_missing	sky130A_mr.drc has no check for it
 difftap.2 difftap.2b	difftap.2	-	theirs_missing	channel width (the gate's sides on the diffusion's edge); sky130A_mr.drc has no such check (its difftap.2 is the areaid.ce diff width, our difftap.1.core)
 capm.7	capm.7	-	theirs_missing	sky130A_mr.drc has no check for it
 hvnwell.8	hvnwell.8	-	theirs_missing	sky130A_mr.drc has no check for it
+vhvi.1	vhvi.1	-	theirs_missing	sky130A_mr.drc has no check for it
+vhvi.2	vhvi.2	-	theirs_missing	sky130A_mr.drc has no check for it
+vhvi.8 vhvi.8.diff vhvi.8.dnwell	vhvi.8	-	theirs_missing	sky130A_mr.drc has no check for it
 x.26	x.26	-	theirs_missing	sky130A_mr.drc has no check for it
 MR_thkox.CON.1	MR_thkox.CON.1	-	theirs_missing	the words of the foundry's MR_thkox.CON.1 on the layer they name (75/21); its check reads hvi (row difftap.21)
 poly.2.cross	poly.2.cross	-	theirs_missing	a gap with one side in the core and one out: the foundry checks each side of its edge apart

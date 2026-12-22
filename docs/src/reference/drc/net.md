@@ -116,9 +116,11 @@ layers overlap wherever a cut joins them. sky130 nwell.7 needs deep n-well as a 
 by listing it as a conductor and joining it to each n-well it overlaps, with the lines it already
 has (`layer dnwell_tie = dnwell and nwell`, `connect conductors [nwell, dnwell]`,
 `connect via dnwell_tie [nwell, dnwell]`, then `space(nwell, dnwell; nets: different) >= 4.5um`).
-The shipped sky130 deck does not, since that would change its extraction and LVS goldens. vhvi.8
-needs the vhvi-tagged well, whose rule text no pinned source states. sky130's text tags
-(`shv_nwell`) are not read. The shipped sky130 deck carries hvnwell.8.
+The shipped sky130 deck does not, since that would change its extraction and LVS goldens. hv.nwell.1
+holds wells "tagged with text "shv_nwell"", and the manual names no layer for that text, so it is
+not in the shipped sky130 deck; `L.with_text(T, "shv_nwell")` selects them once `T` is known. The
+deck carries hvnwell.8 and vhvi.8, the second also to n+ diffusion on another net and to a deep
+n-well that no n-well touches.
 
 **Sources.** [SkyWater SKY130](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)
 rules nwell.7, hvnwell.8, hv.nwell.1 and vhvi.8; IHP SG13G2 rules NW.b1 and NBL.c.
@@ -305,10 +307,10 @@ violations: 1
 A met1 wire touches no device: 0 device terminals against at least 1. The point is a corner of the
 wire.
 
-**Status and limits.** Partial. sky130 x.22's exemption labels (`poly_float` to `m5_tie`) and its
-`areaid.stdcell` exclusion are not read; write the exclusion as a derived layer. No pinned public
-source (open_pdks, sky130_fd_pr, the sky130 KLayout PDK) states those labels, so they stay unread
-until one does. LEF's own
+**Status and limits.** Partial. `exempt: L` leaves out a shape `L` covers whole: the shipped sky130
+deck writes x.22's `areaid.stdcell` exclusion for the metals and its `inductor.dg` exemption with
+it. x.22's exemption labels (`poly_float` to `m5_float`, `poly_tie` to `m5_tie`) are not read: the
+manual calls them "text labels" and names no layer they are drawn on. LEF's own
 `LEF58_MUSTJOINALLPORTS` is checked under LVS (`lvs must_join_all_ports`, LVS-002), not by this
 rule. Implicit joins are tracked in
 [issue 7](https://github.com/OpenFAT/GPurify/issues/7).

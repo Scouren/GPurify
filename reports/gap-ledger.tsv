@@ -19,7 +19,7 @@ D17	undefined		Forbidden spacing	WIDTH/WITHIN/TWOEDGES have no public definition
 D18	closed		Maximum spacing between wires on a routing layer	no public value to ship
 D19	partial	DRC-REST	Track grids	a DEF's TRACKS read into the row; FIRSTLASTPITCH; SAMEMASK
 D20	undefined		Span-length table ORTHOGONAL	ORTHOGONAL is not defined well enough to measure
-D21	partial	DECKS-SKY	Selectable reading of direction-dependent spacing	the switch in the shipped sky130 deck
+D21	closed		Selectable reading of direction-dependent spacing	no KLayout text to compare with: the pinned foundry deck has no lvtn.3b
 D22	partial	DRC-MASK	Limits inside implemented rows	LEF58_AREA MASK and trim-layer forms
 D23	undefined		LEF58_ENCLOSURE EOL	no public definition of a violation
 D24	undefined		"Meet one of several rows" enclosure semantics	LEF58_ENCLOSURETABLE is absent from public text; one-of-several is done
@@ -28,11 +28,11 @@ D26	partial	DRC-REST	Cut-class tables	spacing-table qualifiers with no deck spel
 D27	partial	DRC-REST	LEF58_MINIMUMCUT AREA, SAMEMETALOVERLAP, FULLYENCLOSED	min_cuts AREA, SAMEMETALOVERLAP and FULLYENCLOSED are refused
 D28	partial	DRC-REST	Keep-out zone	zones that grow differently along and across
 D29	undefined		Slotting rules GF180 MSLOT.4b and MSLOT.6	MSLOT.4b and MSLOT.6 conditions are refused by name
-D30	partial	DECKS-SKY	Wells as nets and text tags for cross-layer net spacing	hv.nwell.1's text tags; vhvi.8's text is not public
-D31	partial	DECKS-SKY	sky130 x.22 exemption labels and areaid.stdcell exclusion	the areaid.stdcell exclusion in the shipped deck
-D32	partial	DECKS-SKY	Conditional seal-ring rule	x.27 in the shipped deck
+D30	undefined		Wells as nets and text tags for cross-layer net spacing	hv.nwell.1's text tag: skywater-pdk 9039be3 docs/rules/periphery/periphery.csv says "nwell tagged with text "shv_nwell"" (hv.nwell.1, hv.X.6) and names no layer; every other piece is done
+D31	undefined		sky130 x.22 exemption labels and areaid.stdcell exclusion	the exemption labels poly_float to m5_float, poly_tie to m5_tie: skywater-pdk 9039be3 docs/rules/periphery/periphery.csv x.22 calls them "text labels" and names no layer; every other piece is done
+D32	closed		Conditional seal-ring rule	x.27 is not in the sky130 deck: skywater-pdk 9039be3 docs/rules/periphery/periphery.csv marks it RR (recommended) and N/A for SKY130
 D33	closed		Pad, bump, pillar and circuit-under-pad check kinds	the kinds exist; the shipped rows belong to F30
-D34	partial	DECKS-SKY	Per-placement pcell rules	x.26 and x.27 in the shipped deck
+D34	closed		Per-placement pcell rules	x.26 is in the sky130 deck; x.27 is N/A for SKY130 (D32)
 D35	closed		Cell edge-type spacing	
 D36	partial	DECKS-GF	Own kinds or shipped deck rows for checks that are only expressible	gf180 DCF, DPF and DM fill and no-fill rows
 D37	undefined		PARALLELSAMEMASK pre-coloured spacing	PARALLELSAMEMASK has no public definition
@@ -76,7 +76,7 @@ L15	partial	LVS-DEV	Device families	high-voltage and extended-drain MOS, resisto
 L16	partial	LVS-DEV	Subcircuit-modelled devices	parameters of a cell recognised by name; recognition by drawn topology
 L17	closed		Optional pins and a per-pin compare switch	
 L18	partial	LVS-DEV	Layout-dependent-effect parameters	diagonal and U-shaped gates; sd carried into merged devices
-L19	open	DECKS-*	Recognisers in the shipped decks	recognisers per shipped deck
+L19	open	DECKS-*	Recognisers in the shipped decks	recognisers per shipped deck; asap7: all 8 published BSIM-CMG models are recognised
 L20	undefined		Semi-series MOS reduction	Calibre's semi-series definition is not public; ours is stated
 L21	open	LVS-DEV	Device extraction by pattern matching	
 L22	partial	LVS-REST	Hierarchical comparison	statements that still send the run flat; the load path without flattening
@@ -113,7 +113,7 @@ E16	closed		Finger-count, total-finger-width and ballast rules
 E17	open	3D-REST	Package, 2.5D and 3D ESD with resistance, current, clamp size and CDM level	
 E18	open	3D-REST	System-level	system simulation beyond path existence
 E19	partial	ERC-REST	Latch-up	the ESDA checks the package left out
-E20	open	DECKS-*	Shipped-deck repairs	
+E20	open	DECKS-*	Shipped-deck repairs	sky130 is done: no foundry check without a rule and one that differs (m1.6, on the manual's own number)
 E21	closed		Multiple pads or bumps feeding one supply net	
 E22	closed		Dynamic IR with phased loads, vector-driven activity	FSDB is a closed format
 E23	partial	ERC-EM	Package, bump and wire inductance	via and mutual inductance; larger package models
@@ -234,9 +234,9 @@ F24	open	ENH	Enhancement
 F25	open	ENH	Filler and decap insertion	
 F26	open	SOC	SoC integration	
 F27	open	SOC	Inter-die DRC beyond bump alignment	
-F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 65 foundry checks differ and 524 have no rule
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 69 foundry checks differ (58 gf180mcu, 10 ihp_sg13g2, 1 sky130) and 464 have no rule
 F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
-F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 524 foundry checks without a rule (337 gf180mcu, 132 ihp_sg13g2, 55 sky130)
+F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 464 foundry checks without a rule (332 gf180mcu, 132 ihp_sg13g2, none sky130)
 F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
 F32	open	TRIAGE	Importer for a licensed tool's results, so a user can difference a private signoff run ...	
 F33	external		A silicon tape-out reference and independent validation	a tape-out record
