@@ -5,7 +5,7 @@
 //! check's net extraction, whose answer here is known by construction).
 //!
 //! Contents: helpers `Conn`, `extractInto`, `run`, `sumOf`, `totalCapacitance`,
-//! `serialise`; then the tests.
+//! `serialise`, `capacitancesInto`; then the tests.
 
 const std = @import("std");
 const testing = std.testing;
@@ -70,6 +70,27 @@ fn serialise(n: *const ParasiticNetwork, out: *std.ArrayList(u8)) !void {
     try out.appendSlice(gpa, std.mem.sliceAsBytes(n.to.items));
     try out.appendSlice(gpa, std.mem.sliceAsBytes(n.kind.items));
     try out.appendSlice(gpa, std.mem.sliceAsBytes(n.value.items));
+}
+
+/// Every capacitance of `n` as `{ net, other, fF }`, `other` the net's own
+/// for a ground capacitance, sorted: comparable across node numberings.
+fn capacitancesInto(n: *const ParasiticNetwork, out: *std.ArrayList([3]f64)) !void {
+    for (n.from.items, n.to.items, n.kind.items, n.value.items) |from, to, kind, value| {
+        const x: f64 = @floatFromInt(n.node_net.items[@backingInt(from)]);
+        switch (kind) {
+            .ground_cap => try out.append(gpa, .{ x, x, value }),
+            .coupling_cap => {
+                const y: f64 = @floatFromInt(n.node_net.items[@backingInt(to)]);
+                try out.append(gpa, .{ @min(x, y), @max(x, y), value });
+            },
+            else => {},
+        }
+    }
+    std.mem.sort([3]f64, out.items, {}, struct {
+        fn less(_: void, l: [3]f64, r: [3]f64) bool {
+            return std.mem.order(f64, &l, &r) == .lt;
+        }
+    }.less);
 }
 
 /// One-row stack: Rust's `uniform_stack(1, area, fringe)`.
@@ -431,6 +452,70 @@ test "a site lands on the region of its net it touches most, on its own layers" 
     try analytical.siteNodesInto(gpa, &c.store, &c.nets, &.{}, sites, &out, &refusal);
     const none = analytical.no_site;
     try testing.expectEqualSlices(u32, &.{ 0, 1, none, 2, none, 0 }, &out);
+}
+
+test "a fill layer at a metal's height and thickness couples sideways as that metal" {
+    // Oracle: metamorphic relation, the doc's "as if it were one layer"
+    // (catalog PEX-012). Bars `a` and `b` on m1 and a square `f` between
+    // them on a `pex_fill` layer of m1's height and thickness give, net by
+    // net, the very capacitances the square drawn on m1 gives; a coplanar
+    // layer the deck does not name as fill couples nothing sideways.
+    const metal: fixture.Row = .{ .thickness = 360, .height = 1_376, .sheet = 0.125, .k = 4.5, .area = 25.78, .fringe = 40.57 };
+    const rows: Rows = .of(metal, metal, metal);
+    const conductors = [_]geom.LayerId{ @fromBackingInt(0), @fromBackingInt(1) };
+    var got: [3]std.ArrayList([3]f64) = .{ .empty, .empty, .empty };
+    defer for (&got) |*g| g.deinit(gpa);
+    for ([_]u16{ 1, 0, 1 }, [_][]const geom.LayerId{ &.{@fromBackingInt(1)}, &.{}, &.{} }, &got) |square, fill, *out| {
+        var c = try Case.init(&.{
+            .{ .layer = 0, .net = 0, .r = .{ 0, 0, 10_000, 500 } },
+            .{ .layer = 0, .net = 1, .r = .{ 0, 2_500, 10_000, 3_000 } },
+            .{ .layer = square, .net = 2, .r = .{ 4_500, 1_000, 5_500, 2_000 } },
+        }, &.{}, 3);
+        defer c.deinit();
+        var n: ParasiticNetwork = .empty;
+        defer n.deinit(gpa);
+        var refusal: analytical.Refusal = .{};
+        try analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = &conductors, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = rows.stack(), .halo = halo, .grid = fixture.grid, .fill = fill }, &n, &refusal);
+        try capacitancesInto(&n, out);
+    }
+    try testing.expectEqualSlices([3]f64, got[1].items, got[0].items);
+    // ε₀·4.5·0.36 µm·1 µm / 0.5 µm from the square to each bar.
+    for (got[0].items) |e| if (e[1] == 2 and e[0] != 2) try testing.expectApproxEqRel(8.854_187_812_8 * 4.5 * 0.36 / 0.5 / 1000.0, e[2], 1e-12);
+    for (got[2].items) |e| try testing.expect(e[1] != 2 or e[0] == 2);
+}
+
+test "coplanar fill coupled by the closed form is under the field and nearer it than none" {
+    // Oracle: the field solve on the same geometry, which sees shapes and
+    // heights and no layer names. The square's coupling to a bar is the
+    // flux tube straight across their gap, a lower bound (Thomson's
+    // principle), so it is nearer the field's than the zero of leaving it
+    // out. For this square, small beside its gap, the fringe is most of the
+    // coupling: 0.0287 fF of the field's 0.1081, which the page states.
+    const metal: fixture.Row = .{ .thickness = 360, .height = 1_376, .sheet = 0.125, .k = 4.5, .area = 25.78, .fringe = 40.57 };
+    const rows: Rows = .of(metal, metal, metal);
+    var c = try Case.init(&.{
+        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 3_000, 500 } },
+        .{ .layer = 0, .net = 1, .r = .{ 0, 2_500, 3_000, 3_000 } },
+        .{ .layer = 1, .net = 2, .r = .{ 1_000, 1_000, 2_000, 2_000 } },
+    }, &.{}, 3);
+    defer c.deinit();
+    var n: ParasiticNetwork = .empty;
+    defer n.deinit(gpa);
+    var refusal: analytical.Refusal = .{};
+    try analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = &.{ @fromBackingInt(0), @fromBackingInt(1) }, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = rows.stack(), .halo = halo, .grid = fixture.grid, .fill = &.{@fromBackingInt(1)} }, &n, &refusal);
+    var got: std.ArrayList([3]f64) = .empty;
+    defer got.deinit(gpa);
+    try capacitancesInto(&n, &got);
+    var field: [9]f64 = undefined;
+    _ = try fixture.solveFf(&c, &rows, &.{ 0, 1, 2 }, &field);
+    var couplings: u32 = 0;
+    for (got.items) |e| if (e[1] == 2 and e[0] != 2) {
+        const want = -field[@as(usize, @intFromFloat(e[0])) * 3 + 2];
+        if (!(e[2] < want and e[2] > want / 4)) std.debug.print("closed form {d} fF, field {d} fF\n", .{ e[2], want });
+        try testing.expect(e[2] < want and e[2] > want / 4);
+        couplings += 1;
+    };
+    try testing.expectEqual(2, couplings);
 }
 
 test "a net's many sites, found together, are each where the definition puts them" {
