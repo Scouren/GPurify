@@ -62,8 +62,9 @@
 # The rules marked P in the manual apply outside areaid.ce (SRAM core). Where
 # [S14] gives the core a number of its own (difftap.1, poly.2, nsd and psd.1 and
 # 2, licon.15, li.1, li.3, m2.4), the rule holds what lies outside the core or
-# crosses its edge, `<id>.core` what lies inside, and `<id>.cross` a pair with
-# one side on each side of the edge, at the periphery's number. m2.5 holds the
+# crosses its edge, `<id>.core` what lies inside, and `<id>.cross` with its
+# `.in` and `.side` a gap with one side in the core and one out of it, at the
+# periphery's number, whichever shapes the two sides belong to. m2.5 holds the
 # periphery alone, as [S14] scopes it: the core's m2.4 is narrower than it. Every
 # other rule applies everywhere, so a core is held to its periphery number.
 
@@ -695,6 +696,50 @@ layer li_out = li not areaid_ce
 layer li_peri = li.interacting(li_out)
 layer via_core = via.inside(areaid_ce)
 layer via_peri = via.interacting(via not areaid_ce)
+# A gap over the core's edge is a periphery gap [S14] MR_nsdm.SP.2: one side in
+# areaid.ce, one out, whichever shapes they belong to. With `_over` the shapes
+# across the edge: `.cross` holds the shapes in the core against what lies out of
+# it; `.cross.in` the part in the core of an `_over` shape against the shapes
+# outside; `.cross.side` a side in the core facing a side out of it of an `_over`
+# shape, that shape's own notch among them (the strips half the limit deep off
+# the two sides may touch, not overlap). A cut is no side: a core shape is legal
+# at the core's smaller distance from an `_over` shape's part in the core, so
+# `.cross` reads what lies past the edge by the difference of the two numbers.
+# Not held: corner to corner, two `_over` shapes or two corners of one, and a
+# core shape and an `_over` shape's corner nearer the edge than that difference;
+# and a 45-degree side of an `_over` shape against its own or another's.
+layer poly_over = poly.interacting(poly_out).overlapping(areaid_ce)
+layer poly_away = poly.outside(areaid_ce) or (poly_over not areaid_ce.sized(50nm))
+layer poly_side_out = poly_over.edges() and poly_out.edges()
+layer poly_side_in = poly.overlapping(areaid_ce).edges() not poly_side_out
+layer poly_gap_h = (poly_side_in.horizontal().extended(begin: 0nm, end: 0nm, out: 105nm, in: 0nm)
+    and poly_side_out.horizontal().extended(begin: 0nm, end: 0nm, out: 105nm, in: 0nm))
+layer poly_gap_v = (poly_side_in.vertical().extended(begin: 0nm, end: 0nm, out: 105nm, in: 0nm)
+    and poly_side_out.vertical().extended(begin: 0nm, end: 0nm, out: 105nm, in: 0nm))
+layer nsdm_over = nsdm_peri.overlapping(areaid_ce)
+layer nsdm_away = nsdm.outside(areaid_ce) or (nsdm_over not areaid_ce.sized(90nm))
+layer nsdm_side_out = nsdm_over.edges() and nsdm_out.edges()
+layer nsdm_side_in = nsdm.overlapping(areaid_ce).edges() not nsdm_side_out
+layer nsdm_gap_h = (nsdm_side_in.horizontal().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm)
+    and nsdm_side_out.horizontal().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm))
+layer nsdm_gap_v = (nsdm_side_in.vertical().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm)
+    and nsdm_side_out.vertical().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm))
+layer psdm_over = psdm_peri.overlapping(areaid_ce)
+layer psdm_away = psdm.outside(areaid_ce) or (psdm_over not areaid_ce.sized(90nm))
+layer psdm_side_out = psdm_over.edges() and psdm_out.edges()
+layer psdm_side_in = psdm.overlapping(areaid_ce).edges() not psdm_side_out
+layer psdm_gap_h = (psdm_side_in.horizontal().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm)
+    and psdm_side_out.horizontal().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm))
+layer psdm_gap_v = (psdm_side_in.vertical().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm)
+    and psdm_side_out.vertical().extended(begin: 0nm, end: 0nm, out: 190nm, in: 0nm))
+layer li_over = li_peri.overlapping(areaid_ce)
+layer li_away = li.outside(areaid_ce) or (li_over not areaid_ce.sized(30nm))
+layer li_side_out = li_over.edges() and li_out.edges()
+layer li_side_in = li_core.edges()
+layer li_gap_h = (li_side_in.horizontal().extended(begin: 0nm, end: 0nm, out: 85nm, in: 0nm)
+    and li_side_out.horizontal().extended(begin: 0nm, end: 0nm, out: 85nm, in: 0nm))
+layer li_gap_v = (li_side_in.vertical().extended(begin: 0nm, end: 0nm, out: 85nm, in: 0nm)
+    and li_side_out.vertical().extended(begin: 0nm, end: 0nm, out: 85nm, in: 0nm))
 # A seal ring's cut is one closed ring [S14]; every other cut is a box.
 layer mcon_ring = mcon.with_holes(>= 1)
 layer mcon_box = mcon.with_holes(== 0)
@@ -817,7 +862,9 @@ rule poly.2.notch notch(poly_out) >= 210nm
 # The core's 0.16um [S14] MR_poly.SP.4 holds edges facing each other
 # (projection), not two corners.
 rule poly.2.core prl_space(poly and areaid_ce; prl: 5nm) >= 160nm
-rule poly.2.cross space(poly_out, poly_core) >= 210nm
+rule poly.2.cross space(poly_away, poly_core) >= 210nm
+rule poly.2.cross.in space(poly_over and areaid_ce, poly.outside(areaid_ce)) >= 210nm
+rule poly.2.cross.side forbidden(poly_gap_h or poly_gap_v)
 rule poly.3 width(poly_res) >= 330nm
 # "poly:res minimum length for rpoly_hp and rpoly_hp2K resistors" [S14]: the
 # bodies the two resistor implants mark.
@@ -887,8 +934,12 @@ rule nsd.2 space(nsdm_out) >= 380nm
 rule nsd.2.notch notch(nsdm_out) >= 380nm
 rule psd.2 space(psdm_out) >= 380nm
 rule psd.2.notch notch(psdm_out) >= 380nm
-rule nsd.2.cross space(nsdm_out, nsdm_core) >= 380nm
-rule psd.2.cross space(psdm_out, psdm_core) >= 380nm
+rule nsd.2.cross space(nsdm_away, nsdm_core) >= 380nm
+rule nsd.2.cross.in space(nsdm_over and areaid_ce, nsdm.outside(areaid_ce)) >= 380nm
+rule nsd.2.cross.side forbidden(nsdm_gap_h or nsdm_gap_v)
+rule psd.2.cross space(psdm_away, psdm_core) >= 380nm
+rule psd.2.cross.in space(psdm_over and areaid_ce, psdm.outside(areaid_ce)) >= 380nm
+rule psd.2.cross.side forbidden(psdm_gap_h or psdm_gap_v)
 # The core's [S14]: 0.29um corner to corner, 0.38um between parallel edges
 # (nsdm.6a, psdm.6a).
 rule nsd.1.core width(nsdm_core) >= 290nm
@@ -966,7 +1017,8 @@ rule li.1.core width(li_core) >= 140nm  # [S14] li.8
 rule li.1a width(li_vpp) >= 140nm
 rule li.3 space(li_peri) >= 170nm
 rule li.3.notch notch(li_peri) >= 170nm
-rule li.3.cross space(li_out, li_core) >= 170nm
+rule li.3.cross space(li_away, li_core) >= 170nm
+rule li.3.cross.side forbidden(li_gap_h or li_gap_v)
 rule li.3.core space(li and areaid_ce) >= 140nm  # [S14] li.7
 rule li.3.core.notch notch(li and areaid_ce) >= 140nm
 rule li.5 enclosure(licon, li, adjacent) >= 80nm

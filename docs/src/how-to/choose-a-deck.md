@@ -47,7 +47,7 @@ Use this when you need a line the shipped deck does not have: a waiver, metal fi
      lvs: not selected
      pex: not selected
      0 rules skipped
-     332 rules clean
+     339 rules clean
      0 violations: 0 errors, 0 warnings
    ```
 

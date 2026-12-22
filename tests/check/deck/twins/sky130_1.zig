@@ -197,6 +197,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("li_peri", l("li").interacting(l("li_out")));
     try b.derived("via_core", l("via").inside(l("areaid_ce")));
     try b.derived("via_peri", l("via").interacting(l("via").not(l("areaid_ce"))));
+    try @import("sky130_layers.zig").coreEdge(b);
     try b.derived("mcon_ring", l("mcon").withHoles(&.{.{ .at_least = 1 }}));
     try b.derived("mcon_box", l("mcon").withHoles(&.{.{ .exactly = 0 }}));
     try b.derived("via_ring", l("via").withHoles(&.{.{ .at_least = 1 }}));
@@ -293,7 +294,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("poly.2", row(.min_spacing, .{ .layer = l("poly_out") }, .{ .limit = 210 }));
     try b.rule("poly.2.notch", row(.notch, .{ .layer = l("poly_out") }, .{ .limit = 210 }));
     try b.rule("poly.2.core", row(.prl_spacing, .{ .layer = l("poly").@"and"(l("areaid_ce")) }, .{ .limit = 160, .prl_threshold = 5 }));
-    try b.rule("poly.2.cross", row(.min_spacing_diff, .{ .a = l("poly_out"), .b = l("poly_core") }, .{ .limit = 210 }));
+    try b.rule("poly.2.cross", row(.min_spacing_diff, .{ .a = l("poly_away"), .b = l("poly_core") }, .{ .limit = 210 }));
+    try b.rule("poly.2.cross.in", row(.min_spacing_diff, .{ .a = l("poly_over").@"and"(l("areaid_ce")), .b = l("poly").outside(l("areaid_ce")) }, .{ .limit = 210 }));
+    try b.rule("poly.2.cross.side", row(.forbidden, .{ .layer = l("poly_gap_h").@"or"(l("poly_gap_v")) }, .{}));
     try b.rule("poly.3", row(.min_width, .{ .layer = l("poly_res") }, .{ .limit = 330 }));
     try b.rule("MR_poly.LEN.2", row(.forbidden, .{ .layer = l("poly_rs").interacting(l("rpm").@"or"(l("urpm"))).withBboxMax(&.{.{ .below = 660 }}) }, .{}));
     try b.rule("poly.4", row(.min_spacing_diff, .{ .a = l("poly_field"), .b = l("diff") }, .{ .limit = 75 }));
@@ -345,8 +348,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("nsd.2.notch", row(.notch, .{ .layer = l("nsdm_out") }, .{ .limit = 380 }));
     try b.rule("psd.2", row(.min_spacing, .{ .layer = l("psdm_out") }, .{ .limit = 380 }));
     try b.rule("psd.2.notch", row(.notch, .{ .layer = l("psdm_out") }, .{ .limit = 380 }));
-    try b.rule("nsd.2.cross", row(.min_spacing_diff, .{ .a = l("nsdm_out"), .b = l("nsdm_core") }, .{ .limit = 380 }));
-    try b.rule("psd.2.cross", row(.min_spacing_diff, .{ .a = l("psdm_out"), .b = l("psdm_core") }, .{ .limit = 380 }));
+    try b.rule("nsd.2.cross", row(.min_spacing_diff, .{ .a = l("nsdm_away"), .b = l("nsdm_core") }, .{ .limit = 380 }));
+    try b.rule("nsd.2.cross.in", row(.min_spacing_diff, .{ .a = l("nsdm_over").@"and"(l("areaid_ce")), .b = l("nsdm").outside(l("areaid_ce")) }, .{ .limit = 380 }));
+    try b.rule("nsd.2.cross.side", row(.forbidden, .{ .layer = l("nsdm_gap_h").@"or"(l("nsdm_gap_v")) }, .{}));
+    try b.rule("psd.2.cross", row(.min_spacing_diff, .{ .a = l("psdm_away"), .b = l("psdm_core") }, .{ .limit = 380 }));
+    try b.rule("psd.2.cross.in", row(.min_spacing_diff, .{ .a = l("psdm_over").@"and"(l("areaid_ce")), .b = l("psdm").outside(l("areaid_ce")) }, .{ .limit = 380 }));
+    try b.rule("psd.2.cross.side", row(.forbidden, .{ .layer = l("psdm_gap_h").@"or"(l("psdm_gap_v")) }, .{}));
     try b.rule("nsd.1.core", row(.min_width, .{ .layer = l("nsdm_core") }, .{ .limit = 290 }));
     try b.rule("psd.1.core", row(.min_width, .{ .layer = l("psdm_core") }, .{ .limit = 290 }));
     try b.rule("nsd.2.core", row(.min_spacing, .{ .layer = l("nsdm").@"and"(l("areaid_ce")) }, .{ .limit = 290 }));
@@ -394,7 +401,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("li.1a", row(.min_width, .{ .layer = l("li_vpp") }, .{ .limit = 140 }));
     try b.rule("li.3", row(.min_spacing, .{ .layer = l("li_peri") }, .{ .limit = 170 }));
     try b.rule("li.3.notch", row(.notch, .{ .layer = l("li_peri") }, .{ .limit = 170 }));
-    try b.rule("li.3.cross", row(.min_spacing_diff, .{ .a = l("li_out"), .b = l("li_core") }, .{ .limit = 170 }));
+    try b.rule("li.3.cross", row(.min_spacing_diff, .{ .a = l("li_away"), .b = l("li_core") }, .{ .limit = 170 }));
+    try b.rule("li.3.cross.side", row(.forbidden, .{ .layer = l("li_gap_h").@"or"(l("li_gap_v")) }, .{}));
     try b.rule("li.3.core", row(.min_spacing, .{ .layer = l("li").@"and"(l("areaid_ce")) }, .{ .limit = 140 }));
     try b.rule("li.3.core.notch", row(.notch, .{ .layer = l("li").@"and"(l("areaid_ce")) }, .{ .limit = 140 }));
     try b.rule("li.5", row(.adjacent_enclosure, .{ .inner = l("licon"), .outer = l("li") }, .{ .min_one_side = 80 }));
