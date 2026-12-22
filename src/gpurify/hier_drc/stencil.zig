@@ -366,7 +366,7 @@ fn template(e: *Eval, it: Item, st: Stencil, mask: u64) Error!u32 {
     }
     const without = try residue.trial(e, blocks.items);
     try placeAt(e, it, orient, .{ 0, 0 }, &blocks);
-    const found = try residue.check(e, blocks.items, false);
+    const found = try residue.check(e, blocks.items);
     assert(found.examined >= without.examined);
     const end = residue.keep(e, found.rows, Mine{ .e = e, .child = it.child, .mask = it.mask });
     const insts_at: u32 = @intCast(e.insts.items.len);

@@ -19,11 +19,11 @@
 //! `cells.Eval.ownOf`) are appended on its own layer among the derived
 //! layers, in id order, as the flat store holds them: after the drawn
 //! layers and every lower derived layer. A `with_text` layer is derived
-//! with the roots' texts in the roots' frame, with none elsewhere.
+//! with the texts of the blocks' own cells, placed as they are.
 //!
 //! Contents:
 //! - `pub const Found = struct { rows: Rows, examined: u64 }`, `pub const Trial = struct { examined: u64, found: u64 }`
-//! - `pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found`
+//! - `pub fn check(e: *Eval, blocks: []const Block) Error!Found`
 //! - `pub fn trial(e: *Eval, blocks: []const Block) Error!Trial`
 //! - `pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32`
 
@@ -64,8 +64,7 @@ const BaseOrder = struct {
 /// Checks the rings of `blocks` with the evaluation's rule; `FallBack` when
 /// the kernel did not run to completion or a ring leaves the domain once
 /// placed. Every block's base names `layers.len` rows of `Eval.bases`.
-/// The roots' frame (`root`) derives `with_text` with the roots' texts.
-pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found {
+pub fn check(e: *Eval, blocks: []const Block) Error!Found {
     const w = e.layers.len;
     assert(w >= 1 and w <= max_layers);
     const first: u32 = @intCast(e.found.items.len);
@@ -101,6 +100,7 @@ pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found {
     var perm: std.ArrayList(u32) = .empty;
     try builder.finish(e.arena, @intCast(e.store_layers), &store, &perm);
     // Derived layers and selections in id order (each list ascends).
+    var texts: ?ingest.layout.PlacedSlice = null;
     var d: usize = 0;
     var sk: usize = 0;
     while (d < e.derived.len or sk < w) {
@@ -117,9 +117,8 @@ pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found {
         const l = e.derived[d];
         d += 1;
         if (e.table.?.op(l).? == .with_text) {
-            const none: std.MultiArrayList(ingest.provenance.PlacedLabel) = .empty;
-            const texts = if (root) e.texts.? else none.slice();
-            try ingest.layout.deriveTextLayerInto(e.arena, &store, e.table.?, l, texts, e.strings.?);
+            if (texts == null) texts = try textsOf(e, blocks);
+            try ingest.layout.deriveTextLayerInto(e.arena, &store, e.table.?, l, texts.?, e.strings.?);
         } else try ingest.layout.deriveLayerInto(e.arena, &store, e.table.?, l);
         // A layer this frame cannot compute fails closed: a frame alone
         // does not show whether the flat run computes it.
@@ -165,7 +164,7 @@ pub fn check(e: *Eval, blocks: []const Block, root: bool) Error!Found {
 /// What checking `blocks` alone examines and how many findings it gives;
 /// the findings are dropped (`check`, then truncated).
 pub fn trial(e: *Eval, blocks: []const Block) Error!Trial {
-    const found = try check(e, blocks, false);
+    const found = try check(e, blocks);
     assert(found.rows.end == e.found.items.len);
     truncate(e, found.rows.start);
     assert(e.found_markers.items.len == e.found.items.len);
@@ -191,6 +190,24 @@ pub fn keep(e: *Eval, rows: Rows, pred: anytype) u32 {
 }
 
 // ---- private ----
+
+/// The texts of the blocks' own cells (`cells.Eval.texts`), each placed as
+/// its block.
+fn textsOf(e: *const Eval, blocks: []const Block) Error!ingest.layout.PlacedSlice {
+    var out: std.MultiArrayList(ingest.provenance.PlacedLabel) = .empty;
+    for (blocks) |b| {
+        const own = e.textsOf(b.cell);
+        for (own.start..own.end) |row| {
+            var t = e.texts.get(row);
+            const at = b.place.apply(t.x, t.y) orelse return error.FallBack;
+            if (!geom.inDomain(at[0]) or !geom.inDomain(at[1])) return error.FallBack;
+            t.x = at[0];
+            t.y = at[1];
+            try out.append(e.arena, t);
+        }
+    }
+    return out.slice();
+}
 
 /// Names `shape`, a ring of a derived layer of `store`, by its figure's
 /// least vertex and its place after the figure's outer ring (derived

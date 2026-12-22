@@ -201,8 +201,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("pg", l("pgate").not(l("sab")).not(l("esd_mk")).group().notInteracting(l("mos_cap_mk")));
     try b.derived("nfet_03v3_g", l("ng").not(l("dualgate")));
     try b.derived("pfet_03v3_g", l("pg").not(l("dualgate")));
-    try b.derived("nfet_06v0_g", l("ng").@"and"(l("dualgate")).not(l("nat")).not(l("ldmos_xtor")));
-    try b.derived("pfet_06v0_g", l("pg").@"and"(l("dualgate")).not(l("ldmos_xtor")));
+    try b.derived("nfet_06v0_g", l("ng").@"and"(l("dualgate")).not(l("nat")).not(l("ldmos_xtor")).not(l("v5_xtor")));
+    try b.derived("pfet_06v0_g", l("pg").@"and"(l("dualgate")).not(l("ldmos_xtor")).not(l("v5_xtor")));
+    try b.derived("nfet_05v0_g", l("ng").@"and"(l("dualgate")).@"and"(l("v5_xtor")).not(l("nat")).not(l("ldmos_xtor")));
+    try b.derived("pfet_05v0_g", l("pg").@"and"(l("dualgate")).@"and"(l("v5_xtor")).not(l("ldmos_xtor")));
     try b.derived("nfet_06v0_nvt_g", l("ng").@"and"(l("dualgate")).@"and"(l("nat")));
     try b.derived("nfet_03v3_dss_g", l("ngate").@"and"(l("esd_mk")).not(l("dualgate")).group().interacting(l("sab")));
     try b.derived("pfet_03v3_dss_g", l("pgate").@"and"(l("esd_mk")).not(l("dualgate")).group().interacting(l("sab")));

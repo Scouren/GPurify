@@ -396,6 +396,28 @@ test "covering holds a whole shape and overlapping shares area" {
     try expectBoxes(&got, &.{.{ 40, 0, 50, 10 }});
 }
 
+test "counted interacting selects by how many shapes are touched" {
+    // Oracle: `KLayout`'s `interacting(other, min, max)` definition, by hand
+    // on four 10 x 10 squares drawn with 0, 1, 2 and 3 shapes of `b`: the
+    // one shared by the second and the third square counts in both, and the
+    // fourth's three are one inside, one across an edge and one at a corner.
+    var a = try rects(&.{ .{ 0, 0, 10, 10 }, .{ 20, 0, 30, 10 }, .{ 40, 0, 50, 10 }, .{ 60, 0, 70, 10 } });
+    defer a.deinit(gpa);
+    var b = try rects(&.{ .{ 28, 4, 42, 6 }, .{ 44, 2, 46, 4 }, .{ 62, 2, 64, 4 }, .{ 68, 4, 72, 6 }, .{ 70, 10, 72, 12 } });
+    defer b.deinit(gpa);
+    const row = [_]Box{ .{ 0, 0, 10, 10 }, .{ 20, 0, 30, 10 }, .{ 40, 0, 50, 10 }, .{ 60, 0, 70, 10 } };
+    var got: ValidatedLayer = .empty;
+    defer got.deinit(gpa);
+    try derive.touchingInto(gpa, &a, &b, 2, 2, true, &got);
+    try expectBoxes(&got, row[2..3]);
+    try derive.touchingInto(gpa, &a, &b, 2, std.math.maxInt(u32), true, &got);
+    try expectBoxes(&got, row[2..4]);
+    try derive.touchingInto(gpa, &a, &b, 1, 2, true, &got);
+    try expectBoxes(&got, row[1..3]);
+    try derive.touchingInto(gpa, &a, &b, 1, 2, false, &got);
+    try expectBoxes(&got, &.{ row[0], row[3] });
+}
+
 test "rectangles and squares select holeless boxes" {
     // Oracle: `KLayout`'s `rectangles` / `squares` definition, on shapes drawn
     // to be or not be a box: a square, a 3 x 2 box, two abutting squares that

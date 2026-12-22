@@ -42,9 +42,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("unconnected_metaltop", row(.unconnected_pin, .{ .layers = &.{"metaltop_con"} }, .{}).warned());
     try b.rule("ESD.clamp_path", row(.esd_topological, .{ .pad = l("pad") }, .{ .clamp = &.{ "nfet_03v3_dss", "pfet_03v3_dss", "nfet_06v0_dss", "pfet_06v0_dss" } }));
     try b.rule("OX.3v3", row(.gate_oxide, .{}, .{ .model = &.{ "nfet_03v3", "pfet_03v3", "nfet_03v3_dss", "pfet_03v3_dss" }, .max_voltage = 3300.0 }));
-    try b.rule("OX.6v0", row(.gate_oxide, .{}, .{ .model = &.{ "nfet_06v0", "pfet_06v0", "nfet_06v0_nvt", "nfet_06v0_dss", "pfet_06v0_dss" }, .max_voltage = 6000.0 }));
+    try b.rule("OX.6v0", row(.gate_oxide, .{}, .{ .model = &.{ "nfet_05v0", "pfet_05v0", "nfet_06v0", "pfet_06v0", "nfet_06v0_nvt", "nfet_06v0_dss", "pfet_06v0_dss" }, .max_voltage = 6000.0 }));
     try b.rule("DS.3v3", row(.drain_source, .{}, .{ .model = &.{ "nfet_03v3", "pfet_03v3", "nfet_03v3_dss", "pfet_03v3_dss" }, .max_voltage = 3300.0 }));
-    try b.rule("DS.6v0", row(.drain_source, .{}, .{ .model = &.{ "nfet_06v0", "pfet_06v0", "nfet_06v0_nvt", "nfet_06v0_dss", "pfet_06v0_dss" }, .max_voltage = 6000.0 }));
+    try b.rule("DS.6v0", row(.drain_source, .{}, .{ .model = &.{ "nfet_05v0", "pfet_05v0", "nfet_06v0", "pfet_06v0", "nfet_06v0_nvt", "nfet_06v0_dss", "pfet_06v0_dss" }, .max_voltage = 6000.0 }));
     try b.doc.connectivity.conductors.appendSlice(a, &.{ "sd", "ntap", "ptap", "dntap", "pwtap", "nwell_con", "dnwell", "lvpwell_con", "poly2_con", "metal1_con", "metal2_con", "metal3_con", "metal4", "metal5", "metaltop_con" });
     b.doc.connectivity.intra_layer_touch = true;
     try b.doc.connectivity.vias.append(a, .{ .layer = "contact", .connects = .{ "sd", "metal1_con" } });
@@ -76,6 +76,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nfet_03v3_g", .model = "nfet_03v3", .terminals = &.{ "poly2_con", "sd", "sd", "lvpwell_con" } });
     try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pfet_03v3_g", .model = "pfet_03v3", .terminals = &.{ "poly2_con", "sd", "sd", "nwell_con" } });
     try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pfet_03v3_g", .model = "pfet_03v3", .terminals = &.{ "poly2_con", "sd", "sd", "dnwell" } });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nfet_05v0_g", .model = "nfet_05v0", .terminals = &.{ "poly2_con", "sd", "sd", "psub" } });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nfet_05v0_g", .model = "nfet_05v0", .terminals = &.{ "poly2_con", "sd", "sd", "lvpwell_con" } });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pfet_05v0_g", .model = "pfet_05v0", .terminals = &.{ "poly2_con", "sd", "sd", "nwell_con" } });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pfet_05v0_g", .model = "pfet_05v0", .terminals = &.{ "poly2_con", "sd", "sd", "dnwell" } });
     try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nfet_06v0_g", .model = "nfet_06v0", .terminals = &.{ "poly2_con", "sd", "sd", "psub" } });
     try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nfet_06v0_g", .model = "nfet_06v0", .terminals = &.{ "poly2_con", "sd", "sd", "lvpwell_con" } });
     try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pfet_06v0_g", .model = "pfet_06v0", .terminals = &.{ "poly2_con", "sd", "sd", "nwell_con" } });

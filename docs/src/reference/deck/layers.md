@@ -152,6 +152,8 @@ E holds the whole of a second, small `sel` shape.
 | `.sized(dx, dy)` | Every shape grown by `dx` left and right and by `dy` above and below. Both negative shrinks. One growing and one shrinking is an error; chain two `.sized` for that. |
 | `.interacting(L)` | The shapes that touch or overlap a shape on `L`. Sharing only a corner counts. |
 | `.not_interacting(L)` | The shapes that do not. |
+| `.interacting(L, lo, hi)` | The shapes that touch or overlap `lo` to `hi` shapes of `L`, counted after `L` merges. `.interacting(L, lo)` has no upper bound. `lo` is 1 or more. It takes no edge layer. |
+| `.not_interacting(L, lo, hi)`, `.not_interacting(L, lo)` | The other shapes: those touching fewer than `lo` or more than `hi`. |
 | `.inside(L)` | The shapes entirely covered by `L`. A shape may touch `L`'s boundary from inside. |
 | `.outside(L)` | The shapes that share no area with `L`. A shape that only touches `L` is outside. |
 | `.not_overlapping(L)` | The same as `.outside(L)`. |
@@ -172,10 +174,10 @@ E holds the whole of a second, small `sel` shape.
 | `.rectangles()` | The shapes that are one axis-aligned rectangle with no hole. Touching pieces that make one rectangle are one. |
 | `.squares()` | The rectangles with equal sides. |
 | `.non_rectangles()`, `.non_squares()` | The other shapes. Two rectangles that meet only at a corner are one shape, which is neither. |
-| `.with_text(T, "pattern")` | The shapes holding a text on drawn layer `T` that matches the pattern. A text on a shape's edge counts. |
+| `.with_text(T, "pattern")` | The shapes holding a text on drawn layer `T` that matches the pattern, whichever cell draws the text ([`layout select_text_depth`](layout.md#selection-text-depth)). A text on a shape's edge counts. |
 | `.without_text(T, "pattern")` | The shapes holding no such text. |
 | `.with_text(T, "pattern", any_case)` | As `.with_text`, the pattern's ASCII letters matching either case (`"isolbox"` matches `ISOLBOX`). `.without_text` takes it too. |
-| `T.texts_outside(L)` | Each text on drawn layer `T` that lies on no shape of `L`, neither on its material nor on its edge, as a box one grid unit across at the text. |
+| `T.texts_outside(L)` | Each text on drawn layer `T` that lies on no shape of `L`, neither on its material nor on its edge, as a box one grid unit across at the text. Every cell's texts are read, as for `.with_text`. |
 | `.in_cells("pattern", ...)` | The shapes of a drawn layer placed under a cell whose name matches one of the patterns: the cell the shape is drawn in, or any cell above it, the top cell included. Shapes are taken as drawn, before they merge. |
 | `.not_in_cells("pattern", ...)` | The other shapes of the drawn layer. With `.in_cells` of the same patterns, it splits the layer in two. |
 | `.edges()` | The boundary of each shape, as an edge layer (below). |

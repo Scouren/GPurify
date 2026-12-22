@@ -223,6 +223,7 @@ fn dispatch(c: *const Ctx, rule: Rule) Error!Verdict {
         .exact_pitch => |r| facing_span.exactPitch(c, r),
         .edge_enclosure_euclidean => |r| edge.euclidean.edges(c, r),
         .enclosure_euclidean => |r| edge.euclidean.regions(c, r),
+        .separation_euclidean => |r| edge.euclidean.separation(c, r),
         .min_enclosure => |r| overlay_enclosure.enclosure(c, r.outer, r.inner, r.limit, r.wire, .every_side, &.{}),
         .noncoincident_enclosure => |r| overlay_enclosure.enclosure(c, r.outer, r.inner, r.limit, .any, .non_coincident, &.{}),
         .full_width => |r| overlay_enclosure.enclosure(c, r.outer, r.inner, 0, .any, .full_width, &.{}),

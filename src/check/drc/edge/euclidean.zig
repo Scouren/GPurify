@@ -1,8 +1,10 @@
-//! KLayout's Euclidean enclosure in the two forms the gf180mcu foundry deck
-//! writes (D01): an edge layer's edges against an outer layer
-//! (`Edges#enclosed(euclidian)`, ESD.4a), and an inner layer's shapes
-//! against an outer layer's (`Region#enclosed` and `#enclosing`,
-//! euclidian, shielded: PL.4, SB.6, SB.7, DF.6). In: the store's edges and
+//! KLayout's Euclidean edge-pair checks in the forms the gf180mcu foundry
+//! deck writes (D01): an edge layer's edges against an outer layer
+//! (`Edges#enclosed(euclidian)`, ESD.4a), an inner layer's shapes against
+//! an outer layer's (`Region#enclosed` and `#enclosing`, euclidian,
+//! shielded: PL.4, SB.6, SB.7, DF.6), and one layer's shapes against
+//! another's across the space between them (`Region#separation`, euclidian,
+//! shielded: PL.5b). In: the store's edges and
 //! merged figures at the eight directions, each with its material on the
 //! left. Out: one finding per pair KLayout reports, at the middle of the
 //! pair's nearest points (of the gap, for two axis edges of one direction),
@@ -12,6 +14,7 @@
 //! Contents:
 //! - `pub fn edges(c: *const Ctx, r: rows.EdgeEnclosure) Error!Verdict`
 //! - `pub fn regions(c: *const Ctx, r: rows.EuclideanEnclosure) Error!Verdict`
+//! - `pub fn separation(c: *const Ctx, r: rows.TwoLayers) Error!Verdict`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -38,6 +41,11 @@ const Pair = inside_pair.Pair;
 /// A pair one subject shape's edge `own` forms with the other layer's edge
 /// `near`, by index into the shape's lists.
 const Found = struct { own: u32, near: u32, pair: Pair };
+
+/// Which of KLayout's checks: the inner layer taken shape by shape against
+/// the outer, the outer against the inner, or the first against the second
+/// across the space between them.
+const Form = enum { enclosed, enclosing, separated };
 
 /// Each edge of `r.edges` that KLayout's `Edges#enclosed(euclidian)` pairs
 /// with an edge of `r.outer`'s merged boundary closer than the limit, one
@@ -83,9 +91,30 @@ pub fn edges(c: *const Ctx, r: rows.EdgeEnclosure) Error!Verdict {
 /// the subject layer's other shapes never shield. `examined` counts the
 /// pairs within reach.
 pub fn regions(c: *const Ctx, r: rows.EuclideanEnclosure) Error!Verdict {
+    return pairs(c, r.inner, r.outer, r.limit, if (r.by_outer) .enclosing else .enclosed);
+}
+
+/// Each pair KLayout's `a.separation(b, d, euclidian)` reports, shielded as
+/// its default: an edge of one merged shape of `r.a` and an edge of `r.b`
+/// whose outsides face each other across less than the limit. It is
+/// `regions`' relation with `b`'s edges run the other way, so what lies
+/// outside `b` counts as inside. Shapes that overlap are measured where
+/// their edges face, and nowhere else: a poly crossing a diffusion is not at
+/// 0, as the plain `space(a, b)` reads it. `examined` counts the pairs
+/// within reach.
+pub fn separation(c: *const Ctx, r: rows.TwoLayers) Error!Verdict {
+    return pairs(c, r.a, r.b, r.limit, .separated);
+}
+
+// ---- private ----
+
+/// The findings of `form` between `first` (the inner layer) and `second`,
+/// reported on `first`.
+fn pairs(c: *const Ctx, first: LayerId, second: LayerId, limit: Dbu, form: Form) Error!Verdict {
     const gpa = c.gpa;
-    const inner_drawn = try c.s.p.validated.getAny(gpa, c.store, r.inner) orelse return report.refused;
-    const outer_drawn = try c.s.p.validated.getAny(gpa, c.store, r.outer) orelse return report.refused;
+    const by_outer = form == .enclosing;
+    const inner_drawn = try c.s.p.validated.getAny(gpa, c.store, first) orelse return report.refused;
+    const outer_drawn = try c.s.p.validated.getAny(gpa, c.store, second) orelse return report.refused;
     if (!inner_drawn.isOctilinear() or !outer_drawn.isOctilinear()) return report.refused;
     var inner: ValidatedLayer = .empty;
     defer inner.deinit(gpa);
@@ -93,8 +122,8 @@ pub fn regions(c: *const Ctx, r: rows.EuclideanEnclosure) Error!Verdict {
     var outer: ValidatedLayer = .empty;
     defer outer.deinit(gpa);
     try geom.derive.mergeInto(gpa, outer_drawn, &outer);
-    const subject = if (r.by_outer) &outer else &inner;
-    const other = if (r.by_outer) &inner else &outer;
+    const subject = if (by_outer) &outer else &inner;
+    const other = if (by_outer) &inner else &outer;
     var own: std.ArrayList(Seg) = .empty;
     defer own.deinit(gpa);
     var near: std.ArrayList(Seg) = .empty;
@@ -108,30 +137,29 @@ pub fn regions(c: *const Ctx, r: rows.EuclideanEnclosure) Error!Verdict {
         found.clearRetainingCapacity();
         try edgesInto(gpa, subject.get(@intCast(k)), &own);
         for (other.bboxes(), 0..) |b, j| {
-            if (b.within(box, r.limit)) try edgesInto(gpa, other.get(@intCast(j)), &near);
+            if (b.within(box, limit)) try edgesInto(gpa, other.get(@intCast(j)), &near);
         }
+        if (form == .separated) for (near.items) |*f| std.mem.swap(geom.Point, &f.a, &f.b);
         for (own.items, 0..) |e, i| {
             const eb = segBbox(e);
             for (near.items, 0..) |f, j| {
-                if (!segBbox(f).within(eb, r.limit)) continue;
+                if (!segBbox(f).within(eb, limit)) continue;
                 examined += 1;
-                const pair = (if (r.by_outer) inside_pair.insidePair(f, e, r.limit) else inside_pair.insidePair(e, f, r.limit)) orelse continue;
+                const pair = (if (by_outer) inside_pair.insidePair(f, e, limit) else inside_pair.insidePair(e, f, limit)) orelse continue;
                 try found.append(gpa, .{ .own = @intCast(i), .near = @intCast(j), .pair = pair });
             }
         }
         for (found.items, 0..) |p, n| {
-            if (shielded(p, own.items, near.items, r.by_outer, r.limit)) continue;
+            if (shielded(p, own.items, near.items, by_outer, limit)) continue;
             // KLayout returns a set: two edges giving one pair report it once.
-            if (repeated(found.items[0..n], p.pair, own.items, near.items, r.by_outer, r.limit)) continue;
+            if (repeated(found.items[0..n], p.pair, own.items, near.items, by_outer, limit)) continue;
             const e = own.items[p.own];
             const f = near.items[p.near];
-            if (r.by_outer) try find(c, r.inner, f, e, p.pair, r.limit) else try find(c, r.inner, e, f, p.pair, r.limit);
+            if (by_outer) try find(c, first, f, e, p.pair, limit) else try find(c, first, e, f, p.pair, limit);
         }
     }
     return scratch.ran(examined);
 }
-
-// ---- private ----
 
 /// Appends every edge of `poly`'s rings, in ring order.
 fn edgesInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList(Seg)) Allocator.Error!void {

@@ -41,4 +41,8 @@ pub const rows = [_]Kind{
     // D04: the edge's outside covered out to the limit and round past its
     // ends, so a gap opening only diagonally past an end is measured.
     over(drc("enclosure", .ge, "edge_enclosure_round", &.{ 0, 1 }, limit, &.{}), .{ .modifier = "round" }),
+    // KLayout's `separation(euclidian)` on two layers' shapes, shielded:
+    // edge to edge across the space between them, so shapes that cross are
+    // measured where their edges face (gf180mcu PL.5b).
+    over(drc("space", .ge, "separation_euclidean", &.{ 0, 1 }, limit, &.{}), .{ .modifier = "euclidean" }),
 };

@@ -7,6 +7,7 @@
 //!
 //! Contents:
 //! - `pub fn interactingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, keep: bool, out: *ValidatedLayer) Allocator.Error!void`
+//! - `pub fn touchingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, lo: u32, hi: u32, keep: bool, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn insideInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn insideFlags(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, flags: []bool) Allocator.Error!void`
 //! - `pub fn outsideInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *ValidatedLayer) Allocator.Error!void`
@@ -69,17 +70,28 @@ const Sharing = struct {
 /// KLayout `interacting` (`keep`) / `not_interacting`: polygons of `a` that
 /// touch or overlap `b`; a shared corner counts.
 pub fn interactingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, keep: bool, out: *ValidatedLayer) Allocator.Error!void {
+    return touchingInto(gpa, a, b, 1, std.math.maxInt(u32), keep, out);
+}
+
+/// KLayout `interacting(b, lo, hi)` (`keep`) / `not_interacting(b, lo, hi)`:
+/// polygons of `a` that touch or overlap `lo` to `hi` polygons of `b`, a
+/// shared corner counting. Asserts `1 <= lo <= hi`.
+pub fn touchingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, lo: u32, hi: u32, keep: bool, out: *ValidatedLayer) Allocator.Error!void {
+    assert(lo >= 1 and lo <= hi);
     // ponytail: pairwise edge test, O(edges(p) * edges(q)) per candidate
     // pair; a per-pair sweep if huge merged polygons make this slow.
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(gpa);
     try boxPairs(gpa, a.bboxes(), b.bboxes(), &pairs);
+    const met = try gpa.alloc(u32, a.len());
+    defer gpa.free(met);
+    @memset(met, 0);
+    for (pairs.items) |pq| {
+        if (polysMeet(a.get(pq[0]), b.get(pq[1]))) met[pq[0]] += 1;
+    }
     const hit = try gpa.alloc(bool, a.len());
     defer gpa.free(hit);
-    @memset(hit, !keep);
-    for (pairs.items) |pq| {
-        if (polysMeet(a.get(pq[0]), b.get(pq[1]))) hit[pq[0]] = keep;
-    }
+    for (met, hit) |n, *h| h.* = (n >= lo and n <= hi) == keep;
     try a.selectInto(gpa, hit, out);
 }
 

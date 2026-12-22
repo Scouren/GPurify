@@ -13,7 +13,6 @@
 //! Contents:
 //! - `pub fn hierarchyInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, unknown: UnknownLayers, out: *HierStore, diag: *Diagnostic) Error!void`
 //! - `pub fn rootLabelsOn(gpa: Allocator, lib: *const Library, layers: *const LayerTable, unknown: UnknownLayers, on: []const LayerId, diag: *Diagnostic) Error!bool`
-//! - `pub fn rootTextsInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, out: *std.MultiArrayList(PlacedLabel)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -30,7 +29,6 @@ const Library = gds.Library;
 const LayerTable = @import("deck/layers.zig").LayerTable;
 const UnknownLayers = @import("flatten.zig").UnknownLayers;
 const counting = @import("flat_count.zig");
-const PlacedLabel = @import("provenance.zig").PlacedLabel;
 
 /// Fills `out` (replaced; left empty on an error) from `lib` on `layers`' ids. From the count, as
 /// the flattener: `CyclicHierarchy`, `HierarchyTooDeep`, `TooManyPolygons`
@@ -130,30 +128,6 @@ pub fn rootLabelsOn(gpa: Allocator, lib: *const Library, layers: *const LayerTab
         }
     }
     return found;
-}
-
-/// The roots' `TEXT`s into `out` (cleared and refilled) as the flattener
-/// places them under `LabelDepth.top` (`Provenance.placed`, before any
-/// text policy): each root at the origin, in root order, its texts in
-/// file order, on the deck's layers. A text the flattener would refuse
-/// (an unknown pair, a point off the domain) is left out: a caller runs
-/// only on a layout the load accepted.
-pub fn rootTextsInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, out: *std.MultiArrayList(PlacedLabel)) Allocator.Error!void {
-    out.clearRetainingCapacity();
-    var roots: std.ArrayList(u32) = .empty;
-    defer roots.deinit(gpa);
-    try counting.rootsInto(gpa, lib, &roots);
-    assert(roots.items.len <= lib.cells.len);
-    for (roots.items) |root| {
-        const cell = lib.cells.get(root);
-        for (cell.text_start..cell.text_end) |t| {
-            const text = lib.texts.get(t);
-            const id = layers.ofStream(text.layer, text.texttype) orelse continue;
-            if (!geom.inDomain(text.x) or !geom.inDomain(text.y)) continue;
-            try out.append(gpa, .{ .x = text.x, .y = text.y, .layer = id, .name = text.string });
-        }
-    }
-    assert(out.len <= lib.texts.len);
 }
 
 // ---- private ----

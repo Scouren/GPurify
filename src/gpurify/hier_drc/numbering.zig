@@ -60,7 +60,7 @@ pub const Numbering = struct {
     /// counting rule.
     rs: *const RuleSet,
     drawn: u32,
-    /// Each cell's own selection tag and the roots' texts (`cells.Names`).
+    /// Each cell's own selection tag and texts (`cells.Names`).
     names: cells.Names,
     /// Per layer from `drawn`: its ring count in the flat store, once counted.
     rings: []?u32,
