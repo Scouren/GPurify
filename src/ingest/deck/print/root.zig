@@ -89,6 +89,11 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
         .device => |g| try out.print(arena, "waive {s} device {s}\n", .{ w.rule, try p.quoted(g) }),
         .path => |e| try out.print(arena, "waive {s} path ({s}, {s}) ({s}, {s})\n", .{ w.rule, try p.dbu(e[0][0]), try p.dbu(e[0][1]), try p.dbu(e[1][0]), try p.dbu(e[1][1]) }),
     };
+    for (doc.unwritten.items) |u| {
+        try out.print(arena, "unwritten {s} [{s}] {t} [", .{ u.id, try std.mem.join(arena, ", ", u.layers), u.what });
+        for (u.names, 0..) |name, k| try out.print(arena, "{s}{s}", .{ if (k == 0) "" else ", ", try p.quoted(name) });
+        try out.appendSlice(arena, "]\n");
+    }
     if (doc.boundary) |b| try out.print(arena, "boundary {s}\n", .{b});
     for (doc.derived_supplies.items) |row| {
         try out.print(arena, "derived_supply {s} min {s}mV max {s}mV", .{ try p.quoted(row.net), try p.number(row.min_mv), try p.number(row.max_mv) });

@@ -7,13 +7,15 @@ const Import = Build.Module.Import;
 /// so the graph is a DAG by construction: `build` panics on a back edge.
 /// `kernels`: the module root is also a Gompute kernel root, compiled for CUDA
 /// and HIP; its files hold their own specs and `exportKernels` calls.
-const Owner = struct { name: []const u8, deps: []const []const u8, kernels: bool = false };
+/// `shards`: how many processes its tests/<name>.zig suite is split over
+/// (tests/test_runner.zig), more for a suite with more to run.
+const Owner = struct { name: []const u8, deps: []const []const u8, kernels: bool = false, shards: u8 = 1 };
 const owners = [_]Owner{
     .{ .name = "geom", .deps = &.{"gompute"}, .kernels = true },
     .{ .name = "ingest", .deps = &.{"geom"} },
-    .{ .name = "check", .deps = &.{ "gompute", "geom", "ingest" }, .kernels = true },
-    .{ .name = "extract", .deps = &.{ "gompute", "geom", "ingest", "check" }, .kernels = true },
-    .{ .name = "gpurify", .deps = &.{ "geom", "ingest", "check", "extract" } },
+    .{ .name = "check", .deps = &.{ "gompute", "geom", "ingest" }, .kernels = true, .shards = 2 },
+    .{ .name = "extract", .deps = &.{ "gompute", "geom", "ingest", "check" }, .kernels = true, .shards = 3 },
+    .{ .name = "gpurify", .deps = &.{ "geom", "ingest", "check", "extract" }, .shards = 8 },
 };
 
 pub fn build(b: *Build) void {
@@ -29,7 +31,8 @@ pub fn build(b: *Build) void {
         b.pathJoin(&.{ b.graph.environ_map.get("HOME") orelse "/", ".cache/gpurify/foundry" });
     const update_goldens = b.option(bool, "update-goldens", "Write missing or changed tests/golden files, then fail so the change is reviewed") orelse false;
     const test_filters = b.option([]const []const u8, "test-filter", "Run only the suite tests whose names contain this (repeatable)") orelse &.{};
-    const slow_tests = b.option(bool, "slow-tests", "Run the field-solve tests too slow for Debug (on by default outside Debug)") orelse (optimize != .debug);
+    const slow_tests = b.option(bool, "slow-tests", "Run the slow tier too: TESTING.md (on by default outside Debug)") orelse (optimize != .debug);
+    const alloc_traces = b.option(bool, "alloc-traces", "Record a stack trace at every test allocation, to find a leak a test reports (default false)") orelse false;
 
     const gompute_dep = b.dependency("gompute", .{});
     var roots: std.ArrayList(gompute_build.KernelRoot) = .empty;
@@ -53,6 +56,7 @@ pub fn build(b: *Build) void {
     paths.addOption([]const u8, "root", b.pathResolve(&.{ b.root.root_dir.path orelse ".", b.root.sub_path }));
     paths.addOption(bool, "gpu_tests", gpu_tests);
     paths.addOption(bool, "slow_tests", slow_tests);
+    paths.addOption(bool, "alloc_traces", alloc_traces);
     paths.addOption(bool, "ngspice_tests", ngspice_tests or comparison_tests);
     paths.addOption(bool, "comparison_tests", comparison_tests);
     paths.addOption([]const u8, "foundry_root", foundry_root);
@@ -84,6 +88,17 @@ pub fn build(b: *Build) void {
             m.addAnonymousImport(b.fmt("{s}.deck", .{deck}), .{ .root_source_file = b.path(b.fmt("pdks/{s}.deck", .{deck})) });
         mods.put(b.allocator, o.name, m) catch @panic("OOM");
     }
+
+    // Every test binary's runner: Zig's own, its testing allocator recording
+    // no stack traces. A Debug build otherwise unwinds the stack by DWARF at
+    // each alloc and each free, which was most of the suites' run time; leaks
+    // and writes after a free still fail the test. tests/geom.zig holds a
+    // test that fails if a new Zig's runner no longer takes this edit.
+    const runner_edit = b.addSystemCommand(&.{ "sed", if (alloc_traces) "" else "s/check_write_after_free = true,/& .stack_trace_frames = 0,/" });
+    runner_edit.addFileArg(Build.LazyPath.zig_lib.path(b, "compiler/test_runner.zig"));
+    const runner_dir = b.addWriteFiles();
+    _ = runner_dir.addCopyFile(runner_edit.captureStdOut(.{}), "zig_test_runner.zig");
+    const runner: Build.Step.Compile.TestRunner = .{ .path = runner_dir.addCopyFile(b.path("tests/test_runner.zig"), "test_runner.zig"), .mode = .server };
 
     // Generators and oracles for the suites; never shipped.
     const testgen = b.createModule(.{
@@ -135,6 +150,9 @@ pub fn build(b: *Build) void {
     // `test-<owner>` runs the owner's unit tests and its tests/<owner>.zig
     // suite; `test` runs every one of them, the CLI's and testgen's.
     const test_all = b.step("test", "Run every suite");
+    // The suite binaries alone, for a profiler or a per-test timing.
+    const test_bins = b.step("test-bins", "Install the test binaries under <prefix>/test without running them");
+    const test_dir: Build.Step.InstallArtifact.Options = .{ .dest_dir = .{ .override = .{ .custom = "test" } } };
     // `test-cli`: the CLI's unit tests, then the built binary end to end on
     // one corpus case against Rust's golden bytes (tests/golden.rs's job:
     // exit code, stdout, stderr).
@@ -145,13 +163,15 @@ pub fn build(b: *Build) void {
     const bin_import: Import = .{ .name = "bin", .module = bin.createModule() };
     // The CLI's tests also read goldens and the reference page under the
     // root (`paths`) and draw synthetic layouts (`testgen`).
-    const cli_tests = b.addRunArtifact(b.addTest(.{ .name = "cli", .root_module = b.createModule(.{
+    const cli_bin = b.addTest(.{ .test_runner = runner, .name = "cli", .root_module = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = gpu,
         .imports = &.{ .{ .name = "gpurify", .module = mods.get("gpurify").? }, .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "testgen", .module = testgen }, paths_import, build_info_import, bin_import },
-    }) }));
+    }) });
+    const cli_tests = b.addRunArtifact(cli_bin);
+    test_bins.dependOn(&b.addInstallArtifact(cli_bin, test_dir).step);
     cli_tests.has_side_effects = true; // reads tests/ and docs/ files the cache cannot see
     test_cli.dependOn(&cli_tests.step);
     const golden_path = b.pathResolve(&.{ b.root.root_dir.path orelse ".", b.root.sub_path, "tests/golden/drc/DRC_VALID_ZERO.all" });
@@ -167,10 +187,12 @@ pub fn build(b: *Build) void {
     e2e.has_side_effects = true; // reads tests/ files the cache cannot see
     test_cli.dependOn(&e2e.step);
     test_all.dependOn(test_cli);
-    test_all.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "testgen", .root_module = testgen })).step);
+    test_all.dependOn(&b.addRunArtifact(b.addTest(.{ .test_runner = runner, .name = "testgen", .root_module = testgen })).step);
     for (owners) |o| {
         const step = b.step(b.fmt("test-{s}", .{o.name}), b.fmt("Run the {s} suites", .{o.name}));
-        step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = o.name, .root_module = mods.get(o.name).? })).step);
+        const units = b.addTest(.{ .test_runner = runner, .name = o.name, .root_module = mods.get(o.name).? });
+        step.dependOn(&b.addRunArtifact(units).step);
+        test_bins.dependOn(&b.addInstallArtifact(units, test_dir).step);
         const suite = b.createModule(.{
             .root_source_file = b.path(b.fmt("tests/{s}.zig", .{o.name})),
             .target = target,
@@ -180,9 +202,20 @@ pub fn build(b: *Build) void {
         suite.addImport(o.name, mods.get(o.name).?);
         for (o.deps) |d| suite.addImport(d, mods.get(d).?);
         // A suite reads tests/ data (goldens, fixtures) the cache cannot see.
-        const suite_run = b.addRunArtifact(b.addTest(.{ .name = b.fmt("{s}-suite", .{o.name}), .root_module = suite, .filters = test_filters }));
-        suite_run.has_side_effects = true;
-        step.dependOn(&suite_run.step);
+        const suite_tests = b.addTest(.{ .test_runner = runner, .name = b.fmt("{s}-suite", .{o.name}), .root_module = suite, .filters = test_filters });
+        test_bins.dependOn(&b.addInstallArtifact(suite_tests, test_dir).step);
+        // Each shard is a run of its own, so the build runs them at once. A
+        // filtered run is short and is one process (as `--fuzz` wants it).
+        const shards = if (test_filters.len == 0) o.shards else 1;
+        for (0..shards) |k| {
+            const suite_run = b.addRunArtifact(suite_tests);
+            suite_run.has_side_effects = true;
+            if (shards != 1) {
+                suite_run.setName(b.fmt("run test {s}-suite {d}/{d}", .{ o.name, k, shards }));
+                suite_run.setEnvironmentVariable("GPURIFY_TEST_SHARD", b.fmt("{d}/{d}", .{ k, shards }));
+            }
+            step.dependOn(&suite_run.step);
+        }
         test_all.dependOn(step);
     }
 }

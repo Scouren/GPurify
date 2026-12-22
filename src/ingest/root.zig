@@ -31,7 +31,8 @@
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto`, `deriveLayerInto`, `deriveTextLayerInto`, `PlacedSlice`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
-//!   `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn`, `rootTextsInto` (hierarchy.zig): the same library kept as cells
+//!   `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn`, `rootTextsInto` (hierarchy.zig): the same library kept as cells,
+//!   `UnknownLayer`, `unknownInto` (unknown_layers.zig)
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
 //! - `globMatches` (glob.zig)
 //! - `foreign` (foreign/root.zig): `translate` an SVRF, PVL or PXL deck to GPurify deck text
@@ -88,6 +89,8 @@ pub const layout = struct {
     pub const boxesOnInto = edit.boxesOnInto;
     pub const Placed = edit.Placed;
     pub const withoutSpans = edit.withoutSpans;
+    pub const UnknownLayer = @import("unknown_layers.zig").UnknownLayer;
+    pub const unknownInto = @import("unknown_layers.zig").unknownInto;
     pub const hierarchyInto = @import("hierarchy.zig").hierarchyInto;
     pub const rootLabelsOn = @import("hierarchy.zig").rootLabelsOn;
     pub const rootTextsInto = @import("hierarchy.zig").rootTextsInto;

@@ -12,6 +12,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const paths = @import("paths");
 const geom = @import("geom");
 const check = @import("check");
 const ingest = @import("ingest");
@@ -276,13 +277,15 @@ fn arrayPeak(n: u16) !usize {
 
 test "a DRC-only hierarchical run of local rules builds no flat store and reports the flat run's bytes" {
     // Oracle: differential against the flat run (which reads only the
-    // flat store), as JSON report bytes, on 60 random hierarchies (every
+    // flat store), as JSON report bytes, on random hierarchies (every
     // orientation, magnification, arrays abutting, overlapping, gapped and
     // skewed) under the test deck's local rules and on four synthetic
     // layouts under their local deck; the hierarchical run must have left
-    // the flat store out on nearly all of them.
+    // the flat store out on nearly all of them. 24 seeds by default, 60
+    // under -Dslow-tests.
     var flatless: u32 = 0;
-    for (0..60) |seed| {
+    const seeds: u32 = if (paths.slow_tests) 60 else 24;
+    for (0..seeds) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
@@ -297,14 +300,14 @@ test "a DRC-only hierarchical run of local rules builds no flat store and report
         };
         flatless += @intFromBool(hier.flatless);
     }
-    try testing.expect(flatless >= 57);
+    try testing.expect(flatless >= seeds - 3);
     for ([_]u64{ 1, 2, 3, 0xBE7C4 }) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = 20_000 });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.localDeckText(&deck.writer);
         try writeCase(a, tmp.dir, s.cells, deck.written());

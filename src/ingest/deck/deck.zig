@@ -10,7 +10,7 @@
 //! - `expr` (expr.zig), `measure` (measure.zig): the measure language's nodes and facts; `Measures`, `MeasureRule`
 //! - `props` (props.zig): device property programs, as written and compiled (L11)
 //! - `hierarchy` (hierarchy.zig): the `hierarchy` controls' table
-//! - `recipe` (recipe.zig): the `recipe` statements' table
+//! - `recipe` (recipe.zig): the `recipe` statements' table; `unwritten` (unwritten.zig): the `unwritten` ones'
 //! - `layermap` lines: parse/layermap.zig, through `ingest.layermap`
 //! - `pattern` (pattern.zig): the `pattern` statements' table
 //! - `cap_patterns` (cap_patterns.zig): the `pex_patterns`, `pex_pattern` and `pex_field` lines
@@ -50,6 +50,8 @@ pub const props = @import("props.zig");
 /// The `hierarchy` controls' table and the run-time refusal of what this
 /// build cannot honour.
 pub const hierarchy = @import("hierarchy.zig");
+/// The `unwritten` statements' table: what the deck leaves out by layer (F30).
+pub const unwritten = @import("unwritten.zig");
 /// The `recipe` statements' table: each named recipe's rules (D56).
 pub const recipe = @import("recipe.zig");
 /// The `pattern` statements' table: circuits the ERC pattern kinds match.

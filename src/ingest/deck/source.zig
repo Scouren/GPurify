@@ -32,6 +32,7 @@ const props = @import("props.zig");
 const HierarchySource = @import("hierarchy.zig").HierarchySource;
 const RecipeSource = @import("recipe.zig").RecipeSource;
 const Patterns = @import("pattern.zig").Patterns;
+const UnwrittenSource = @import("unwritten.zig").UnwrittenSource;
 
 /// A whole deck by name, in statement order.
 pub const DeckSource = struct {
@@ -39,6 +40,8 @@ pub const DeckSource = struct {
     layers: std.ArrayList(DrawnLayer) = .empty,
     /// `ignore gds(L, D)` pairs: distinct, none a drawn layer's.
     ignored: std.ArrayList([2]u16) = .empty,
+    /// The `unwritten` statements, in deck order.
+    unwritten: std.ArrayList(UnwrittenSource) = .empty,
     /// Derived layers in declaration order, which is their id order; inner
     /// operations of a nested expression named `<layer>#k` (post-order) and
     /// a layer expression inside a rule `<rule id>@k`.

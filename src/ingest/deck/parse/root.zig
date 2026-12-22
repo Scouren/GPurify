@@ -48,6 +48,7 @@ const parse_cap_patterns = @import("cap_patterns.zig");
 const parse_layout = @import("layout.zig");
 const parse_layers = @import("layers.zig");
 const parse_fill = @import("fill.zig");
+const parse_unwritten = @import("unwritten.zig");
 
 const Header = struct { pattern: []const parser.Ident, items: []const Val, open: Token };
 
@@ -207,6 +208,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "netlist_scale")) return statements_mod.netlistScale(p, span);
     if (eql(w, "netlist_positional_wl")) return statements_mod.netlistPositionalWl(p, span);
     if (eql(w, "ignore")) return statements_mod.ignore(p);
+    if (eql(w, "unwritten")) return parse_unwritten.unwritten(p);
     if (eql(w, "lvs")) return lvs.lvs(p);
     if (eql(w, "fill")) return parse_fill.fill(p);
     if (eql(w, "widen")) return statements_mod.widen(p);
@@ -216,7 +218,7 @@ fn statement(p: *Parser) PErr!void {
     if (eql(w, "layermap")) return parse_layermap.layermap(p, span);
     if (eql(w, "pattern")) return parse_pattern.pattern(p, span);
     if (eql(w, "layout")) return parse_layout.layout(p);
-    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, rule, for, if, connect, device, properties, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_junction, pex_contact, pex_doping, pex_trench, pex_reduce, pex_pattern, pex_patterns, pex_field, pex_etch, pex_sheet, pex_density, pex_colour, pex_profile, pex_via, temperature, lvs, extraction, resistance, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
+    return p.fail(span, "unknown statement `{s}`; expected grid, let, layer, ignore, unwritten, rule, for, if, connect, device, properties, matching, pex, pex_fill, pex_device, pex_tsv, pex_substrate, pex_junction, pex_contact, pex_doping, pex_trench, pex_reduce, pex_pattern, pex_patterns, pex_field, pex_etch, pex_sheet, pex_density, pex_colour, pex_profile, pex_via, temperature, lvs, extraction, resistance, corner, sensitivity, stage, waive, boundary, derived_supply, netlist_scale, netlist_positional_wl, fill, widen, report, hierarchy, recipe, layermap, pattern, layout or include", .{w});
 }
 
 fn eql(a: []const u8, b: []const u8) bool {

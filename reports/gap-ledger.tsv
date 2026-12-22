@@ -234,9 +234,9 @@ F24	open	ENH	Enhancement
 F25	open	ENH	Filler and decap insertion	
 F26	open	SOC	SoC integration	
 F27	open	SOC	Inter-die DRC beyond bump alignment	
-F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done; the ledgers are not closed
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 65 foundry checks differ and 524 have no rule
 F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
-F30	open	DECKS-*	Shipped-deck coverage	862 foundry checks without a row
+F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 524 foundry checks without a rule (337 gf180mcu, 132 ihp_sg13g2, 55 sky130)
 F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
 F32	open	TRIAGE	Importer for a licensed tool's results, so a user can difference a private signoff run ...	
 F33	external		A silicon tape-out reference and independent validation	a tape-out record

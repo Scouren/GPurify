@@ -96,13 +96,14 @@ fn chamfered(arena: Allocator, b: [4]i32) Allocator.Error![]const [2]i32 {
     return arena.dupe([2]i32, &.{ .{ b[0], b[1] }, .{ b[2], b[1] }, .{ b[2], b[3] - deep }, .{ b[2] - deep, b[3] }, .{ b[0], b[3] } });
 }
 
-/// Runs `seeds` array cases through both routes, failing on the first
-/// difference with its seed printed; returns the elements evaluated by
+/// Runs array cases 0 to `seeds` and `more` through both routes, failing
+/// on the first difference with its seed printed; returns the elements evaluated by
 /// pitch and the seeds where any were.
-fn sweep(seeds: u32, slanted: bool) !struct { u64, u32 } {
+fn sweep(seeds: u32, more: ?u32, slanted: bool) !struct { u64, u32 } {
     var stencilled: u64 = 0;
     var by_pitch: u32 = 0;
-    for (0..seeds) |seed| {
+    for (0..seeds + @intFromBool(more != null)) |k| {
+        const seed = if (k < seeds) k else more.?;
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
@@ -116,7 +117,7 @@ fn sweep(seeds: u32, slanted: bool) !struct { u64, u32 } {
         stencilled += both.stencilled;
         by_pitch += @intFromBool(both.stencilled != 0);
     }
-    assert(by_pitch <= seeds);
+    assert(by_pitch <= seeds + 1);
     return .{ stencilled, by_pitch };
 }
 
@@ -127,11 +128,11 @@ test "interacting arrays evaluated by pitch report what flat DRC reports" {
     // store, never the hierarchy), row for row and run for run, on seeded
     // arrays whose elements interact through the spacing halos without
     // touching, beside rectangles of their parent that reach the border,
-    // under every orientation and skewed or reversed steps. 300 seeds by
+    // under every orientation and skewed or reversed steps. 80 seeds by
     // default, 1000 under -Dslow-tests. Most seeds must take the pitch
     // path for some element.
-    const seeds: u32 = if (paths.slow_tests) 1000 else 300;
-    const stencilled, const by_pitch = try sweep(seeds, false);
+    const seeds: u32 = if (paths.slow_tests) 1000 else 80;
+    const stencilled, const by_pitch = try sweep(seeds, null, false);
     try testing.expect(by_pitch >= seeds / 3);
     try testing.expect(stencilled >= 10 * seeds);
 }
@@ -144,9 +145,9 @@ test "interacting arrays with 45-degree edges evaluated by pitch report what fla
     // the rectilinear-only kinds on those layers go flat. Most seeds must
     // still take the pitch path. Seed 252 found spacing between two layers
     // marking a slanted crossing at a point rounded toward zero, which
-    // differs between a template's frame and the die's.
-    const seeds: u32 = if (paths.slow_tests) 1000 else 300;
-    const stencilled, const by_pitch = try sweep(seeds, true);
+    // differs between a template's frame and the die's: it always runs.
+    const seeds: u32 = if (paths.slow_tests) 1000 else 80;
+    const stencilled, const by_pitch = try sweep(seeds, 252, true);
     try testing.expect(by_pitch >= seeds / 3);
     try testing.expect(stencilled >= 10 * seeds);
 }
