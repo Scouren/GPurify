@@ -39,6 +39,8 @@ pub const Ctx = struct {
     r: Reader,
     rs: *RuleSet,
     layers: *const LayerTable,
+    /// The layers whose shapes extraction puts on a net.
+    conductors: []const LayerId,
 };
 
 /// Types every DRC row of `d`, in deck order; a row of any other kind is
@@ -79,6 +81,7 @@ pub fn fromDeck(gpa: Allocator, d: *const Deck, strings: *const StrTable, diag: 
             .r = .{ .scratch = scratch.allocator(), .table = d.rules, .spec = spec, .strings = strings, .diag = diag },
             .rs = &rs,
             .layers = &d.layers,
+            .conductors = d.connectivity.conductors,
         };
         const rule = try buildRule(c, kind);
         try validate(spec.id, rule, &rs, diag);

@@ -86,7 +86,8 @@ fn hv(arena: Allocator) !Layout {
 /// 2001 apart (separate wells: one finding of 1999); the same two joined by
 /// an n-well bridge (one net: nothing, though 1000 apart); the HV well
 /// against its own n-well (one net, overlapping: nothing; a derived shape on
-/// no net would refuse the rule). And `nwell or hvi` with the `hvi` shape
+/// no net would refuse the rule). The same 1999 apart with the conductor a
+/// derived layer. And `nwell or hvi` with the `hvi` shape
 /// bridging two separate wells is one shape over two nets: on no net, so
 /// the rule refuses rather than guess.
 fn derivedNetSpacingInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
@@ -107,6 +108,20 @@ fn derivedNetSpacingInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     try c.rects(arena, &bridged, "nwell", &.{ .{ 4000, 0, 7000, 3000 }, .{ 3000, 1000, 4000, 2000 } });
     try cases.append(arena, try c.fixture(arena, "derived_net_spacing/bridged", &.{"DRC-081"}, deck, bridged, &.{.{ "hvnwell.8", &.{} }}));
     try cases.append(arena, try c.fixture(arena, "derived_net_spacing/alone", &.{"DRC-081"}, deck, try hv(arena), &.{.{ "hvnwell.8", &.{} }}));
+    // The conductor is itself derived (gf180 cuts a resistor's body out of its
+    // n-well): the n-well under `hvi` takes the conductor's net, not the
+    // drawn n-well's, which is on none.
+    const cut = try c.newDeck(arena, &.{ "nwell", "hvi", "res" },
+        \\layer nw_con = nwell not res
+        \\connect conductors [nw_con]
+        \\connect touch_within_layer
+        \\layer hv_nwell = nw_con.interacting(hvi)
+        \\rule hvnwell.8 space(hv_nwell, nw_con; nets: different) >= 2um
+        \\
+    );
+    var apart = try hv(arena);
+    try apart.rect(arena, "nwell", 4999, 0, 7999, 3000);
+    try cases.append(arena, try c.fixture(arena, "derived_net_spacing/derived_conductor", &.{"DRC-081"}, cut, apart, &.{.{ "hvnwell.8", try c.below(arena, 1999, 2000) }}));
     try c.everyPlacementInto(arena, cases.items, out);
     const either = try c.newDeck(arena, &.{ "nwell", "hvi" },
         \\connect conductors [nwell]
