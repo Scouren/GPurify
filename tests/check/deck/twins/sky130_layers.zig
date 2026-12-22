@@ -402,21 +402,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.ignore(.{ 122, 5 });
 }
 
-/// The layers of the gaps over the SRAM core's edge, for each layer whose
-/// core has a spacing of its own.
+/// The gaps over the SRAM core's edge, for each layer whose core has a
+/// spacing of its own, under the periphery's.
 pub fn coreEdge(b: *DeckBuilder) Allocator.Error!void {
-    // Half the periphery's spacing, and what it is over the core's.
-    inline for (.{ .{ "poly", 105, 50 }, .{ "nsdm", 190, 90 }, .{ "psdm", 190, 90 }, .{ "li", 85, 30 } }) |x| {
-        const n = x[0];
-        const all = comptime if (std.mem.eql(u8, n, "poly")) l(n).interacting(l("poly_out")) else l(n ++ "_peri");
-        const sides = comptime if (std.mem.eql(u8, n, "li")) l("li_core").edges() else l(n).overlapping(l("areaid_ce")).edges().not(l(n ++ "_side_out"));
-        const in = comptime l(n ++ "_side_in");
-        const out = comptime l(n ++ "_side_out");
-        try b.derived(n ++ "_over", all.overlapping(l("areaid_ce")));
-        try b.derived(n ++ "_away", l(n).outside(l("areaid_ce")).@"or"(l(n ++ "_over").not(l("areaid_ce").sized(x[2])).group()));
-        try b.derived(n ++ "_side_out", l(n ++ "_over").edges().@"and"(l(n ++ "_out").edges()));
-        try b.derived(n ++ "_side_in", sides);
-        try b.derived(n ++ "_gap_h", in.horizontal().extended(0, 0, x[1], 0).@"and"(out.horizontal().extended(0, 0, x[1], 0)).group());
-        try b.derived(n ++ "_gap_v", in.vertical().extended(0, 0, x[1], 0).@"and"(out.vertical().extended(0, 0, x[1], 0)).group());
+    try b.derived("core_near", l("areaid_ce").sized(380));
+    try b.derived("core_within", l("areaid_ce").sized(-5));
+    inline for (.{ .{ "poly", 210 }, .{ "nsdm", 380 }, .{ "psdm", 380 }, .{ "li", 170 } }) |x| {
+        try b.derived(x[0] ++ "_gap", l(x[0]).interacting(l("core_near")).gaps(x[1]).interacting(l("areaid_ce")));
     }
 }

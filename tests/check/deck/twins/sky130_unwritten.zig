@@ -14,7 +14,7 @@ const DeckBuilder = check.deck.DeckBuilder;
 /// The deck's statements named above.
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.unwritten.append(b.arena, .{ .id = "core.unwritten", .layers = &.{"areaid_ce"}, .what = .rules, .names = &.{"poly.c2"} });
-    try b.doc.unwritten.append(b.arena, .{ .id = "hv.unwritten", .layers = &.{ "diff_hv", "vhvi", "areaid_hvnwell" }, .what = .rules, .names = &.{ "hv.*", "vhvi.*", "MR_hv.SP.10" } });
+    try b.doc.unwritten.append(b.arena, .{ .id = "hv.unwritten", .layers = &.{ "diff_hv", "vhvi", "areaid_hvnwell" }, .what = .rules, .names = &.{ "hv.*", "vhvi.*" } });
     try b.doc.unwritten.append(b.arena, .{ .id = "v20.unwritten", .layers = &.{ "v20", "areaid_extendedDrain", "areaid_en20" }, .what = .rules, .names = &.{ "uhvi.*", "extd.*", "denmos.*", "depmos.*" } });
     try b.doc.unwritten.append(b.arena, .{ .id = "photo.unwritten", .layers = &.{"areaid_photo"}, .what = .rules, .names = &.{"photo.*"} });
     try b.doc.unwritten.append(b.arena, .{ .id = "vpp.unwritten", .layers = &.{"capacitor"}, .what = .rules, .names = &.{"vpp.*"} });

@@ -27,6 +27,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("difftap.14", row(.min_width, .{ .layer = l("hdiff") }, .{ .limit = 290 }));
     try b.rule("difftap.15a", row(.min_spacing, .{ .layer = l("hdiff") }, .{ .limit = 300 }));
     try b.rule("difftap.15b", row(.min_spacing_diff, .{ .a = l("hndiff"), .b = l("iso_ptap") }, .{ .limit = 370 }));
+    try b.derived("ptap_hv", l("ptap").@"and"(l("hvi")));
+    try b.derived("ndiff_hv", l("ndiff").@"and"(l("hvi")).group().notInteracting(l("ptap_hv")));
+    try b.rule("MR_hv.SP.10", row(.forbidden, .{ .layer = l("ndiff_hv").gaps(1070).interacting(l("ptap_hv")) }, .{}));
     try b.rule("difftap.17", row(.min_enclosure, .{ .inner = l("hpdiff"), .outer = l("nwell") }, .{ .limit = 330 }));
     try b.rule("difftap.18", row(.min_spacing_diff, .{ .a = l("ndiff"), .b = l("hv_nwell") }, .{ .limit = 430 }));
     try b.rule("difftap.19", row(.min_enclosure, .{ .inner = l("hntap"), .outer = l("nwell") }, .{ .limit = 330 }));

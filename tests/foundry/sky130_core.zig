@@ -35,11 +35,6 @@ const Checked = struct {
     /// periphery's number over the edge (tests/xcheck/sky130.tsv li.3.cross).
     /// The width rule flags two corners that touch, a gap to the foundry.
     alone: []const []const u8,
-    /// Structures whose one gap under the number runs corner to corner
-    /// between shapes across the edge, which our rules do not hold (the
-    /// deck says so where it derives `_over`). One that is held fails here
-    /// until it leaves the list.
-    missed: []const u32 = &.{},
 };
 
 const checked = [_]Checked{
@@ -48,16 +43,16 @@ const checked = [_]Checked{
         .pair = .{ 93, 44 },
         .step = 95,
         .foundry = &.{ "MR_nsdm.SP.1", "MR_nsdm.SP.2", "MR_nsdm.SP.3" },
-        .paired = &.{ "nsd.2", "nsd.2.notch", "nsd.2.cross.in", "nsd.2.cross.side" },
-        .alone = &.{ "nsd.2.cross", "nsd.2.core", "nsd.2.core.notch", "nsd.1" },
+        .paired = &.{ "nsd.2", "nsd.2.notch", "nsd.2.cross" },
+        .alone = &.{ "nsd.2.core", "nsd.2.core.notch", "nsd.1" },
     },
     .{
         .name = "psdm",
         .pair = .{ 94, 20 },
         .step = 95,
         .foundry = &.{ "MR_psdm.SP.1", "MR_psdm.SP.2", "MR_psdm.SP.3" },
-        .paired = &.{ "psd.2", "psd.2.notch", "psd.2.cross.in", "psd.2.cross.side" },
-        .alone = &.{ "psd.2.cross", "psd.2.core", "psd.2.core.notch", "psd.1" },
+        .paired = &.{ "psd.2", "psd.2.notch", "psd.2.cross" },
+        .alone = &.{ "psd.2.core", "psd.2.core.notch", "psd.1" },
     },
     .{
         .name = "li",
@@ -65,7 +60,7 @@ const checked = [_]Checked{
         .step = 35,
         .foundry = &.{ "li.3", "li.7" },
         .paired = &.{ "li.3", "li.3.notch", "li.3.core", "li.3.core.notch" },
-        .alone = &.{ "li.3.cross", "li.3.cross.side", "li.1" },
+        .alone = &.{ "li.3.cross", "li.1" },
     },
 };
 
@@ -157,8 +152,7 @@ test "foundry differential: sky130's gaps over the core's edge, 400 random struc
             const paired = try flagged(&mine, c.paired, at);
             const alone = try flagged(&mine, c.alone, at);
             both += @intFromBool(foundry and (paired or alone));
-            const known = std.mem.findScalar(u32, c.missed, @intCast(i)) != null;
-            if ((foundry and !paired and !alone) != known) try problems.append(a, try std.fmt.allocPrint(a, "{s} structure {d}: the foundry flags a gap, ours {s}", .{ c.name, i, if (known) "is said to miss it and does not" else "does not" }));
+            if (foundry and !paired and !alone) try problems.append(a, try std.fmt.allocPrint(a, "{s} structure {d}: the foundry flags a gap, ours does not", .{ c.name, i }));
             if (paired and !foundry) try problems.append(a, try std.fmt.allocPrint(a, "{s} structure {d}: ours flags a gap, the foundry does not", .{ c.name, i }));
         }
         try testing.expect(both >= per_layer / 10);
