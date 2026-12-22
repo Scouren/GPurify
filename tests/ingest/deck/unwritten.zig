@@ -54,11 +54,25 @@ test "an unwritten line prints and reads back to the same line" {
     try testing.expectEqualDeep(src.unwritten.items, again.unwritten.items);
 }
 
+test "a devices line's part of a drawn layer leads back to that layer" {
+    // Oracle: by hand: `part` is poly with area taken away twice, `wide`
+    // adds diff's to it. A run that keeps the hierarchy reads poly for it.
+    var o = try fx.ok("layer part = (poly not met1).not_interacting(diff)\nlayer wide = part or diff\nunwritten f part devices [\"a\"]\n");
+    defer o.deinit();
+    const layers = &o.d().layers;
+    try testing.expectEqualSlices(geom.LayerId, &.{o.layer("part")}, o.d().unwritten[0].layers);
+    try testing.expectEqual(o.layer("poly"), deck.unwritten.drawnBase(layers, o.layer("part")).?);
+    try testing.expectEqual(o.layer("poly"), deck.unwritten.drawnBase(layers, o.layer("poly")).?);
+    try testing.expectEqual(null, deck.unwritten.drawnBase(layers, o.layer("wide")));
+}
+
 test "an unwritten line that would say nothing is refused" {
     // Oracle: the spec's refusals: an id of its own, drawn layers, one of
     // two words, at least one name and each once.
     try fx.oneError("unwritten f met9 rules [\"a\"]\n", "unknown layer `met9`");
-    try fx.oneError("layer gate = poly and diff\nunwritten f gate rules [\"a\"]\n", "`gate` is derived; `unwritten` reads drawn layers");
+    try fx.oneError("layer gate = poly and diff\nunwritten f gate rules [\"a\"]\n", "`gate` is derived; an `unwritten` line of rules reads drawn layers");
+    try fx.malformed("layer wide = poly or diff\nunwritten f wide devices [\"a\"]\n", "wide is no part of one drawn layer");
+    try fx.malformed("layer wide = poly.sized(10nm)\nunwritten f wide devices [\"a\"]\n", "wide is no part of one drawn layer");
     try fx.oneError("unwritten f met1 checks [\"a\"]\n", "expected rules or devices, found `checks`");
     try fx.oneError("unwritten f met1 rules []\n", "expected a list of the rules' names in quotes");
     try fx.oneError("unwritten f met1 rules [\"a\", \"a\"]\n", "\"a\" is listed twice");

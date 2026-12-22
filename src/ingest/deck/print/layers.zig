@@ -111,6 +111,7 @@ pub const Printer = struct {
             .@"or" => p.fold(r, "or"),
             .not => p.fold(r, "not"),
             .sized => |s| p.call(r, "sized", if (s.dx == s.dy) try p.dbu(s.dx) else try std.fmt.allocPrint(p.arena, "{s}, {s}", .{ try p.dbu(s.dx), try p.dbu(s.dy) })),
+            .gaps => |d| p.call(r, "gaps", if (r.layers.len > 1) try std.fmt.allocPrint(p.arena, "{s}, < {s}", .{ try p.operand(r.layers[1]), try p.dbu(d) }) else try std.fmt.allocPrint(p.arena, "< {s}", .{try p.dbu(d)})),
             .overlapping => p.call(r, "overlapping", try p.operand(try arg(p, r, 1))),
             .covering => |keep| p.call(r, if (keep) "covering" else "not_covering", try p.operand(try arg(p, r, 1))),
             .extended => |e| p.call(r, "extended", try std.fmt.allocPrint(p.arena, "begin: {s}, end: {s}, out: {s}, in: {s}", .{ try p.dbu(e.begin), try p.dbu(e.end), try p.dbu(e.outside), try p.dbu(e.inside) })),

@@ -87,7 +87,7 @@ pub fn crossCheck(gpa: Allocator, arena: Allocator, deck: []const u8, layouts: [
         defer tmp.cleanup();
         const dir = try tmp.dir.realPathFileAlloc(io, ".", a);
         var layout = layout_in;
-        if (layout.style == .cells) layout.gds = try std.fmt.allocPrint(a, "{s}/{s}.gds", .{ dir, layout.name });
+        if (layout.style.written()) layout.gds = try std.fmt.allocPrint(a, "{s}/{s}.gds", .{ dir, layout.name });
         const prepared = try klayout.prepare(a, &layout, dir);
         const kl = try klayout.foundry(a, &layout, dir);
         for (kl.markers.keys()) |c| try categories.put(arena, try arena.dupe(u8, c), {});

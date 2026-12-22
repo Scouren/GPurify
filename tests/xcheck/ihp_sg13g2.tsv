@@ -42,7 +42,7 @@ Seal.c.Cont Seal.c.Cont.max	Seal.c	Seal.c	agrees
 Seal.c.TopVia1 Seal.c.TopVia1.max	Seal.c2	Seal.c2	agrees	
 Seal.c.TopVia2 Seal.c.TopVia2.max	Seal.c3	Seal.c3	agrees	
 Slt.h1.Cont Slt.h1.Via1	Slt.h1	Slt.h1	agrees	
-Slt.h3.TopVia1 Slt.h3.TopVia2	Slt.h3	Slt.h3	agrees	
+Slt.h3.TopVia1 Slt.h3.TopVia2	Slt.h3	Slt.h3	differs	[LR] §7.3 holds TopVia1 and TopVia2; the foundry deck measures to TopVia1 only
 OffGrid	activ_drw_Offgrid activ_filler_Offgrid activ_mask_Offgrid baspoly_drw_Offgrid biwind_drw_Offgrid colwind_drw_Offgrid cont_drw_Offgrid deepco_drw_Offgrid empoly_drw_Offgrid extblock_drw_Offgrid gatpoly_drw_Offgrid gatpoly_filler_Offgrid lbe_drw_Offgrid ldmos_drw_Offgrid metal1_drw_Offgrid metal1_filler_Offgrid metal1_slit_Offgrid metal2_drw_Offgrid metal2_filler_Offgrid metal2_slit_Offgrid metal3_drw_Offgrid metal3_filler_Offgrid metal3_slit_Offgrid metal4_drw_Offgrid metal4_filler_Offgrid metal4_slit_Offgrid metal5_drw_Offgrid metal5_filler_Offgrid metal5_slit_Offgrid mim_drw_Offgrid nbulay_block_Offgrid nbulay_drw_Offgrid nsd_block_Offgrid nsd_drw_Offgrid nwell_drw_Offgrid passiv_drw_Offgrid pbiwind_drw_Offgrid pempoly_drw_Offgrid pemwind_drw_Offgrid polyres_drw_Offgrid prboundary_drw_Offgrid psd_drw_Offgrid pwell_block_Offgrid salblock_drw_Offgrid thickgateox_drw_Offgrid topmetal1_drw_Offgrid topmetal1_filler_Offgrid topmetal1_slit_Offgrid topmetal2_drw_Offgrid topmetal2_filler_Offgrid topmetal2_slit_Offgrid topvia1_drw_Offgrid topvia2_drw_Offgrid via1_drw_Offgrid via2_drw_Offgrid via3_drw_Offgrid via4_drw_Offgrid activ_iopc_Offgrid activ_opc_Offgrid alcustop_drw_Offgrid antmetal1_drw_Offgrid backmetal1_diffprb_Offgrid backmetal1_drw_Offgrid backmetal1_filler_Offgrid backmetal1_iprobe_Offgrid backmetal1_mask_Offgrid backmetal1_noqrc_Offgrid backmetal1_opc_Offgrid backmetal1_res_Offgrid backmetal1_slit_Offgrid backpassiv_drw_Offgrid biwind_opc_Offgrid colopen_drw_Offgrid cont_opc_Offgrid ctrgat_drw_Offgrid deepvia_drw_Offgrid emwihv_drw_Offgrid emwind_drw_Offgrid emwind_opc_Offgrid exchange0_drw_Offgrid exchange1_drw_Offgrid exchange2_drw_Offgrid exchange3_drw_Offgrid exchange4_drw_Offgrid fbe_drw_Offgrid fgetch_drw_Offgrid fgimp_drw_Offgrid flm_drw_Offgrid gatpoly_iopc_Offgrid gatpoly_noqrc_Offgrid gatpoly_opc_Offgrid graphgate_drw_Offgrid hafniumox_drw_Offgrid ic_drw_Offgrid inldpwl_drw_Offgrid isonwell_drw_Offgrid mempad_drw_Offgrid memvia_drw_Offgrid metal1_diffprb_Offgrid metal1_iprobe_Offgrid metal1_mask_Offgrid metal1_noqrc_Offgrid metal1_opc_Offgrid metal1_res_Offgrid metal2_diffprb_Offgrid metal2_iprobe_Offgrid metal2_mask_Offgrid metal2_noqrc_Offgrid metal2_opc_Offgrid metal2_res_Offgrid metal3_diffprb_Offgrid metal3_iprobe_Offgrid metal3_mask_Offgrid metal3_noqrc_Offgrid metal3_opc_Offgrid metal3_res_Offgrid metal4_diffprb_Offgrid metal4_iprobe_Offgrid metal4_mask_Offgrid metal4_noqrc_Offgrid metal4_opc_Offgrid metal4_res_Offgrid metal5_diffprb_Offgrid metal5_iprobe_Offgrid metal5_mask_Offgrid metal5_noqrc_Offgrid metal5_opc_Offgrid metal5_res_Offgrid nbulaycut_drw_Offgrid next_drw_Offgrid nexthv_drw_Offgrid nldb_drw_Offgrid nldd_drw_Offgrid passiv_pdl_Offgrid passiv_pillar_Offgrid passiv_sbump_Offgrid pext_drw_Offgrid pexthv_drw_Offgrid pldb_drw_Offgrid pldd_drw_Offgrid pwell_drw_Offgrid rfmem_drw_Offgrid sensor_drw_Offgrid snsarms_drw_Offgrid snsbotvia_drw_Offgrid snscmosvia_drw_Offgrid snsring_drw_Offgrid snstopvia_drw_Offgrid substrate_drw_Offgrid thinfilmres_drw_Offgrid topmetal1_diffprb_Offgrid topmetal1_iprobe_Offgrid topmetal1_mask_Offgrid topmetal1_noqrc_Offgrid topmetal1_res_Offgrid topmetal2_diffprb_Offgrid topmetal2_iprobe_Offgrid topmetal2_mask_Offgrid topmetal2_noqrc_Offgrid topmetal2_res_Offgrid vmim_drw_Offgrid	activ_drw_Offgrid activ_filler_Offgrid activ_mask_Offgrid baspoly_drw_Offgrid biwind_drw_Offgrid colwind_drw_Offgrid cont_drw_Offgrid deepco_drw_Offgrid empoly_drw_Offgrid extblock_drw_Offgrid gatpoly_drw_Offgrid gatpoly_filler_Offgrid lbe_drw_Offgrid ldmos_drw_Offgrid metal1_drw_Offgrid metal1_filler_Offgrid metal1_slit_Offgrid metal2_drw_Offgrid metal2_filler_Offgrid metal2_slit_Offgrid metal3_drw_Offgrid metal3_filler_Offgrid metal3_slit_Offgrid metal4_drw_Offgrid metal4_filler_Offgrid metal4_slit_Offgrid metal5_drw_Offgrid metal5_filler_Offgrid metal5_slit_Offgrid mim_drw_Offgrid nbulay_block_Offgrid nbulay_drw_Offgrid nsd_block_Offgrid nsd_drw_Offgrid nwell_drw_Offgrid passiv_drw_Offgrid pbiwind_drw_Offgrid pempoly_drw_Offgrid pemwind_drw_Offgrid polyres_drw_Offgrid prboundary_drw_Offgrid psd_drw_Offgrid pwell_block_Offgrid salblock_drw_Offgrid thickgateox_drw_Offgrid topmetal1_drw_Offgrid topmetal1_filler_Offgrid topmetal1_slit_Offgrid topmetal2_drw_Offgrid topmetal2_filler_Offgrid topmetal2_slit_Offgrid topvia1_drw_Offgrid topvia2_drw_Offgrid via1_drw_Offgrid via2_drw_Offgrid via3_drw_Offgrid via4_drw_Offgrid activ_iopc_Offgrid activ_opc_Offgrid alcustop_drw_Offgrid antmetal1_drw_Offgrid backmetal1_diffprb_Offgrid backmetal1_drw_Offgrid backmetal1_filler_Offgrid backmetal1_iprobe_Offgrid backmetal1_mask_Offgrid backmetal1_noqrc_Offgrid backmetal1_opc_Offgrid backmetal1_res_Offgrid backmetal1_slit_Offgrid backpassiv_drw_Offgrid biwind_opc_Offgrid colopen_drw_Offgrid cont_opc_Offgrid ctrgat_drw_Offgrid deepvia_drw_Offgrid emwihv_drw_Offgrid emwind_drw_Offgrid emwind_opc_Offgrid exchange0_drw_Offgrid exchange1_drw_Offgrid exchange2_drw_Offgrid exchange3_drw_Offgrid exchange4_drw_Offgrid fbe_drw_Offgrid fgetch_drw_Offgrid fgimp_drw_Offgrid flm_drw_Offgrid gatpoly_iopc_Offgrid gatpoly_noqrc_Offgrid gatpoly_opc_Offgrid graphgate_drw_Offgrid hafniumox_drw_Offgrid ic_drw_Offgrid inldpwl_drw_Offgrid isonwell_drw_Offgrid mempad_drw_Offgrid memvia_drw_Offgrid metal1_diffprb_Offgrid metal1_iprobe_Offgrid metal1_mask_Offgrid metal1_noqrc_Offgrid metal1_opc_Offgrid metal1_res_Offgrid metal2_diffprb_Offgrid metal2_iprobe_Offgrid metal2_mask_Offgrid metal2_noqrc_Offgrid metal2_opc_Offgrid metal2_res_Offgrid metal3_diffprb_Offgrid metal3_iprobe_Offgrid metal3_mask_Offgrid metal3_noqrc_Offgrid metal3_opc_Offgrid metal3_res_Offgrid metal4_diffprb_Offgrid metal4_iprobe_Offgrid metal4_mask_Offgrid metal4_noqrc_Offgrid metal4_opc_Offgrid metal4_res_Offgrid metal5_diffprb_Offgrid metal5_iprobe_Offgrid metal5_mask_Offgrid metal5_noqrc_Offgrid metal5_opc_Offgrid metal5_res_Offgrid nbulaycut_drw_Offgrid next_drw_Offgrid nexthv_drw_Offgrid nldb_drw_Offgrid nldd_drw_Offgrid passiv_pdl_Offgrid passiv_pillar_Offgrid passiv_sbump_Offgrid pext_drw_Offgrid pexthv_drw_Offgrid pldb_drw_Offgrid pldd_drw_Offgrid pwell_drw_Offgrid rfmem_drw_Offgrid sensor_drw_Offgrid snsarms_drw_Offgrid snsbotvia_drw_Offgrid snscmosvia_drw_Offgrid snsring_drw_Offgrid snstopvia_drw_Offgrid substrate_drw_Offgrid thinfilmres_drw_Offgrid topmetal1_diffprb_Offgrid topmetal1_iprobe_Offgrid topmetal1_mask_Offgrid topmetal1_noqrc_Offgrid topmetal1_res_Offgrid topmetal2_diffprb_Offgrid topmetal2_iprobe_Offgrid topmetal2_mask_Offgrid topmetal2_noqrc_Offgrid topmetal2_res_Offgrid vmim_drw_Offgrid	agrees	
 Angle	activ_drw_Acute activ_filler_Acute activ_mask_Acute baspoly_drw_Acute biwind_drw_Acute colwind_drw_Acute cont_drw_Acute deepco_drw_Acute empoly_drw_Acute extblock_drw_Acute gatpoly_drw_Acute gatpoly_filler_Acute lbe_drw_Acute ldmos_drw_Acute metal1_drw_Acute metal1_filler_Acute metal1_pin_Acute metal1_slit_Acute metal2_drw_Acute metal2_filler_Acute metal2_slit_Acute metal3_drw_Acute metal3_filler_Acute metal3_slit_Acute metal4_drw_Acute metal4_filler_Acute metal4_slit_Acute metal5_drw_Acute metal5_filler_Acute metal5_slit_Acute mim_drw_Acute nbulay_block_Acute nbulay_drw_Acute nsd_block_Acute nsd_drw_Acute nwell_drw_Acute passiv_drw_Acute pbiwind_drw_Acute pempoly_drw_Acute pemwind_drw_Acute polyres_drw_Acute prboundary_drw_Acute psd_drw_Acute pwell_block_Acute salblock_drw_Acute thickgateox_drw_Acute topmetal1_drw_Acute topmetal1_filler_Acute topmetal1_slit_Acute topmetal2_drw_Acute topmetal2_filler_Acute topmetal2_slit_Acute topvia1_drw_Acute topvia2_drw_Acute via1_drw_Acute via2_drw_Acute via3_drw_Acute via4_drw_Acute activ_iopc_Acute activ_nofill_Acute activ_noqrc_Acute activ_opc_Acute activ_pin_Acute alcustop_drw_Acute antmetal1_drw_Acute backmetal1_diffprb_Acute backmetal1_drw_Acute backmetal1_filler_Acute backmetal1_iprobe_Acute backmetal1_mask_Acute backmetal1_nofill_Acute backmetal1_noqrc_Acute backmetal1_opc_Acute backmetal1_pin_Acute backmetal1_res_Acute backmetal1_slit_Acute backpassiv_drw_Acute baspoly_pin_Acute biwind_opc_Acute colopen_drw_Acute cont_opc_Acute ctrgat_drw_Acute deepvia_drw_Acute emwihv_drw_Acute emwind_drw_Acute emwind_opc_Acute exchange0_drw_Acute exchange0_pin_Acute exchange1_drw_Acute exchange1_pin_Acute exchange2_drw_Acute exchange2_pin_Acute exchange3_drw_Acute exchange3_pin_Acute exchange4_drw_Acute exchange4_pin_Acute fbe_drw_Acute fgetch_drw_Acute fgimp_drw_Acute flm_drw_Acute gatpoly_iopc_Acute gatpoly_nofill_Acute gatpoly_noqrc_Acute gatpoly_opc_Acute gatpoly_pin_Acute graphgate_drw_Acute hafniumox_drw_Acute ic_drw_Acute inldpwl_drw_Acute isonwell_drw_Acute mempad_drw_Acute memvia_drw_Acute metal1_diffprb_Acute metal1_iprobe_Acute metal1_mask_Acute metal1_nofill_Acute metal1_noqrc_Acute metal1_opc_Acute metal1_res_Acute metal2_diffprb_Acute metal2_iprobe_Acute metal2_mask_Acute metal2_nofill_Acute metal2_noqrc_Acute metal2_opc_Acute metal2_pin_Acute metal2_res_Acute metal3_diffprb_Acute metal3_iprobe_Acute metal3_mask_Acute metal3_nofill_Acute metal3_noqrc_Acute metal3_opc_Acute metal3_pin_Acute metal3_res_Acute metal4_diffprb_Acute metal4_iprobe_Acute metal4_mask_Acute metal4_nofill_Acute metal4_noqrc_Acute metal4_opc_Acute metal4_pin_Acute metal4_res_Acute metal5_diffprb_Acute metal5_iprobe_Acute metal5_mask_Acute metal5_nofill_Acute metal5_noqrc_Acute metal5_opc_Acute metal5_pin_Acute metal5_res_Acute nbulay_pin_Acute nbulaycut_drw_Acute next_drw_Acute nexthv_drw_Acute nldb_drw_Acute nldd_drw_Acute nwell_pin_Acute passiv_pdl_Acute passiv_pillar_Acute passiv_pin_Acute passiv_sbump_Acute pext_drw_Acute pexthv_drw_Acute pldb_drw_Acute pldd_drw_Acute polyres_pin_Acute pwell_drw_Acute pwell_pin_Acute rfmem_drw_Acute sensor_drw_Acute snsarms_drw_Acute snsbotvia_drw_Acute snscmosvia_drw_Acute snsring_drw_Acute snstopvia_drw_Acute substrate_drw_Acute thinfilmres_drw_Acute topmetal1_diffprb_Acute topmetal1_iprobe_Acute topmetal1_mask_Acute topmetal1_nofill_Acute topmetal1_noqrc_Acute topmetal1_pin_Acute topmetal1_res_Acute topmetal2_diffprb_Acute topmetal2_iprobe_Acute topmetal2_mask_Acute topmetal2_nofill_Acute topmetal2_noqrc_Acute topmetal2_pin_Acute topmetal2_res_Acute vmim_drw_Acute	activ_drw_Acute activ_filler_Acute activ_mask_Acute baspoly_drw_Acute biwind_drw_Acute colwind_drw_Acute cont_drw_Acute deepco_drw_Acute empoly_drw_Acute extblock_drw_Acute gatpoly_drw_Acute gatpoly_filler_Acute lbe_drw_Acute ldmos_drw_Acute metal1_drw_Acute metal1_filler_Acute metal1_pin_Acute metal1_slit_Acute metal2_drw_Acute metal2_filler_Acute metal2_slit_Acute metal3_drw_Acute metal3_filler_Acute metal3_slit_Acute metal4_drw_Acute metal4_filler_Acute metal4_slit_Acute metal5_drw_Acute metal5_filler_Acute metal5_slit_Acute mim_drw_Acute nbulay_block_Acute nbulay_drw_Acute nsd_block_Acute nsd_drw_Acute nwell_drw_Acute passiv_drw_Acute pbiwind_drw_Acute pempoly_drw_Acute pemwind_drw_Acute polyres_drw_Acute prboundary_drw_Acute psd_drw_Acute pwell_block_Acute salblock_drw_Acute thickgateox_drw_Acute topmetal1_drw_Acute topmetal1_filler_Acute topmetal1_slit_Acute topmetal2_drw_Acute topmetal2_filler_Acute topmetal2_slit_Acute topvia1_drw_Acute topvia2_drw_Acute via1_drw_Acute via2_drw_Acute via3_drw_Acute via4_drw_Acute activ_iopc_Acute activ_nofill_Acute activ_noqrc_Acute activ_opc_Acute activ_pin_Acute alcustop_drw_Acute antmetal1_drw_Acute backmetal1_diffprb_Acute backmetal1_drw_Acute backmetal1_filler_Acute backmetal1_iprobe_Acute backmetal1_mask_Acute backmetal1_nofill_Acute backmetal1_noqrc_Acute backmetal1_opc_Acute backmetal1_pin_Acute backmetal1_res_Acute backmetal1_slit_Acute backpassiv_drw_Acute baspoly_pin_Acute biwind_opc_Acute colopen_drw_Acute cont_opc_Acute ctrgat_drw_Acute deepvia_drw_Acute emwihv_drw_Acute emwind_drw_Acute emwind_opc_Acute exchange0_drw_Acute exchange0_pin_Acute exchange1_drw_Acute exchange1_pin_Acute exchange2_drw_Acute exchange2_pin_Acute exchange3_drw_Acute exchange3_pin_Acute exchange4_drw_Acute exchange4_pin_Acute fbe_drw_Acute fgetch_drw_Acute fgimp_drw_Acute flm_drw_Acute gatpoly_iopc_Acute gatpoly_nofill_Acute gatpoly_noqrc_Acute gatpoly_opc_Acute gatpoly_pin_Acute graphgate_drw_Acute hafniumox_drw_Acute ic_drw_Acute inldpwl_drw_Acute isonwell_drw_Acute mempad_drw_Acute memvia_drw_Acute metal1_diffprb_Acute metal1_iprobe_Acute metal1_mask_Acute metal1_nofill_Acute metal1_noqrc_Acute metal1_opc_Acute metal1_res_Acute metal2_diffprb_Acute metal2_iprobe_Acute metal2_mask_Acute metal2_nofill_Acute metal2_noqrc_Acute metal2_opc_Acute metal2_pin_Acute metal2_res_Acute metal3_diffprb_Acute metal3_iprobe_Acute metal3_mask_Acute metal3_nofill_Acute metal3_noqrc_Acute metal3_opc_Acute metal3_pin_Acute metal3_res_Acute metal4_diffprb_Acute metal4_iprobe_Acute metal4_mask_Acute metal4_nofill_Acute metal4_noqrc_Acute metal4_opc_Acute metal4_pin_Acute metal4_res_Acute metal5_diffprb_Acute metal5_iprobe_Acute metal5_mask_Acute metal5_nofill_Acute metal5_noqrc_Acute metal5_opc_Acute metal5_pin_Acute metal5_res_Acute nbulay_pin_Acute nbulaycut_drw_Acute next_drw_Acute nexthv_drw_Acute nldb_drw_Acute nldd_drw_Acute nwell_pin_Acute passiv_pdl_Acute passiv_pillar_Acute passiv_pin_Acute passiv_sbump_Acute pext_drw_Acute pexthv_drw_Acute pldb_drw_Acute pldd_drw_Acute polyres_pin_Acute pwell_drw_Acute pwell_pin_Acute rfmem_drw_Acute sensor_drw_Acute snsarms_drw_Acute snsbotvia_drw_Acute snscmosvia_drw_Acute snsring_drw_Acute snstopvia_drw_Acute substrate_drw_Acute thinfilmres_drw_Acute topmetal1_diffprb_Acute topmetal1_iprobe_Acute topmetal1_mask_Acute topmetal1_nofill_Acute topmetal1_noqrc_Acute topmetal1_pin_Acute topmetal1_res_Acute topmetal2_diffprb_Acute topmetal2_iprobe_Acute topmetal2_mask_Acute topmetal2_nofill_Acute topmetal2_noqrc_Acute topmetal2_pin_Acute topmetal2_res_Acute vmim_drw_Acute	agrees	
 Seal.c.Via1 Seal.c.Via1.max	Seal.c1.Via1	Seal.c1.Via1	agrees	
@@ -99,8 +99,8 @@ PWB.f	PWB.f PWellBlock.f	PWB.f	agrees
 PWB.f1	PWB.f1 PWellBlock.f1	PWB.f1	agrees	
 NBL.a	NBL.a	NBL.a	agrees	
 NBL.b NBL.b.notch	NBL.b	NBL.b	agrees	
-NBL.e	NBL.e	NBL.e	differs	Documented implementation difference: [LR] §5.3 (PDF p. 22) NBL.e reads 'Min. nBuLay space to unrelated N+Activ' and does not define 'unrelated'. The foundry deck reads it as another net (nets with props_ne); the deck, whose wells are not nets, reads it as Activ not touching nBuLay, so the PASS cell's same-net Activ tied to the well through Metal1 at 0.99 um is flagged.
-NBL.f	NBL.f	NBL.f	differs	Documented implementation difference, as NBL.e: [LR] §5.3 (PDF p. 22) NBL.f 'unrelated P+Activ' is not defined; the foundry deck reads another net, the deck Activ not touching nBuLay.
+NBL.e	NBL.e	NBL.e	differs	[LR] §4.1 defines 'unrelated' as regions that do not touch, and the deck holds that; the foundry deck reads another net (props_ne), so the PASS cell's N+Activ, on the well's own net at 0.99 um, is flagged here. With wells as nets the row can follow the foundry's reading.
+NBL.f	NBL.f	NBL.f	differs	as NBL.e, for the P+Activ; the gaps under 0.50 um taken as a layer would give the foundry's form
 NBLB.a	NBLB.a	NBLB.a	agrees	
 NBLB.b NBLB.b.notch	NBLB.b	NBLB.b	agrees	
 NBLB.c	NBLB.c	NBLB.c	agrees	
@@ -140,7 +140,7 @@ GFil.g	GFil.g	GFil.g	not_comparable	IHP's density cells stack one top cell per r
 GFil.j	GFil.j	GFil.j	agrees	
 pSD.a	pSD.a	pSD.a	agrees	
 pSD.b pSD.b.notch	pSD.b	pSD.b	agrees	
-pSD.c	pSD.c	pSD.c	differs	Documented implementation difference: [LR] §5.10 (PDF p. 29) pSD.c holds P+Activ in NWell 0.18 um inside pSD, while pSD.e/pSD.f and Fig. 5.10 allow an Activ that crosses the pSD edge (an abutted tie), whose P+ part meets the pSD edge; the manual does not say which crossing Activ is a tie. The foundry deck holds every crossing Activ to pSD.c, the deck leaves it to pSD.e/f (waiting); the unit cell's FAIL is an L-shaped Activ half under pSD.
+pSD.c	pSD.c	pSD.c	differs	Documented implementation difference: [LR] §5.10 (PDF p. 29) pSD.c holds P+Activ in NWell 0.18 um inside pSD, while pSD.e/pSD.f and Fig. 5.10 allow an Activ that crosses the pSD edge (an abutted tie), whose P+ part meets the pSD edge; the manual does not say which crossing Activ is a tie. The foundry deck holds every crossing Activ to pSD.c, the deck leaves it to pSD.e/f; the unit cell's FAIL is an L-shaped Activ half under pSD.
 pSD.c1	pSD.c1	pSD.c1	agrees	
 pSD.d	pSD.d	pSD.d	agrees	
 pSD.d1	pSD.d1	pSD.d1	agrees	
@@ -305,7 +305,7 @@ nmosi.b	nmosi.b	nmosi.b	agrees
 nmosi.c	nmosi.c	nmosi.c	agrees	
 nmosi.f	nmosi.f	nmosi.f	agrees	
 Pad.a1	Pad.a1	Pad.a1	agrees	
-Pad.d	Pad.d	Pad.d	agrees	
+Pad.d	Pad.d	Pad.d	agrees	to the EdgeSeal shape ([LR] §6.9); the foundry deck measures to the Activ in it
 Seal.a_Activ	Seal.a_Activ Seal.a	Seal.a_Activ	agrees	
 Seal.a_pSD	Seal.a_pSD Seal.a	Seal.a_pSD	agrees	
 Seal.a_Metal1	Seal.a_Metal1 Seal.a	Seal.a_Metal1	agrees	
@@ -329,38 +329,38 @@ MIM.d	MIM.d Mim.d	MIM.d	agrees
 MIM.e	MIM.e Mim.e	MIM.e	agrees	
 MIM.f	MIM.f Mim.f	MIM.f	agrees	
 Slt.a.M1	Slt.a.M1	Slt.a.M1	agrees	
-Slt.b.M1	Slt.b.M1	Slt.b.M1	agrees	
+Slt.b.M1	Slt.b.M1	Slt.b.M1	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M1	Slt.c.M1	Slt.c.M1	agrees	
 Slt.f.M1	Slt.f.M1	Slt.f.M1	agrees	
 Slt.a.M2	Slt.a.M2	Slt.a.M2	agrees	
-Slt.b.M2	Slt.b.M2	Slt.b.M2	agrees	
+Slt.b.M2	Slt.b.M2	Slt.b.M2	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M2	Slt.c.M2	Slt.c.M2	agrees	
 Slt.f.M2	Slt.f.M2	Slt.f.M2	agrees	
 Slt.a.M3	Slt.a.M3	Slt.a.M3	agrees	
-Slt.b.M3	Slt.b.M3	Slt.b.M3	agrees	
+Slt.b.M3	Slt.b.M3	Slt.b.M3	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M3	Slt.c.M3	Slt.c.M3	agrees	
 Slt.f.M3	Slt.f.M3	Slt.f.M3	agrees	
 Slt.a.M4	Slt.a.M4	Slt.a.M4	agrees	
-Slt.b.M4	Slt.b.M4	Slt.b.M4	agrees	
+Slt.b.M4	Slt.b.M4	Slt.b.M4	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M4	Slt.c.M4	Slt.c.M4	agrees	
 Slt.f.M4	Slt.f.M4	Slt.f.M4	agrees	
 Slt.a.M5	Slt.a.M5	Slt.a.M5	agrees	
-Slt.b.M5	Slt.b.M5	Slt.b.M5	agrees	
+Slt.b.M5	Slt.b.M5	Slt.b.M5	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M5	Slt.c.M5	Slt.c.M5	agrees	
 Slt.f.M5	Slt.f.M5	Slt.f.M5	agrees	
 Slt.a.TM1	Slt.a.TM1	Slt.a.TM1	agrees	
-Slt.b.TM1	Slt.b.TM1	Slt.b.TM1	agrees	
+Slt.b.TM1	Slt.b.TM1	Slt.b.TM1	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.TM1	Slt.c.TM1	Slt.c.TM1	agrees	
 Slt.f.TM1	Slt.f.TM1	Slt.f.TM1	agrees	
 Slt.a.TM2	Slt.a.TM2	Slt.a.TM2	agrees	
-Slt.b.TM2	Slt.b.TM2	Slt.b.TM2	agrees	
+Slt.b.TM2	Slt.b.TM2	Slt.b.TM2	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.TM2	Slt.c.TM2	Slt.c.TM2	agrees	
 Slt.f.TM2	Slt.f.TM2	Slt.f.TM2	agrees	
 Slt.g.M5	Slt.g.M5	Slt.g.M5	agrees	
 Slt.g.TM1	Slt.g.TM1	Slt.g.TM1	agrees	
 Slt.h4	Slt.h4	Slt.h4	agrees	
 LBE.a	LBE.a	LBE.a	agrees	
-LBE.b	LBE.b	LBE.b	differs	Documented implementation difference: [LR] §9.1 (PDF p. 73) LBE.b 'Max. LBE width 1500' does not say what the width of a non-square LBE is (Fig. 9.2 marks a and b on one dimension). The foundry deck reads the longer side of the shape's box; the deck's width <= reads the part where a 1500 um square fits, so a long thin LBE passes.
+LBE.b	LBE.b	LBE.b	agrees	the longer side of the shape, as the foundry deck reads it: no 1500 um square passes LBE.b1 ([LR] §9.1)
 LBE.b2	LBE.b2	LBE.b2	differs	Foundry-deck bug: [LR] §9.1 (PDF p. 73) LBE.b2 is 'Min. LBE area 30000 um2', but sg13g2_maximal.drc selects LBE.ext_with_area(< 250000.0 um2), LBE.b1's number, so it flags its own PASS cell (an LBE of at least 30000 um2); the deck passes it.
 LBE.c LBE.c.notch	LBE.c	LBE.c	agrees	
 LBE.e.dfPad	LBE.e.dfPad	LBE.e.dfPad	agrees	
@@ -403,6 +403,9 @@ tie_high_low	tie_high_low	-	theirs_missing	an electrical (ERC) rule; the foundry
 multiple_drivers	multiple_drivers	-	theirs_missing	an electrical (ERC) rule; the foundry DRC decks have no electrical check
 ir_drop	ir_drop	-	theirs_missing	an electrical (ERC) rule; the foundry DRC decks have no electrical check
 unconnected_conductor	unconnected_conductor	-	theirs_missing	an electrical (ERC) rule; the foundry DRC decks have no electrical check
+Padb.a.max	Padb.a.max	-	theirs_missing	a size other than 60 um is a warning ([LR] §6.9.1 sends it to the bumping provider); the foundry deck holds the least size only
+Padc.a.size	Padc.a.size	-	theirs_missing	a size outside [LR] table 6.1 is a warning; the foundry deck holds the least size only
+Padc.b.45	Padc.b.45	-	theirs_missing	[LR] table 6.1 spaces 45 um openings 50 um; the foundry deck holds 40 um for every size
 M1.e	M1.e	M1.e	agrees	
 M1.f	M1.f	M1.f	agrees	
 M2.e	M2.e	M2.e	agrees	
@@ -419,7 +422,7 @@ nSDB.e	nSDB.e	nSDB.e	agrees
 MIM.h MIM.h.via	MIM.h Mim.h	MIM.h	agrees	
 Pad.i	Pad.i	Pad.i	agrees	
 Pin.e	Pin.e	Pin.e	agrees	
--	AFil.i	AFil.i	ours_missing	Activ:filler to PWell:block edges: shape-to-edge spacing (deck: waiting)
+AFil.i	AFil.i	AFil.i	agrees	
 Ant.e_Metal1	Ant.e_Metal1	Ant.e_Metal1	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 Ant.e_Metal2	Ant.e_Metal2	Ant.e_Metal2	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 Ant.e_Metal3	Ant.e_Metal3	Ant.e_Metal3	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
@@ -436,77 +439,77 @@ Ant.f_Via4	Ant.f_Via4	Ant.f_Via4	not_comparable	an ERC antenna rule: the cross-c
 Ant.g	Ant.g	Ant.g	differs	Documented implementation difference: [LR] §7.1 Ant.g states a minimum size of protection diode (0.16 um2); [DRC] rule_decks/antenna.drc holds only a diode joined to a gate (antenna_check(gate, dantenna, 0), the same for dpantenna), the deck every Activ under recog_diode, so the unit cell's PASS column, whose small diodes (an n+ of 0.037 um2, a p+ in NWell of 0.058 um2) join no gate, is flagged.
 Ant.h	Ant.h	Ant.h	agrees	
 Ant.i	Ant.i	Ant.i	agrees	
--	Cnt.c.SRAM	Cnt.c.SRAM	ours_missing	SRAM and digital-boundary variants: not in the deck
--	Cnt.c.digibnd	Cnt.c.digibnd	ours_missing	SRAM and digital-boundary variants: not in the deck
--	CntB.a	CntB.a	ours_missing	ContBar rules: need a square/bar shape class (deck note)
+Cnt.c.SRAM	Cnt.c.SRAM	Cnt.c.SRAM	agrees	
+Cnt.c.digibnd	Cnt.c.digibnd	Cnt.c.digibnd	agrees	
+CntB.a CntB.a.max	CntB.a	CntB.a	agrees	
 CntB.a1	CntB.a1	CntB.a1	agrees	
--	CntB.b	CntB.b	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.b1	CntB.b1	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.b2	CntB.b2	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.c	CntB.c	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.d	CntB.d	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.e	CntB.e	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.f	CntB.f	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.g	CntB.g	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.g1	CntB.g1	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.g2	CntB.g2	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.h	CntB.h	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.h1	CntB.h1	ours_missing	ContBar rules: need a square/bar shape class (deck note)
--	CntB.j	CntB.j	ours_missing	ContBar rules: need a square/bar shape class (deck note)
+CntB.b CntB.b.notch	CntB.b	CntB.b	agrees	
+CntB.b1	CntB.b1	CntB.b1	agrees	
+CntB.b2	CntB.b2	CntB.b2	agrees	
+CntB.c	CntB.c	CntB.c	agrees	
+CntB.d	CntB.d	CntB.d	agrees	
+CntB.e	CntB.e	CntB.e	agrees	
+CntB.f	CntB.f	CntB.f	agrees	
+CntB.g	CntB.g	CntB.g	agrees	
+CntB.g1	CntB.g1	CntB.g1	differs	the foundry deck never reports it: sg13g2_maximal.drc measures with max_angle 0, which pairs no two edges; [LR] §5.15 holds 0.09 um
+CntB.g2	CntB.g2	CntB.g2	agrees	
+CntB.h	CntB.h	CntB.h	agrees	
+CntB.h1	CntB.h1	CntB.h1	agrees	
+CntB.j	CntB.j	CntB.j	agrees	
 GFil.i	GFil.i	GFil.i	agrees	maximum no-fill extent as forbidden(gatpoly_nofill.with_bbox_max(> 400um)), [DRC] 5_9_gatpolyfiller.drc
 Gat.a3	Gat.a3	Gat.a3	agrees	
 Gat.a4	Gat.a4	Gat.a4	agrees	
 Gat.f	Gat.f	Gat.f	agrees	
--	Gat.g	Gat.g	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
+Gat.g	Gat.g	Gat.g	agrees	
 LBE.b1	LBE.b1	LBE.b1	agrees	maximum area as forbidden(lbe.with_area(> 250000um2)), [LR] §9.1
--	LBE.d	LBE.d	ours_missing	EdgeSeal inner edge and LBE ring: left out
--	LBE.h	LBE.h	ours_missing	EdgeSeal inner edge and LBE ring: left out
--	LU.c	LU.c	ours_missing	the abutted tie's reach is measured through the diffusion it abuts, from that diffusion's Cont: no kind measures one shape's reach from another's cuts (deck: waiting)
--	LU.c1	LU.c1	ours_missing	as LU.c (deck: waiting)
+LBE.d	LBE.d	LBE.d	agrees	
+LBE.h	LBE.h	LBE.h	agrees	
+LU.c	LU.c	LU.c	agrees	the foundry deck grows the Cont in 29 steps of 0.21 um, to 6.09 um; the deck to the 6.00 um of [LR] §7.2.2
+LU.c1	LU.c1	LU.c1	agrees	as LU.c
 LU.d	LU.d	LU.d	agrees	max enclosure of Cont by a lone NWell tie, [LR] §7.2.2; the foundry grows Cont inside Activ in steps, the deck in a square (deck note): the same on straight ties
 LU.d1	LU.d1	LU.d1	agrees	as LU.d, for a lone substrate tie
--	M1.g	M1.g	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M1.i	M1.i	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M2.g	M2.g	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M2.i	M2.i	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M3.g	M3.g	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M3.i	M3.i	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M4.g	M4.g	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M4.i	M4.i	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M5.g	M5.g	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	M5.i	M5.i	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
+M1.g	M1.g	M1.g	agrees	
+M1.i	M1.i	M1.i	agrees	
+M2.g	M2.g	M2.g	agrees	
+M2.i	M2.i	M2.i	agrees	
+M3.g	M3.g	M3.g	agrees	
+M3.i	M3.i	M3.i	agrees	
+M4.g	M4.g	M4.g	agrees	
+M4.i	M4.i	M4.i	agrees	
+M5.g	M5.g	M5.g	agrees	
+M5.i	M5.i	M5.i	agrees	
 MIM.g	MIM.g Mim.g	MIM.g	differs	Not a rule difference: both decks flag the 75.1 x 75 um MIM of the Mim.g FAIL row ([LR] §6.11, 5625 um2) and pass the 75 x 75 um one, but the deck reports a forbidden shape at its top-left corner, which lies 0.55 um above the FAIL row's box, in the Mim.h row, so the harness counts the Mim.g FAIL as missed.
--	MIM.gR Mim.gR	MIM.gR	ours_missing	maximum MIM area (deck: waiting)
--	NBL.c	NBL.c	ours_missing	different-net well spacing: wells are not nets in the deck (deck: waiting)
--	NBL.d	NBL.d	ours_missing	different-net well spacing: wells are not nets in the deck (deck: waiting)
--	NW.b1	NW.b1	ours_missing	different-net well spacing: wells are not nets in the deck (deck: waiting)
--	NW.c1.dig	NW.c1.dig	ours_missing	digital-boundary (DigiBnd) variants: not in the deck
--	NW.d1.dig	NW.d1.dig	ours_missing	digital-boundary (DigiBnd) variants: not in the deck
--	NW.e1.dig	NW.e1.dig	ours_missing	digital-boundary (DigiBnd) variants: not in the deck
--	NW.f1.digibnd	NW.f1.digibnd	ours_missing	digital-boundary (DigiBnd) variants: not in the deck
--	Pad.aR	Pad.aR	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.bR	Pad.bR	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.d1R	Pad.d1R	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.dR	Pad.dR	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_M1	Pad.fR_M1	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_M2	Pad.fR_M2	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_M3	Pad.fR_M3	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_M4	Pad.fR_M4	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_M5	Pad.fR_M5	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_TM1	Pad.fR_TM1	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.fR_TM2	Pad.fR_TM2	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.gR	Pad.gR	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.jR	Pad.jR	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.kR	Pad.kR	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Pad.m	Pad.m	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padb.a	Padb.a	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padb.b	Padb.b	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padb.c	Padb.c	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padb.d	Padb.d	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padc.a	Padc.a	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padc.b	Padc.b	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padc.c	Padc.c	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	Padc.d	Padc.d	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
+MIM.gR	MIM.gR Mim.gR	MIM.gR	agrees	
+-	NBL.c	NBL.c	ours_missing	waits for the wells as nets: space(nbl; nets: different)
+-	NBL.d	NBL.d	ours_missing	waits for the wells as nets: space(nbl, nwell; nets: different)
+-	NW.b1	NW.b1	ours_missing	waits for the wells as nets: space(nwell; nets: different)
+NW.c1.dig	NW.c1.dig	NW.c1.dig	agrees	
+NW.d1.dig	NW.d1.dig	NW.d1.dig	agrees	
+NW.e1.dig	NW.e1.dig	NW.e1.dig	agrees	
+NW.f1.digibnd	NW.f1.digibnd	NW.f1.digibnd	agrees	
+Pad.aR	Pad.aR	Pad.aR	agrees	
+Pad.bR	Pad.bR	Pad.bR	agrees	
+Pad.d1R	Pad.d1R	Pad.d1R	agrees	
+Pad.dR	Pad.dR	Pad.dR	agrees	to the EdgeSeal shape ([LR] §6.9); the foundry deck measures to the Activ in it
+Pad.fR_M1	Pad.fR_M1	Pad.fR_M1	agrees	
+Pad.fR_M2	Pad.fR_M2	Pad.fR_M2	agrees	
+Pad.fR_M3	Pad.fR_M3	Pad.fR_M3	agrees	
+Pad.fR_M4	Pad.fR_M4	Pad.fR_M4	agrees	
+Pad.fR_M5	Pad.fR_M5	Pad.fR_M5	agrees	
+Pad.fR_TM1	Pad.fR_TM1	Pad.fR_TM1	agrees	
+Pad.fR_TM2	Pad.fR_TM2	Pad.fR_TM2	agrees	
+Pad.gR	Pad.gR	Pad.gR	agrees	[LR] §6.9 names TopMetal1; the foundry deck measures Metal5. Both are drawn alike here
+Pad.jR	Pad.jR	Pad.jR	agrees	
+Pad.kR	Pad.kR	Pad.kR	agrees	the foundry deck reports a TopVia2 wholly under the pad, the deck one that overlaps it
+Pad.m	Pad.m	Pad.m	agrees	
+Padb.a	Padb.a	Padb.a	agrees	
+Padb.b	Padb.b	Padb.b	agrees	
+Padb.c	Padb.c	Padb.c	agrees	both let 10 nm pass, a circle being drawn on the grid (deck note)
+Padb.d	Padb.d	Padb.d	agrees	
+Padc.a	Padc.a	Padc.a	agrees	
+Padc.b	Padc.b	Padc.b	agrees	
+Padc.c	Padc.c	Padc.c	agrees	
+Padc.d	Padc.d	Padc.d	agrees	to the EdgeSeal shape, as [LR] figure 6.11 draws it; sg13g2_maximal.drc measures to the Activ in it, and only from a pad also drawn on Passiv:drawing. Both are drawn alike here
 Pin.a	Pin.a	Pin.a	agrees	
 Pin.b	Pin.b	Pin.b	agrees	
 Pin.f_M2	Pin.f_M2	Pin.f_M2	agrees	
@@ -515,73 +518,73 @@ Pin.f_M4	Pin.f_M4	Pin.f_M4	agrees
 Pin.f_M5	Pin.f_M5	Pin.f_M5	agrees	
 Pin.g	Pin.g	Pin.g	agrees	
 Pin.h	Pin.h	Pin.h	agrees	
--	Rhi.b	Rhi.b	ours_missing	identical layers: no kind (deck: waiting)
--	Rsil.c	Rsil.c	ours_missing	full-crossing extension (deck: waiting)
--	Sdiod.a	Sdiod.a	ours_missing	Schottky diode: not in the deck
--	Sdiod.b	Sdiod.b	ours_missing	Schottky diode: not in the deck
--	Sdiod.c	Sdiod.c	ours_missing	Schottky diode: not in the deck
--	Sdiod.d	Sdiod.d	ours_missing	Schottky diode: not in the deck
--	Sdiod.e	Sdiod.e	ours_missing	Schottky diode: not in the deck
--	Seal.e	Seal.e	ours_missing	left out (deck note)
--	Seal.f.Activ	Seal.f.Activ	ours_missing	left out (deck note)
--	Seal.f.Metal1	Seal.f.Metal1	ours_missing	left out (deck note)
--	Seal.f.Metal2	Seal.f.Metal2	ours_missing	left out (deck note)
--	Seal.f.Metal3	Seal.f.Metal3	ours_missing	left out (deck note)
--	Seal.f.Metal4	Seal.f.Metal4	ours_missing	left out (deck note)
--	Seal.f.Metal5	Seal.f.Metal5	ours_missing	left out (deck note)
--	Seal.f.TopMetal1	Seal.f.TopMetal1	ours_missing	left out (deck note)
--	Seal.f.TopMetal2	Seal.f.TopMetal2	ours_missing	left out (deck note)
--	Seal.f.pSD	Seal.f.pSD	ours_missing	left out (deck note)
--	Seal.k	Seal.k	ours_missing	left out (deck note)
--	Seal.l	Seal.l	ours_missing	left out (deck note)
--	Seal.m	Seal.m	ours_missing	left out (deck note)
--	Seal.n	Seal.n	ours_missing	left out (deck note)
--	Slt.e.M1	Slt.e.M1	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e.M2	Slt.e.M2	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e.M3	Slt.e.M3	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e.M4	Slt.e.M4	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e.M5	Slt.e.M5	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e.TM1	Slt.e.TM1	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e.TM2	Slt.e.TM2	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_M1	Slt.e1_M1	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_M2	Slt.e1_M2	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_M3	Slt.e1_M3	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_M4	Slt.e1_M4	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_M5	Slt.e1_M5	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_TM1	Slt.e1_TM1	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	Slt.e1_TM2	Slt.e1_TM2	ours_missing	the pad and MIM exemptions are in the deck's slit layer (metal_wide), not a rule
--	TM2.bR	TM2.bR	ours_missing	recommended (deck note)
--	activ_drw_Angle45	activ_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	gatpoly_drw_Angle45	gatpoly_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	metal1_drw_Angle45	metal1_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	metal2_drw_Angle45	metal2_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	metal3_drw_Angle45	metal3_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	metal4_drw_Angle45	metal4_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	metal5_drw_Angle45	metal5_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	nmosi.d	nmosi.d	ours_missing	left out
--	nmosi.g	nmosi.g	ours_missing	left out
--	npn13G2.a	npn13G2.a	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2.bR	npn13G2.bR	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2L.a	npn13G2L.a	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2L.b	npn13G2L.b	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2L.cR	npn13G2L.cR	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2V.a	npn13G2V.a	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2V.b	npn13G2V.b	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npn13G2V.cR	npn13G2V.cR	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.b	npnG2.b	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.c	npnG2.c	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d.NWell	npnG2.d.NWell	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d.N_Activ	npnG2.d.N_Activ	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d.PWell_block	npnG2.d.PWell_block	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d.nBuLay	npnG2.d.nBuLay	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d.nSD_block	npnG2.d.nSD_block	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d1	npnG2.d1	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.d2	npnG2.d2	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	npnG2.e	npnG2.e	ours_missing	npn13G2 devices: emitter windows and substrate as a net (deck note)
--	pSD.e	pSD.e	ours_missing	abutted ties (deck: waiting)
--	pSD.f	pSD.f	ours_missing	abutted ties (deck: waiting)
--	padb.f	padb.f	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	padc.f	padc.f	ours_missing	pad, solder-bump and copper-pillar options: left out (deck note)
--	topmetal1_drw_Angle45	topmetal1_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
--	topmetal2_drw_Angle45	topmetal2_drw_Angle45	ours_missing	45-degree variants: GPurify refuses 45-degree geometry outright (deck note)
+Rhi.b	Rhi.b	Rhi.b	agrees	the foundry deck reports the nSD past the pSD only (its two halves of the difference are the same one); the deck reports either
+Rsil.c	Rsil.c	Rsil.c	differs	[LR] §6.2 asks the RES to reach the GatPoly edge (0.00 um); the foundry deck passes a RES that stops short of it and flags one that reaches 0 to 1 um past it
+Sdiod.a Sdiod.a.max	Sdiod.a	Sdiod.a	differs	the foundry deck holds the least of "min. and max." ([LR] §6.7) only, and passes a PWell:block 0.255 um round the ContBar
+Sdiod.b Sdiod.b.max	Sdiod.b	Sdiod.b	agrees	
+Sdiod.c Sdiod.c.max	Sdiod.c	Sdiod.c	agrees	
+Sdiod.d Sdiod.d.max	Sdiod.d	Sdiod.d	agrees	
+Sdiod.e Sdiod.e.max	Sdiod.e	Sdiod.e	agrees	
+Seal.e	Seal.e	Seal.e	agrees	
+Seal.f.Activ	Seal.f.Activ	Seal.f.Activ	agrees	
+Seal.f.Metal1	Seal.f.Metal1	Seal.f.Metal1	agrees	
+Seal.f.Metal2	Seal.f.Metal2	Seal.f.Metal2	agrees	
+Seal.f.Metal3	Seal.f.Metal3	Seal.f.Metal3	agrees	
+Seal.f.Metal4	Seal.f.Metal4	Seal.f.Metal4	agrees	
+Seal.f.Metal5	Seal.f.Metal5	Seal.f.Metal5	agrees	
+Seal.f.TopMetal1	Seal.f.TopMetal1	Seal.f.TopMetal1	agrees	
+Seal.f.TopMetal2	Seal.f.TopMetal2	Seal.f.TopMetal2	agrees	
+Seal.f.pSD	Seal.f.pSD	Seal.f.pSD	agrees	
+Seal.k	Seal.k	Seal.k	agrees	
+Seal.l	Seal.l	Seal.l	agrees	
+Seal.m	Seal.m	Seal.m	differs	one finding a chip here, one per sealring there: IHP's sealring.gds draws its PASS and FAIL halves as one chip with several, which the foundry deck flags in the PASS half too
+Seal.n	Seal.n	Seal.n	agrees	
+Slt.e.M1	Slt.e.M1	Slt.e.M1	agrees	
+Slt.e.M2	Slt.e.M2	Slt.e.M2	agrees	
+Slt.e.M3	Slt.e.M3	Slt.e.M3	agrees	
+Slt.e.M4	Slt.e.M4	Slt.e.M4	agrees	
+Slt.e.M5	Slt.e.M5	Slt.e.M5	agrees	
+Slt.e.TM1	Slt.e.TM1	Slt.e.TM1	agrees	
+Slt.e.TM2	Slt.e.TM2	Slt.e.TM2	agrees	
+Slt.e1_M1	Slt.e1_M1	Slt.e1_M1	agrees	
+Slt.e1_M2	Slt.e1_M2	Slt.e1_M2	agrees	
+Slt.e1_M3	Slt.e1_M3	Slt.e1_M3	agrees	
+Slt.e1_M4	Slt.e1_M4	Slt.e1_M4	agrees	
+Slt.e1_M5	Slt.e1_M5	Slt.e1_M5	agrees	
+Slt.e1_TM1	Slt.e1_TM1	Slt.e1_TM1	agrees	
+Slt.e1_TM2	Slt.e1_TM2	Slt.e1_TM2	agrees	
+TM2.bR	TM2.bR	TM2.bR	agrees	
+Angle.Activ	activ_drw_Angle45	activ_drw_Angle45	agrees	
+Angle.GatPoly	gatpoly_drw_Angle45	gatpoly_drw_Angle45	agrees	
+Angle.Metal1	metal1_drw_Angle45	metal1_drw_Angle45	agrees	
+Angle.Metal2	metal2_drw_Angle45	metal2_drw_Angle45	agrees	
+Angle.Metal3	metal3_drw_Angle45	metal3_drw_Angle45	agrees	
+Angle.Metal4	metal4_drw_Angle45	metal4_drw_Angle45	agrees	
+Angle.Metal5	metal5_drw_Angle45	metal5_drw_Angle45	agrees	
+nmosi.d	nmosi.d	nmosi.d	agrees	
+nmosi.g	nmosi.g	nmosi.g	agrees	
+npn13G2.a npn13G2.a.max	npn13G2.a	npn13G2.a	differs	the foundry deck never reports it: its length test adds the 0.07 um of the width as 1.07 um ([LR] §6.1.3: 0.90 um)
+npn13G2.bR	npn13G2.bR	npn13G2.bR	agrees	
+npn13G2L.a	npn13G2L.a	npn13G2L.a	differs	as npn13G2.a ([LR] §6.1.3: 1.00 um)
+npn13G2L.b	npn13G2L.b	npn13G2L.b	differs	as npn13G2.a: the foundry deck reports from 3.5 um ([LR] §6.1.3: 2.50 um)
+npn13G2L.cR	npn13G2L.cR	npn13G2L.cR	agrees	
+npn13G2V.a	npn13G2V.a	npn13G2V.a	differs	as npn13G2.a ([LR] §6.1.3: 1.00 um)
+npn13G2V.b	npn13G2V.b	npn13G2V.b	differs	as npn13G2.a: the foundry deck reports from 6 um ([LR] §6.1.3: 5.00 um)
+npn13G2V.cR	npn13G2V.cR	npn13G2V.cR	agrees	
+npnG2.b npnG2.b.tie	npnG2.b	npnG2.b	agrees	
+npnG2.c	npnG2.c	npnG2.c	agrees	
+npnG2.d.NWell	npnG2.d.NWell	npnG2.d.NWell	agrees	
+npnG2.d.N_Activ	npnG2.d.N_Activ	npnG2.d.N_Activ	agrees	
+npnG2.d.PWell_block	npnG2.d.PWell_block	npnG2.d.PWell_block	agrees	
+npnG2.d.nBuLay	npnG2.d.nBuLay	npnG2.d.nBuLay	agrees	
+npnG2.d.nSD_block	npnG2.d.nSD_block	npnG2.d.nSD_block	agrees	
+npnG2.d1	npnG2.d1	npnG2.d1	agrees	
+npnG2.d2	npnG2.d2	npnG2.d2	agrees	
+npnG2.e	npnG2.e	npnG2.e	agrees	
+pSD.e	pSD.e	pSD.e	agrees	
+pSD.f	pSD.f	pSD.f	agrees	
+padb.f	padb.f	padb.f	agrees	
+padc.f	padc.f	padc.f	agrees	
+Angle.TopMetal1	topmetal1_drw_Angle45	topmetal1_drw_Angle45	agrees	
+Angle.TopMetal2	topmetal2_drw_Angle45	topmetal2_drw_Angle45	agrees	
 Angle.Vmim	vmim_drw_Angle90	vmim_drw_Angle90	agrees	

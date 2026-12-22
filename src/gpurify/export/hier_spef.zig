@@ -65,6 +65,9 @@ pub const Plan = struct {
     conn_at: []u32 = &.{},
 };
 
+/// The numbered sections of a net's block, in the grammar's order.
+const Section = enum { cap, res, induc };
+
 /// One document: a design name, its nets' names, and (the top's) the
 /// instances it places.
 const Doc = struct {
@@ -108,12 +111,15 @@ const Doc = struct {
         if (d.hp != null) try net.writeGenerated(w, "//", nominal.node_net.items, d.plan.top_generated);
         try w.writeAll("*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n" ++
             "*T_UNIT 1 NS\n*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n");
-        try w.writeAll("*PORTS\n");
+        // The grammar has no empty section.
+        var ports: u32 = 0;
         for (d.names.pin_node, 0..) |pin, id| if (pin != .ground) {
+            if (ports == 0) try w.writeAll("*PORTS\n");
+            ports += 1;
             try net.writeNameAs(w, @intCast(id), d.names, diag);
             try w.writeAll(" B\n");
         };
-        try w.writeByte('\n');
+        if (ports > 0) try w.writeByte('\n');
         if (d.hp) |hp| {
             for (hp.inst_master, 0..) |m, i| try w.print("*DEFINE X{d} \"{s}\"\n", .{ i, hp.masters[m].name });
             try w.writeByte('\n');
@@ -157,8 +163,8 @@ const Doc = struct {
             try w.writeByte('\n');
             try d.conn(id, diag);
             _ = try d.section(values, element, element_end, incoming.items[mirror..mirror_end], .cap, diag);
-            const resistors = try d.section(values, element, element_end, &.{}, .res, diag);
-            if (d.hp != null) try d.ties(values, @intCast(node), id, resistors, diag);
+            var resistors = try d.section(values, element, element_end, &.{}, .res, diag);
+            if (d.hp != null) try d.ties(values, @intCast(node), id, &resistors, diag);
             _ = try d.section(values, element, element_end, &.{}, .induc, diag);
             try w.writeAll("*END\n\n");
             node = node_end;
@@ -189,11 +195,12 @@ const Doc = struct {
     }
 
     /// The `*RES` lines that tie each instance port on net `id`, whose
-    /// nodes start at `first`, to the node it meets, numbered after `after`.
-    fn ties(d: *Doc, values: []const *const ParasiticNetwork, first: u32, id: u32, after: u32, diag: *Diagnostic) Error!void {
+    /// nodes start at `first`, to the node it meets, numbered from `index`.
+    fn ties(d: *Doc, values: []const *const ParasiticNetwork, first: u32, id: u32, index: *u32, diag: *Diagnostic) Error!void {
         const p = d.plan;
-        for (p.conn_first[id]..p.conn_first[id + 1], after + 1..) |k, index| {
-            try d.w.print("{d} X{d}:p{d} ", .{ index, p.conn_inst[k], p.conn_class[k] });
+        for (p.conn_first[id]..p.conn_first[id + 1]) |k| {
+            try d.number(.res, index);
+            try d.w.print("X{d}:p{d} ", .{ p.conn_inst[k], p.conn_class[k] });
             const met: NodeId = .at(first + p.conn_at[k]);
             assert(values[0].node_net.items[@backingInt(met)] == id);
             try net.writeNodeAs(d.w, values[0], met, d.names, diag);
@@ -201,16 +208,21 @@ const Doc = struct {
         }
     }
 
-    /// One section's lines; how many.
-    fn section(d: *Doc, values: []const *const ParasiticNetwork, lo: usize, hi: usize, mirrored: []const u64, which: enum { cap, res, induc }, diag: *Diagnostic) Error!u32 {
-        const w = d.w;
-        const network = values[0];
-        try w.writeAll(switch (which) {
+    /// The next line's number, after the section's heading for the first.
+    fn number(d: *Doc, which: Section, index: *u32) Error!void {
+        if (index.* == 0) try d.w.writeAll(switch (which) {
             .cap => "*CAP\n",
             .res => "*RES\n",
             .induc => "*INDUC\n",
         });
-        var index: u32 = 1;
+        index.* += 1;
+        try d.w.print("{d} ", .{index.*});
+    }
+
+    /// One section's lines; how many.
+    fn section(d: *Doc, values: []const *const ParasiticNetwork, lo: usize, hi: usize, mirrored: []const u64, which: Section, diag: *Diagnostic) Error!u32 {
+        const network = values[0];
+        var index: u32 = 0;
         for (lo..hi) |row| {
             const in = switch (network.kind.items[row]) {
                 .ground_cap, .coupling_cap => which == .cap,
@@ -219,16 +231,14 @@ const Doc = struct {
                 .mutual_inductance, .substrate_resistance, .junction_cap => false,
             };
             if (!in) continue;
-            try w.print("{d} ", .{index});
+            try d.number(which, &index);
             try d.line(values, row, false, diag);
-            index += 1;
         }
         for (mirrored) |entry| {
-            try w.print("{d} ", .{index});
+            try d.number(which, &index);
             try d.line(values, @as(u32, @truncate(entry)), true, diag);
-            index += 1;
         }
-        return index - 1;
+        return index;
     }
 
     fn line(d: *Doc, values: []const *const ParasiticNetwork, row: usize, far_first: bool, diag: *Diagnostic) Error!void {

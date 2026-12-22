@@ -153,20 +153,9 @@ pub fn combineInto(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out
     var next_sloped: usize = 0;
     var next_upright: usize = 0;
     for (xs.items, 0..) |x, k| {
-        // Vertical fragments at `x`: the winding just left of each is the
-        // left slab's below its middle; no fragment ends inside one.
-        while (next_upright < upright.items.len and fr[upright.items[next_upright]].p[0] == x) : (next_upright += 1) {
-            const f = fr[upright.items[next_upright]];
-            const mid2: i128 = @as(i128, f.p[1]) + f.q[1];
-            const below = std.sort.partitionPoint(Above, before.items, Below{ .frags = fr, .x2 = 2 * x, .mid2 = mid2 }, Below.under);
-            const left: [2]i32 = if (below == 0) .{ 0, 0 } else before.items[below - 1].w;
-            // Running up, `p` to `q`, a ring's material is on the left.
-            const right = add(left, f.wind, -1);
-            if (op.apply(left[0] != 0, left[1] != 0) and !op.apply(right[0] != 0, right[1] != 0)) try pushPiece(gpa, &pieces, f.p, f.q);
-            if (!op.apply(left[0] != 0, left[1] != 0) and op.apply(right[0] != 0, right[1] != 0)) try pushPiece(gpa, &pieces, f.q, f.p);
-        }
         if (k + 1 == xs.items.len) {
             assert(next_sloped == sloped.items.len);
+            _ = try uprightPieces(gpa, fr, upright.items[next_upright..], x, before.items, op, &pieces);
             break;
         }
         const next = xs.items[k + 1];
@@ -204,12 +193,36 @@ pub fn combineInto(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out
         }
         // A dropped fragment would trace a ring of the wrong area.
         assert(w[0] == 0 and w[1] == 0);
+        // After the sloped ones: a fragment that is not vertical leaves each
+        // figure's least vertex, so `link` meets the figures in that order.
+        next_upright += try uprightPieces(gpa, fr, upright.items[next_upright..], x, before.items, op, &pieces);
         std.mem.swap(std.ArrayList(Above), &before, &now);
     }
     try octilinear.link(gpa, pieces.items, out);
 }
 
 // ---- private ----
+
+/// The boundary pieces of the vertical fragments at `x`, the first of
+/// `upright`, and how many those are. The winding just left of each is the
+/// left slab's (`before`) below its middle; no fragment ends inside one.
+fn uprightPieces(gpa: Allocator, fr: []const Frag, upright: []const u32, x: i64, before: []const Above, op: Op, pieces: *std.ArrayList(Piece)) Allocator.Error!usize {
+    for (upright, 0..) |u, i| {
+        const f = fr[u];
+        assert(f.p[0] >= x);
+        if (f.p[0] != x) return i;
+        const mid2: i128 = @as(i128, f.p[1]) + f.q[1];
+        const below = std.sort.partitionPoint(Above, before, Below{ .frags = fr, .x2 = 2 * x, .mid2 = mid2 }, Below.under);
+        const left: [2]i32 = if (below == 0) .{ 0, 0 } else before[below - 1].w;
+        // Running up, `p` to `q`, a ring's material is on the left.
+        const right = add(left, f.wind, -1);
+        const in_left = op.apply(left[0] != 0, left[1] != 0);
+        const in_right = op.apply(right[0] != 0, right[1] != 0);
+        if (in_left and !in_right) try pushPiece(gpa, pieces, f.p, f.q);
+        if (!in_left and in_right) try pushPiece(gpa, pieces, f.q, f.p);
+    }
+    return upright.len;
+}
 
 fn lessP(a: P, b: P) bool {
     return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]);

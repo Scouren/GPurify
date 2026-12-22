@@ -392,7 +392,6 @@ gpurify pex pair.gds --deck wires.deck --format spef > pair.spef
 1 a a:1 8.878497
 2 a:1 a:2 4.500000
 3 a:2 a:3 1.283333
-*INDUC
 *END
 
 *D_NET b 1.508998
@@ -403,7 +402,6 @@ gpurify pex pair.gds --deck wires.deck --format spef > pair.spef
 2 b a 0.819645
 *RES
 1 b b:1 7.142857
-*INDUC
 *END
 ```
 

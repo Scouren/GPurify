@@ -669,6 +669,10 @@ pub const DeviceRecognition = struct {
     called: []const StrId = &.{},
     /// The `netlist_scale` statement, nm.
     netlist_scale_nm: ?f64 = null,
+    /// The word `all` after it: every length on every card is in that
+    /// unit, a suffixed one too, as SPICE's `.option scale` reads it;
+    /// without it, an `X` card's bare values only.
+    netlist_scale_all: bool = false,
     /// The `netlist_positional_wl` statement: a transistor card's bare
     /// numbers after its model are `l`, `w`, `ad`, `as`, `pd`, `ps`, `nrd`,
     /// `nrs` in turn, HSPICE's order (report id L17); without it they are
