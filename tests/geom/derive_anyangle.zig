@@ -176,10 +176,62 @@ fn commutes(arena: Allocator, c: Case, why: *prop.Why) anyerror!void {
     try sameRings(why, "with_area", &s, &ts);
 }
 
+/// Whether the rectangles `p` and `q` (corners 0 and 2 opposite) share area.
+fn overlap(p: Ring, q: Ring) bool {
+    return @max(p[0][0], q[0][0]) < @min(p[2][0], q[2][0]) and @max(p[0][1], q[0][1]) < @min(p[2][1], q[2][1]);
+}
+
+fn sharesAsRectangles(arena: Allocator, c: Case, why: *prop.Why) anyerror!void {
+    const ia = try image(arena, c[0]);
+    var ta = try fx.layerOf(ia, .any, false);
+    defer ta.deinit(gpa);
+    var tb = try fx.layerOf(try image(arena, c[1]), .any, false);
+    defer tb.deinit(gpa);
+    var want: std.ArrayList([2]u32) = .empty;
+    for (c[0], 0..) |p, i| for (c[1], 0..) |q, j| if (overlap(p, q)) try want.append(arena, .{ @intCast(i), @intCast(j) });
+    var got: std.ArrayList([2]u32) = .empty;
+    defer got.deinit(gpa);
+    try derive.sharingAreaPairs(gpa, &ta, &tb, &got);
+    if (!std.mem.eql(u32, @ptrCast(want.items), @ptrCast(got.items))) return why.fail("sharing pairs: {any} drawn, {any} computed", .{ want.items, got.items });
+    var figures = try fx.layerOf(ia, .any, true);
+    defer figures.deinit(gpa);
+    // The merged figures, some of many corners, against the boolean itself.
+    try derive.sharingAreaPairs(gpa, &figures, &tb, &got);
+    want.clearRetainingCapacity();
+    var one: geom.ValidatedLayer = .empty;
+    defer one.deinit(gpa);
+    var other: geom.ValidatedLayer = .empty;
+    defer other.deinit(gpa);
+    var common: geom.ValidatedLayer = .empty;
+    defer common.deinit(gpa);
+    for (0..figures.len()) |i| for (0..tb.len()) |j| {
+        try figures.copyPolygonInto(gpa, @intCast(i), &one);
+        try tb.copyPolygonInto(gpa, @intCast(j), &other);
+        try geom.boolean.intersectionInto(gpa, &one, &other, &common);
+        if (common.len() > 0) try want.append(arena, .{ @intCast(i), @intCast(j) });
+    };
+    if (!std.mem.eql(u32, @ptrCast(want.items), @ptrCast(got.items))) return why.fail("sharing pairs of figures: {any} by boolean, {any} computed", .{ want.items, got.items });
+    const home = try arena.alloc(?u32, c[0].len);
+    try derive.holdingFigures(gpa, &figures, &ta, home);
+    for (c[0], home, 0..) |p, h, i| {
+        if (h == null) return why.fail("rectangle {d} lies in no figure", .{i});
+        for (c[0][i + 1 ..], home[i + 1 ..]) |q, g| if (overlap(p, q) and h != g) return why.fail("overlapping rectangles in figures {?d} and {?d}", .{ h, g });
+    }
+}
+
 test "derived layers commute with a pythagorean turn" {
     // Oracle: the Pythagorean rotation law in the module doc, over 200 named
     // seeds of one to four rectangles on each of two layers.
     try prop.check(gpa, Case, "derive_anyangle_turn", 200, &.{}, generate, shrink, commutes);
+}
+
+test "turned rectangles share area as the rectangles do, and lie in their merge's figures" {
+    // Oracle: interval arithmetic on the rectangles before the turn, over
+    // 200 seeds; crossing bars, with no vertex of either inside the other,
+    // are among them. A drawn part lies in one figure of the merge, so
+    // overlapping parts lie in the same one; and a figure shares area with
+    // a rectangle exactly when their boolean intersection is not empty.
+    try prop.check(gpa, Case, "derive_anyangle_sharing", 200, &.{}, generate, shrink, sharesAsRectangles);
 }
 
 test "a part of a slanted edge ends on its lattice" {
