@@ -62,6 +62,7 @@ pub const Rows = struct {
 /// The layer `on` is a region of, everywhere but in a marker; null for any
 /// other layer.
 pub fn wholeOf(cd: *const CompiledDeck, on: LayerId) ?LayerId {
+    if (!cd.deck.layers.isDerived(on)) return null;
     const from = cd.deck.layers.operands(on);
     if (from.len == 0 or lessMarkers(cd, on, from[0]) == null) return null;
     return from[0];
@@ -76,7 +77,8 @@ pub fn wholeOf(cd: *const CompiledDeck, on: LayerId) ?LayerId {
 /// diffusion away from a marker).
 fn lessMarkers(cd: *const CompiledDeck, on: LayerId, layer: LayerId) ?[]const LayerId {
     const table = &cd.deck.layers;
-    const op = table.op(on) orelse return null;
+    if (!table.isDerived(on)) return null;
+    const op = table.op(on).?;
     const from = table.operands(on);
     if (from.len < 2 or from[0] != layer) return null;
     const away: []const LayerId = switch (op) {
@@ -96,7 +98,8 @@ fn lessMarkers(cd: *const CompiledDeck, on: LayerId, layer: LayerId) ?[]const La
 /// `layer.overlapping(M)` or `layer.interacting(M)`.
 fn markedPart(cd: *const CompiledDeck, on: LayerId, layer: LayerId) ?LayerId {
     const table = &cd.deck.layers;
-    const op = table.op(on) orelse return null;
+    if (!table.isDerived(on)) return null;
+    const op = table.op(on).?;
     const from = table.operands(on);
     if (from.len != 2) return null;
     const by = switch (op) {
