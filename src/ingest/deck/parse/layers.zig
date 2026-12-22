@@ -25,7 +25,6 @@ const Span = parser.Span;
 const DerivedOp = @import("../layers.zig").DerivedOp;
 const max_cell_selections = @import("../layers.zig").max_cell_selections;
 const Patterns = @import("../layers.zig").Patterns;
-const kinds = @import("../kinds.zig");
 const convert = @import("../convert.zig");
 const decompose = @import("decompose.zig");
 
@@ -253,6 +252,8 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
     } else if (oneOf(op, &.{ "with_bbox_max", "with_bbox_min" })) {
         const r = try bounds(p, op, .length, false);
         derived = .{ .with_bbox = .{ .longer = eql(op, "with_bbox_max"), .lo = r.lo, .hi = r.hi } };
+    } else if (eql(op, "with_holes")) {
+        derived = .{ .with_holes = try bounds(p, op, .count, false) };
     } else if (oneOf(op, &.{ "with_rect", "without_rect" })) {
         _ = try p.expect("(");
         const v = try p.value();
@@ -416,8 +417,8 @@ fn netPatterns(p: *Parser, op: []const u8) PErr!Patterns {
 /// `(cmp value {, cmp value})`: at most one bound each side, or one `==`;
 /// inclusive, in grid units. With `square`, a length bound `n` is on
 /// `2·n·|n|`, so a strict bound stays exact on an irrational width: `> 70`
-/// is `>= 9801`.
-fn bounds(p: *Parser, op: []const u8, dim: kinds.Dim, square: bool) PErr!@import("../layers.zig").Range {
+/// is `>= 9801`. A count is a whole number, 0 or more.
+fn bounds(p: *Parser, op: []const u8, dim: enum { length, area, count }, square: bool) PErr!@import("../layers.zig").Range {
     const open = try p.expect("(");
     var lo: ?i128 = null;
     var hi: ?i128 = null;
@@ -427,7 +428,11 @@ fn bounds(p: *Parser, op: []const u8, dim: kinds.Dim, square: bool) PErr!@import
         if (t.tok != .punct or !oneOf(cmp, &.{ ">=", ">", "<=", "<", "==" })) return p.failTok(t, "expected a bound such as `>= 1um`, found {s}", .{try p.found(t)});
         _ = p.bump();
         const v = try p.value();
-        const raw: i128 = if (dim == .area) try convert.area(p, v, op) else try convert.length(p, v, op);
+        const raw: i128 = switch (dim) {
+            .length => try convert.length(p, v, op),
+            .area => try convert.area(p, v, op),
+            .count => try convert.count(p, v, op),
+        };
         const n = if (square) 2 * raw * @as(i128, @intCast(@abs(raw))) else raw;
         const low: ?i128 = if (eql(cmp, ">=") or eql(cmp, "==")) n else if (eql(cmp, ">")) n + 1 else null;
         const high: ?i128 = if (eql(cmp, "<=") or eql(cmp, "==")) n else if (eql(cmp, "<")) n - 1 else null;
@@ -438,6 +443,6 @@ fn bounds(p: *Parser, op: []const u8, dim: kinds.Dim, square: bool) PErr!@import
     }
     const close = try p.expect(")");
     const r: @import("../layers.zig").Range = .{ .lo = lo orelse std.math.minInt(i128), .hi = hi orelse std.math.maxInt(i128) };
-    if (r.lo > r.hi) return p.fail(.{ .start = open.start, .end = close.end }, "the range is empty", .{});
+    if (r.lo > r.hi or (dim == .count and r.hi < 0)) return p.fail(.{ .start = open.start, .end = close.end }, "the range is empty", .{});
     return r;
 }

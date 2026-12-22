@@ -133,7 +133,9 @@ Wherever a rule or another statement takes a layer, it can take an expression in
 Before an operation or a check reads a layer, the shapes that touch or overlap on it count as one
 shape. Shapes that meet only at a corner point are one shape too, joined there by a neck of width
 0. Space does not pass through such a corner, so a ring closed only at a corner encloses a hole.
-Every operation, every check and net extraction read shapes this way.
+A hole pinched at a point is two holes, for the same reason. Every operation, every check and net
+extraction read shapes this way, so `.with_holes`, `.holes()` and the `holes` column of a
+[measure rule](measure.md) count the same holes.
 
 ### Operations on polygon layers
 
@@ -164,6 +166,7 @@ E holds the whole of a second, small `sel` shape.
 | `.with_width(bounds)` | The shapes whose narrowest width, as the `width` check measures it, is within the bounds. A diagonal width is compared exactly: a 70.7 nm neck is `> 70nm`. |
 | `.with_bbox_max(bounds)` | The shapes whose bounding box's longer side is within the bounds. |
 | `.with_bbox_min(bounds)` | The shapes whose bounding box's shorter side is within the bounds. |
+| `.with_holes(bounds)` | The shapes whose number of holes is within the bounds, whole numbers such as `>= 1`. A ring is one shape with one hole however it is drawn: as abutting pieces, or as one outline that runs in to the hole and back out. A shape in another's hole is a shape of its own, with its own holes. |
 | `.with_rect(w x h)` | The shapes with room for an axis-aligned `w` by `h` rectangle, either way round, its edges allowed on theirs. Both sides are positive. |
 | `.without_rect(w x h)` | The other shapes. |
 | `.rectangles()` | The shapes that are one axis-aligned rectangle with no hole. Touching pieces that make one rectangle are one. |
@@ -188,7 +191,7 @@ L-shaped wire, `.holes()` gives the hole alone, `.extents()` gives the two bound
 ![Four panels: a met1 ring and an L shape as drawn; holes gives the ring's hole; extents gives each shape's bounding box; edges, horizontal, with_length at least 3 µm and extended 200 nm out gives a box outside each long horizontal edge](../../diagrams/deck-layers-3.svg)
 
 **Bounds** are one or two comparisons, separated by a comma: `>=`, `>`, `<=`, `<`, or a single
-`==`. For example `with_area(>= 1um2)`, `with_width(> 1um, <= 3um)`. At most one bound is on each
+`==`. For example `with_area(>= 1um2)`, `with_width(> 1um, <= 3um)`, `with_holes(== 0)`. At most one bound is on each
 side, and bounds that nothing can satisfy are an error.
 
 **Patterns.** In a text or cell-name pattern, `*` matches any run of characters and `?` one
