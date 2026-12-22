@@ -18,16 +18,13 @@
 #   gf180mcu and ihp_sg13g2 diode.unrecognised: the antenna cells' diodes.
 # LVS, what stands between a cell and its netlist:
 #   gf180mcu: the netlists call the 5 V transistors nfet_05v0 and pfet_05v0, which the
-#     deck recognises as the 6 V ones, and give each a bulk (VNW, VPW), while the
-#     deck's wells are no nets. antenna: a two-pin `d` card is read as wanting more.
+#     deck recognises as the 6 V ones. antenna: a two-pin `d` card is read as wanting more.
 #   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
 #     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
 #     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).
 #   sky130: diode_2 calls sky130_fd_pr__diode_pw2nd, defined nowhere; conb_1 and the
 #     fill cells leave VNB and VPB on nothing, and the layout's VNB label names no net;
 #     macro_sparecell's netlist orders its cells' pins as no other file does.
-#   sky130 a21bo_2 and its like, ihp_sg13g2 dlhq_1 and its like: a transistor whose
-#     first diffusion bends round it is measured with W and L exchanged.
 gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.13_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.14_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
@@ -85,7 +82,7 @@ ihp_sg13g2	erc	flags floating_gate	* but sg13g2_antennanp sg13g2_fill_1
 ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_antennanp sg13g2_fill_1
 ihp_sg13g2	erc	refuses diode.unrecognised	sg13g2_antennanp
 ihp_sg13g2	lvs	flags lvs.floating_net	sg13g2_fill_1
-ihp_sg13g2	lvs	verdict mismatch	* but sg13g2_inv_1 sg13g2_nand2_1
+ihp_sg13g2	lvs	verdict mismatch	sg13g2_antennanp sg13g2_fill_1
 sky130	drc	flags nsd.10a	sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	drc	flags psd.10b	sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	erc	flags floating_gate	* but sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__tapvpwrvgnd_1
@@ -93,4 +90,4 @@ sky130	erc	flags nwell.4	* but sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	erc	flags x.22	sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	erc	refuses metal_short.unrecognised	sky130_fd_sc_hd__probe_p_8
 sky130	lvs	error UndefinedSubckt	sky130_fd_sc_hd__diode_2
-sky130	lvs	verdict mismatch	sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__a21bo_2
+sky130	lvs	verdict mismatch	sky130_fd_sc_hd__conb_1

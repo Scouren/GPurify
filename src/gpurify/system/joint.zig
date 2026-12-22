@@ -1,8 +1,8 @@
 //! The coupling between two dies bonded face to face (catalog PEX-015):
-//! one field solve over both dies' field-solved nets in the stacks joined
-//! at the bond (`extract.bond_stack`). In: each die's shapes, nets, stack,
-//! placement, the nets its `pex_field` policy solved, and its face's
-//! height. Out: per solved net, the change the joint region makes to what
+//! one field solve over both dies' chosen nets in the stacks joined at the
+//! bond, a gap between them where the bond's pillars stand (`extract.bond_stack`). In: each die's shapes, nets, stack,
+//! placement, the nets to solve (its `pex_field` policy's, or every net),
+//! and its face's height. Out: per solved net, the change the joint region makes to what
 //! each die's own field solve gave: `joint − alone`, a Maxwell block in fF.
 //!
 //! The joint problem holds die `a`'s solved nets as placed, die `b`'s
@@ -20,7 +20,7 @@
 //! Contents:
 //! - `pub const Die = struct { store, poly_net, net_count, stack, rows, global, grid, placement, selected, face_nm }`
 //! - `pub const Correction = struct { die: []const u8, net: []const u32, delta_ff: []const f64 }`
-//! - `pub fn solveInto(arena: Allocator, device: Device, grid: Grid, dies: [2]Die, out: *Correction, why: *[]const u8) Allocator.Error!bool`
+//! - `pub fn solveInto(arena: Allocator, device: Device, grid: Grid, dies: [2]Die, gap: ?bond_stack.Gap, out: *Correction, why: *[]const u8) Allocator.Error!bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -49,7 +49,7 @@ pub const Die = struct {
     global: []const LayerId,
     grid: Grid,
     placement: Placement,
-    /// The nets its own field solve took, ascending.
+    /// The nets the region solves, ascending.
     selected: []const u32,
     /// Its face layer's top above its substrate, nm.
     face_nm: f64,
@@ -64,10 +64,11 @@ pub const Correction = struct {
     delta_ff: []const f64 = &.{},
 };
 
-/// The joint region of `dies` (die 0 below, die 1 turned over above it),
+/// The joint region of `dies` (die 0 below, die 1 turned over above it,
+/// `gap` between their faces),
 /// every allocation in `arena`, its correction into `out`; false with
 /// `why` set when a solve refuses or is not reciprocal.
-pub fn solveInto(arena: Allocator, device: Device, grid: Grid, dies: [2]Die, out: *Correction, why: *[]const u8) Allocator.Error!bool {
+pub fn solveInto(arena: Allocator, device: Device, grid: Grid, dies: [2]Die, gap: ?bond_stack.Gap, out: *Correction, why: *[]const u8) Allocator.Error!bool {
     assert(dies[0].selected.len + dies[1].selected.len > 0);
     var alone: [2]CapMatrix = .{ .{}, .{} };
     var junction: [2][]f64 = .{ &.{}, &.{} };
@@ -82,7 +83,7 @@ pub fn solveInto(arena: Allocator, device: Device, grid: Grid, dies: [2]Die, out
         capacitance.junctionsFarad(arena, problem, d.selected, j.*, &refused) catch |err| return refuse(arena, why, err);
     }
     var joined: bond_stack.Joined = undefined;
-    bond_stack.joinInto(arena, .{ .stack = dies[0].stack, .rows = dies[0].rows, .face_nm = dies[0].face_nm }, .{ .stack = dies[1].stack, .rows = dies[1].rows, .face_nm = dies[1].face_nm }, &joined) catch |err| {
+    bond_stack.joinInto(arena, .{ .stack = dies[0].stack, .rows = dies[0].rows, .face_nm = dies[0].face_nm }, .{ .stack = dies[1].stack, .rows = dies[1].rows, .face_nm = dies[1].face_nm }, gap, &joined) catch |err| {
         why.* = switch (err) {
             error.DielectricConflict => "the joint region across the bond: a die's pex rows state two dielectrics at one height",
             error.NoDielectric => "the joint region across the bond: a die's pex rows state no dielectric",

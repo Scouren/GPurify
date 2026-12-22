@@ -26,7 +26,9 @@ test {
     _ = @import("gpurify/rail_export.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/fastcap_3d.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
+    _ = @import("gpurify/mos_bent.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/blackbox_netgen.zig");
@@ -120,6 +122,7 @@ test {
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/system_pex.zig");
     _ = @import("gpurify/system_joint.zig");
+    _ = @import("gpurify/system_pillar.zig");
     _ = @import("gpurify/virtual_fill.zig");
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");
