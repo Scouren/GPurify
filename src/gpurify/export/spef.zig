@@ -229,7 +229,8 @@ fn writeValues(ctx: Ctx, gpa: Allocator, head: *const Header) Error!void {
     while (start < nets.len) : (start = net.netRunEnd(nets, start)) {
         try net.checkLabels(c.nets.ports, @fromBackingInt(nets[start]), c.diag);
         // A port node must be one of its net's own, and a labelled net has
-        // one: a reader walks from it.
+        // one: a reader walks from it. A reference can make a net with no
+        // label a port.
         const pin = if (nets[start] < c.nets.pin_node.len) c.nets.pin_node[nets[start]] else NodeId.ground;
         if (pin == .ground and c.nets.ports.nameOf(@fromBackingInt(nets[start])) == null) continue;
         if (pin == .ground or @backingInt(pin) < start or @backingInt(pin) >= net.netRunEnd(nets, start)) {
@@ -245,6 +246,7 @@ fn writeValues(ctx: Ctx, gpa: Allocator, head: *const Header) Error!void {
     const edition = if (c.parameters.len > 0) "IEEE 1481-2009" else "IEEE 1481-1999";
     try w.print("*SPEF \"{s}\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ edition, head.layout_path, head.timestamp orelse "" });
     try w.print("*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"{s}\"\n// deck {s}\n", .{ head.tool_version, head.deck_path });
+    if (c.nets.subckt) |s| if (s.referenceOf(head)) |path| try w.print("// reference {s}\n", .{path});
     try header.writeState(w, "//", head);
     try net.writeGenerated(w, "//", nets, given.generated);
     if (c.triplet) |names| try w.print("// triplet {s} {s} {s}\n", .{ names[0], names[1], names[2] });

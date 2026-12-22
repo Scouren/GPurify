@@ -32,7 +32,7 @@ pub fn write(pass: *Pass, r: Ratio) Allocator.Error!void {
     const s = &pass.s;
     assert(r.id.len > 0 and r.collectors.len > 0);
     const collectors = try join(s.arena, r.collectors, ", ");
-    const found = try stageOf(s.arena, pass.connects.items, r);
+    const found: Found = if (pass.connect_lost) .{ .why = "a CONNECT is refused, so its nets are not known" } else try stageOf(s.arena, pass.connects.items, r);
     const stage = switch (found) {
         .stage => |l| l,
         .why => |why| {

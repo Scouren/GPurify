@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const foreign = @import("gpurify").foreign;
 const options = @import("options.zig");
@@ -23,6 +24,31 @@ pub const Error = error{Refused} || Allocator.Error || Writer.Error;
 /// Rows whose reference and candidate are both under these are noise to a
 /// qualification and not compared: 0.01 fF, 0.01 Ω, 0.01 fs.
 const floor = 0.01;
+
+/// One netlist, and whether GPurify wrote it: only its own `n<number>` is a
+/// number, another tool's is the net's name.
+const File = struct { net: foreign.Read, ours: bool };
+
+/// Both files' nets on shared rows, names ascending: a net in both files is
+/// one row, unless it is not one net (`split`), when each file has its own.
+const Pairs = struct {
+    name: std.ArrayList([]const u8) = .empty,
+    /// Per row what the report says after the name: why a split net's rows
+    /// are not one, how far a pair by number was checked; else empty.
+    note: std.ArrayList([]const u8) = .empty,
+    /// Per net of each file its row.
+    row_reference: std.ArrayList(u32) = .empty,
+    row_candidate: std.ArrayList(u32) = .empty,
+    /// The rows paired by a number GPurify gave.
+    by_number: std.ArrayList(u32) = .empty,
+
+    fn add(p: *Pairs, arena: Allocator, name: []const u8, note: []const u8) Allocator.Error!u32 {
+        assert(p.name.items.len == p.note.items.len and name.len > 0);
+        try p.name.append(arena, name);
+        try p.note.append(arena, note);
+        return @intCast(p.name.items.len - 1);
+    }
+};
 
 /// Writes the report to `out` and returns whether every metric's every
 /// compared row is within the tolerance and both files hold the same nets.
@@ -55,21 +81,13 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
     const a = try read(arena, io, dir, reference, why);
     const b = try read(arena, io, dir, candidate, why);
 
-    // Both files' names, ascending, each once: the shared net ids.
-    var names: std.ArrayList([]const u8) = .empty;
-    for ([_]*const foreign.Read{ &a, &b }) |r| for (0..r.nameCount()) |k| try names.append(arena, r.name(@intCast(k)));
-    std.mem.sortUnstable([]const u8, names.items, {}, lessThan);
-    var kept: usize = 0;
-    for (names.items) |name| {
-        if (kept > 0 and std.mem.eql(u8, names.items[kept - 1], name)) continue;
-        names.items[kept] = name;
-        kept += 1;
-    }
-    names.shrinkRetainingCapacity(kept);
+    var pairs: Pairs = .{};
+    try pairInto(arena, &a, &b, &pairs);
+    const names = pairs.name;
     var na: foreign.ParasiticNetwork = .empty;
     var nb: foreign.ParasiticNetwork = .empty;
-    try a.onNamesInto(arena, names.items, &na);
-    try b.onNamesInto(arena, names.items, &nb);
+    try a.net.onRowsInto(arena, pairs.row_reference.items, &na);
+    try b.net.onRowsInto(arena, pairs.row_candidate.items, &nb);
     var result: foreign.Comparison = .empty;
     try foreign.compareInto(arena, &na, &nb, &result);
 
@@ -77,8 +95,10 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
     const only_c = result.only_candidate.items;
     try out.print("reference {s}\ncandidate {s}\n", .{ reference, candidate });
     try out.print("nets: {d} in both, {d} in the reference only, {d} in the candidate only\n", .{ names.items.len - only_r.len - only_c.len, only_r.len, only_c.len });
-    for (only_r) |net| try out.print("  only in the reference: {s}\n", .{names.items[net]});
-    for (only_c) |net| try out.print("  only in the candidate: {s}\n", .{names.items[net]});
+    for (only_r) |net| try out.print("  only in the reference: {s}{s}\n", .{ names.items[net], pairs.note.items[net] });
+    for (only_c) |net| try out.print("  only in the candidate: {s}{s}\n", .{ names.items[net], pairs.note.items[net] });
+    for (pairs.by_number.items) |net| try out.print("  paired by number: {s}{s}\n", .{ names.items[net], pairs.note.items[net] });
+    if (pairs.by_number.items.len > 0) try out.writeAll("  (gpurify numbers a net with no label: a number names one net only within one layout and deck)\n");
     try out.print("tolerance {d}%, rows under {d} in both not compared\n", .{ tolerance, floor });
     try out.writeAll("metric            unit  rows  within  worst%      mean%     rms%      worst row\n");
     const fraction = tolerance / 100.0;
@@ -104,6 +124,66 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
 
 // ---- private ----
 
+fn pairInto(arena: Allocator, reference: *const File, candidate: *const File, out: *Pairs) Allocator.Error!void {
+    const r = &reference.net;
+    const c = &candidate.net;
+    assert(out.name.items.len == 0);
+    var i: u32 = 0;
+    var j: u32 = 0;
+    while (i < r.nameCount() or j < c.nameCount()) {
+        const order: std.math.Order = if (j == c.nameCount()) .lt else if (i == r.nameCount()) .gt else std.mem.order(u8, r.name(i), c.name(j));
+        const name = if (order == .gt) c.name(j) else r.name(i);
+        const by_r = order != .gt and numbered(reference, i);
+        const by_c = order != .lt and numbered(candidate, j);
+        var note: []const u8 = "";
+        var split = false;
+        if (order == .eq and (by_r or by_c)) {
+            const here = r.terminals(i);
+            const there = c.terminals(j);
+            if (here.len > 0 and there.len > 0) {
+                split = !std.mem.eql(u8, here, there);
+                note = if (split) try differs(arena, here, there) else ", the same device terminals in both";
+            } else if (by_r != by_c and reference.ours and candidate.ours) {
+                split = true;
+                note = if (by_r) " (a number in the reference, a label in the candidate)" else " (a label in the reference, a number in the candidate)";
+            } else note = ", not checked: no device terminals to compare";
+        }
+        const row_ = try out.add(arena, name, note);
+        if (order != .gt) try out.row_reference.append(arena, row_);
+        if (order != .lt) try out.row_candidate.append(arena, if (split) try out.add(arena, name, note) else row_);
+        if (order == .eq and (by_r or by_c) and !split) try out.by_number.append(arena, row_);
+        i += @intFromBool(order != .gt);
+        j += @intFromBool(order != .lt);
+    }
+    assert(out.row_reference.items.len == r.nameCount() and out.row_candidate.items.len == c.nameCount());
+}
+
+/// Whether GPurify gave net `net` its name: `n<number>`, `_` after it at
+/// most, in its own file, and no port of that name, which a label has.
+fn numbered(file: *const File, net: u32) bool {
+    const name = file.net.name(net);
+    if (!file.ours or name.len < 2 or name[0] != 'n' or file.net.isPort(net)) return false;
+    const digits = std.mem.trimEnd(u8, name[1..], "_");
+    for (digits) |d| if (!std.ascii.isDigit(d)) return false;
+    return digits.len > 0;
+}
+
+/// Two lists of terminals (`foreign.Read.terminals`) that differ, told by
+/// the first one only one of them has.
+fn differs(arena: Allocator, reference: []const u8, candidate: []const u8) Allocator.Error![]const u8 {
+    assert(!std.mem.eql(u8, reference, candidate));
+    var r = std.mem.splitScalar(u8, reference, ' ');
+    var c = std.mem.splitScalar(u8, candidate, ' ');
+    while (true) {
+        const a = r.peek();
+        const b = c.peek();
+        const order: std.math.Order = if (b == null) .lt else if (a == null) .gt else std.mem.order(u8, a.?, b.?);
+        if (order != .eq) return std.fmt.allocPrint(arena, " (another net of that number: device terminal {s} is on it in the {s} only)", if (order == .lt) .{ a.?, "reference" } else .{ b.?, "candidate" });
+        _ = r.next();
+        _ = c.next();
+    }
+}
+
 fn refuse(arena: Allocator, why: *[]const u8, comptime fmt: []const u8, args: anytype) Error {
     why.* = try std.fmt.allocPrint(arena, fmt, args);
     return error.Refused;
@@ -120,7 +200,7 @@ fn readTolerance(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8
 
 /// One netlist, its dialect told by its first non-blank line (`*SPEF` or
 /// `*|DSPF`), else by its extension.
-fn read(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, why: *[]const u8) Error!foreign.Read {
+fn read(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, why: *[]const u8) Error!File {
     const text = dir.readFileAlloc(io, path, arena, .unlimited) catch |err| return refuse(arena, why, "{s}: {t}", .{ path, err });
     var lines = std.mem.splitScalar(u8, text, '\n');
     const first = while (lines.next()) |l| (if (std.mem.trim(u8, l, " \t\r").len > 0) break l) else "";
@@ -135,7 +215,9 @@ fn read(arena: Allocator, io: std.Io, dir: std.Io.Dir, path: []const u8, why: *[
         if (err == error.OutOfMemory) return error.OutOfMemory;
         return refuse(arena, why, "{s}: line {d}: {t} at `{s}`", .{ path, diag.line, err, diag.token });
     };
-    return out;
+    // The first `*PROGRAM` (SPEF) or `*|PROGRAM` (DSPF) line, in the header.
+    const program = std.mem.find(u8, text, "PROGRAM ");
+    return .{ .net = out, .ours = if (program) |at| std.mem.startsWith(u8, text[at..], "PROGRAM \"gpurify\"") else false };
 }
 
 /// One metric's line; whether every compared row is within.
@@ -146,10 +228,6 @@ fn row(out: *Writer, label: []const u8, unit: []const u8, e: foreign.Errors, at:
     const signed = std.fmt.bufPrint(&buf, "{s}{d:.3}", .{ if (worst < 0) "-" else "+", @abs(worst) }) catch unreachable;
     try out.print("{s:<17} {s:<5} {d:>4}  {d:>6}  {s:>9}  {d:>8.3}  {d:>8.3}  {s}\n", .{ label, unit, e.count, e.within, signed, 100.0 * e.mean, 100.0 * e.rms, at orelse "-" });
     return e.within == e.count;
-}
-
-fn lessThan(_: void, x: []const u8, y: []const u8) bool {
-    return std.mem.lessThan(u8, x, y);
 }
 
 // ---- tests ----

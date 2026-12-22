@@ -15,8 +15,9 @@
 //! - `pub const Error = error{ Unsupported, SectionBeforeNet, OrphanNode, BadNumber, UnknownUnit, Malformed, DuplicateNet, NoNets, ElementToGround, TooManyNodes } || Allocator.Error`
 //! - `pub const Diagnostic = struct { line: u32, token: []const u8 }`
 //! - `pub const Read = struct`, `Read.empty`, `deinit`, `nameCount`, `name(r: *const Read, net: u32) []const u8`,
-//!   `onNamesInto(r: *const Read, gpa: Allocator, names: []const []const u8, out: *ParasiticNetwork) Allocator.Error!void`
-//! - `pub const Kind = enum { cap, res, ind }`, `pub const Collect = struct`, `Collect.init`, `deinit`, `net`, `declare`, `element`, `build`
+//!   `terminals(r: *const Read, net: u32) []const u8`, `isPort(r: *const Read, net: u32) bool`,
+//!   `onRowsInto(r: *const Read, gpa: Allocator, rows: []const u32, out: *ParasiticNetwork) Allocator.Error!void`
+//! - `pub const Kind = enum { cap, res, ind }`, `pub const Collect = struct`, `Collect.init`, `deinit`, `net`, `declare`, `port`, `terminal`, `element`, `build`
 //! - `pub fn unescape(arena: Allocator, raw: []const u8) Allocator.Error![]const u8`
 //! - `pub fn number(text: []const u8) ?f64`
 
@@ -60,9 +61,16 @@ pub const Diagnostic = struct { line: u32 = 0, token: []const u8 = "" };
 /// A parasitic netlist as read. Net `i`'s name is
 /// `name_bytes[name_start[i]..name_start[i + 1]]`, names ascending, escapes
 /// removed; every net's driver is its first node; the network is canonical.
+/// `terminal_bytes` over `terminal_start` alike: the instance pins the file
+/// declares on net `i`, `<instance>:<pin>` each, ascending, each once, one
+/// blank between two. `port_net`: the nets declared with a port of the
+/// net's own name, ascending.
 pub const Read = struct {
     name_bytes: std.ArrayList(u8) = .empty,
     name_start: std.ArrayList(u32) = .empty,
+    terminal_bytes: std.ArrayList(u8) = .empty,
+    terminal_start: std.ArrayList(u32) = .empty,
+    port_net: std.ArrayList(u32) = .empty,
     network: ParasiticNetwork = .empty,
 
     pub const empty: Read = .{};
@@ -70,10 +78,14 @@ pub const Read = struct {
     pub fn deinit(r: *Read, gpa: Allocator) void {
         r.name_bytes.deinit(gpa);
         r.name_start.deinit(gpa);
+        r.terminal_bytes.deinit(gpa);
+        r.terminal_start.deinit(gpa);
+        r.port_net.deinit(gpa);
         r.network.deinit(gpa);
     }
 
     pub fn nameCount(r: *const Read) u32 {
+        assert(r.terminal_start.items.len == r.name_start.items.len);
         return @intCast(r.name_start.items.len -| 1);
     }
 
@@ -81,19 +93,27 @@ pub const Read = struct {
         return r.name_bytes.items[r.name_start.items[net]..r.name_start.items[net + 1]];
     }
 
-    /// The network into `out` (overwritten) with its nets renumbered onto
-    /// `names`, a sorted list holding every name of this file (the union of
-    /// two files' names, so their networks share net ids). Nodes keep their
-    /// order. Asserts `names` is sorted and holds every name.
-    pub fn onNamesInto(r: *const Read, gpa: Allocator, names: []const []const u8, out: *ParasiticNetwork) Allocator.Error!void {
-        for (1..names.len) |i| assert(std.mem.order(u8, names[i - 1], names[i]) == .lt);
+    /// Net `net`'s instance pins; empty where the file declares none.
+    pub fn terminals(r: *const Read, net: u32) []const u8 {
+        return r.terminal_bytes.items[r.terminal_start.items[net]..r.terminal_start.items[net + 1]];
+    }
+
+    /// Whether net `net` has a port of its own name.
+    pub fn isPort(r: *const Read, net: u32) bool {
+        assert(net < r.nameCount());
+        return std.sort.binarySearch(u32, r.port_net.items, net, orderNet) != null;
+    }
+
+    /// The network into `out` (overwritten), net `i` renumbered `rows[i]`,
+    /// so two files' networks share net ids. Nodes keep their order.
+    /// Asserts `rows` ascends, one per net.
+    pub fn onRowsInto(r: *const Read, gpa: Allocator, rows: []const u32, out: *ParasiticNetwork) Allocator.Error!void {
+        assert(rows.len == r.nameCount());
+        for (1..rows.len) |i| assert(rows[i - 1] < rows[i]);
         out.clear();
         inline for (.{ "node_layer", "from", "to", "kind", "value" }) |f| try @field(out, f).appendSlice(gpa, @field(r.network, f).items);
         try out.node_net.ensureTotalCapacity(gpa, r.network.node_net.items.len);
-        for (r.network.node_net.items) |net| {
-            const at = std.sort.binarySearch([]const u8, names, r.name(net), orderStr) orelse unreachable;
-            out.node_net.appendAssumeCapacity(@intCast(at));
-        }
+        for (r.network.node_net.items) |net| out.node_net.appendAssumeCapacity(rows[net]);
     }
 };
 
@@ -110,6 +130,11 @@ pub const Collect = struct {
     driver: std.ArrayList(?[]const u8) = .empty,
     /// Node name to the net that declares it (its first declaration wins).
     declared: std.StringHashMapUnmanaged(u32) = .empty,
+    /// The instance pins declared, by net, in file order.
+    terminal_net: std.ArrayList(u32) = .empty,
+    terminal_name: std.ArrayList([]const u8) = .empty,
+    /// The nets with a port of their own name.
+    declared_port: std.AutoHashMapUnmanaged(u32, void) = .empty,
     element_net: std.ArrayList(u32) = .empty,
     element_a: std.ArrayList([]const u8) = .empty,
     /// The far node; null for a capacitance to ground.
@@ -139,6 +164,19 @@ pub const Collect = struct {
         if (!slot.found_existing) slot.value_ptr.* = on;
     }
 
+    /// Declares port `name` on net `on`: the net's own when it has its name.
+    pub fn port(c: *Collect, on: u32, name: []const u8) Allocator.Error!void {
+        assert(on < c.nets.items.len and name.len > 0);
+        if (std.mem.eql(u8, name, c.nets.items[on])) try c.declared_port.put(c.arena, on, {});
+    }
+
+    /// Declares instance pin `name`, `<instance>:<pin>`, on net `on`.
+    pub fn terminal(c: *Collect, on: u32, name: []const u8) Allocator.Error!void {
+        assert(on < c.nets.items.len and name.len > 0);
+        try c.terminal_net.append(c.arena, on);
+        try c.terminal_name.append(c.arena, name);
+    }
+
     pub fn element(c: *Collect, on: u32, a: []const u8, b: ?[]const u8, kind: Kind, value: f64, line: u32) Allocator.Error!void {
         try c.element_net.append(c.arena, on);
         try c.element_a.append(c.arena, a);
@@ -154,6 +192,9 @@ pub const Collect = struct {
     pub fn build(c: *Collect, gpa: Allocator, out: *Read, diag: *Diagnostic) Error!void {
         out.name_bytes.clearRetainingCapacity();
         out.name_start.clearRetainingCapacity();
+        out.terminal_bytes.clearRetainingCapacity();
+        out.terminal_start.clearRetainingCapacity();
+        out.port_net.clearRetainingCapacity();
         out.network.clear();
         if (c.nets.items.len == 0) return error.NoNets;
         var by_name: std.StringHashMapUnmanaged(u32) = .empty;
@@ -186,6 +227,9 @@ pub const Collect = struct {
         const rank = try c.arena.alloc(u32, nets);
         for (rank, 0..) |*r, k| r.* = @intCast(k);
         std.mem.sortUnstable(u32, rank, c.nets.items, nameLess);
+        const pins = try c.arena.alloc(std.ArrayList([]const u8), nets);
+        @memset(pins, .empty);
+        for (c.terminal_net.items, c.terminal_name.items) |on, name| try pins[on].append(c.arena, name);
         var node_id: std.StringHashMapUnmanaged(NodeId) = .empty;
         const n = &out.network;
         for (rank, 0..) |old, new| {
@@ -197,8 +241,17 @@ pub const Collect = struct {
             }
             try out.name_start.append(gpa, @intCast(out.name_bytes.items.len));
             try out.name_bytes.appendSlice(gpa, c.nets.items[old]);
+            try out.terminal_start.append(gpa, @intCast(out.terminal_bytes.items.len));
+            std.mem.sortUnstable([]const u8, pins[old].items, {}, strLess);
+            for (pins[old].items, 0..) |pin, k| {
+                if (k > 0 and std.mem.eql(u8, pin, pins[old].items[k - 1])) continue;
+                if (k > 0) try out.terminal_bytes.append(gpa, ' ');
+                try out.terminal_bytes.appendSlice(gpa, pin);
+            }
+            if (c.declared_port.contains(old)) try out.port_net.append(gpa, @intCast(new));
         }
         try out.name_start.append(gpa, @intCast(out.name_bytes.items.len));
+        try out.terminal_start.append(gpa, @intCast(out.terminal_bytes.items.len));
         try c.pushElements(gpa, &node_id, n, diag);
         try n.sortCanonical(gpa);
     }
@@ -295,8 +348,12 @@ pub fn number(text: []const u8) ?f64 {
 
 // ---- private ----
 
-fn orderStr(a: []const u8, b: []const u8) std.math.Order {
-    return std.mem.order(u8, a, b);
+fn orderNet(want: u32, item: u32) std.math.Order {
+    return std.math.order(want, item);
+}
+
+fn strLess(_: void, a: []const u8, b: []const u8) bool {
+    return std.mem.lessThan(u8, a, b);
 }
 
 fn nameLess(names: [][]const u8, a: u32, b: u32) bool {

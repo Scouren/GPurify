@@ -31,8 +31,9 @@ Measured on 22 Dec 2026:
 
 1. **The shipped decks refuse real cells.** `gpurify drc` with the sky130 deck
    stopped at `UnknownLayer` on 100 of 100 standard cells tried, and with the
-   gf180mcu deck on 249 of 249. Three `ignore` lines per deck clear it: then
-   150 of 150 and 249 of 249 run with no violation. The engines were tested
+   gf180mcu deck on all 249 layout files (229 cells; 20 files are identical
+   second copies). Three `ignore` lines per deck clear it: then 150 of 150 and
+   249 of 249 files run with no violation. The engines were tested
    on fixtures and nobody ran the shipped decks on the libraries as they are.
 2. **Deck coverage was last in the order.** 862 checks of the open PDKs' own
    decks have no row in ours: 427 in gf180mcu, 380 in ihp_sg13g2, 55 in
@@ -80,8 +81,8 @@ are misread. LVS-CELLS is for that.
 | DECKS-IHP | its part of L19 E20 P24 F28 F30 | the same for ihp_sg13g2 |
 | DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | the same for sky130; asap7's recognisers |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured |
-| X-KL | F09 | in progress: KLayout and Magic decks translated, rule by rule against the original tool; round 1 held back, a name keeps its old value after a refused statement (the merged SVRF reader does the same) |
-| P-HIER | P35 S02 | round 1 merged: equals the flat run, no gain on abutted cells; left: a simulator and a timer read the netlists, one extraction per abutment context, nested levels |
+| X-KL | F09 | rounds 1 and 2 merged: KLayout and Magic decks translated, what an unread statement could change is refused; left: the gf180mcu and IHP decks as shipped give no rule, then sizing, universal DRC and the rules that differ from Magic |
+| P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; left: a simulator and a timer read the netlists, one extraction per abutment context, nested levels |
 | P-3D | P17 P18 | in progress: FastCap on a TSV and a bond; fill beside closed-form nets |
 | FILL | F22 (#15) | merged; left: near-linear time off the lattice (about n^1.5 now) and three regression tests |
 

@@ -8,10 +8,14 @@
 //! unit is 1 nm, so every length in the dump is a whole nm; a deck whose
 //! own grid is finer than 1 nm is refused, as that layout's run refuses it.
 //!
-//! With `--from svrf|pvl|pxl` the deck is a foreign one (report F10): its
+//! With `--from svrf|pvl|pxl|klayout-drc|klayout-lvs|magic` the deck is a
+//! foreign one (reports F09, F10), `--rd name=value` setting a KLayout
+//! script's globals and `--rd NAME` a Magic file's `#ifdef` names: its
 //! translation (ingest/foreign/root.zig) goes to stdout and each statement
 //! left out to stderr as `file:line: code: what`. Any statement refused
-//! exits 1 with stdout empty, unless `--partial`.
+//! exits 1 with stdout empty, unless `--partial`. An SVRF, PVL or PXL deck
+//! with text that cannot be read is refused wherever that text may reach,
+//! unless `--assume-unread-unrelated`.
 //!
 //! Contents:
 //! - `pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv: []const []const u8, out: *std.Io.Writer, err: *std.Io.Writer) std.Io.Writer.Error!u8`
@@ -23,13 +27,16 @@ const gpurify = @import("gpurify");
 const errors = @import("errors.zig");
 const options = @import("options.zig");
 
-const usage_line = "deck <deck file | shipped deck name> [--format json | --from <svrf|pvl|pxl> [--precision <units>] [--partial]]";
+const usage_line = "deck <deck file | shipped deck name> [--format json | --from <svrf|pvl|pxl|klayout-drc|klayout-lvs|magic> [--precision <units>] [--rd <name=value>]... [--assume-unread-unrelated] [--partial]]";
 
 /// The `--from` options.
 const Foreign = struct {
     dialect: ?gpurify.foreign_deck.Dialect = null,
     precision: ?u32 = null,
     partial: bool = false,
+    assume_unread_unrelated: bool = false,
+    /// `--rd name=value`, in order.
+    defines: std.ArrayList([]const u8) = .empty,
 };
 
 /// The most bytes one foreign deck file may hold.
@@ -60,8 +67,12 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
             format_given = true;
         } else if (!ended and std.mem.eql(u8, arg, "--from")) {
             i += 1;
-            if (i == argv.len) return fail(err, "--from wants a value: svrf, pvl or pxl", .{});
-            foreign.dialect = std.meta.stringToEnum(gpurify.foreign_deck.Dialect, argv[i]) orelse return fail(err, "unknown --from {s}; deck reads svrf, pvl or pxl", .{argv[i]});
+            if (i == argv.len) return fail(err, "--from wants a value: svrf, pvl, pxl, klayout-drc, klayout-lvs or magic", .{});
+            foreign.dialect = std.meta.stringToEnum(gpurify.foreign_deck.Dialect, argv[i]) orelse return fail(err, "unknown --from {s}; deck reads svrf, pvl, pxl, klayout-drc, klayout-lvs or magic", .{argv[i]});
+        } else if (!ended and std.mem.eql(u8, arg, "--rd")) {
+            i += 1;
+            if (i == argv.len or argv[i].len == 0 or argv[i][0] == '=') return fail(err, "--rd wants name=value, or a name for --from magic", .{});
+            foreign.defines.append(arena, argv[i]) catch return fail(err, "out of memory", .{});
         } else if (!ended and std.mem.eql(u8, arg, "--precision")) {
             i += 1;
             if (i == argv.len) return fail(err, "--precision wants a value", .{});
@@ -70,6 +81,8 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
             foreign.precision = units;
         } else if (!ended and std.mem.eql(u8, arg, "--partial")) {
             foreign.partial = true;
+        } else if (!ended and std.mem.eql(u8, arg, "--assume-unread-unrelated")) {
+            foreign.assume_unread_unrelated = true;
         } else if (!ended and std.mem.startsWith(u8, arg, "-")) {
             return fail(err, "unknown option {s}", .{arg});
         } else if (deck != null or arg.len == 0) {
@@ -79,9 +92,15 @@ pub fn run(arena: Allocator, io: std.Io, dir: std.Io.Dir, argv_given: []const []
     const name = deck orelse return fail(err, "deck takes one deck: " ++ usage_line, .{});
     if (foreign.dialect) |dialect| {
         if (format_given) return fail(err, "--from writes a GPurify deck; it takes no --format", .{});
+        const rows = dialect == .svrf or dialect == .pvl or dialect == .pxl;
+        if (foreign.assume_unread_unrelated and !rows) return fail(err, "--assume-unread-unrelated goes with --from svrf, pvl or pxl", .{});
+        const named = dialect == .@"klayout-drc" or dialect == .@"klayout-lvs" or dialect == .magic;
+        if (foreign.defines.items.len > 0 and !named) return fail(err, "--rd goes with --from klayout-drc, klayout-lvs or magic", .{});
+        // A KLayout global needs a value; a Magic `#ifdef` name stands alone.
+        if (dialect != .magic) for (foreign.defines.items) |d| if (std.mem.indexOfScalar(u8, d, '=') == null) return fail(err, "--rd {s}: --from {t} wants name=value", .{ d, dialect });
         return translate(arena, io, dir, name, dialect, foreign, out, err);
     }
-    if (foreign.precision != null or foreign.partial) return fail(err, "--precision and --partial go with --from", .{});
+    if (foreign.precision != null or foreign.partial or foreign.assume_unread_unrelated or foreign.defines.items.len > 0) return fail(err, "--precision, --rd, --assume-unread-unrelated and --partial go with --from", .{});
     var strings: @FieldType(gpurify.Loaded, "strings") = .empty;
     var diag: gpurify.LoadDiagnostic = .{};
     const cd = gpurify.loadDeck(arena, io, dir, name, .{ .dbu_per_um = 1000 }, &gpurify.pdks.decks, &strings, &diag) catch |e| {
@@ -110,7 +129,7 @@ fn translate(arena: Allocator, io: std.Io, dir: std.Io.Dir, name: []const u8, di
     var files: std.ArrayList(foreign.File) = .empty;
     const first = dir.readFileAlloc(io, name, arena, .limited(max_file_bytes)) catch |e| return fail(err, "deck {s}: {t}", .{ name, e });
     files.append(arena, .{ .name = name, .text = first }) catch return fail(err, "out of memory", .{});
-    const opts: foreign.Options = .{ .precision = if (how.precision) |p| .{ .m = p, .e = 0 } else null };
+    const opts: foreign.Options = .{ .precision = if (how.precision) |p| .{ .m = p, .e = 0 } else null, .defines = how.defines.items, .assume_unread_unrelated = how.assume_unread_unrelated };
     // Each answer asks for a file not yet read; the front end reads at most `max_files`.
     const result = while (files.items.len <= foreign.max_files) {
         const r = foreign.translate(arena, arena, dialect, files.items, opts) catch return fail(err, "out of memory", .{});

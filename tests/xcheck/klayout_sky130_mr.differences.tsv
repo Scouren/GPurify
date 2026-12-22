@@ -1,0 +1,11 @@
+random	MR_cap2m.SP.3	ours 14	theirs 0
+random	MR_capm.SP.2 MR_capm.SP.2._2	ours 1	theirs 0
+random	MR_capm.SP.3	ours 7	theirs 0
+random	MR_met5.SP.1 MR_met5.SP.1.notch	ours 1	theirs 0
+random	MR_rpm.SP.1 MR_rpm.SP.1.notch	ours 1	theirs 0
+random	difftap.3 difftap.3.notch	ours 0	theirs 1
+random	hvi.1	ours 0	theirs 1
+random	hvtr.2	ours 8	theirs 0
+random	licon.13	ours 2	theirs 0
+random	lvtn.2 lvtn.2.notch	ours 1	theirs 0
+random	pad.2 pad.2.notch	ours 1	theirs 0

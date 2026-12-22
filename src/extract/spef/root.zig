@@ -87,7 +87,13 @@ pub fn readInto(gpa: Allocator, text: []const u8, out: *Read, diag: *Diagnostic)
             .conn => if (eql(head, "*P") or eql(head, "*I")) {
                 if (count < 3) return error.Malformed;
                 const drives = (eql(head, "*P") and eql(tokens[2], "I")) or (eql(head, "*I") and eql(tokens[2], "O"));
-                try c.declare(net, try resolve(arena, tokens[1], &name_map, c.delimiter), drives);
+                const name = try resolve(arena, tokens[1], &name_map, c.delimiter);
+                try c.declare(net, name, drives);
+                if (eql(head, "*P")) {
+                    try c.port(net, name);
+                } else if (std.mem.lastIndexOfScalar(u8, name, c.delimiter)) |cut| {
+                    try c.terminal(net, try std.fmt.allocPrint(arena, "{s}:{s}", .{ name[0..cut], name[cut + 1 ..] }));
+                } else try c.terminal(net, name);
             } else if (eql(head, "*N")) {
                 if (count < 2) return error.Malformed;
                 try c.declare(net, try resolve(arena, tokens[1], &name_map, c.delimiter), false);

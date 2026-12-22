@@ -108,11 +108,13 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     // The names: the schematic's through the pairing, else the layout's;
     // under `pex_partial` the layout's wherever the pairing cannot name.
     const partial = loaded.deck.deck.pex_models.partial;
+    out.by_reference = loaded.reference != null;
     if (loaded.reference) |*reference| {
         pairedNames(arena, loaded, extracted, outputs, reference, out, device_name, why) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Refused => if (partial) {
                 @memset(out.net_name.items, null);
+                out.by_reference = false;
                 out.pin_net.clearRetainingCapacity();
                 @memset(device_name, null);
                 try labelNames(arena, loaded, extracted, layout_path, true, out, device_name, why);

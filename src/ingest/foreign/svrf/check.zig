@@ -67,7 +67,7 @@ fn dimensional(arena: Allocator, c: *Cursor, p: *Program, at: Where, name: []con
         .width => if (b == none) .width else return p.refuse(arena, at, "INTERNAL (two layers)", .E3804),
         .space => if (b == none) .space else .space2,
         .enclosure => if (b != none) .enclosure else return p.refuse(arena, at, name, .E3802),
-        .space2, .enclosure_opposite, .area, .off_grid => unreachable,
+        .space2, .enclosure_opposite, .area, .off_grid, .notch, .isolated, .enclosed_euclidean, .enclosing_euclidean, .overlap, .space_projection, .facing_space, .edge_width, .enclosure_all, .space_touch => unreachable,
     };
     assert(check != .space2 or b != none);
     return p.stmt(arena, .check, at, @backingInt(check), try p.list(arena, &.{ @backingInt(a), b, @backingInt(v) }));
