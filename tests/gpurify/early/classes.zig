@@ -39,8 +39,9 @@ const far_x0: i32 = -1_000_337;
 const window_x: i64 = -500_000;
 
 /// The local DRC kinds no shipped deck writes, one row each, on the
-/// layers of a three-metal stack, and a `measure` rule of each local
-/// source; the rows as docs/src/reference writes them.
+/// layers of a three-metal stack, `allowed_width`, which the shipped
+/// decks' random layouts break only by luck, and a `measure` rule of each
+/// local source; the rows as docs/src/reference writes them.
 const extra_deck =
     \\grid 1nm
     \\layer m1 = gds(1, 0)
@@ -87,6 +88,7 @@ const extra_deck =
     \\rule de diag_edge_length(p) >= 500nm
     \\rule er enclosure(pe, m2, round) >= 200nm
     \\rule psh pad_shape(p; circle: true, octagon: true)
+    \\rule aw width(m2; allowed: [100nm, 200nm])
     \\rule fig measure(figures(m1), require: area >= 0.5um2)
     \\rule hole measure(holes(m1), require: area >= 0.01um2)
     \\rule pair measure(pairs(m1; within: 200nm), require: space >= 150nm)
