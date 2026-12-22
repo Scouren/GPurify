@@ -455,10 +455,6 @@ rule DV.8 enclosure(poly2_hv, dualgate) >= 400nm
 # --- Poly2 [DRM 16, KL; PL.8 from gf180mcu_density.drc] ---
 rule PL.1_3.3V width(poly2) >= 180nm
 rule PL.1_5V width(poly2_hv) >= 200nm
-# PL.2 gate length: a gate's edges on COMP's edges run along the channel, so
-# their length is L (its edges on poly's edges are W). The 3.3V floor is on
-# every gate (the 5V/6V floors are higher, so it never flags one they pass);
-# the 5V floors bound 6V too.
 rule PL.3a space(poly2) >= 240nm
 rule PL.3a.notch notch(poly2) >= 240nm
 rule PL.4 enclosure(comp, poly2, euclidean) >= 220nm
@@ -516,7 +512,6 @@ rule ESD.8 space(esd, implant_out_esd) >= 300nm
 # --- Contact [DRM 21, KL] ---
 rule CO.1 size(contact) == 220nm x 220nm
 rule CO.2a space(contact) >= 250nm
-# CO.2b is "4x4 or larger"; a cluster of more than 15 cuts is held to it.
 rule CO.3 enclosure(contact_poly, poly2) >= 70nm
 rule CO.4 enclosure(contact_comp, comp) >= 70nm
 rule CO.6 enclosure(contact, metal1) >= 5nm
@@ -864,11 +859,11 @@ layer ncomp_butted = ncomp.interacting(pcomp).outside(pcomp)
 layer pcomp_butted = pcomp.interacting(ncomp).outside(ncomp)
 rule CO.5a enclosure(contact.interacting(ncomp_butted), ncomp_butted) >= 100nm
 rule CO.5b enclosure(contact.interacting(pcomp_butted), pcomp_butted) >= 100nm
-# CO.6a, Vn.3c, Vn.4b "Metal (< 0.34 um) end-of-line overlap: 0.06": a cut on
+# Vn.3c, Vn.4b "Metal (< 0.34 um) end-of-line overlap: 0.06": a cut on
 # metal narrower than 0.34 um needs 0.06 um on both ends of one axis. On a
 # narrow wire that is its end of line; at a narrow L-shaped corner it is
 # stricter than [PV], which reads only an edge shorter than 0.34 um between
-# two edges at least 0.24 um (0.28 um for Vn) long (ledger CO.6a).
+# two edges at least 0.28 um long.
 let via_eol = [(V1.3c, V1.4b, via1, metal1, metal2), (V2.3c, V2.4b, via2, metal2, metal3),
                (V3.3c, V3.4b, via3, metal3, metal4), (V4.3c, V4.4b, via4, metal4, metal5),
                (V5.3c, V5.4b, via5, metal5, metaltop)]
@@ -897,16 +892,9 @@ rule NAT.5 width((ngate and nat).overlapping(dualgate).edges() and poly2.edges()
 # heads leave the SAB, so their edges are not held) [PV: pres_poly.enclosed(sab, 0.28)].
 rule PRES.6 enclosure(pres_poly.edges().inside_part(sab), sab) >= 280nm
 rule LRES.6 enclosure(lres_poly.edges().inside_part(sab), sab) >= 280nm
-# PL.6 "90 deg bends on the COMP are not allowed": a turn of Poly2 inside
-# COMP. [PV] also flags a Poly2 ending inside COMP (its convex corners), which
-# this deck leaves to PL.4's endcap (ledger PL.6).
 # MIMTM.8b "maximum single MIM cap area 100 x 100 um2" [PV: with_area above 10000 um2].
 rule MIMTM.8b forbidden(fusetop.with_area(> 10000um2))
-# DN.3 "each DNWELL shall be directly surrounded by PCOMP guard ring": a
-# DNWELL in no hole of a PCOMP ring, or in a ring's hole that also holds
-# NCOMP, Nwell or NAT not touching the DNWELL [PV dnwell.rb dn3_l1, dn3_l2].
-# [PV] also counts a ring only when its hole meets exactly one DNWELL, which
-# no kind counts (ledger DN.3). That the ring is tied to the substrate is LVS's.
+# DN.3's rings, for the rule further down.
 layer dn3_ring = pcomp.holes() not pcomp
 
 # --- Latch-up [DRM 55 LU, 56 IO] ---
@@ -1611,35 +1599,41 @@ layer dn3_one = dn3_ring.interacting(dnwell, 1, 1)
 rule DN.3 forbidden((dnwell not dn3_one) or dnwell.inside(dn3_ring.covering((nat or ncomp or nwell).not_interacting(dnwell))))
 rule MIMTM.7 forbidden(fusetop not cap_mk)
 
+# --- Two shapes, or two corners of one, that meet at a single point ---
+# 0 apart to [KL], whose space() reads each shape's edges. Here they are one
+# figure, which space() and notch() read past; what is 0 wide at the point is
+# the outside. So each `<id>.corner`, here and above, measures a ring drawn round
+# the figure: the figures whose 5 nm ring (the grid) is somewhere under 5 nm wide,
+# then their 10 nm ring. Both rings are 0 wide at such a point and at a concave
+# corner under 90 degrees, which [KL] flags too. A sharp tip, a one-grid chamfer
+# or step, a neck of one grid step and a narrow shape leave them whole, and two
+# figures any distance apart never pinch both rings, so their spacing rule alone
+# flags them. (tests/fixtures/gf180mcu_rules.tsv draws each of these.)
+let corners = [(DN.2a, dnwell), (LPW.2b, lvpwell), (NW.2a_3.3V, nwell), (NW.2a_5V, nwell_hv),
+               (DF.3a_3.3V, comp), (DF.3a_5V, comp_hv), (DF.3c_3.3V, comp_bjt), (PL.3a, poly2),
+               (NP.2, nplus), (PP.2, pplus), (SB.2, sab_main), (HRES.1, resistor_h), (HRES.3, hres_poly),
+               (M1.2a, metal1), (M2.2a, metal2), (M3.2a, metal3), (M4.2a, metal4), (M5.2a, metal5),
+               (V1.2a, via1), (V2.2a, via2), (V3.2a, via3), (V4.2a, via4), (V5.2a, via5)]
+for (id, x) in corners {
+    rule {id}.corner width(x.interacting((x.sized(5nm) not x).with_width(< 5nm)).sized(10nm) not x) >= 5nm
+}
+# --- wide metal at 45 degrees ---
+let wide45 = [(M1.2b, metal1), (M2.2b, metal2), (M3.2b, metal3), (M4.2b, metal4), (M5.2b, metal5)]
+for (id, m) in wide45 {
+    rule {id}.diag space(m.with_width(> 10um), m not m.with_width(> 10um)) >= 300nm
+    rule {id}.diag2 space(m.with_width(> 10um)) >= 300nm
+}
+
 # --- Rules not written yet ---
-# DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
-# against [PV]'s structures yet:
-#   rule DF.12 forbidden(comp.not_interacting(schottky_diode) not (nplus or pplus))
-# Which layer holds which is not confirmed against the manual:
-#   rule LPW.5 must_contain(dnwell, lvpwell.inside(res_mk))
-#   rule MIMTM.7 must_contain(cap_mk, fusetop)
-#   rule NAT.8 must_contain(dualgate, nat_hv)
-# Expressible, not written: each is conditional on a band from a well edge
-# ([PV] sizes the well by 0.43 um) or on the gate's extension, and needs that
-# band as a layer and its own check against the fd_pv unit structures:
-#   NP.3a..3c, PP.3a..3c (implant space to the other COMP, 0.16 / 0.08 um),
-#   NP.4a/4b, PP.4a/4b (space to the other channel's gate at a butting edge),
-#   NP.5b..5dii, PP.5b..5dii (implant extension beyond COMP), NP.11/12, PP.11/12.
-# CO.6b, Vn.3d, Vn.4c ("if the metal overlaps the cut by < 0.04 um on one side,
-#   the adjacent edges overlap by 0.06 um"): a condition on one side setting
-#   the limit of its neighbours, which no enclosure kind reads.
-# HRES.9: [PV] also flags SAB edges inside the resistor and SAB holes over it,
-#   and its unit structures fail a resistor the SAB encloses by 0.28 um on
-#   every side; the manual's "in width direction" does not say why.
-# PL.2_6V gate length >= 700nm (6V n), 550nm (6V p): no 6V marker is declared
-#   (PL.2 3.3V/5V are coded above).
-# --- Left out ---
-# Not expressible, and not one of the kinds above:
-#   SB.14a/14b (square-metric space 0.56um), SB.15a/15b, SB.16, DV.9, NAT.6, NAT.9,
-#   MIMTM.11 (total MIM area on one shared bottom plate: total_area is per chip),
-#   MT30.* (30 kA top metal only), ANT.14/ANT.15 (MIM-area antenna: the victim
-#   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, MDP.17a and MDP.17c, OTP, eFuse,
-#   SRAM and scribe-line sections.
+# MIMTM.11, the total MIM area on one shared bottom plate: no kind measures the
+#   area of one layer inside each shape of another (total_area is per chip).
+# ANT.14, the MetalTop ratio to the MIM area: the victim is FuseTop, a conductor
+#   no pinned source gives a sheet resistance or a thickness, and a conductor
+#   without them has the current and voltage-drop rules refused. ANT.15 at Via5
+#   never exceeds 1 (the cuts on a plate lie inside it), and in this stack no
+#   lower metal or via touches the plate.
+# MSLOT6.7 has no via above MetalTop to measure.
+# MT30.* is the 30 kA top metal only.
 # Devices not recognised: every diode (np/pn/nwp/dnwpw/dnwps/sc_diode), the
 #   nwell and pwell resistors and the vertical BJTs have no recogniser yet
 #   (the inversion-mode MOS capacitors do: [KL] moscap_extraction.lvs joins
@@ -1648,7 +1642,7 @@ rule MIMTM.7 forbidden(fusetop not cap_mk)
 # well_bias has no row yet: every MOS row has its bulk now, and no foundry check asks for it.
 # No number in the open manual: absolute maximum device voltages (the
 #   voltage rows use the nominal 3.3 V and 6 V), electromigration Blech
-#   length and activation energy (electromigration rows are left out; the
+#   length and activation energy (no electromigration life row uses them; the
 #   instantaneous limits are in the EM.* rows).
 
 # --- Drawn, and not checked ---

@@ -26,6 +26,8 @@ const Problems = @import("ledger.zig").Problems;
 const cells = @import("cells.zig");
 const record = @import("record.zig");
 const pins = @import("pins.zig");
+const gf180_dies = @import("../gpurify/gf180_dies.zig");
+const gf180_rules = @import("../gpurify/gf180_rules.zig");
 const checkout = pins.checkout;
 const need = pins.need;
 const gdsUnder = pins.gdsUnder;
@@ -34,13 +36,10 @@ const io = testing.io;
 
 /// gf180mcu unit structures of other stacks than the shipped deck's
 /// (variant A's metaltop_30k and mim_a, F's antenna-2, C's metaltop and
-/// mim_b, drawn on Metal5's 81/0), and tables whose rows are all
-/// ours_missing or ERC: not run.
+/// mim_b, drawn on Metal5's 81/0), and tables whose rows are all ERC: not
+/// run.
 const gf180_other = [_][]const u8{
-    "metaltop_30k",        "mim_a",  "antenna-2",     "metaltop", "mim_b",   "antenna-1",
-    "ldnmos",              "ldpmos", "efuse",         "otp_mk",   "ymtp_mk", "sram_3p3",
-    "sram_5p0",            "mcell",  "dummy_exclude", "drc_bjt",  "lvs_bjt", "density-MT30_7_pass",
-    "density-MT30_7_fail",
+    "metaltop_30k", "mim_a", "antenna-2", "metaltop", "mim_b", "antenna-1", "density-MT30_7_pass", "density-MT30_7_fail",
 };
 
 /// IHP unit cells of tables the shipped deck has no rule for, and
@@ -125,9 +124,28 @@ test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
         }
         try layouts.append(a, layout);
     }
+    // The rows' own table (tests/fixtures/gf180mcu_rules.tsv): the dummy
+    // fill, slot, circuit-under-pad and guard-ring rules have no unit layout.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var cases: std.ArrayList(gf180_rules.Case) = .empty;
+    var sheet: std.ArrayList(u8) = .empty;
+    try gf180_rules.writeSheet(a, &cases, &sheet, true);
+    try tmp.dir.writeFile(io, .{ .sub_path = "rules.gds", .data = sheet.items });
+    const rules_gds = try tmp.dir.realPathFileAlloc(io, "rules.gds", a);
+    try layouts.append(a, .{ .name = "rules", .gds = rules_gds, .style = .gf, .runs = try gfRun(a, script, "all,-density,-geom,-antenna") });
+    for (&gf180_dies.all) |*d| {
+        const name = try std.fmt.allocPrint(a, "die-{s}-{s}", .{ d.check, if (d.fails) "fail" else "pass" });
+        const file = try std.fmt.allocPrint(a, "{s}.gds", .{name});
+        var bytes: std.ArrayList(u8) = .empty;
+        try gf180_dies.write(a, d, &bytes);
+        try tmp.dir.writeFile(io, .{ .sub_path = file, .data = bytes.items });
+        try layouts.append(a, .{ .name = name, .gds = try tmp.dir.realPathFileAlloc(io, file, a), .style = if (d.fails) .fail else .pass, .label = d.check, .runs = try gfRun(a, script, "dummy_comp,density") });
+    }
     const sc = try checkout(a, "gf180mcu_fd_sc_mcu7t5v0");
-    // A sheet of cells is no die: density is compared on its own units.
-    try layouts.append(a, .{ .name = "gf180mcu_fd_sc_mcu7t5v0", .gds = "", .style = .cells, .cells = try gdsUnder(a, try need(a, sc, "cells")), .runs = try gfRun(a, script, "all,-density") });
+    // A sheet of cells is no die: density, and the fill of the gaps in its
+    // COMP, are compared on their own units.
+    try layouts.append(a, .{ .name = "gf180mcu_fd_sc_mcu7t5v0", .gds = "", .style = .cells, .cells = try gdsUnder(a, try need(a, sc, "cells")), .runs = try gfRun(a, script, "all,-density,-dummy_comp") });
     try held(a, "gf180mcu", layouts.items);
 }
 

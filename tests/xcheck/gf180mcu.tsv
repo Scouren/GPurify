@@ -26,11 +26,11 @@
 # on 2/222 must stay clean, fail boxes on 3/222 must be flagged) and on every
 # gf180mcu_fd_sc_mcu7t5v0 cell (held clean).
 ours	foundry	check	status	note
-LPW.2b LPW.2b.notch	LPW.2b_LV LPW.2b_MV	LPW.2b_LV LPW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+LPW.2b LPW.2b.notch LPW.2b.corner	LPW.2b_LV LPW.2b_MV	LPW.2b_LV LPW.2b_MV	agrees	
 NW.1a	NW.1a_LV NW.1a_MV	NW.1a_LV NW.1a_MV	agrees	
 NW.1b	NW.1b_LV NW.1b_MV	NW.1b_LV NW.1b_MV	agrees	
 NW.5	NW.5_LV NW.5_MV	NW.5_LV NW.5_MV	agrees	
-PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	differs	The deck reads L from the gate's edges on COMP's edges; bent gates (SideEdge90) and a poly narrowed inside the channel are missed. Needs channel length (H).
+PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	agrees	
 PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	agrees	
 OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	agrees	
 ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	agrees	
@@ -46,13 +46,13 @@ ANT.11 ANT.11.DG	ANT.16_i_ANT.11 ANT.16_ii_ANT.11	ANT.16_i_ANT.11 ANT.16_ii_ANT.
 ANT.12 ANT.12.DG	ANT.16_i_ANT.12 ANT.16_ii_ANT.12	ANT.16_i_ANT.12 ANT.16_ii_ANT.12	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 ANT.13 ANT.13.DG	ANT.16_i_ANT.13 ANT.16_ii_ANT.13	ANT.16_i_ANT.13 ANT.16_ii_ANT.13	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 DN.1	DN.1	DN.1	agrees	
-DN.2a DN.2a.notch	DN.2a	DN.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+DN.2a DN.2a.notch DN.2a.corner	DN.2a	DN.2a	agrees	
 LPW.1_3.3V	LPW.1_LV	LPW.1_LV	agrees	
 LPW.1_5V	LPW.1_MV	LPW.1_MV	agrees	
 LPW.3	LPW.3	LPW.3	agrees	
 LPW.11	LPW.11	LPW.11	agrees	
-NW.2a_3.3V NW.2a_3.3V.notch	NW.2a_LV	NW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-NW.2a_5V NW.2a_5V.notch	NW.2a_MV	NW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+NW.2a_3.3V NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	agrees	
+NW.2a_5V NW.2a_5V.notch NW.2a_5V.corner	NW.2a_MV	NW.2a_MV	agrees	
 NW.3	NW.3	NW.3	agrees	
 DF.1a_3.3V	DF.1a_LV	DF.1a_LV	agrees	
 DF.1a_5V	DF.1a_MV	DF.1a_MV	agrees	
@@ -60,9 +60,9 @@ DF.1c	DF.1c	DF.1c	agrees
 DF.2a_3.3V	DF.2a_LV	DF.2a_LV	agrees	
 DF.2a_5V	DF.2a_MV	DF.2a_MV	agrees	
 DF.2b	DF.2b	DF.2b	agrees	
-DF.3a_3.3V DF.3a_3.3V.notch	DF.3a_LV	DF.3a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DF.3a_5V DF.3a_5V.notch	DF.3a_MV	DF.3a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DF.3c_3.3V DF.3c_3.3V.notch	DF.3c_LV	DF.3c_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+DF.3a_3.3V DF.3a_3.3V.notch DF.3a_3.3V.corner	DF.3a_LV	DF.3a_LV	agrees	
+DF.3a_5V DF.3a_5V.notch DF.3a_5V.corner	DF.3a_MV	DF.3a_MV	agrees	
+DF.3c_3.3V DF.3c_3.3V.notch DF.3c_3.3V.corner	DF.3c_LV	DF.3c_LV	agrees	
 DF.4a_3.3V	DF.4a_LV	DF.4a_LV	agrees	
 DF.4a_5V	DF.4a_MV	DF.4a_MV	agrees	
 DF.4b_3.3V	DF.4b_LV	DF.4b_LV	agrees	
@@ -102,13 +102,13 @@ DV.6	DV.6	DV.6	agrees
 DV.8	DV.8	DV.8	agrees	
 PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	agrees	
 PL.1_5V	PL.1_MV	PL.1_MV	agrees	
-PL.2_3.3V	PL.2_LV	PL.2_LV	differs	The deck reads L from the gate's edges on COMP's edges; a poly that narrows inside the channel (275 nm mid-gate) is missed. Needs channel length (H).
-PL.3a PL.3a.notch	PL.3a	PL.3a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+PL.2_3.3V	PL.2_LV	PL.2_LV	agrees	
+PL.3a PL.3a.notch PL.3a.corner	PL.3a	PL.3a	agrees	
 PL.5a_3.3V	PL.5a_LV	PL.5a_LV	agrees	
 PL.5a_5V	PL.5a_MV	PL.5a_MV	agrees	
 PL.8	PL.8	PL.8	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 NP.1	NP.1	NP.1	agrees	
-NP.2 NP.2.notch	NP.2	NP.2	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+NP.2 NP.2.notch NP.2.corner	NP.2	NP.2	agrees	
 NP.5a	NP.5a	NP.5a	agrees	
 NP.7	NP.7	NP.7	agrees	
 NP.8a	NP.8a	NP.8a	agrees	
@@ -116,7 +116,7 @@ NP.8b	NP.8b	NP.8b	agrees
 NP.9	NP.9	NP.9	agrees	
 NP.10	NP.10	NP.10	agrees	
 PP.1	PP.1	PP.1	agrees	
-PP.2 PP.2.notch	PP.2	PP.2	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+PP.2 PP.2.notch PP.2.corner	PP.2	PP.2	agrees	
 PP.5a	PP.5a	PP.5a	agrees	
 PP.7	PP.7	PP.7	agrees	
 PP.8a	PP.8a	PP.8a	agrees	
@@ -124,13 +124,13 @@ PP.8b	PP.8b	PP.8b	agrees
 PP.9	PP.9	PP.9	agrees	
 PP.10	PP.10	PP.10	agrees	
 SB.1	SB.1	SB.1	agrees	
-SB.2 SB.2.notch	SB.2	SB.2	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+SB.2 SB.2.notch SB.2.corner	SB.2	SB.2	agrees	
 SB.3	SB.3	SB.3	agrees	
 SB.4	SB.4	SB.4	agrees	
 SB.5a	SB.5a	SB.5a	agrees	
 SB.5b	SB.5b	SB.5b	agrees	
 SB.6	SB.6	SB.6	agrees	
-SB.7	SB.7	SB.7	differs	COMP flush with the SAB on two sides: KLayout's enclosed(euclidian) pairs the flush sides at 0 and so does GPurify, but the foundry deck turns its pairs into polygons (`.polygons`), where a pair at 0 has no area and vanishes, so its SB.7 passes the structure (GPurify fails closed).
+SB.7	SB.7	SB.7	differs	The foundry deck misses it: COMP flush with the SAB on two sides: KLayout's enclosed(euclidian) pairs the flush sides at 0 and so does GPurify, but the foundry deck turns its pairs into polygons (`.polygons`), where a pair at 0 has no area and vanishes, so its SB.7 passes the structure (GPurify fails closed).
 SB.9	SB.9	SB.9	differs	SAB flush with the Poly2 on two sides: GPurify's extension flags the flush sides (fails closed); the foundry's enclosed check passes it (catalog DRC-045 partial).
 SB.10	SB.10	SB.10	agrees	
 SB.11	SB.11	SB.11	agrees	
@@ -145,56 +145,56 @@ ESD.5b	ESD.5b	ESD.5b	agrees
 ESD.8	ESD.8	ESD.8	agrees	
 CO.1	CO.1	CO.1	agrees	
 CO.2a	CO.2a	CO.2a	agrees	
-CO.2b	CO.2b	CO.2b	differs	The deck reads 4x4 or larger as a cluster of more than 15 cuts (deck note): a 4-row by 2-column cluster at 0.22 um beside a 4x4 array is missed, and the long contact clusters of the 16x and 20x mcu7t5v0 buffers and inverters, which are not 4x4 arrays, are flagged.
+CO.2b	CO.2b	CO.2b	agrees	
 CO.3	CO.3	CO.3	agrees	
 CO.4	CO.4	CO.4	agrees	
 CO.6	CO.6	CO.6	agrees	
 CO.7	CO.7	CO.7	agrees	
 CO.8	CO.8	CO.8	agrees	
 M1.1	M1.1	M1.1	agrees	
-M1.2a M1.2a.notch	M1.2a	M1.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M1.2b	M1.2b	M1.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M1.2a M1.2a.notch M1.2a.corner	M1.2a	M1.2a	agrees	
+M1.2b M1.2b.diag M1.2b.diag2	M1.2b	M1.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M1.2b.diag).
 M1.3	M1.3	M1.3	agrees	
 M1.4	M1.4	M1.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M2.1	M2.1	M2.1	agrees	
-M2.2a M2.2a.notch	M2.2a	M2.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M2.2b	M2.2b	M2.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M2.2a M2.2a.notch M2.2a.corner	M2.2a	M2.2a	agrees	
+M2.2b M2.2b.diag M2.2b.diag2	M2.2b	M2.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M2.2b.diag).
 M2.3	M2.3	M2.3	agrees	
 M2.4	M2.4	M2.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M3.1	M3.1	M3.1	agrees	
-M3.2a M3.2a.notch	M3.2a	M3.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M3.2b	M3.2b	M3.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M3.2a M3.2a.notch M3.2a.corner	M3.2a	M3.2a	agrees	
+M3.2b M3.2b.diag M3.2b.diag2	M3.2b	M3.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M3.2b.diag).
 M3.3	M3.3	M3.3	agrees	
 M3.4	M3.4	M3.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M4.1	M4.1	M4.1	agrees	
-M4.2a M4.2a.notch	M4.2a	M4.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M4.2b	M4.2b	M4.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M4.2a M4.2a.notch M4.2a.corner	M4.2a	M4.2a	agrees	
+M4.2b M4.2b.diag M4.2b.diag2	M4.2b	M4.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M4.2b.diag).
 M4.3	M4.3	M4.3	agrees	
 M4.4	M4.4	M4.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M5.1	M5.1	M5.1	agrees	
-M5.2a M5.2a.notch	M5.2a	M5.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M5.2b	M5.2b	M5.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M5.2a M5.2a.notch M5.2a.corner	M5.2a	M5.2a	agrees	
+M5.2b M5.2b.diag M5.2b.diag2	M5.2b	M5.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M5.2b.diag).
 M5.3	M5.3	M5.3	agrees	
 M5.4	M5.4	M5.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 V1.1	V1.1	V1.1	agrees	
-V1.2a	V1.2a	V1.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V1.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V1.2b	V1.2b	V1.2b	differs	The deck reads 4x4 or larger as a cluster of more than 15 cuts (deck note): a 4x4 array less one corner plus one cut at 0.26 um is held to 0.36 um.
+V1.2a V1.2a.corner	V1.2a	V1.2a	agrees	
+V1.2b	V1.2b	V1.2b	agrees	
 V1.4a	V1.4a	V1.4a	agrees	
 V2.1	V2.1	V2.1	agrees	
-V2.2a	V2.2a	V2.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V2.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V2.2b	V2.2b	V2.2b	differs	As V1.2b.
+V2.2a V2.2a.corner	V2.2a	V2.2a	agrees	
+V2.2b	V2.2b	V2.2b	agrees	
 V2.4a	V2.4a	V2.4a	agrees	
 V3.1	V3.1	V3.1	agrees	
-V3.2a	V3.2a	V3.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V3.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V3.2b	V3.2b	V3.2b	differs	As V1.2b.
+V3.2a V3.2a.corner	V3.2a	V3.2a	agrees	
+V3.2b	V3.2b	V3.2b	agrees	
 V3.4a	V3.4a	V3.4a	agrees	
 V4.1	V4.1	V4.1	agrees	
-V4.2a	V4.2a	V4.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V4.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V4.2b	V4.2b	V4.2b	differs	As V1.2b.
+V4.2a V4.2a.corner	V4.2a	V4.2a	agrees	
+V4.2b	V4.2b	V4.2b	agrees	
 V4.4a	V4.4a	V4.4a	agrees	
 V5.1	V5.1	V5.1	agrees	
-V5.2a	V5.2a	V5.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V5.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V5.2b	V5.2b	V5.2b	differs	As V1.2b.
+V5.2a V5.2a.corner	V5.2a	V5.2a	agrees	
+V5.2b	V5.2b	V5.2b	agrees	
 V5.4a	V5.4a	V5.4a	agrees	
 V2.3b	V2.3b	V2.3b	agrees	
 V3.3b	V3.3b	V3.3b	agrees	
@@ -229,9 +229,9 @@ LRES.3	LRES.3	LRES.3	agrees
 LRES.4	LRES.4	LRES.4	agrees	
 LRES.5	LRES.5	LRES.5	agrees	
 LRES.7	LRES.7	LRES.7	agrees	
-HRES.1 HRES.1.notch	HRES.1	HRES.1	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+HRES.1 HRES.1.notch HRES.1.corner	HRES.1	HRES.1	agrees	
 HRES.2	HRES.2	HRES.2	agrees	
-HRES.3 HRES.3.notch	HRES.3	HRES.3	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+HRES.3 HRES.3.notch HRES.3.corner	HRES.3	HRES.3	agrees	
 HRES.4	HRES.4	HRES.4	agrees	
 HRES.5	HRES.5	HRES.5	agrees	
 HRES.6	HRES.6	HRES.6	agrees	
@@ -274,19 +274,19 @@ NAT.10	NAT.10	NAT.10	agrees
 NAT.11	NAT.11	NAT.11	agrees	
 NAT.12	NAT.12	NAT.12	agrees	
 V1.3a	V1.3a	V1.3a	agrees	
-DF.11	DF.11	DF.11	differs	The deck reads each straight butting edge (an L-shaped butt of 220 + 80 nm fails); the foundry reads the butted COMP's width (300 nm passes).
--	ANT.16_iii_ANT.14_M4_MIMB	ANT.16_iii_ANT.14_M4_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.14_M5_MIMB	ANT.16_iii_ANT.14_M5_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.14_MT_MIMB	ANT.16_iii_ANT.14_MT_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.15_V3_MIMB	ANT.16_iii_ANT.15_V3_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
+DF.11	DF.11	DF.11	agrees	
+-	ANT.16_iii_ANT.14_M4_MIMB	ANT.16_iii_ANT.14_M4_MIMB	ours_missing	no such place in the stack: the deck is the 6-metal stack, whose MIM plate sits on Metal5 under Via5; Metal4 touches no plate (the foundry row is for the stack whose top metal it is)
+-	ANT.16_iii_ANT.14_M5_MIMB	ANT.16_iii_ANT.14_M5_MIMB	ours_missing	no such place in the stack: the MIM plate is above Metal5 and no cut joins the two (the foundry row is for the 5-metal stack, whose top metal Metal5 is)
+-	ANT.16_iii_ANT.14_MT_MIMB	ANT.16_iii_ANT.14_MT_MIMB	ours_missing	antenna_electrical measures it; FuseTop is no conductor yet: no pinned source states its sheet resistance or thickness, and a conductor without them has EM.14.* and ir_drop refused
+-	ANT.16_iii_ANT.15_V3_MIMB	ANT.16_iii_ANT.15_V3_MIMB	ours_missing	no such place in the stack: the deck is the 6-metal stack, whose MIM plate sits on Metal5 under Via5; Via3 touches no plate (the foundry row is for the stack whose top metal it is)
+-	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	no such place in the stack: Via4 is under Metal5, the MIM plate above it (the foundry row is for the 5-metal stack)
+-	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	cannot exceed its limit in this stack: before MetalTop is etched the Via5 cuts joined to a plate are those on it, at most its own area against a limit of 20 times (the foundry deck joins the plate to Metal5 through the same cut and counts the cuts beside it)
 BJT.1	BJT.1	BJT.1	agrees	
 BJT.2	BJT.2	BJT.2	agrees	
 BJT.3	BJT.3	BJT.3	agrees	
 CO.5a	CO.5a	CO.5a	agrees	
 CO.5b	CO.5b	CO.5b	agrees	
-CO.6a	CO.6a	CO.6a	differs	GPurify holds a contact on Metal1 narrower than 0.34 um to 0.06 um on both ends of one axis (enclosure opposite, below 0.34 um); the foundry reads only an end of line, an edge shorter than 0.34 um between two edges at least 0.24 um long. The contact at the narrow L-shaped Metal1 corner of gf180mcu_fd_sc_mcu7t5v0__oai33_2 (0.05 and 0.055 um on its short sides) is flagged by GPurify only.
+CO.6a	CO.6a	CO.6a	agrees	
 CO.6b CO.6b.v	CO.6b	CO.6b	agrees	
 CO.9	CO.9	CO.9	agrees	
 CUP.2_M1 CUP.2_M2 CUP.2_M3 CUP.2_M4 CUP.2_M5 CUP.2_M6	CUP.2	CUP.2	agrees	
@@ -328,8 +328,8 @@ DM5.8	DM5.8	DM5.8	agrees
 DM6.2b DM6.2b.notch DM6.2b.corner	DM6.2b	DM6.2b	agrees	
 DM6.3	DM6.3	DM6.3	agrees	
 DM6.8	DM6.8	DM6.8	agrees	
-DN.2b	DN.2b	DN.2b	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DN.3	DN.3	DN.3	differs	The foundry counts a PCOMP ring only when its hole meets exactly one DNWELL (interacting(dnwell, 1..1)); GPurify reads any ring whose hole holds the DNWELL, so a DNWELL with no ring of its own inside a larger ring holding several (the unit structures' frame) passes here.
+DN.2b	DN.2b	DN.2b	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by DN.2a.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+DN.3	DN.3	DN.3	agrees	
 DPF.1	DPF.1	DPF.1	agrees	
 DPF.11	DPF.11	DPF.11	agrees	
 DPF.14	DPF.14	DPF.14	agrees	
@@ -386,8 +386,8 @@ HRES.10 HRES.10.out	HRES.10	HRES.10	agrees
 HRES.12a	HRES.12a	HRES.12a	agrees	
 HRES.12b HRES.12b.big	HRES.12b	HRES.12b	agrees	
 HRES.9 HRES.9.on HRES.9.hole HRES.9.end	HRES.9	HRES.9	agrees	
-LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 LPW.5	LPW.5	LPW.5	agrees	
 LRES.6	LRES.6	LRES.6	agrees	
 LRES.9a	LRES.9a	LRES.9a	agrees	
@@ -414,8 +414,8 @@ MDN.13d MDN.13d.multi MDN.13d.butt	MDN.13d	MDN.13d	agrees
 MDN.14	MDN.14	MDN.14	agrees	
 MDN.15a	MDN.15a	MDN.15a	agrees	
 MDN.15b	MDN.15b	MDN.15b	agrees	
-MDN.17 MDN.17.pcomp	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning) and its second clause, a forbidden row: the cross-check runs GPurify's DRC only, and does not run the ldnmos unit cells (their other rows are ours_missing)
-MDN.2a MDN.2a.notch	MDN.2a	MDN.2a	agrees	
+MDN.17 MDN.17.pcomp	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning) and its second clause, a forbidden row: the cross-check runs GPurify's DRC only
+MDN.2a MDN.2a.notch	MDN.2a	MDN.2a	differs	A definition: two MVSD shapes meeting only at a corner (the fd_pv Singular fail) are one figure to GPurify, so no pair is left to measure; the structure is flagged by MDN.2b.corner, which cannot tell the two potentials apart. The foundry's KLayout space reads them as two shapes 0 apart, on one net.
 MDN.2b MDN.2b.own MDN.2b.owns MDN.2b.corner	MDN.2b	MDN.2b	agrees	
 MDN.3a	MDN.3a	MDN.3a	agrees	
 MDN.3b	MDN.3b	MDN.3b	agrees	
@@ -444,8 +444,8 @@ MDP.13c	MDP.13c	MDP.13c	agrees
 MDP.15	MDP.15	MDP.15	agrees	
 MDP.16a	MDP.16a	MDP.16a	agrees	
 MDP.16b	MDP.16b	MDP.16b	agrees	
-MDP.17a	MDP.17a	MDP.17a	not_comparable	an ERC guard_ring row: the cross-check runs GPurify's DRC only, and does not run the ldpmos unit cells
-MDP.17c	MDP.17c	MDP.17c	not_comparable	the cross-check does not run the ldpmos unit cells (their other rows are ours_missing)
+MDP.17a	MDP.17a	MDP.17a	not_comparable	an ERC guard_ring row: the cross-check runs GPurify's DRC only
+MDP.17c	MDP.17c	MDP.17c	agrees	
 MDP.1a	MDP.1a	MDP.1a	agrees	
 MDP.2	MDP.2	MDP.2	agrees	
 MDP.3 MDP.3.one	MDP.3	MDP.3	agrees	
@@ -470,7 +470,7 @@ MDP.9d MDP.9d.min	MDP.9d	MDP.9d	agrees
 MDP.9ei	MDP.9ei	MDP.9ei	agrees	
 MDP.9eii	MDP.9eii	MDP.9eii	agrees	
 MDP.9f	MDP.9f	MDP.9f	agrees	
--	MIMTM.11	MIMTM.11	ours_missing	left out (deck note)
+-	MIMTM.11	MIMTM.11	ours_missing	needs a kind: the total area of one layer inside each shape of another (FuseTop per Metal5 plate) against a maximum
 MIMTM.7	MIMTM.7	MIMTM.7	agrees	
 MIMTM.8b	MIMTM.8b	MIMTM.8b	agrees	
 MSLOT1.0	MSLOT1.0	MSLOT1.0	agrees	
@@ -524,7 +524,7 @@ MSLOT6.2	MSLOT6.2	MSLOT6.2	agrees
 MSLOT6.3	MSLOT6.3	MSLOT6.3	agrees	
 MSLOT6.4	MSLOT6.4	MSLOT6.4	agrees	
 MSLOT6.5	MSLOT6.5	MSLOT6.5	agrees	
--	MSLOT6.7	MSLOT6.7	ours_missing	metal slot rules: left out
+-	MSLOT6.7	MSLOT6.7	ours_missing	no via above MetalTop: the foundry check reads an empty layer in this stack and never fires
 MSLOT6.8	MSLOT6.8	MSLOT6.8	agrees	
 MSLOT6.9	MSLOT6.9	MSLOT6.9	agrees	
 NAT.4	NAT.4	NAT.4	agrees	
@@ -544,13 +544,13 @@ NP.3e	NP.3e	NP.3e	agrees
 NP.4a	NP.4a	NP.4a	agrees	
 NP.4b	NP.4b	NP.4b	agrees	
 NP.5b	NP.5b	NP.5b	agrees	
-NP.5ci	NP.5ci	NP.5ci	agrees	
+NP.5ci	NP.5ci	NP.5ci	differs	One pass structure of the unit layout has an NPLUS edge at 429 nm from the LVPWELL where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
 NP.5cii	NP.5cii	NP.5cii	agrees	
 NP.5di	NP.5di	NP.5di	agrees	
 NP.5dii	NP.5dii	NP.5dii	agrees	
 NP.6	NP.6	NP.6	agrees	
-NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_3.3V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_5V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 O.CO.7	O.CO.7	O.CO.7	agrees	
 O.DF.3a O.DF.3a.notch O.DF.3a.corner	O.DF.3a	O.DF.3a	agrees	
 O.DF.6	O.DF.6	O.DF.6	agrees	
@@ -569,7 +569,7 @@ O.SB.5b_LV	O.SB.5b_LV	O.SB.5b_LV	agrees
 O.SB.9	O.SB.9	O.SB.9	agrees	
 PL.5b_3.3V	PL.5b_LV	PL.5b_LV	agrees	
 PL.5b_5V	PL.5b_MV	PL.5b_MV	agrees	
-PL.6	PL.6	PL.6	differs	GPurify's bend reads a turn of Poly2 inside COMP (a concave corner); the foundry flags every Poly2 corner inside COMP, so a straight Poly2 ending inside COMP is flagged there only (GPurify leaves it to PL.4's endcap).
+PL.6	PL.6	PL.6	agrees	
 PL.7_3.3V	PL.7_LV	PL.7_LV	agrees	
 PL.7_5V	PL.7_MV	PL.7_MV	agrees	
 PP.11	PP.11	PP.11	agrees	
@@ -587,7 +587,7 @@ PP.5b	PP.5b	PP.5b	agrees
 PP.5ci	PP.5ci	PP.5ci	agrees	
 PP.5cii	PP.5cii	PP.5cii	agrees	
 PP.5di	PP.5di	PP.5di	agrees	
-PP.5dii	PP.5dii	PP.5dii	agrees	
+PP.5dii	PP.5dii	PP.5dii	differs	One pass structure of the unit layout has an PPLUS edge at 429 nm from the Nwell where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
 PP.6	PP.6	PP.6	agrees	
 PRES.6	PRES.6	PRES.6	agrees	
 PRES.9a	PRES.9a	PRES.9a	agrees	
