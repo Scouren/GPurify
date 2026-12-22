@@ -15,8 +15,8 @@
 //! 5. `classes.classesInto`: each master's nets, internal or boundary;
 //!    a net no master holds whole at every placement joins the context;
 //! 6. per stack (nominal, then each corner) each master's representative
-//!    extracted, kept to its internal elements, its touched boundary
-//!    classes ports; the top nets extracted in context, the field solve
+//!    extracted, kept to its internal elements, the boundary regions
+//!    they reach ports (`ports`); the top nets extracted in context, the field solve
 //!    laid over them; each reduced and kept to `pex_select`;
 //! 7. `flatten.flatInto`: the flat network, every master copied at each
 //!    of its instances, for the outputs every flat reader takes.
@@ -29,7 +29,7 @@
 //! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn planInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *const Outputs, plan: *hier_spef.Plan) error{ Refused, OutOfMemory }!void`
 //! - `pub fn flatReason(loaded: *const Loaded, loops: run_.LoopOptions) ?[]const u8`
-//! - `routes`, `owners`, `derived`, `pieces`, `homes`, `classes`, `networks`, `flatten`: the steps; `cards`: the netlist's devices
+//! - `routes`, `owners`, `derived`, `pieces`, `homes`, `classes`, `networks`, `ports`, `flatten`: the steps; `cards`: the netlist's devices
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -58,6 +58,7 @@ pub const pieces = @import("pieces.zig");
 pub const homes = @import("homes.zig");
 pub const classes = @import("classes.zig");
 pub const networks = @import("networks.zig");
+pub const ports = @import("ports.zig");
 pub const flatten = @import("flatten.zig");
 pub const derived = @import("derived.zig");
 pub const cards = @import("cards.zig");
@@ -68,8 +69,8 @@ pub const Master = struct {
     /// The cell's name, with its orientation when the cell has several
     /// masters (`<cell>_R<deg>[_MX][_X<mag>]`).
     name: []const u8,
-    /// Per class (classes.zig): `keep` internal, `port` a boundary class an
-    /// internal element touches, `drop` neither.
+    /// Per class (classes.zig, then ports.zig's): `keep` internal, `port` a
+    /// boundary region an internal element reaches, `drop` neither.
     role: []const Role,
     /// Per stack, the nominal then each corner in deck order: the network
     /// over class ids, each port one node.
@@ -86,6 +87,9 @@ pub const HierPex = struct {
     inst_master: []const u32 = &.{},
     inst_first: []const u32 = &.{},
     class_net: []const u32 = &.{},
+    /// Per `class_net` entry, the node a port meets there as its index among
+    /// the net's nodes (every stack's are the same); 0 for no port.
+    class_at: []const u32 = &.{},
     /// Per stack: the context's network, over flat nets, with nodes only
     /// on the nets extracted in context.
     top: []const ParasiticNetwork = &.{},
@@ -132,19 +136,25 @@ const Extraction = struct {
     fn run(x: Extraction, stacks: []const *const ingest.deck.ProcessStack, tables: ?pex_patterns.Tables, lib: *const ingest.gds.Library, hp: *HierPex) Allocator.Error!?[]const u8 {
         const o = x.o;
         const masters = try x.run_arena.alloc(Master, o.masterCount());
-        for (masters, 0..) |*m, i| {
-            if (try x.master(@intCast(i), stacks, m)) |stop| return stop;
+        const splits = try x.scratch.alloc(ports.Split, masters.len);
+        for (masters, splits, 0..) |*m, *split, i| {
+            if (try x.master(@intCast(i), stacks, m, split)) |stop| return stop;
             m.name = try masterName(x.run_arena, x.loaded, lib, o, @intCast(i));
         }
         const top = try x.run_arena.alloc(ParasiticNetwork, stacks.len);
         if (try x.context(stacks, tables != null, top)) |stop| return stop;
-        hp.* = .{ .top_name = x.loaded.strings.resolve(lib.cells.items(.name)[@backingInt(x.root)]), .masters = masters, .inst_master = try x.run_arena.dupe(u32, o.inst_master), .inst_first = try x.run_arena.dupe(u32, x.cls.inst_first), .class_net = try x.run_arena.dupe(u32, x.cls.net), .top = top };
+        var joined: ports.Joined = .{};
+        ports.joinInto(x.run_arena, x.scratch, .{ .store = &x.loaded.store, .nets = x.problem.nets, .global = x.problem.global, .owners = o, .splits = splits, .inst_first = x.cls.inst_first, .net = x.cls.net }, &joined) catch |err| return switch (err) {
+            error.OutOfMemory => error.OutOfMemory,
+            else => refused,
+        };
+        hp.* = .{ .top_name = x.loaded.strings.resolve(lib.cells.items(.name)[@backingInt(x.root)]), .masters = masters, .inst_master = try x.run_arena.dupe(u32, o.inst_master), .inst_first = joined.inst_first, .class_net = joined.class_net, .class_at = joined.class_at, .top = top };
         return null;
     }
 
     /// Master `m`'s networks on every stack: its representative over its
-    /// classes, ports the union over stacks of the classes touched.
-    fn master(x: Extraction, m: u32, stacks: []const *const ingest.deck.ProcessStack, out: *Master) Allocator.Error!?[]const u8 {
+    /// classes, ports the union over stacks of the regions touched.
+    fn master(x: Extraction, m: u32, stacks: []const *const ingest.deck.ProcessStack, out: *Master, split: *ports.Split) Allocator.Error!?[]const u8 {
         const o = x.o;
         const cls = x.cls;
         const n = cls.classCount(m);
@@ -155,27 +165,38 @@ const Extraction = struct {
         }
         var sub: networks.Sub = .{};
         try networks.subInto(x.scratch, &x.loaded.store, polys.items, cls.polyClasses(m), n, &sub);
-        const role = try x.run_arena.alloc(Role, n);
         const internal = cls.internal[cls.first[m]..cls.first[m + 1]];
-        for (role, internal) |*r, in| r.* = if (in) .keep else .drop;
-        const touched = try x.scratch.alloc(bool, n);
-        @memset(touched, false);
+        const side = try x.scratch.alloc(Role, n);
+        for (side, internal) |*r, in| r.* = if (in) .keep else .drop;
         const raw = try x.scratch.alloc(ParasiticNetwork, stacks.len);
-        for (raw, stacks) |*r, s| {
+        var touched: []bool = &.{};
+        for (raw, stacks, 0..) |*r, s, k| {
             r.* = .empty;
             if (try x.extractOn(&sub, s, r)) |stop| return stop;
-            networks.touchInto(r, role, touched);
+            if (k == 0) {
+                touched = try x.scratch.alloc(bool, r.nodeCount());
+                @memset(touched, false);
+            }
+            // A stack changes values, never regions.
+            assert(std.mem.eql(u32, r.node_net.items, raw[0].node_net.items));
+            networks.touchInto(r, side, touched);
         }
-        for (role, touched) |*r, t| if (t) {
-            r.* = .port;
+        const lumps = switch (x.loaded.deck.deck.extraction.kind) {
+            .c, .cc => true,
+            .r, .rc, .rcc => false,
         };
+        try ports.splitInto(x.scratch, &raw[0], touched, internal, lumps, split);
+        try ports.boxesInto(x.scratch, &sub, x.problem.global, &raw[0], split);
+        const role = try x.run_arena.dupe(Role, split.role);
+        const keep = try x.scratch.alloc(bool, role.len);
+        for (keep, split.base) |*k, c| k.* = x.class_keep[cls.first[m] + c];
         const nets = try x.run_arena.alloc(ParasiticNetwork, stacks.len);
         for (nets, raw) |*net, *r| {
             var kept: ParasiticNetwork = .empty;
-            try networks.remapInto(x.scratch, r, role, &kept);
+            try networks.remapInto(x.scratch, r, role, split.class_of, &kept);
             try extract.reduce.reduce(x.scratch, &kept, x.loaded.deck.deck.extraction);
             net.* = .empty;
-            try extract.select.keepNetsInto(x.run_arena, &kept, x.class_keep[cls.first[m]..cls.first[m + 1]], net);
+            try extract.select.keepNetsInto(x.run_arena, &kept, keep, net);
         }
         out.* = .{ .name = "", .role = role, .networks = nets };
         return null;
@@ -211,7 +232,11 @@ const Extraction = struct {
             var raw: ParasiticNetwork = .empty;
             if (try x.extractOn(&sub, s, &raw)) |stop| return stop;
             var kept: ParasiticNetwork = .empty;
-            try networks.remapInto(x.scratch, &raw, role, &kept);
+            const class_of = try x.scratch.dupe(u32, raw.node_net.items);
+            for (class_of) |*c| if (role[c.*] != .keep) {
+                c.* = networks.no_class;
+            };
+            try networks.remapInto(x.scratch, &raw, role, class_of, &kept);
             if (x.field.len > 0) {
                 var why: []const u8 = "";
                 const shapes: checks_pex.FieldShapes = .{ .store = &sub.store, .poly_net = sub.poly_net.items, .nets = &sub.nets, .selected = x.field };

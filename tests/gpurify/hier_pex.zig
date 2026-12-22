@@ -3,9 +3,8 @@
 //!
 //! Contents:
 //! - flat equality: the hierarchical netlist flattened by `reference`
-//!   (written here, summing per net and net pair) gives the flat run's
-//!   resistance per net and capacitance per net pair, at the nominal
-//!   stack and every corner, with and without `pex_select`; and so does
+//!   (written here, summing per pair of nodes) gives the flat run's
+//!   elements per pair of nodes, at the nominal stack and every corner, with and without `pex_select`; and so does
 //!   the run's own flat network
 //! - the written hierarchical SPICE, flattened from its text, sums to
 //!   the flat run's totals
@@ -57,15 +56,27 @@ const leaf: gds.Structure = .{ .name = "leaf", .rects = &.{
     .{ 3, 0, .{ 1500, 300, 1700, 3000 } },
 } };
 
+/// A leaf whose port net has a region of its own in each placement: a met1
+/// wire 300 above an internal one, fed by a via from the met2 tab.
+const fed: gds.Structure = .{ .name = "leaf", .rects = &.{
+    .{ 1, 0, .{ 0, 0, 2000, 200 } },
+    .{ 1, 0, .{ 0, 500, 2000, 700 } },
+    .{ 2, 0, .{ 1550, 550, 1650, 650 } },
+    .{ 3, 0, .{ 1500, 480, 1700, 3000 } },
+} };
+
 /// What a layout places: `cols` leaves 5000 apart joined by a met2 rail
 /// along their tabs (or `cols` isolated ones), a turned leaf, a labelled
 /// wire far off, and `plant` a top shape 400 right of instance 0's
 /// lower wire.
-const Shape = struct { cols: u16 = 4, joined: bool = true, turned: bool = true, plant: bool = false };
+const Shape = struct { cols: u16 = 4, joined: bool = true, turned: bool = true, plant: bool = false, cell: gds.Structure = leaf };
 
-/// A network's sums: resistance per net, capacitance per net pair
-/// (ground as `none`), keyed `(kind, low net, high net)`.
-const Sums = std.AutoArrayHashMapUnmanaged([3]u32, f64);
+/// A flat node: its net and its place among the net's nodes, the net's
+/// regions in order. Ground is `none` twice.
+const Node = [2]u32;
+
+/// A network's sums per pair of flat nodes, keyed `(kind, low, high)`.
+const Sums = std.AutoArrayHashMapUnmanaged([5]u32, f64);
 const none = std.math.maxInt(u32);
 
 const Totals = struct { r: f64, c: f64, calls: usize };
@@ -90,7 +101,7 @@ fn layout(a: Allocator, s: Shape) ![]const u8 {
     }
     const top: gds.Structure = .{ .name = "top", .rects = rects.items, .refs = refs.items, .texts = texts.items };
     var out: std.ArrayList(u8) = .empty;
-    try gds.writeLibrary(a, &.{ leaf, top }, &out);
+    try gds.writeLibrary(a, &.{ s.cell, top }, &out);
     return out.items;
 }
 
@@ -107,36 +118,47 @@ fn runPex(a: Allocator, bytes: []const u8, text: []const u8, hierarchical: bool,
     return gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = if (shipped) text else "t.deck" }, options, &gpurify.pdks.decks, &diag);
 }
 
-fn add(a: Allocator, sums: *Sums, kind: extract.network.Kind, x: u32, y: u32, value: f64) !void {
-    const got = try sums.getOrPut(a, .{ @backingInt(kind), @min(x, y), @max(x, y) });
+fn add(a: Allocator, sums: *Sums, kind: extract.network.Kind, x: Node, y: Node, value: f64) !void {
+    const swap = x[0] > y[0] or (x[0] == y[0] and x[1] > y[1]);
+    const lo, const hi = if (swap) .{ y, x } else .{ x, y };
+    const got = try sums.getOrPut(a, .{ @backingInt(kind), lo[0], lo[1], hi[0], hi[1] });
     if (!got.found_existing) got.value_ptr.* = 0;
     got.value_ptr.* += value;
 }
 
+/// Node `k` of `n` as its net and its place there.
+fn nodeAt(n: *const ParasiticNetwork, k: extract.network.NodeId) Node {
+    if (k == .ground) return .{ none, none };
+    const at = @backingInt(k);
+    var first = at;
+    while (first > 0 and n.node_net.items[first - 1] == n.node_net.items[at]) first -= 1;
+    return .{ n.node_net.items[at], at - first };
+}
+
 fn sumsOf(a: Allocator, n: *const ParasiticNetwork) !Sums {
     var sums: Sums = .empty;
-    const nets = n.node_net.items;
-    for (n.from.items, n.to.items, n.kind.items, n.value.items) |f, t, k, v| {
-        const x = nets[@backingInt(f)];
-        try add(a, &sums, k, x, if (t == .ground) none else nets[@backingInt(t)], v);
-    }
+    for (n.from.items, n.to.items, n.kind.items, n.value.items) |f, t, k, v| try add(a, &sums, k, nodeAt(n, f), nodeAt(n, t), v);
     return sums;
 }
 
 /// The reference flattener: every master element at each instance, its
-/// classes on the instance's flat nets, and the context's elements, summed.
+/// internal nodes the flat net's own, its ports the nodes met, and the
+/// context's elements, summed.
 fn reference(a: Allocator, hp: *const gpurify.hier_pex.HierPex, stack: usize) !Sums {
-    var sums: Sums = .empty;
+    var sums = try sumsOf(a, &hp.top[stack]);
     for (hp.inst_master, 0..) |m, i| {
         const nets = hp.class_net[hp.inst_first[i]..hp.inst_first[i + 1]];
+        const met = hp.class_at[hp.inst_first[i]..hp.inst_first[i + 1]];
         const n = &hp.masters[m].networks[stack];
         for (n.from.items, n.to.items, n.kind.items, n.value.items) |f, t, k, v| {
-            const x = nets[n.node_net.items[@backingInt(f)]];
-            try add(a, &sums, k, x, if (t == .ground) none else nets[n.node_net.items[@backingInt(t)]], v);
+            var ends: [2]Node = .{ nodeAt(n, f), nodeAt(n, t) };
+            for (&ends) |*e| if (e[0] != none) {
+                const at = if (hp.masters[m].role[e[0]] == .port) met[e[0]] else e[1];
+                e.* = .{ nets[e[0]], at };
+            };
+            try add(a, &sums, k, ends[0], ends[1], v);
         }
     }
-    const top = try sumsOf(a, &hp.top[stack]);
-    for (top.keys(), top.values()) |key, v| try add(a, &sums, @fromBackingInt(@intCast(key[0])), key[1], key[2], v);
     return sums;
 }
 
@@ -145,12 +167,12 @@ fn expectSums(want: *const Sums, got: *const Sums, rel: f64) !void {
     var missing: usize = 0;
     for (want.keys(), want.values()) |key, v| {
         const g = got.get(key) orelse {
-            std.debug.print("missing kind {d} nets {d} {d}: {e}\n", .{ key[0], key[1], key[2], v });
+            std.debug.print("missing kind and nodes {any}: {e}\n", .{ key, v });
             missing += 1;
             continue;
         };
         if (@abs(g - v) > rel * @max(@abs(v), 1e-12)) {
-            std.debug.print("kind {d} nets {d} {d}: flat {e}, hierarchical {e}\n", .{ key[0], key[1], key[2], v, g });
+            std.debug.print("kind and nodes {any}: flat {e}, hierarchical {e}\n", .{ key, v, g });
             return error.TestExpectedEqual;
         }
     }
@@ -226,6 +248,17 @@ fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     return out.written();
 }
 
+/// A hierarchical run's SPEF.
+fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
+    var plan: gpurify.@"export".hier_spef.Plan = .{};
+    try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
+    const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
+    var out: std.Io.Writer.Allocating = .init(a);
+    var diag: gpurify.@"export".Diagnostic = .{};
+    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
+    return out.written();
+}
+
 /// `text`'s first line opening with `start`, its words after it.
 fn wordsOf(a: Allocator, text: []const u8, start: []const u8) ![]const []const u8 {
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
@@ -264,6 +297,34 @@ test "the hierarchical netlist flattened gives the flat run's R per net and C pe
         ports += @intFromBool(r == .port);
     };
     try testing.expect(ports >= 1);
+}
+
+test "an instance's coupling lands on the region of the boundary net it faces" {
+    // Oracle: the flat run, node by node, and a hand count. The rail's net
+    // has one met1 region per joined leaf before its met2 one, and each
+    // leaf's internal wire couples to its own: four different nodes met.
+    // The written SPEF ties each to its node.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const bytes = try layout(a, .{ .cell = fed, .turned = false });
+    const flat = try runPex(a, bytes, deck, false, 1);
+    const hier = try runPex(a, bytes, deck, true, 1);
+    if (hier.outputs.pex_flat_because) |why| std.debug.print("flat because {s}\n", .{why});
+    try expectFlatEqual(a, &flat, &hier);
+    try testing.expectEqual(@as(u32, 4), hier.outputs.pex_trace.internal_nets);
+    const hp = &hier.outputs.pex_hier.?;
+    var met: std.ArrayList(u32) = .empty;
+    for (hp.inst_first[0..4]) |first| for (hp.masters[0].role, 0..) |r, c| {
+        if (r == .port) try met.append(a, hp.class_at[first + c]);
+    };
+    std.mem.sort(u32, met.items, {}, std.sort.asc(u32));
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3 }, met.items);
+    const text = try spefOf(a, &hier);
+    for (0..4) |i| {
+        const tie = try std.fmt.allocPrint(a, " X{d}:p1 VDD:{d} 0\n", .{ i, met.items[i] });
+        try testing.expect(std.mem.find(u8, text, tie) != null);
+    }
 }
 
 test "corners and pex_select hold the flat equality" {
@@ -428,17 +489,10 @@ test "the written hierarchical SPICE, flattened from its text, sums to the flat 
     var texts: [2][]const u8 = undefined;
     for (&texts, [_]u16{ 1, 4 }) |*t, threads| {
         const hier = try runPex(a, bytes, deck, true, threads);
-        var plan: gpurify.@"export".hier_spef.Plan = .{};
-        try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
-        const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
-        var out: std.Io.Writer.Allocating = .init(a);
-        var diag: gpurify.@"export".Diagnostic = .{};
-        try out.writer.writeAll(try spiceOf(a, &hier));
-        var spef: std.Io.Writer.Allocating = .init(a);
-        try gpurify.@"export".hier_spef.writeHierSpef(&spef.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
-        try testing.expectEqual(@as(usize, 3), std.mem.count(u8, spef.written(), "*SPEF "));
-        try testing.expect(std.mem.find(u8, spef.written(), "*DEFINE X4 \"leaf_R90\"") != null);
-        t.* = try std.mem.concat(a, u8, &.{ out.written(), spef.written() });
+        const spef = try spefOf(a, &hier);
+        try testing.expectEqual(@as(usize, 3), std.mem.count(u8, spef, "*SPEF "));
+        try testing.expect(std.mem.find(u8, spef, "*DEFINE X4 \"leaf_R90\"") != null);
+        t.* = try std.mem.concat(a, u8, &.{ try spiceOf(a, &hier), spef });
     }
     try testing.expectEqualStrings(texts[0], texts[1]);
     var want: [2]f64 = .{ 0, 0 };

@@ -5,12 +5,13 @@
 //!
 //! A master's document is its `*DESIGN`, a `*PORTS` line per port, and a
 //! `*D_NET` per net it extracts: an internal net `n<class>`, every node
-//! `n<class>:<index>`; a port `p<class>`, one node, its `*CONN` a `*P`.
+//! `n<class>:<index>`; a port `p<class>`, one node, its `*CONN` a `*P`:
+//! one per place on a boundary net the master's elements reach.
 //! The top's document `*DEFINE`s each instance `X<i>` as its master, and
 //! writes each net extracted in context as the flat writer does (spef.zig:
 //! the label, the port node bare, every other node `net:index`), its
 //! `*CONN` the label's `*P` and an `*I X<i>:p<class>` per instance port on
-//! it, which attaches at the net's first node. A coupling is in both its
+//! it, a zero ohm `*RES` line tying it to the node it meets. A coupling is in both its
 //! nets' `*CAP`; a total counts a document's own elements. With corners
 //! every value is the `min:typ:max` envelope (envelope.zig) of each
 //! document's own networks.
@@ -53,11 +54,13 @@ pub const Plan = struct {
     /// network.
     top: Names = .{ .net_name = &.{}, .spelling = .dspf },
     top_name: []const u8 = "",
-    /// Per flat net, the instance ports on it: `(instance, class)` at
+    /// Per flat net, the instance ports on it: `(instance, class)`, and the
+    /// index of the node met among the net's, at
     /// `conn_first[n]..conn_first[n + 1]`.
     conn_first: []u32 = &.{},
     conn_inst: []u32 = &.{},
     conn_class: []u32 = &.{},
+    conn_at: []u32 = &.{},
 };
 
 /// One document: a design name, its nets' names, and (the top's) the
@@ -150,9 +153,10 @@ const Doc = struct {
             }
             try w.writeAll("\n*CONN\n");
             try d.conn(id, diag);
-            try d.section(values, element, element_end, incoming.items[mirror..mirror_end], .cap, diag);
-            try d.section(values, element, element_end, &.{}, .res, diag);
-            try d.section(values, element, element_end, &.{}, .induc, diag);
+            _ = try d.section(values, element, element_end, incoming.items[mirror..mirror_end], .cap, diag);
+            const resistors = try d.section(values, element, element_end, &.{}, .res, diag);
+            if (d.hp != null) try d.ties(values, @intCast(node), id, resistors, diag);
+            _ = try d.section(values, element, element_end, &.{}, .induc, diag);
             try w.writeAll("*END\n\n");
             node = node_end;
             element = element_end;
@@ -179,7 +183,21 @@ const Doc = struct {
         for (p.conn_first[id]..p.conn_first[id + 1]) |k| try w.print("*I X{d}:p{d} B\n", .{ p.conn_inst[k], p.conn_class[k] });
     }
 
-    fn section(d: *Doc, values: []const *const ParasiticNetwork, lo: usize, hi: usize, mirrored: []const u64, which: enum { cap, res, induc }, diag: *Diagnostic) Error!void {
+    /// The `*RES` lines that tie each instance port on net `id`, whose
+    /// nodes start at `first`, to the node it meets, numbered after `after`.
+    fn ties(d: *Doc, values: []const *const ParasiticNetwork, first: u32, id: u32, after: u32, diag: *Diagnostic) Error!void {
+        const p = d.plan;
+        for (p.conn_first[id]..p.conn_first[id + 1], after + 1..) |k, index| {
+            try d.w.print("{d} X{d}:p{d} ", .{ index, p.conn_inst[k], p.conn_class[k] });
+            const met: NodeId = .at(first + p.conn_at[k]);
+            assert(values[0].node_net.items[@backingInt(met)] == id);
+            try net.writeNodeAs(d.w, values[0], met, d.names, diag);
+            try d.w.writeAll(if (values.len == 1) " 0\n" else " 0:0:0\n");
+        }
+    }
+
+    /// One section's lines; how many.
+    fn section(d: *Doc, values: []const *const ParasiticNetwork, lo: usize, hi: usize, mirrored: []const u64, which: enum { cap, res, induc }, diag: *Diagnostic) Error!u32 {
         const w = d.w;
         const network = values[0];
         try w.writeAll(switch (which) {
@@ -205,6 +223,7 @@ const Doc = struct {
             try d.line(values, @as(u32, @truncate(entry)), true, diag);
             index += 1;
         }
+        return index - 1;
     }
 
     fn line(d: *Doc, values: []const *const ParasiticNetwork, row: usize, far_first: bool, diag: *Diagnostic) Error!void {
@@ -256,7 +275,7 @@ pub fn planInto(arena: Allocator, hp: *const HierPex, ports: *const PortTable, s
     out.conn_first = try arena.alloc(u32, net_count + 1);
     @memset(out.conn_first, 0);
     const Count = struct {
-        fn f(first: []u32, n: u32, _: u32) void {
+        fn f(first: []u32, n: u32, _: u32, _: u32) void {
             first[n + 1] += 1;
         }
     };
@@ -264,13 +283,15 @@ pub fn planInto(arena: Allocator, hp: *const HierPex, ports: *const PortTable, s
     for (1..net_count + 1) |n| out.conn_first[n] += out.conn_first[n - 1];
     out.conn_inst = try arena.alloc(u32, out.conn_first[net_count]);
     out.conn_class = try arena.alloc(u32, out.conn_first[net_count]);
+    out.conn_at = try arena.alloc(u32, out.conn_first[net_count]);
     const Place = struct {
         cursor: []u32,
         plan: *Plan,
         i: u32,
-        fn f(c: *@This(), n: u32, class: u32) void {
+        fn f(c: *@This(), n: u32, class: u32, at: u32) void {
             c.plan.conn_inst[c.cursor[n]] = c.i;
             c.plan.conn_class[c.cursor[n]] = class;
+            c.plan.conn_at[c.cursor[n]] = at;
             c.cursor[n] += 1;
         }
     };
@@ -302,12 +323,13 @@ pub fn writeHierSpef(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *cons
 
 // ---- private ----
 
-/// Calls `f(ctx, net, class)` for each live port of instance `i`: a
+/// Calls `f(ctx, net, class, at)` for each live port of instance `i`: a
 /// port class its master's nominal network still holds.
 fn eachPort(hp: *const HierPex, masters: []const Names, i: usize, ctx: anytype, comptime f: anytype) void {
     const m = hp.inst_master[i];
     const nets = hp.class_net[hp.inst_first[i]..hp.inst_first[i + 1]];
-    for (hp.masters[m].role, masters[m].pin_node, nets, 0..) |r, pin, n, c| {
-        if (r == .port and pin != .ground) f(ctx, n, @intCast(c));
+    const ats = hp.class_at[hp.inst_first[i]..hp.inst_first[i + 1]];
+    for (hp.masters[m].role, masters[m].pin_node, nets, ats, 0..) |r, pin, n, at, c| {
+        if (r == .port and pin != .ground) f(ctx, n, @intCast(c), at);
     }
 }

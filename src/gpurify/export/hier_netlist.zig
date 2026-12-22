@@ -7,8 +7,9 @@
 //!
 //! Nodes are spelled as the flat writers spell them, `net:index` for
 //! DSPF and `net#index` for SPICE, a port or pin node by its bare name;
-//! an internal net is `n<class>` and a port `p<class>` inside its master.
-//! An instance port attaches at the first node of the top net it meets.
+//! an internal net is `n<class>` and a port `p<class>` inside its master,
+//! one per place on a boundary net the master's elements reach. An
+//! instance port ties to the node of the top net at that place.
 //! A master's device `j` with its terminal `k` on a net the master does
 //! not extract has a pin `t<j>_<k>`, which each call ties to the node that
 //! terminal sits on in the top. A top net is named as cards.zig says.
@@ -103,14 +104,15 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
     for (hp.inst_master, 0..) |m, i| {
         try w.print("X{d}", .{i});
         const nets = hp.class_net[hp.inst_first[i]..hp.inst_first[i + 1]];
-        for (plan.master[m].pin_node, nets) |pin, n| if (pin != .ground) {
+        const ats = hp.class_at[hp.inst_first[i]..hp.inst_first[i + 1]];
+        for (plan.master[m].pin_node, nets, ats) |pin, n, at| if (pin != .ground) {
             try w.writeByte(' ');
             const first = network.firstNode(n) orelse {
                 diag.net = n;
                 diag.what = "an instance port on a net the context does not hold";
                 return error.Unrepresentable;
             };
-            try net.writeNodeAs(w, network, first, top, diag);
+            try net.writeNodeAs(w, network, .at(@backingInt(first) + at), top, diag);
         };
         for (cards.inst[i].items) |d| {
             const from = cards.flat.terminal_start.items[d];

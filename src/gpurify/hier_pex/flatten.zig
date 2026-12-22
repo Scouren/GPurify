@@ -1,6 +1,6 @@
 //! The flat network of a hierarchical run: every master's network copied
 //! at each of its instances, each internal class onto its flat net, each
-//! port onto the first node of the flat net it meets there, and the
+//! port onto the node of the flat net it meets there (ports.zig), and the
 //! context's network beside them. In: a `HierPex` and a stack. Out: a
 //! canonical `ParasiticNetwork` over flat nets, which every flat reader
 //! (the report, the flat writers, the database) takes as the flat run's.
@@ -73,12 +73,14 @@ pub fn flatInto(arena: Allocator, scratch: Allocator, hp: *const HierPex, stack:
             if (k == class_first[m][c]) net_first[net] = inst_map[inst_base[i] + k];
         }
     }
-    // Ports: the first node of the net met at each instance.
+    // Ports: the node met at each instance.
     for (hp.inst_master, 0..) |m, i| {
         const nets = hp.class_net[hp.inst_first[i]..hp.inst_first[i + 1]];
         const mine = &hp.masters[m].networks[stack];
         for (mine.node_net.items, 0..) |c, k| if (hp.masters[m].role[c] == .port) {
-            inst_map[inst_base[i] + k] = net_first[nets[c]];
+            const met = @backingInt(net_first[nets[c]]) + hp.class_at[hp.inst_first[i] + c];
+            assert(out.node_net.items[met] == nets[c]);
+            inst_map[inst_base[i] + k] = NodeId.at(met);
         };
     }
     try copyElements(arena, out, top, top_map);
