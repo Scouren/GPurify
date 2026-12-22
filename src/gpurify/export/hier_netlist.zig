@@ -86,13 +86,7 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
         try elements(w, gpa, &m.networks[0], names, diag);
         try w.print(".ends {s}\n\n", .{m.name});
     }
-    // A net no label of its own names is no pin of the top.
-    const pins = try gpa.dupe(NodeId, plan.top.pin_node);
-    defer gpa.free(pins);
-    for (pins, plan.top_generated) |*pin, generated| if (generated) {
-        pin.* = .ground;
-    };
-    const top: Names = .{ .net_name = plan.top.net_name, .spelling = spelling, .pin_node = pins };
+    const top: Names = .{ .net_name = plan.top.net_name, .spelling = spelling, .pin_node = plan.top.pin_node };
     const network = &hp.top[0];
     try w.print(".subckt {s}", .{plan.top_name});
     for (top.pin_node, 0..) |pin, n| if (pin != .ground) {

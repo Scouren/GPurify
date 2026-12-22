@@ -11,7 +11,7 @@
 //! as written. Cites docs/src/reference/deck/svrf.md (PXL).
 //!
 //! Contents:
-//! - `pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void`
+//! - `pub fn read(arena: Allocator, lines: []const Line, prog: *Program, assumed: bool) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -26,16 +26,22 @@ const none = program.none;
 const lex = @import("lex.zig");
 const Tokens = lex.Tokens;
 const Line = @import("lines.zig").Line;
-const Cursor = @import("cursor.zig").Cursor;
-const Dec = @import("../deck/units.zig").Dec;
+const cursor = @import("cursor.zig");
+const Cursor = cursor.Cursor;
 
 const Reader = struct {
     arena: Allocator,
     p: *Program,
     toks: *const Tokens,
     lines: []const Line,
-    vars: *std.StringHashMapUnmanaged(Dec),
+    vars: *cursor.Vars,
+    /// Names more than one statement may set, or one not read as a value.
+    lost: std.StringHashMapUnmanaged(void) = .empty,
+    /// Words the preprocessor replaces.
+    words: std.StringHashMapUnmanaged(void) = .empty,
     in_rule: bool = false,
+    /// The first text not read, until the rows it reaches begin.
+    unread: ?program.Unread = null,
 
     fn punct(r: *const Reader, i: u32, s: []const u8) bool {
         return i < r.toks.len() and r.toks.tags.items[i] == .punct and std.mem.eql(u8, r.toks.text(i), s);
@@ -50,6 +56,24 @@ const Reader = struct {
     fn next(r: *Reader, i: u32) Allocator.Error!u32 {
         const p = r.p;
         const at = r.where(i);
+        const block = r.toks.tags.items[i] == .word and r.punct(i + 1, "@=") and r.punct(i + 2, "{");
+        const end = if (block) r.blockEnd(i) else r.statementEnd(i);
+        // Every statement or block that ends after it: it may set what they read.
+        if (r.unread) |u| if (end > i and r.toks.lines.items[end - 1] >= u.line) {
+            try p.lose(r.arena, u.at, .everything, u.what);
+            r.unread = null;
+        };
+        var seen: u32 = 0;
+        for (r.toks.lines.items[i..end]) |l| seen += @intFromBool(r.lines[l].read);
+        // A block with any of its braces in a branch not read is read as nothing.
+        const cut = block and !(r.lines[r.toks.lines.items[i + 2]].read and r.lines[r.toks.lines.items[end - 1]].read);
+        if (seen < end - i and (!block or cut) and end > i) {
+            const c: Cursor = .{ .toks = r.toks, .lines = r.lines, .at = i, .end = end, .fold = false, .vars = r.vars };
+            const noted = std.mem.eql(u8, r.toks.text(i), "error_options");
+            if (seen > 0) try p.refuse(r.arena, at, if (noted) "error_options" else try std.fmt.allocPrint(r.arena, "`{s}`: part of it in a branch not read", .{try c.rest(r.arena)}), if (noted) .N3851 else .E3809);
+            if (block) try p.lose(r.arena, at, .rule, r.toks.text(i));
+            return end;
+        }
         if (r.punct(i, "}")) {
             if (!r.in_rule) {
                 try p.refuse(r.arena, at, "}", .E3802);
@@ -59,7 +83,7 @@ const Reader = struct {
             try p.stmt(r.arena, .rule_end, at, 0, 0);
             return i + 1;
         }
-        if (r.toks.tags.items[i] == .word and r.punct(i + 1, "@=") and r.punct(i + 2, "{")) {
+        if (block) {
             if (r.in_rule) {
                 try p.refuse(r.arena, at, "a rule block inside a rule block", .E3802);
                 return i + 3;
@@ -76,12 +100,101 @@ const Reader = struct {
             try p.stmt(r.arena, .rule_begin, at, @backingInt(try p.intern(r.arena, r.toks.text(i))), comment);
             return k;
         }
-        const end = r.statementEnd(i);
         var last = end;
         if (r.punct(last - 1, ";")) last -= 1;
         var c: Cursor = .{ .toks = r.toks, .lines = r.lines, .at = i, .end = last, .fold = false, .vars = r.vars };
+        const before = p.stmts.len;
+        r.vars.lost = null;
         if (last > i) try r.statement(&c, at);
+        const word = r.vars.lost orelse for (r.toks.tags.items[i..last], i..) |tag, k| {
+            if (tag == .word and r.words.contains(r.toks.text(@intCast(k)))) break r.toks.text(@intCast(k));
+        } else {
+            const refused = for (p.stmts.items(.tag)[before..]) |tag| {
+                if (tag == .not_lowered) break true;
+            } else false;
+            // A layer of the block's own an `if` or `x += y` may set.
+            if (refused and r.in_rule) for (i..last) |k| {
+                const op: u32 = @intCast(k + 1);
+                const sets = r.punct(op, "=") or (r.punct(op + 1, "=") and !r.punct(op, "(") and !r.punct(op, ",") and r.toks.tags.items[@min(op, r.toks.len() - 1)] == .punct);
+                if (r.toks.tags.items[k] == .word and sets) try p.lose(r.arena, at, .layer, r.toks.text(@intCast(k)));
+            };
+            return end;
+        };
+        c.at = i;
+        p.stmts.shrinkRetainingCapacity(before);
+        try p.refuse(r.arena, at, try std.fmt.allocPrint(r.arena, "`{s}`: {s}, whose value no one read statement sets", .{ try c.rest(r.arena), word }), .E3807);
         return end;
+    }
+
+    /// After the `}` that closes the rule block at `i`.
+    fn blockEnd(r: *const Reader, i: u32) u32 {
+        var depth: i32 = 0;
+        var k = i + 2;
+        while (k < r.toks.len()) : (k += 1) {
+            if (r.punct(k, "{")) depth += 1;
+            if (r.punct(k, "}")) depth -= 1;
+            if (depth == 0) return k + 1;
+        }
+        return k;
+    }
+
+    /// Finds every name the deck sets, read or not: PXL may set a name
+    /// again, in a function or an `if` too, so one set twice has no value
+    /// here. A name only rule blocks set is each block's own. The names in
+    /// a call of a function the deck writes are lost with it: it may set
+    /// them.
+    fn setters(r: *Reader) Allocator.Error!void {
+        var outside: std.StringHashMapUnmanaged(u32) = .empty;
+        var inside: std.StringHashMapUnmanaged(void) = .empty;
+        var round: i32 = 0;
+        var block: u32 = 0;
+        const n = r.toks.len();
+        for (0..n) |j| {
+            const k: u32 = @intCast(j);
+            if (r.punct(k, "(") or r.punct(k, "[")) round += 1;
+            if (r.punct(k, ")") or r.punct(k, "]")) round -= 1;
+            if (r.toks.tags.items[k] != .word) continue;
+            const w = r.toks.text(k);
+            if (round <= 0 and r.punct(k + 1, "@=") and r.punct(k + 2, "{")) block = r.blockEnd(k);
+            const function = r.punct(k + 1, ":") and k + 2 < n and std.mem.eql(u8, r.toks.text(k + 2), "function");
+            if (function) try r.called(w);
+            if (round > 0) continue;
+            // `x = v`, `x : type = v`, `x += v`, `x++`.
+            const step = r.punct(k + 1, "+") or r.punct(k + 1, "-") or r.punct(k + 1, "*") or r.punct(k + 1, "/");
+            const twice = step and (r.punct(k + 2, "=") or (r.punct(k + 2, "+") and r.punct(k + 1, "+")) or (r.punct(k + 2, "-") and r.punct(k + 1, "-")));
+            if (!(r.punct(k + 1, "=") or r.punct(k + 1, ":") or twice)) continue;
+            if (k < block) {
+                try inside.put(r.arena, w, {});
+                if (!r.lines[r.toks.lines.items[k]].read) try r.p.lose(r.arena, r.where(k), .layer, w);
+                continue;
+            }
+            const got = try outside.getOrPutValue(r.arena, w, 0);
+            got.value_ptr.* += if (twice or !r.lines[r.toks.lines.items[k]].read) 2 else 1;
+        }
+        var it = outside.iterator();
+        while (it.next()) |e| if (e.value_ptr.* > 1 or inside.contains(e.key_ptr.*)) try r.lost.put(r.arena, e.key_ptr.*, {});
+        var names = r.lost.keyIterator();
+        while (names.next()) |w| {
+            try r.p.lose(r.arena, .{ .file = 0, .line = 1 }, .layer, w.*);
+            try r.vars.map.put(r.arena, w.*, null);
+        }
+    }
+
+    /// Loses every name in a call of the function `name`.
+    fn called(r: *Reader, name: []const u8) Allocator.Error!void {
+        const n = r.toks.len();
+        for (0..n) |j| {
+            var k: u32 = @intCast(j);
+            if (r.toks.tags.items[k] != .word or !std.mem.eql(u8, r.toks.text(k), name) or !r.punct(k + 1, "(")) continue;
+            var depth: i32 = 0;
+            k += 1;
+            while (k < n) : (k += 1) {
+                if (r.punct(k, "(")) depth += 1;
+                if (r.punct(k, ")")) depth -= 1;
+                if (depth == 0) break;
+                if (r.toks.tags.items[k] == .word and !r.punct(k + 1, "=")) try r.lost.put(r.arena, r.toks.text(k), {});
+            }
+        }
     }
 
     /// After the `;` that ends the statement at `i`, or after the `}` that
@@ -131,7 +244,7 @@ const Reader = struct {
         if (!r.in_rule) {
             if (try c.number(r.arena, p)) |v| {
                 if (!c.done()) return p.refuse(r.arena, at, head, .E3802);
-                return r.vars.put(r.arena, head, p.num(v));
+                return if (r.lost.contains(head)) p.refuse(r.arena, at, try std.fmt.allocPrint(r.arena, "{s} (set more than once)", .{head}), .E3811) else r.vars.map.put(r.arena, head, p.num(v));
             }
         }
         const n = try r.expr(c, at) orelse return;
@@ -281,12 +394,18 @@ const Reader = struct {
     }
 };
 
-/// Reads every statement of `lines` into `prog`.
-pub fn read(arena: Allocator, lines: []const Line, prog: *Program) Allocator.Error!void {
+/// Reads every statement of `lines` into `prog`; unless `assumed`, those
+/// after text not read are lost to what it may set.
+pub fn read(arena: Allocator, lines: []const Line, prog: *Program, assumed: bool) Allocator.Error!void {
     var toks: Tokens = .{};
     try lex.lex(arena, .pxl, lines, &toks);
-    var vars: std.StringHashMapUnmanaged(Dec) = .empty;
+    var vars: cursor.Vars = .{};
     var r: Reader = .{ .arena = arena, .p = prog, .toks = &toks, .lines = lines, .vars = &vars };
+    if (!assumed and prog.unread.items.len > 0) r.unread = prog.unread.items[0];
+    for (prog.stmts.items(.tag), prog.stmts.items(.a), prog.stmts.items(.b)) |tag, a, b| {
+        if (tag == .lost and b == @backingInt(program.Lost.word)) try r.words.put(arena, prog.name(@fromBackingInt(@intCast(a))), {});
+    }
+    try r.setters();
     var at: u32 = 0;
     var steps: u32 = 0;
     while (at < toks.len()) : (steps += 1) {

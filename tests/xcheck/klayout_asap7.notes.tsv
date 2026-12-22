@@ -1,0 +1,178 @@
+00062	N3851	`report("ASAP7 DRC runset",File.join(File ...`
+00073	N3851	`tiles(1000.um)`
+00075	N3851	`tile_borders(1.um)`
+00079	N3851	`deep`
+00082	N3851	`threads(8)`
+00083	N3851	`verbose(true)`
+00125	E3820	`def classify_by_width(layer,*dimensions)` and its lines up to `end`
+00131	E3820	`class DRC::DRCLayer` and its lines up to `end`
+00145	N3851	`info("DRC section")`
+00159	E3823	`nwell.enclosing(gatenogcut,7.nm,projection ...`: .with_angle on a check's edge pairs
+00160	E3823	`nwell.not(sramdrc).enclosing(gatenogcut, ...`: .with_angle on a check's edge pairs
+00164	E3821	`fin.without_bbox_height(7.nm).output("FIN.W.1" ...`: the method .without_bbox_height
+00166	E3821	`fin.drc(width(projection)<108.nm).with_angle ...`: the universal DRC, .drc(...)
+00167	E3823	`fin.space(35.nm,projection).polygons.not ...`: .not on a check's edge pairs
+00168	E3821	`fin.corners(0..90).sized(1.nm).output("FIN.AUX.1" ...`: the method .corners
+00171	E3821	`gate.drc(width(projection)!=20.nm).with_angle ...`: the universal DRC, .drc(...)
+00173	E3823	`gate.space(100.nm,projection).polygons.not ...`: .not on a check's edge pairs
+00176	E3821	`gate.corners(0..90).sized(1.nm).output("GATE.AUX.1" ...`: the method .corners
+00177	E3820	`gate.sized(1.dbu,1.mm).and(gate).with_holes ...`: .with_holes, which the script defines itself
+00181	E3823	`gatenogcut.separation(active,9.nm,projection ...`: .not_interacting on a check's edge pairs
+00186	E3821	`active.without_bbox_height(27.nm).and(active ...`: the method .without_bbox_height
+00189	E3823	`active.interacting(gate).space(92.nm,projection ...`: .edges on a check's edge pairs
+00202	E3804	`active.notch(1.mm,projection).with_angle ...`: .notch with the projection metric
+00209	E3823	`gcut.enclosing(gate.and(gcut),17.nm,projection ...`: .with_angle on a check's edge pairs
+00219	E3823	`nselect.enclosing(activenosram,46.nm,projection ...`: .with_angle on a check's edge pairs
+00220	E3823	`nselect.enclosing(activenosram,27.nm,projection ...`: .with_angle on a check's edge pairs
+00222	E3823	`nselect.enclosing(gatenogcut,7.nm,projection ...`: .with_angle on a check's edge pairs
+00225	E3823	`pselect.enclosing(activenosram,46.nm,projection ...`: .with_angle on a check's edge pairs
+00226	E3823	`pselect.enclosing(activenosram,27.nm,projection ...`: .with_angle on a check's edge pairs
+00228	E3823	`pselect.enclosing(gatenogcut,7.nm,projection ...`: .with_angle on a check's edge pairs
+00235	E3821	`sdt.without_bbox_height(27.nm).and(sdt.without_bbox_height ...`: the method .without_bbox_height
+00242	E3823	`lisd.space(18.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00243	E3823	`lisd.space(25.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00244	E3823	`lisd.space(27.nm,euclidian).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00250	E3823	`lig.space(18.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00251	E3823	`lig.space(25.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00252	E3823	`lig.space(27.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00253	E3823	`lig.space(31.nm,euclidian).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00254	E3802	`lig.separation(lisd,14.nm,projection).output ...`: expected `)` before `LIG.LISD.S.6 : Min. spacing between LIG and LISD not on the same net : 14nm`
+00255	E3802	`lig.separation(lisd,15.nm,euclidian).output ...`: expected `)` before `LIG.LISD.S.7 : Min. corner-to-corner spacing between LISD and LIG not on the same net : 15nm`
+00256	E3802	`lig.separation(sdt,14.nm,projection).output ...`: expected `)` before `LIG.SDT.S.8 : Min. spacing between LIG and SDT not on the same net : 14nm`
+00257	E3823	`lig.separation(gatenogcut,14.nm,projection ...`: .with_angle on a check's edge pairs
+00258	E3823	`lig.separation(gatenogcut,17.nm,projection ...`: .with_angle on a check's edge pairs
+00259	E3802	`lig.separation(gatenogcut&active,5.nm,euclidian ...`: expected `)` before `LIG.GATE.S.10 : Min. spacing between LIG and GATE (not cut using GCUT) forming a channel : 5nm`
+00260	E3823	`lig.separation(gcut,5.nm,euclidian).with_angle ...`: .with_angle on a check's edge pairs
+00277	E3823	`v0.space(27.nm,euclidian).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00279	E3821	`v0.edges.and(m1ovlp5v0).space(23.nm,euclidian ...`: the edge method .space
+00280	E3821	`v0.edges.not_interacting(m1ovlp5v0).space ...`: the edge method .space
+00281	E3821	`v0.edges.and(m1ovlp5v0).separation(v0.edges ...`: the edge method .separation
+00285	E3804	`(lisd.enclosing(v0.not_interacting(lig), ...`: .enclosing with the option two_connected_sides_allowed
+00286	E3804	`lisd.enclosing(v0.interacting(lig),3.nm, ...`: .enclosing with the option one_side_allowed
+00287	E3804	`(v0.enclosing(lig,1.nm,projection,two_connected_sides_allowed ...`: .enclosing with the option two_connected_sides_allowed
+00289	E3802	`((v0-m1)+(v0-lig.sized(1.nm)-lisd)).output ...`: expected `)` before `V0.AUX.1-2 : V0 must always interact with M1 and [LISD|LIG]`
+00290	E3804	`v0.not_interacting(m1.enclosing(v0,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00295	E3823	`m1.space(18.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00296	E3823	`m1.space(25.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00297	E3823	`m1.space(27.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00298	E3823	`m1.space(31.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00299	E3823	`m1long=m1.space(20.nm,projection).polygons ...`: .interacting on a check's edge pairs
+00300	E3807	`m1.space(20.nm,euclidian).polygons.not_interacting ...`: m1long, whose assignment is refused
+00301	E3807	`m1long.forget`: m1long, whose assignment is refused
+00306	E3823	`m2.space(18.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00307	E3823	`m2.space(25.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00308	E3823	`m2.space(27.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00309	E3823	`m2.space(31.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00310	E3823	`m2long=m2.space(20.nm,projection).polygons ...`: .interacting on a check's edge pairs
+00311	E3807	`m2.space(20.nm,euclidian).polygons.not_interacting ...`: m2long, whose assignment is refused
+00312	E3807	`m2long.forget`: m2long, whose assignment is refused
+00317	E3823	`m3.space(18.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00318	E3823	`m3.space(25.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00319	E3823	`m3.space(27.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00320	E3823	`m3.space(31.nm).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00321	E3823	`m3long=m3.space(20.nm,projection).polygons ...`: .interacting on a check's edge pairs
+00322	E3807	`m3.space(20.nm,euclidian).polygons.not_interacting ...`: m3long, whose assignment is refused
+00323	E3807	`m3long.forget`: m3long, whose assignment is refused
+00332	E3823	`v1.space(27.nm,projection).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00334	E3821	`v1.edges.and(m2ovlp5v1).space(23.nm,euclidian ...`: the edge method .space
+00335	E3821	`v1.edges.not_interacting(m2ovlp5v1).space ...`: the edge method .space
+00336	E3821	`v1.edges.and(m2ovlp5v1).separation(v1.edges ...`: the edge method .separation
+00339	E3804	`v1.interacting(m1.enclosing(v1,2.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00340	E3804	`v1.interacting(m1.enclosing(v1,5.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00344	E3802	`((v1-m2)+(v1-m1)).output("V1.AUX.1""V1.AUX.1 : V1 must be inside M1 and M2" ...`: expected `)` before `V1.AUX.1 : V1 must be inside M1 and M2`
+00345	E3804	`v1.not_interacting(m2.enclosing(v1,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00352	E3823	`v2.space(27.nm,projection).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00354	E3821	`v2.edges.and(m3ovlp5v2).space(23.nm,euclidian ...`: the edge method .space
+00355	E3821	`v2.edges.not_interacting(m3ovlp5v2).space ...`: the edge method .space
+00356	E3821	`v2.edges.and(m3ovlp5v2).separation(v2.edges ...`: the edge method .separation
+00357	E3804	`v2.interacting(m2.enclosing(v2,5.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00360	E3802	`((v2-m3)+(v2-m2)).output("V2.AUX.1""V2.AUX.1 : V2 must be inside M2 and M3" ...`: expected `)` before `V2.AUX.1 : V2 must be inside M2 and M3`
+00361	E3804	`v2.not_interacting(m3.enclosing(v2,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00368	E3823	`v3.space(27.nm,projection).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00370	E3821	`v3.edges.and(m4ovlp5v3).space(23.nm,euclidian ...`: the edge method .space
+00371	E3821	`v3.edges.not_interacting(m4ovlp5v3).space ...`: the edge method .space
+00372	E3821	`v3.edges.and(m4ovlp5v3).separation(v3.edges ...`: the edge method .separation
+00374	E3804	`v3.interacting(m3.enclosing(v3,5.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00375	E3804	`v3.interacting(m4.enclosing(v3,11.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00376	E3802	`((v3-m4)+(v3-m3)).output("V3.AUX.1""V3.AUX.1 : V3 must be inside M3 and M4" ...`: expected `)` before `V3.AUX.1 : V3 must be inside M3 and M4`
+00377	E3804	`v3.not_interacting(m4.enclosing(v3,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00383	E3823	`m4vedg=m4.width(481.nm,projection).edges ...`: .edges on a check's edge pairs
+00384	E3807	`(m4vedg.with_length(48.nm)+m4vedg.with_length ...`: m4vedg, whose assignment is refused
+00386	E3823	`m4.width(44.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00387	E3823	`m4.space(24.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00388	E3823	`m4s2=m4.space(40.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00389	E3807	`m4s2.output("M4.S.2","M4.S.2 : Min. horizontal spacing between M4 : 40nm" ...`: m4s2, whose assignment is refused
+00390	E3823	`m4.sized(0,48.nm).space(40.nm,projection ...`: .edges on a check's edge pairs
+00391	E3804	`m4.sized(0,48.nm).notch(40.nm,projection ...`: .notch with the projection metric
+00392	E3823	`m4.space(25.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00395	E3821	`m4.corners(0..90).sized(1.nm).output("M4.AUX.3" ...`: the method .corners
+00401	E3823	`m5vedg=m5.width(481.nm,projection).edges ...`: .edges on a check's edge pairs
+00402	E3807	`(m5vedg.with_length(48.nm)+m5vedg.with_length ...`: m5vedg, whose assignment is refused
+00404	E3823	`m5.width(44.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00405	E3823	`m5.space(24.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00406	E3823	`m5s2=m5.space(40.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00407	E3807	`m5s2.output("M5.S.2","M5.S.2 : Min. vertical spacing between M5 : 40nm" ...`: m5s2, whose assignment is refused
+00408	E3823	`m5.sized(0,48.nm).space(40.nm,projection ...`: .edges on a check's edge pairs
+00409	E3804	`m5.sized(0,48.nm).notch(40.nm,projection ...`: .notch with the projection metric
+00410	E3823	`m5.space(25.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00413	E3821	`m5.corners(0..90).sized(1.nm).output("M5.AUX.3" ...`: the method .corners
+00421	E3804	`v4.interacting(m4.enclosing(v4,11.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00422	E3802	`((v4-m4)+(v4-m5)).output("V4.AUX.1""V4.AUX.1 : V4 must be inside M4 and M5" ...`: expected `)` before `V4.AUX.1 : V4 must be inside M4 and M5`
+00423	E3804	`v4.not_interacting(m5.enclosing(v4,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00429	E3804	`v5.interacting(m5.enclosing(v5,11.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00430	E3802	`((v5-m5)+(v5-m6)).output("V5.AUX.1""V5.AUX.1 : V5 must be inside M5 and M6" ...`: expected `)` before `V5.AUX.1 : V5 must be inside M5 and M6`
+00431	E3804	`v5.not_interacting(m6.enclosing(v5,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00437	E3823	`m6vedg=m6.width(641.nm,projection).edges ...`: .edges on a check's edge pairs
+00438	E3807	`(m6vedg.with_length(64.nm)+m6vedg.with_length ...`: m6vedg, whose assignment is refused
+00440	E3823	`m6.width(44.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00441	E3823	`m6.space(32.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00442	E3823	`m6s2=m6.space(40.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00443	E3807	`m6s2.output("M6.S.2","M6.S.2 : Min. horizontal spacing between M6 : 40nm" ...`: m6s2, whose assignment is refused
+00444	E3823	`m6.sized(0,48.nm).space(40.nm,projection ...`: .edges on a check's edge pairs
+00445	E3804	`m6.sized(0,48.nm).notch(40.nm,projection ...`: .notch with the projection metric
+00446	E3823	`m6.space(25.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00449	E3821	`m6.corners(0..90).sized(1.nm).output("M6.AUX.3" ...`: the method .corners
+00455	E3823	`m7vedg=m7.width(641.nm,projection).edges ...`: .edges on a check's edge pairs
+00456	E3807	`(m7vedg.with_length(64.nm)+m7vedg.with_length ...`: m7vedg, whose assignment is refused
+00458	E3823	`m7.width(44.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00459	E3823	`m7.space(32.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00460	E3823	`m7s2=m7.space(40.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00461	E3807	`m7s2.output("M7.S.2","M7.S.2 : Min. vertical spacing between M7 : 40nm" ...`: m7s2, whose assignment is refused
+00462	E3823	`m7.sized(0,48.nm).space(40.nm,projection ...`: .edges on a check's edge pairs
+00463	E3804	`m7.sized(0,48.nm).notch(40.nm,projection ...`: .notch with the projection metric
+00464	E3823	`m7.space(25.nm,projection).edges.with_angle ...`: .edges on a check's edge pairs
+00467	E3821	`m7.corners(0..90).sized(1.nm).output("M7.AUX.3" ...`: the method .corners
+00475	E3804	`v6.interacting(m6.enclosing(v6,11.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00476	E3802	`((v6-m6)+(v6-m7)).output("V6.AUX.1""V6.AUX.1 : V6 must be inside M6 and M7" ...`: expected `)` before `V6.AUX.1 : V6 must be inside M6 and M7`
+00477	E3804	`v6.not_interacting(m7.enclosing(v6,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00483	E3804	`v7.interacting(m7.enclosing(v7,11.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00484	E3802	`((v7-m7)+(v7-m8)).output("V7.AUX.1""V7.AUX.1 : V7 must be inside M7 and M8" ...`: expected `)` before `V7.AUX.1 : V7 must be inside M7 and M8`
+00485	E3804	`v7.not_interacting(m8.enclosing(v7,1.dbu ...`: .enclosing with the option two_opposite_sides_allowed
+00490	E3823	`m8.width(60.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00491	E3823	`m8.width(80.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00492	E3823	`m8.width(120.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00494	E3823	`m8.space(40.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00495	E3823	`m8.space(43.nm,projection).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00496	E3823	`m8.space(46.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00497	E3823	`m8.space(60.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00498	E3823	`m8.space(80.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00499	E3823	`m8.space(120.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00500	E3823	`m8.space(500.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00501	E3823	`m8.space(1000.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00507	E3823	`m9.width(60.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00508	E3823	`m9.width(80.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00509	E3823	`m9.width(120.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00511	E3823	`m9.space(40.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00512	E3823	`m9.space(43.nm,projection).polygons.not_interacting ...`: .not_interacting on a check's edge pairs
+00513	E3823	`m9.space(46.nm,projection).edges.with_length ...`: .edges on a check's edge pairs
+00514	E3823	`m9.space(60.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00515	E3823	`m9.space(80.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00516	E3823	`m9.space(120.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00517	E3823	`m9.space(500.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00518	E3823	`m9.space(1000.nm,projection).polygons.interacting ...`: .interacting on a check's edge pairs
+00526	E3804	`v8.interacting(m8.enclosing(v8,20.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00527	E3804	`v8.interacting(m9.enclosing(v8,20.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00528	E3802	`((v8-m8)+(v8-m9)).output("V8.AUX.1""V8.AUX.1 : V8 must be inside M8 and M9" ...`: expected `)` before `V8.AUX.1 : V8 must be inside M8 and M9`
+00533	E3804	`v9.interacting(m9.enclosing(v9,20.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00534	E3804	`v9.interacting(pad.enclosing(v9,20.nm,projection ...`: .enclosing with the option two_connected_sides_allowed
+00535	E3802	`((v9-m9)+(v9-pad)).output("V9.AUX.1""V9.AUX.1 : V9 must be inside M9 and PAD" ...`: expected `)` before `V9.AUX.1 : V9 must be inside M9 and PAD`

@@ -183,18 +183,35 @@ test "a dspf reads its cards with their suffixes" {
     try testing.expectApproxEqAbs(3.0, got.items[0], 1e-9);
 }
 
-test "two files meet on the union of their names" {
-    // Oracle: construct-from-answer: a file put on the union of two files'
-    // names keeps one net id per name, in order.
+test "two files meet on shared net ids" {
+    // Oracle: construct-from-answer: a file's nets put on rows 0 and 2 of
+    // another list of nets keep their order and take those ids.
     var read: foreign.Read = .empty;
     defer read.deinit(gpa);
     var diag: foreign.Diagnostic = .{};
     try readSpef(spef_text, &read, &diag);
     var on: ParasiticNetwork = .empty;
     defer on.deinit(gpa);
-    try read.onNamesInto(gpa, &.{ "a[0]", "b", "c" }, &on);
+    try read.onRowsInto(gpa, &.{ 0, 2 }, &on);
     try testing.expectEqual(0, on.node_net.items[0]);
-    try testing.expectEqual(1, on.node_net.items[on.node_net.items.len - 1]);
+    try testing.expectEqual(2, on.node_net.items[on.node_net.items.len - 1]);
+}
+
+test "both readers give a net's instance pins and whether a port has its name" {
+    // Oracle: the texts by hand: `a[0]` holds u1's Y and has a port of its
+    // name; the DSPF net holds M1:s and M0:d, declared in that order and
+    // one twice, read ascending and once, and its port has another name.
+    var read: foreign.Read = .empty;
+    defer read.deinit(gpa);
+    var diag: foreign.Diagnostic = .{};
+    try readSpef(spef_text, &read, &diag);
+    try testing.expectEqualStrings("u1:Y", read.terminals(0));
+    try testing.expectEqualStrings("", read.terminals(1));
+    try testing.expect(read.isPort(0) and read.isPort(1));
+    const card = "*|DSPF \"1.4\"\n*|DELIMITER :\n*|NET n3 1f\n*|I (n3:1 M1 s B 0 0 0)\n*|I (n3:0 M0 d B 0 0 0)\n*|I (n3:2 M1 s B 0 0 0)\n*|P (pin B 0 0 0)\nC1 n3:0 0 1f\n";
+    try extract.dspf.readInto(gpa, card, &read, &diag);
+    try testing.expectEqualStrings("M0:d M1:s", read.terminals(0));
+    try testing.expect(!read.isPort(0));
 }
 
 test "a spef name is unescaped exactly once" {

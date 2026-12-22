@@ -91,7 +91,9 @@ pub fn checkout(a: Allocator, name: []const u8) ![]const u8 {
 }
 
 /// Translates `d` read from its checkout, answering each include request
-/// with the file read relative to the deck's directory.
+/// with the file read relative to the deck's directory. FreePDK3 includes
+/// IC Validator's own headers, which are not public: they are assumed to
+/// set nothing, so the goldens hold what the reader makes of the rest.
 pub fn translate(a: Allocator, d: Deck) !foreign.Translation {
     const root = try std.fmt.allocPrint(a, "{s}/{s}", .{ try checkout(a, d.source), d.dir });
     var dir = try std.Io.Dir.cwd().openDir(io, root, .{});
@@ -100,7 +102,7 @@ pub fn translate(a: Allocator, d: Deck) !foreign.Translation {
     try files.append(a, .{ .name = d.entry, .text = try dir.readFileAlloc(io, d.entry, a, .limited(max_file_bytes)) });
     // Each answer names a file not yet read; the front end reads at most `max_files`.
     while (files.items.len <= foreign.max_files) {
-        switch (try foreign.translate(a, testing.allocator, d.dialect, files.items, .{ .precision = d.precision })) {
+        switch (try foreign.translate(a, testing.allocator, d.dialect, files.items, .{ .precision = d.precision, .assume_unread_unrelated = true })) {
             .done => |t| return t,
             .need => |path| try files.append(a, .{ .name = path, .text = dir.readFileAlloc(io, path, a, .limited(max_file_bytes)) catch null }),
         }

@@ -96,7 +96,10 @@ pub fn readInto(gpa: Allocator, text: []const u8, out: *Read, diag: *Diagnostic)
             if (count < 2) return error.Malformed;
             // `*|P (name dir cap x y)`, `*|I (inst:pin inst pin dir cap x y)`.
             const drives = if (eql(head, "*|P")) count > 2 and eql(tokens[2], "I") else if (eql(head, "*|I")) count > 4 and eql(tokens[4], "O") else false;
-            try c.declare(on, try foreign.unescape(arena, tokens[1]), drives);
+            const name = try foreign.unescape(arena, tokens[1]);
+            try c.declare(on, name, drives);
+            if (eql(head, "*|P")) try c.port(on, name);
+            if (eql(head, "*|I")) try c.terminal(on, if (count < 4) name else try std.fmt.allocPrint(arena, "{s}:{s}", .{ try foreign.unescape(arena, tokens[2]), try foreign.unescape(arena, tokens[3]) }));
         } else if (head[0] == '*' or head[0] == '.') {
             // Header and control lines.
         } else {

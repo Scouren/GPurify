@@ -14,9 +14,9 @@
 //! Contents:
 //! - `pub const StrId`, `pub const NodeId`, `pub const NumId`, `pub const none`
 //! - `pub const Node`, `Node.Tag`, `pub const Select`, `pub const SizeMode`, `pub const Cmp`, `pub const Bound`
-//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`
+//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`, `pub const Lost`, `pub const Unread`
 //! - `pub const Program`, `Program.intern`, `Program.name`, `Program.number`, `Program.node`,
-//!   `Program.stmt`, `Program.list`, `Program.items`, `Program.num`, `Program.refuse`
+//!   `Program.stmt`, `Program.list`, `Program.items`, `Program.num`, `Program.lose`, `Program.refuse`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -81,6 +81,24 @@ pub const Node = struct {
         expand_out,
         /// The layout's drawn extent (SVRF `EXTENT`, PVL `extent`); `a`, `b` unused.
         extent,
+        /// `a` = polygon operand: its shapes' boundaries, as an edge layer.
+        edges,
+        /// `a` = operand; `b` = extra offset of `[NumId dx, NumId dy]`, both of one sign.
+        size_xy,
+        /// `a` = operand; `b` = extra offset of `[n, (Cmp, NumId) * n]`, n in 1..2.
+        with_width,
+        with_bbox_max,
+        with_bbox_min,
+        /// `a` = operand; `b` unused.
+        squares,
+        non_rectangles,
+        non_squares,
+        /// `a` = edge operand; `b` = extra offset of `[NumId begin, NumId end,
+        /// NumId out, NumId in]`: a box round each edge (KLayout `extended`).
+        extended,
+        /// `a` = edge operand; `b` unused: its edges along that axis.
+        horizontal,
+        vertical,
     };
 
     comptime {
@@ -105,6 +123,32 @@ pub const Check = enum(u8) {
     /// Every vertex of one layer on a lattice; the limit is the lattice
     /// pitch in database units, a whole number.
     off_grid,
+    /// The space across a notch of one shape (KLayout `notch`).
+    notch,
+    /// The space between different shapes of one layer, no notch (KLayout `isolated`).
+    isolated,
+    /// Layer 1's shapes enclosed by layer 2, edge pairs measured Euclidean
+    /// with layer 1's shapes as the subjects (KLayout `enclosed`).
+    enclosed_euclidean,
+    /// The same with layer 2's shapes as the subjects (KLayout `enclosing`).
+    enclosing_euclidean,
+    /// The narrowest width of the area two layers share (KLayout `overlap`).
+    overlap,
+    /// The space between two layers across facing edges only (KLayout
+    /// `separation` with the `projection` metric).
+    space_projection,
+    /// The space between parallel edges of one layer facing away from each
+    /// other, measured square across (KLayout `space` with `projection`).
+    facing_space,
+    /// The width between parallel edges of one layer facing each other,
+    /// measured square across (KLayout `width` with `projection`).
+    edge_width,
+    /// How far layer 2 encloses each shape of layer 1, a shape it does not
+    /// cover measuring 0 (Magic `surround`).
+    enclosure_all,
+    /// The space between two layers, shapes that touch or overlap at 0
+    /// (Magic `spacing ... touching_illegal`).
+    space_touch,
 };
 
 /// The devices a `device` row describes.
@@ -137,6 +181,34 @@ pub const Control = enum(u8) {
     /// param, StrId expression]`, the expression in GPurify's spelling.
     merge,
 };
+
+/// What a `lost` row makes unknown: a statement refused, or in a branch
+/// not read, may have set it, so nothing may read the value it has.
+pub const Lost = enum(u8) {
+    /// A layer name, `a` = its `StrId`; inside a rule, the rule's own layer.
+    layer,
+    /// `a` = the layer number whose GDS layers a refused map changes.
+    number,
+    /// Every layer number's; `a` unused, as below.
+    numbers,
+    /// The length unit.
+    unit,
+    precision,
+    /// What is connected.
+    connect,
+    /// A rule check's or a group's name, `a` = its `StrId`.
+    rule,
+    group,
+    /// A word the preprocessor replaces, `a` = its `StrId` (PXL).
+    word,
+    /// Every name and setting the rows after this one read: text the reader
+    /// could not read may set any. `a` = `StrId` of that text and its place.
+    everything,
+};
+
+/// Text the reader could not read: an include or an encrypted block, `what`
+/// naming it, its file and its line; `line` counts the logical lines before it.
+pub const Unread = struct { at: Where, what: []const u8, text: []const u8, line: u32 };
 
 /// Where a row came from: the file (index into the translation's files)
 /// and the 1-based line.
@@ -189,6 +261,9 @@ pub const Stmt = struct {
         device,
         /// `a` = `Control`; `b` = extra offset of its values (`Control` says which).
         control,
+        /// `a` as `Lost` says; `b` = `Lost`: what no later or earlier row
+        /// may read. Prints nothing: the refusal beside it is the note.
+        lost,
         /// `a` = `StrId` of the statement's name; `b` = `Code`: read and not
         /// lowered, refused (an `E` code) or noted as changing no check (`N`).
         not_lowered,
@@ -208,6 +283,8 @@ pub const Program = struct {
     nodes: std.MultiArrayList(Node) = .empty,
     stmts: std.MultiArrayList(Stmt) = .empty,
     extra: std.ArrayList(u32) = .empty,
+    /// In reading order.
+    unread: std.ArrayList(Unread) = .empty,
 
     /// The id of `text`, added on first sight. `text` must outlive the
     /// program only until this call returns: its bytes are copied.
@@ -242,6 +319,7 @@ pub const Program = struct {
         switch (n.tag) {
             .@"and", .@"or", .not, .xor, .coincident, .inside_part, .outside_part => assert(n.a < p.nodes.len and n.b < p.nodes.len),
             .size, .select, .holes, .extents, .rectangles, .with_area, .with_length, .expand_out => assert(n.a < p.nodes.len),
+            .edges, .size_xy, .with_width, .with_bbox_max, .with_bbox_min, .squares, .non_rectangles, .non_squares, .extended, .horizontal, .vertical => assert(n.a < p.nodes.len),
             .layer => assert(n.a < p.names.items.len),
             .extent => assert(n.a == 0 and n.b == 0),
         }
@@ -270,6 +348,13 @@ pub const Program = struct {
         const n = p.extra.items[offset];
         assert(offset + 1 + n <= p.extra.items.len);
         return p.extra.items[offset + 1 ..][0..n];
+    }
+
+    /// Appends a `lost` row: `name` (for a layer, a rule, a group or a
+    /// word) or the whole kind is not to be read.
+    pub fn lose(p: *Program, arena: Allocator, where: Where, what: Lost, lost: []const u8) Allocator.Error!void {
+        assert(what != .number);
+        try p.stmt(arena, .lost, where, @backingInt(try p.intern(arena, lost)), @backingInt(what));
     }
 
     /// Appends a `not_lowered` row naming the statement `what` and why.

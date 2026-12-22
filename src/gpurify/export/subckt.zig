@@ -6,7 +6,7 @@
 //!
 //! Contents:
 //! - `pub const Value = union(enum) { length, area, count, number }`
-//! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `paramsOf`
+//! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `referenceOf`, `paramsOf`
 //! - `pub const Terminal = struct { net, device, position }`
 //! - `pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(Terminal)) Allocator.Error!void`
 //! - `pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal`
@@ -16,6 +16,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const float = @import("geom").float;
 const DeviceKind = @import("ingest").deck.DeviceKind;
@@ -23,6 +24,7 @@ const network_mod = @import("extract").network;
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const header = @import("header.zig");
+const Header = header.Header;
 const Error = header.Error;
 const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
@@ -42,6 +44,9 @@ pub const Subckt = struct {
     /// The `.subckt` name: the reference's top cell, or the layout file's
     /// stem. Every name is text the run owns.
     name: []const u8 = "",
+    /// Whether the names are the reference's, through the LVS pairing, not
+    /// the layout's own.
+    by_reference: bool = false,
     /// The pins in order, each a layout net.
     pin_net: std.ArrayList(u32) = .empty,
     /// Each net's name, and whether GPurify made it up (network.zig
@@ -97,6 +102,13 @@ pub const Subckt = struct {
         return .{ .nets = s.terminal_net.items[from..to], .nodes = s.terminal_node.items[from..to] };
     }
 
+    /// The reference a file named after this circuit states: `head`'s, null
+    /// when the names are the layout's own.
+    pub fn referenceOf(s: *const Subckt, head: *const Header) ?[]const u8 {
+        assert(s.net_name.items.len == s.pin_node.items.len);
+        return if (s.by_reference) head.reference_path else null;
+    }
+
     pub fn paramsOf(s: *const Subckt, device: usize) struct { names: []const []const u8, values: []const Value } {
         const from = s.param_start.items[device];
         const to = s.param_start.items[device + 1];
@@ -119,7 +131,7 @@ pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(
         };
     }
     std.mem.sort(Terminal, out.items, {}, lessNet);
-    std.debug.assert(out.items.len <= s.terminal_net.items.len);
+    assert(out.items.len <= s.terminal_net.items.len);
 }
 
 /// The run of `sorted` (`terminalsByNetInto`'s) on net `id`.
