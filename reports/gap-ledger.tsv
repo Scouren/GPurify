@@ -155,8 +155,8 @@ P13	partial	PEX-TECH	Device region	poly over the channel counted twice; CFET
 P14	closed		Stress and well-proximity parameters on the device cards	
 P15	closed		Non-Manhattan conductors	
 P16	open	PEX-TECH	Backside metal stack, nano-TSV and buried power rail	
-P17	partial	P-3D	3D-IC	coupling of nets that are not field solved; bump geometry
-P18	partial	P-3D	Fill	sideways coupling from fill to closed-form nets
+P17	partial	P-3D	3D-IC	inter-die coupling of a whole die: the joint region is one field solve, refused past the panel limit, and closed-form nets need joint_region all; the silicon's loss
+P18	closed		Fill	the fringe of fill beside closed-form nets is P01's accuracy
 P19	closed		Per-corner temperature	
 P20	closed		Per-corner layout bias	
 P21	closed		Per-corner SPEF and DSPF as physical corners	
@@ -173,7 +173,7 @@ P31	closed		Substrate noise analysis and noise maps
 P32	closed		SPEF reduced-net	
 P33	closed		Reduction	
 P34	closed		Selected-net and active-net extraction	
-P35	open	P-HIER	Hierarchical extraction and netlisting	in progress
+P35	partial	P-HIER	Hierarchical extraction and netlisting	PEX-019 extracts per cell and writes SPEF/DSPF/SPICE with devices, node for node the flat run's; left: instances below the top's direct placements (deeper cells flatten into their master, one level of subcircuits); the flat layout is still loaded and traced; decks with pex_fill, pex_substrate, pex_tsv, pex_device, process effects, pex_scale, pex_exclude, pex_reduce, soft_via, a coupling threshold, resistance path or mesh, sensitivities or shape-editing corners run flat (each reads past a route's reach or has no per-master form yet); abutted standard cells keep few or no nets internal, so a dense standard-cell block is extracted flat in effect: its elements need masters whose boundary nets are extracted per abutment context
 P36	closed		Extraction of LVS-dirty or partial layouts, black boxes, must-connect joins and ...	
 P37	open	INCR-REST	Incremental extraction	
 P38	closed		What-if and RC-scaling debug	
@@ -184,7 +184,7 @@ P42	open	DIST	Multi-machine extraction
 P43	open	GPU	GPU random-walk extraction	
 P44	external		Foundry-qualified accuracy and foundry technology files per node and corner	foundry-qualified accuracy and technology files
 S01	partial	HIER-REST	Hierarchical DRC	the same as D58
-S02	partial	P-HIER	Hierarchical LVS, extraction and ERC	extraction (LVS and ERC are done)
+S02	partial	P-HIER	Hierarchical LVS, extraction and ERC	extraction: what P35 lists as left (LVS and ERC are done)
 S03	partial	HIER-REST	Array- and repetition-aware processing	interacting arrays in kinds other than spacing
 S04	partial	HIER-REST	Per-rule choice of hierarchical, pseudo-hierarchical or flat-tiled evaluation, since ...	the choice per rule
 S05	closed		Streaming GDS reader	
@@ -228,7 +228,7 @@ F18	partial	TRIAGE	Waiver management	pattern waivers, history and text, IP waive
 F19	closed		Heat maps of violation density	
 F20	partial	TRIAGE	Clustering by shape, context, cell and root cause	clusters by shape and context; shared state
 F21	closed		Intermediate-layer dump for deck debugging	
-F22	open	FILL	Fill	in progress
+F22	closed	FILL	Fill	fill over the hierarchy without the flat store belongs to HIER-REST; the reported coupling leaves out interlayer and fill-to-fill coupling (max_coupling bounds them from above but on decks with pex_patterns or pex_field); a chain of links stops at a window that is full
 F23	partial	INCR-REST	Incremental recheck for ERC, LVS and PEX, net_spacing, changed-nets-only scope, ...	ERC, LVS, PEX and the remaining net rules
 F24	open	ENH	Enhancement	
 F25	open	ENH	Filler and decap insertion	

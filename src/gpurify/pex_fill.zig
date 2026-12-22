@@ -1,6 +1,6 @@
 //! Virtual fill (catalog PEX-012): `pex_fill <layer> <treatment> virtual`
 //! draws the layer's `fill` line inside the PEX run, as `gpurify fill`
-//! would draw it (fill.zig), and writes no shape. In: the loaded design
+//! would draw it (fill/root.zig), and writes no shape. In: the loaded design
 //! and the shapes PEX extracts. Out: those shapes with every square added
 //! on its layer, each square a net of its own numbered after the design's
 //! nets, and each such net with its row's treatment, as `extract.fill`
@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Virtual = union(enum) { none, filled, refused }`, `pub const Filled = struct { shapes, fills }`
+//! - `pub fn layersOf(scratch: Allocator, loaded: *const Loaded) Allocator.Error![]const LayerId`
 //! - `pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, store: *const GeometryStore, poly_net: []const u32, net_count: u32) Allocator.Error!Virtual`
 
 const std = @import("std");
@@ -20,7 +21,7 @@ const LayerId = geom.LayerId;
 const extract = @import("extract");
 const Loaded = @import("load.zig").Loaded;
 const Shapes = @import("pex_corners.zig").Shapes;
-const fill_ = @import("fill.zig");
+const fill_ = @import("fill/root.zig");
 
 /// The shapes with the virtual fill, and its nets, ascending.
 pub const Filled = struct { shapes: *const Shapes, fills: []const extract.fill.Fill };
@@ -31,6 +32,15 @@ pub const Virtual = union(enum) {
     filled: Filled,
     refused: []const u8,
 };
+
+/// Every `pex_fill` row's layer, drawn or virtual, in `scratch`: the
+/// analytical joins couple each sideways to a coplanar metal.
+pub fn layersOf(scratch: Allocator, loaded: *const Loaded) Allocator.Error![]const LayerId {
+    const deck = &loaded.deck.deck;
+    var out: std.ArrayList(LayerId) = .empty;
+    for (deck.pex_models.fill.items) |row| if (deck.layers.id(&loaded.strings, row.layer)) |l| try out.append(scratch, l);
+    return out.items;
+}
 
 /// `store` (with `poly_net` over `net_count` nets) and every virtual
 /// fill layer's squares, in `run_arena`.
@@ -47,11 +57,16 @@ pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     if (layers.items.len == 0) return .none;
     var drawn: std.ArrayList(fill_.Filled) = .empty;
     var diag: fill_.Diagnostic = .{};
-    fill_.fillInto(scratch, run_arena, loaded, &drawn, &diag) catch |err| return .{ .refused = switch (err) {
-        error.NotRectilinear => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: the fill reads layer {s}, which is not rectilinear", .{ diag.fill, diag.layer }),
-        error.NoDensityRule => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: no density rule measures its fill's density layer {s}", .{ diag.fill, diag.layer }),
-        error.OutOfMemory => return error.OutOfMemory,
-    } };
+    fill_.fillInto(scratch, run_arena, loaded, .{}, &drawn, &diag) catch |err| return .{
+        .refused = switch (err) {
+            error.NotRectilinear => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: the fill reads layer {s}, which is not rectilinear", .{ diag.fill, diag.layer }),
+            error.NoDensityRule => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: no density rule measures its fill's density layer {s}", .{ diag.fill, diag.layer }),
+            error.TooManySites => try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: its fill has more sites than one fill size may block", .{diag.fill}),
+            error.OutOfMemory => return error.OutOfMemory,
+            // A `critical` key extracts the design's nets to find them.
+            else => |e| try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: its fill's critical nets cannot be extracted: {t}", .{ diag.fill, e }),
+        },
+    };
     var builder: geom.GeometryStoreBuilder = .empty;
     for (0..store.polyCount()) |row| {
         const poly: geom.PolyId = @fromBackingInt(@as(u32, @intCast(row)));

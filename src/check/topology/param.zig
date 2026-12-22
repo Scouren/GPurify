@@ -14,8 +14,8 @@ const DbuArea = geom.DbuArea;
 pub const DeviceParam = enum(u8) {
     /// `w`: the marker box's extent across the channel or body.
     width,
-    /// `l`: the extent along it, the axis the first source/drain (a
-    /// resistor's first end) sits off the marker's centre on.
+    /// `l`: the extent along it, the axis whose two sides the source and
+    /// drain (a resistor's ends) lie against (axis.zig).
     length,
     /// `area`: the marker polygon's, holes out.
     area,

@@ -44,6 +44,8 @@ const Mos = measuring.Mos;
 const params = @import("measure/params.zig");
 const NetTable = net.NetTable;
 const param = @import("param.zig");
+const Axis = @import("axis.zig").Axis;
+const Sides = @import("axis.zig").Sides;
 
 /// One recognised device: its row, ascending by marker polygon.
 pub const DeviceId = enum(u32) { _ };
@@ -145,9 +147,6 @@ pub const DeviceTable = struct {
 /// No polygon: a terminal drawn in pieces, or not measured.
 const no_poly: PolyId = @fromBackingInt(std.math.maxInt(u32));
 
-/// Which axis a MOS channel's or a resistor body's current flows along.
-const Axis = enum(u8) { unknown, x, y };
-
 /// A bound marker: its polygon, recogniser row, offset into `bound`, axis,
 /// its fin count when the row names a `fins` layer, and whether the row
 /// measures (`DeviceGeometry`).
@@ -180,7 +179,9 @@ const Work = struct {
     /// Per position, its shape's lowest polygon, lone or not; `no_poly`
     /// for a surplus shape's net.
     bind_shape: std.ArrayList(PolyId) = .empty,
-    sd_axis: std.ArrayList(Axis) = .empty,
+    /// Per marker of the row being bound: what its source and drain, or its
+    /// ends, lie against.
+    sides: std.ArrayList(Sides) = .empty,
     /// Per marker of the row being bound: the fin shapes under it.
     fin_count: std.ArrayList(u32) = .empty,
     positions: std.ArrayList(usize) = .empty,
@@ -296,16 +297,6 @@ fn containsPoly(sorted: []const PolyId, p: PolyId) bool {
     }.order) != null;
 }
 
-/// The axis along which a source/drain polygon's box centre sits off the
-/// marker's; x wins a diagonal tie. Doubled centres, so nothing rounds.
-fn channelAxis(store: *const GeometryStore, marker: PolyId, terminal: PolyId) Axis {
-    const m = store.polyBbox(marker);
-    const t = store.polyBbox(terminal);
-    const dx = @abs((t.xlo + t.xhi) - (m.xlo + m.xhi));
-    const dy = @abs((t.ylo + t.yhi) - (m.ylo + m.yhi));
-    return if (dx >= dy) .x else .y;
-}
-
 /// Binds every marker of one recogniser row, appending the bound ones to
 /// `w.matched` and the rest to `out`'s refused columns.
 fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, recognition: *const DeviceRecognition, row: usize, w: *Work, out: *DeviceTable) Allocator.Error!void {
@@ -322,8 +313,8 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
     @memset(w.bind_poly.items, no_poly);
     try w.bind_shape.resize(gpa, markers.len() * width);
     @memset(w.bind_shape.items, no_poly);
-    try w.sd_axis.resize(gpa, markers.len());
-    @memset(w.sd_axis.items, .unknown);
+    try w.sides.resize(gpa, markers.len());
+    @memset(w.sides.items, .{});
     for (terminals, 0..) |layer, k| {
         // The first position naming a layer fills them all.
         if (std.mem.indexOfScalar(LayerId, terminals[0..k], layer) != null) continue;
@@ -357,7 +348,7 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
             const run = w.exact.items[from..to];
             from = to;
             const offset = @backingInt(marker) - markers.start;
-            if (votes_axis and w.sd_axis.items[offset] == .unknown) w.sd_axis.items[offset] = channelAxis(store, marker, run[0].b);
+            if (votes_axis) for (run) |hit| w.sides.items[offset].add(store, &nets.holes, store.polyBbox(marker), hit.b);
             try groupShapes(gpa, store, nets, run, w);
             if (emitter_layer) for (w.shapes.items) |s| try w.emitter_pairs.append(gpa, .{ @backingInt(marker), @backingInt(s) });
             try fillPositions(gpa, nets, pieced, w, w.bind.items[offset * width ..][0..width], w.bind_poly.items[offset * width ..][0..width], w.bind_shape.items[offset * width ..][0..width]);
@@ -382,7 +373,7 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
             .marker = marker,
             .row = @intCast(row),
             .at = @intCast(w.bound.items.len),
-            .axis = w.sd_axis.items[offset],
+            .axis = w.sides.items[offset].axis(),
             .fins = if (fin_layer != null) w.fin_count.items[offset] else null,
             .how = how,
         });

@@ -32,8 +32,6 @@
 #   sky130: diode_2 calls sky130_fd_pr__diode_pw2nd, defined nowhere; conb_1 and the
 #     fill cells leave VNB and VPB on nothing, and the layout's VNB label names no net;
 #     macro_sparecell's netlist orders its cells' pins as no other file does.
-#   sky130 a21bo_2 and its like, ihp_sg13g2 dlhq_1 and its like: a transistor whose
-#     first diffusion bends round it is measured with W and L exchanged.
 gf180mcu	drc	flags CO.2b	gf180mcu_fd_sc_mcu7t5v0__buf_16 gf180mcu_fd_sc_mcu7t5v0__buf_20 gf180mcu_fd_sc_mcu7t5v0__clkbuf_16 gf180mcu_fd_sc_mcu7t5v0__clkbuf_20 gf180mcu_fd_sc_mcu7t5v0__clkinv_16 gf180mcu_fd_sc_mcu7t5v0__clkinv_20 gf180mcu_fd_sc_mcu7t5v0__inv_16 gf180mcu_fd_sc_mcu7t5v0__inv_20 gf180mcu_fd_sc_mcu7t5v0__invz_16
 gf180mcu	drc	flags CO.6a	gf180mcu_fd_sc_mcu7t5v0__oai33_2
 gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__endcap gf180mcu_fd_sc_mcu7t5v0__fill_1 gf180mcu_fd_sc_mcu7t5v0__fill_16 gf180mcu_fd_sc_mcu7t5v0__fill_2 gf180mcu_fd_sc_mcu7t5v0__fill_32 gf180mcu_fd_sc_mcu7t5v0__fill_4 gf180mcu_fd_sc_mcu7t5v0__fill_64 gf180mcu_fd_sc_mcu7t5v0__fill_8 gf180mcu_fd_sc_mcu7t5v0__filltie
@@ -95,7 +93,7 @@ ihp_sg13g2	erc	flags floating_gate	* but sg13g2_antennanp sg13g2_decap_4 sg13g2_
 ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_antennanp sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
 ihp_sg13g2	erc	refuses diode.unrecognised	sg13g2_antennanp
 ihp_sg13g2	lvs	flags lvs.floating_net	sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
-ihp_sg13g2	lvs	verdict mismatch	sg13g2_antennanp sg13g2_dfrbp_1 sg13g2_dfrbp_2 sg13g2_dlhq_1 sg13g2_dlhr_1 sg13g2_dlhrq_1 sg13g2_dllr_1 sg13g2_sighold sg13g2_slgcp_1 sg13g2_tielo sg13g2_sdfrbpq_1 sg13g2_sdfrbpq_2 sg13g2_sdfrbp_2 sg13g2_sdfrbp_1 sg13g2_dfrbpq_2 sg13g2_dfrbpq_1 sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
+ihp_sg13g2	lvs	verdict mismatch	sg13g2_antennanp sg13g2_dfrbp_1 sg13g2_dfrbp_2 sg13g2_slgcp_1 sg13g2_sdfrbpq_1 sg13g2_sdfrbpq_2 sg13g2_sdfrbp_2 sg13g2_sdfrbp_1 sg13g2_dfrbpq_2 sg13g2_dfrbpq_1 sg13g2_fill_1 sg13g2_fill_2 sg13g2_fill_4 sg13g2_fill_8
 sky130	drc	flags m1.6	sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1
 sky130	drc	flags nsd.10a	sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	drc	flags psd.10b	sky130_fd_sc_hd__tap_1 sky130_fd_sc_hd__tapvgnd_1 sky130_fd_sc_hd__tapvgnd2_1 sky130_fd_sc_hd__tapvpwrvgnd_1
@@ -109,4 +107,4 @@ sky130	lvs	flags lvs.floating_net	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
 sky130	lvs	flags lvs.label_conflict	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
 sky130	lvs	flags lvs.open_gap	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
 sky130	lvs	flags lvs.open_piece	sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
-sky130	lvs	verdict mismatch	sky130_fd_sc_hd__a21bo_2 sky130_fd_sc_hd__and2b_4 sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__fa_1 sky130_fd_sc_hd__fill_1 sky130_fd_sc_hd__fill_2 sky130_fd_sc_hd__fill_4 sky130_fd_sc_hd__fill_8 sky130_fd_sc_hd__macro_sparecell sky130_fd_sc_hd__nor4bb_1 sky130_fd_sc_hd__nor4bb_2 sky130_fd_sc_hd__o21ba_1 sky130_fd_sc_hd__or3b_2 sky130_fd_sc_hd__or4b_2 sky130_fd_sc_hd__or4bb_1 sky130_fd_sc_hd__or4bb_2 sky130_fd_sc_hd__or4bb_4
+sky130	lvs	verdict mismatch	sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__fill_1 sky130_fd_sc_hd__fill_2 sky130_fd_sc_hd__fill_4 sky130_fd_sc_hd__fill_8 sky130_fd_sc_hd__macro_sparecell

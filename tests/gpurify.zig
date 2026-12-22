@@ -26,7 +26,9 @@ test {
     _ = @import("gpurify/rail_export.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/fastcap_3d.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
+    _ = @import("gpurify/mos_bent.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/blackbox_netgen.zig");
@@ -58,6 +60,7 @@ test {
     _ = @import("gpurify/hier_derived_order.zig");
     _ = @import("gpurify/hier_lvs_gen.zig");
     _ = @import("gpurify/hier_erc.zig");
+    _ = @import("gpurify/hier_pex.zig");
     _ = @import("gpurify/hier_lvs_extract.zig");
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
@@ -78,6 +81,7 @@ test {
     _ = @import("gpurify/test_all.zig");
     _ = @import("gpurify/triage.zig");
     _ = @import("gpurify/edits.zig");
+    _ = @import("gpurify/fill/root.zig");
     _ = @import("gpurify/oasis/root.zig");
     _ = @import("gpurify/serve.zig");
     _ = @import("gpurify/incremental/root.zig");
@@ -117,6 +121,7 @@ test {
     _ = @import("gpurify/lvs_system/root.zig");
     _ = @import("gpurify/system_pex.zig");
     _ = @import("gpurify/system_joint.zig");
+    _ = @import("gpurify/system_pillar.zig");
     _ = @import("gpurify/virtual_fill.zig");
     _ = @import("gpurify/erc_currents.zig");
     _ = @import("gpurify/erc_thermal.zig");

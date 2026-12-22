@@ -38,7 +38,7 @@
 //! - `pub fn linerCapacitanceFf(tsv: Tsv, area_um2: f64) f64`
 //! - `pub fn depletionRadiusUm(tsv: Tsv, area_um2: f64) f64`
 //! - `pub fn capacitanceFf(tsv: Tsv, area_um2: f64) f64`
-//! - `pub fn cylindersFf(length_um: f64, a_um: f64, b_um: f64, pitch_um: f64) f64`
+//! - `pub const silicon_k: f64`, `pub fn cylindersFf(k: f64, length_um: f64, a_um: f64, b_um: f64, pitch_um: f64) f64`
 //! - `pub fn cutLawsInto(gpa: Allocator, tsvs: []const Tsv, out: *std.ArrayList(CutLaw)) Allocator.Error!void`
 //! - `pub const Error = error{Overlap} || Allocator.Error`, `pub const Refusal = struct { a: PolyId, b: PolyId }`
 //! - `pub fn addInto(gpa: Allocator, network: *ParasiticNetwork, store: *const GeometryStore, poly_net: []const u32, vias: Vias, tsvs: []const Tsv, grid: Grid, refusal: *Refusal) Error!void`
@@ -80,13 +80,15 @@ pub const Error = error{
 
 pub const Refusal = struct { a: PolyId = @fromBackingInt(0), b: PolyId = @fromBackingInt(0) };
 
+/// Silicon's relative permittivity (Sze and Ng, 2007, Appendix G).
+pub const silicon_k: f64 = 11.9;
+
 /// ε₀ in F/m, the elementary charge in C, Boltzmann's constant in J/K.
 const epsilon0: f64 = 8.8541878128e-12;
 const charge: f64 = 1.602176634e-19;
 const boltzmann: f64 = 1.380649e-23;
-/// Silicon at 300 K (Sze and Ng, 2007, Appendix G): relative
-/// permittivity and intrinsic carrier density, m⁻³.
-const silicon_k: f64 = 11.9;
+/// Silicon's intrinsic carrier density at 300 K, m⁻³ (Sze and Ng, 2007,
+/// Appendix G).
 const silicon_ni: f64 = 9.65e15;
 const kelvin: f64 = 300.0;
 const um: f64 = 1e-6;
@@ -169,13 +171,13 @@ pub fn capacitanceFf(tsv: Tsv, area_um2: f64) f64 {
     return 1.0 / (1.0 / liner + 1.0 / depletion);
 }
 
-/// The silicon's capacitance, fF, between two parallel cylinders `length_um`
-/// long of radii `a_um` and `b_um`, their axes `pitch_um` apart (more than
+/// The capacitance, fF, through a medium of permittivity `k` between two
+/// parallel cylinders `length_um` long of radii `a_um` and `b_um`, their axes `pitch_um` apart (more than
 /// `a + b`).
-pub fn cylindersFf(length_um: f64, a_um: f64, b_um: f64, pitch_um: f64) f64 {
-    assert(a_um > 0.0 and b_um > 0.0 and pitch_um > a_um + b_um);
+pub fn cylindersFf(k: f64, length_um: f64, a_um: f64, b_um: f64, pitch_um: f64) f64 {
+    assert(k > 0.0 and a_um > 0.0 and b_um > 0.0 and pitch_um > a_um + b_um);
     const x = (pitch_um * pitch_um - a_um * a_um - b_um * b_um) / (2.0 * a_um * b_um);
-    return 2.0 * std.math.pi * epsilon0 * silicon_k * length_um * um / std.math.acosh(x) * ff_per_farad;
+    return 2.0 * std.math.pi * epsilon0 * k * length_um * um / std.math.acosh(x) * ff_per_farad;
 }
 
 /// Appends the cut resistance law of every TSV that states a
@@ -282,7 +284,7 @@ fn couple(gpa: Allocator, network: *ParasiticNetwork, cuts: []Cut, length_um: f6
                 refusal.* = .{ .a = a.poly, .b = b.poly };
                 return error.Overlap;
             }
-            const silicon = cylindersFf(length_um, a.radius_um, b.radius_um, pitch);
+            const silicon = cylindersFf(silicon_k, length_um, a.radius_um, b.radius_um, pitch);
             const ff = 1.0 / (1.0 / a.ff + 1.0 / silicon + 1.0 / b.ff);
             try network.push(gpa, .at(@min(a.node, b.node)), .at(@max(a.node, b.node)), .coupling_cap, ff);
         }

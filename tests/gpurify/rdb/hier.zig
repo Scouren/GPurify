@@ -127,7 +127,7 @@ test "hierarchical DRC marks every finding as flat DRC does, and writes the same
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
+        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = if (paths.slow_tests) 20_000 else 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try testgen.synth.scripts.deckText(&deck.writer, s.window);
         const loaded = try common.loadCells(a, s.cells, deck.written());
@@ -137,6 +137,6 @@ test "hierarchical DRC marks every finding as flat DRC does, and writes the same
         marked += got[1];
     }
     try testing.expect(per_cell >= seeds * 15 / 2);
-    try testing.expect(marked >= 300);
+    try testing.expect(marked >= if (paths.slow_tests) 1000 else 300);
     try testing.expect(measured > 0);
 }
