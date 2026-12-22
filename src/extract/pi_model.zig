@@ -44,7 +44,8 @@ const ground = admittance.ground;
 pub const Error = error{
     /// An inductance or mutual inductance sits on the net.
     Inductive,
-    /// A substrate resistance gives the net a path to ground at DC.
+    /// A substrate resistance gives the net a path to ground at DC, or a
+    /// junction capacitance ties it to the substrate network.
     DcPath,
     /// A node of the net has no resistive path to the port.
     Floating,
@@ -112,7 +113,7 @@ fn reducedOnto(comptime K: usize, gpa: Allocator, network: *const ParasiticNetwo
         if (!a_in and !b_in) continue;
         switch (kind) {
             .inductance, .mutual_inductance => return error.Inductive,
-            .substrate_resistance => return error.DcPath,
+            .substrate_resistance, .junction_cap => return error.DcPath,
             .resistance => {
                 assert(a_in and b_in); // a resistance joins two nodes of one net
                 try graph.load(gpa, a - first, b.? - first, coef(K, 1.0 / value, 0.0), admittance.no_source);

@@ -93,6 +93,9 @@ pub const Inputs = struct {
     /// The deck's `lvs lde` rows and LVS's distances, which `lde_limit`
     /// compares (lde.zig); nothing measured refuses its rows.
     lde: @import("lde.zig").Inputs = .{},
+    /// Each `substrate_noise` row's victims' noise as the caller solved it
+    /// (substrate_noise.zig); nothing solved refuses its rows.
+    substrate_noise: @import("substrate_noise.zig").Inputs = .{},
     /// Timing windows or a value change dump on the simulated instances
     /// (catalog ERC-E11): `dynamic_ir_drop` places its loads' pulses by
     /// them. Null: vectorless.
@@ -226,6 +229,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .heat = in.heat,
         .thermal = in.thermal,
         .lde = in.lde,
+        .substrate_noise = in.substrate_noise,
         .activity = in.activity,
         .dynamic = in.dynamic,
     }, &scratch, out, runs);

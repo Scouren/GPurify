@@ -16,7 +16,9 @@
 //! stage. The first walked RLC `dynamic_ir_drop` row's report is copied to
 //! `Outputs.dynamic`. The simulated rows' benches run before the check
 //! (simulate.zig); no simulator, or none on PATH, refuses those rows,
-//! each with its reason in `Outputs.refusals`.
+//! each with its reason in `Outputs.refusals`. The `substrate_noise` rows
+//! are answered on PEX's substrate network first (substrate/noise.zig),
+//! their CSV copied to `Outputs.noise_map` when asked.
 //!
 //! Under `How.hierarchical` the `.cell` kinds' rows run cell by cell
 //! (hier_erc/root.zig) and the rest on the flat extraction; when the
@@ -26,7 +28,7 @@
 //! the stage reports them.
 //!
 //! Contents:
-//! - `pub const How = struct { dynamic_waves, hierarchical }`
+//! - `pub const How = struct { dynamic_waves, hierarchical, noise_map }`
 //! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How,
 //!   out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn designExtent(loaded: *const Loaded) Bbox`
@@ -51,6 +53,7 @@ const CompareOptions = check.lvs.CompareOptions;
 const placeCurrents = @import("currents.zig").placeCurrents;
 const placePower = @import("power_table.zig").placePower;
 const simulate = @import("simulate.zig");
+const substrate_noise = @import("substrate/noise.zig");
 const Simulator = simulate.Simulator;
 const StrId = geom.StrId;
 const run_ = @import("run.zig");
@@ -60,7 +63,7 @@ const hier_erc = @import("hier_erc/root.zig");
 
 /// How the stage runs: whether the RLC walk keeps its waves, and whether
 /// the `.cell` kinds run cell by cell.
-pub const How = struct { dynamic_waves: bool = false, hierarchical: bool = false };
+pub const How = struct { dynamic_waves: bool = false, hierarchical: bool = false, noise_map: bool = false };
 
 /// Why ERC skips a layout with no geometry.
 const no_die = "the layout holds no geometry, so no die boundary bounds a density";
@@ -122,6 +125,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     defer thermal.deinit(scratch);
     const distances = try ldeDistances(scratch, loaded, extracted);
     defer scratch.free(distances);
+    const noise = try substrate_noise.answersInto(scratch, run_arena, loaded, extracted, die, how.noise_map, &out.refusals);
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
         .ports = &extracted.ports,
@@ -137,6 +141,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         .heat = heat,
         .thermal = &thermal,
         .lde = .{ .rows = deck.lvs.lde, .measured = distances },
+        .substrate_noise = noise.inputs,
         .activity = if (switching) &activity else null,
         .dynamic = &dynamic,
     };
@@ -146,6 +151,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);
+    out.noise_map = noise.map;
     return .ran;
 }
 

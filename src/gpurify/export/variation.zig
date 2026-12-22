@@ -61,7 +61,7 @@ pub fn writeTable(w: *Writer, gpa: Allocator, nominal: *const ParasiticNetwork, 
             const letter: u8 = switch (kind) {
                 .resistance => 'R',
                 .ground_cap, .coupling_cap => 'C',
-                .inductance, .mutual_inductance, .substrate_resistance => continue,
+                .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => continue,
             };
             try w.print("{s}\t", .{p.name});
             try float.display(w, p.step);

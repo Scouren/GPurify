@@ -98,7 +98,7 @@ which says what a `partial` or `missing` row lacks.
 |---|---:|---:|---:|---:|
 | DRC | 61 | 4 | 41 | 0 |
 | LVS | 36 | 1 | 24 | 0 |
-| ERC | 71 | 3 | 17 | 0 |
+| ERC | 71 | 3 | 18 | 0 |
 | PEX | 8 | 0 | 10 | 0 |
 | Flow | 2 | 0 | 14 | 0 |
 
@@ -109,7 +109,7 @@ with general deck operations. Open work is tracked in
 ## Decks
 
 A deck is a text file of layers, rules, connectivity and devices.
-There are 100 design-rule kinds and 86 electrical-rule kinds.
+There are 100 design-rule kinds and 87 electrical-rule kinds.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.

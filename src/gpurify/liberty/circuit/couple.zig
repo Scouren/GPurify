@@ -62,7 +62,7 @@ pub fn calibrate(b: *Builder, field: *const ParasiticNetwork) Allocator.Error!vo
                 const far = field.node_net.items[@backingInt(to)];
                 try add([2]u32, a, &target_pair, .{ @min(near, far), @max(near, far) }, farads);
             },
-            .resistance, .inductance, .mutual_inductance, .substrate_resistance => {},
+            .resistance, .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => {},
         }
     }
     // Current totals, by the same keys.

@@ -56,6 +56,7 @@ const esd = @import("esd/root.zig");
 const sim = @import("sim/root.zig");
 const latchup = @import("latchup/root.zig");
 const lde = @import("lde.zig");
+const substrate_noise = @import("substrate_noise.zig");
 const pattern = @import("pattern/root.zig");
 const deck_rules = @import("deck_rules/root.zig");
 
@@ -122,6 +123,8 @@ pub const RunInputs = struct {
     thermal: ?*thermal.out.ThermalOut = null,
     /// The deck's `lvs lde` rows and the distances `lde_limit` compares.
     lde: lde.Inputs = .{},
+    /// Each `substrate_noise` row's victims' noise as the caller solved it.
+    substrate_noise: substrate_noise.Inputs = .{},
 };
 
 /// What `RunInputs.power_intent` reads when a caller states none.
@@ -237,6 +240,7 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try domain.checkDomainSupply(r, d, in.intent, in.power_intent, &t.domain_supply);
     try pattern.checkPatterns(r, d, in.intent, in.power_intent, &rs.patterns, &t.esd_stage, &t.rail_clamp, &t.pattern_bounds);
     try lde.checkLdeLimit(r, d, in.lde, &t.lde_limit);
+    try substrate_noise.checkSubstrateNoise(r, d, in.substrate_noise, &t.substrate_noise);
     try deck_rules.run(r, d, .{ .ports = in.ports, .intent = in.intent, .voltage = in.voltage }, &rs.measures);
 }
 

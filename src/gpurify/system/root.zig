@@ -248,11 +248,13 @@ pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, di
     if (parasitics) |request| {
         const extracted = try a.alloc(*const Extracted, b.placed.len);
         const decks = try a.alloc(ingest.deck.Deck, b.placed.len);
-        for (b.placed, extracted, decks) |*p, *e, *d| {
+        const placement = try a.alloc(bonds.Placement, b.placed.len);
+        for (b.placed, extracted, decks, placement) |*p, *e, *d, *at| {
             e.* = &p.extracted;
             d.* = p.deck;
+            at.* = p.placement;
         }
-        const in: pex.Inputs = .{ .spec = spec, .dies = dies, .decks = decks, .extracted = extracted, .faces = b.faces, .pairs = b.pairs, .class = b.at.class, .offset = b.at.offset, .net_name = b.layout.net_name.items, .strings = strings };
+        const in: pex.Inputs = .{ .spec = spec, .grid = b.grid, .placement = placement, .dies = dies, .decks = decks, .extracted = extracted, .faces = b.faces, .pairs = b.pairs, .class = b.at.class, .offset = b.at.offset, .net_name = b.layout.net_name.items, .strings = strings };
         if (!try pex.extractInto(a, request.device, in, request.out, &diag.why)) return error.Assembly;
     }
     return run_.summarize(run_arena, out, .{ .not_selected, erc, lvs_status, .not_selected });
