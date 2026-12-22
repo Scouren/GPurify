@@ -65,6 +65,9 @@ const State = struct {
 
     fn refuse(s: *State, at: Where, shown: []const u8) Allocator.Error!?[]const u8 {
         try s.prog.refuse(s.arena, at, shown, .E3808);
+        // Its lines may set any name again: where Ruby would run them, the
+        // reading ends, as at a `load`.
+        try s.piece("load\n", at.file, at.line);
         return null;
     }
 

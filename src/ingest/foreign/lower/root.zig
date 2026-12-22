@@ -49,6 +49,8 @@ pub const Lowered = struct {
     precision: ?Dec,
 };
 
+const Setters = struct { names: state.Names = .empty, lost: stmt.Lost = .{} };
+
 /// Lowers `prog`. Allocates the result in `arena`; `gpa` is the deck
 /// parser's scratch.
 pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Options) Allocator.Error!Lowered {
@@ -70,7 +72,9 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
             try maps.put(arena, row.a, grown);
         }
     }
-    if (precision == null) precision = options.precision;
+    const read = try setters(arena, prog);
+    // A `PRECISION` refused or not read: the caller's is the one known.
+    if (precision == null or read.lost.precision) precision = options.precision;
     const p = precision orelse return noText(arena, prog, "PRECISION (the deck states none and none was given)", .E3806);
     _ = num.gridOf(p) orelse return noText(arena, prog, "PRECISION (one database unit is no finite decimal of a micrometre)", .E3806);
     const dbu = std.math.cast(i64, p.integer().?) orelse return noText(arena, prog, "PRECISION (too large)", .E3806);
@@ -79,7 +83,13 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
     // Each round refuses at least one more statement, so n + 1 rounds end it.
     var round: u32 = 0;
     while (round <= n) : (round += 1) {
-        var pass: Pass = .{ .s = .{ .arena = arena, .prog = prog, .precision = p }, .forced = &forced, .maps = &maps };
+        var pass: Pass = .{
+            .s = .{ .arena = arena, .prog = prog, .precision = p, .names = &read.names, .unit_lost = read.lost.unit },
+            .forced = &forced,
+            .maps = &maps,
+            .lost = &read.lost,
+            .connect_lost = read.lost.connect,
+        };
         try pass.s.line(none, "grid {s}um", .{try num.text(arena, num.gridOf(p).?)});
         try layersFirst(arena, &pass, top);
         for (0..n) |k| if (!top[k]) try pass.statement(@intCast(k));
@@ -112,6 +122,52 @@ pub fn lower(arena: Allocator, gpa: Allocator, prog: *const Program, options: Op
 }
 
 // ---- private ----
+
+/// How many statements set each name, and what the refused ones leave
+/// unknown: known before the first line is written, as a value set twice is
+/// no more the first statement's than the second's.
+fn setters(arena: Allocator, prog: *const Program) Allocator.Error!Setters {
+    var out: Setters = .{};
+    var scope: u32 = 0;
+    for (0..prog.stmts.len) |k| {
+        const row = prog.stmts.get(k);
+        const kind: program.Lost = if (row.tag == .lost) @fromBackingInt(@intCast(row.b)) else .layer;
+        const by: u32 = if (row.tag == .lost) state.lost_by else 1;
+        switch (row.tag) {
+            .rule_begin => scope = @intCast(k + 1),
+            .rule_end => scope = 0,
+            else => {},
+        }
+        const map: ?*std.StringHashMapUnmanaged(u32) = switch (row.tag) {
+            .rule_begin => &out.lost.rules,
+            .group => &out.lost.groups,
+            .lost => switch (kind) {
+                .rule => &out.lost.rules,
+                .group => &out.lost.groups,
+                else => null,
+            },
+            else => null,
+        };
+        if (map) |m| {
+            const got = try m.getOrPutValue(arena, try std.ascii.allocLowerString(arena, prog.name(@fromBackingInt(@intCast(row.a)))), 0);
+            got.value_ptr.* += by;
+        }
+        const declares = row.tag == .layer or row.tag == .assign or row.tag == .derived;
+        if (declares or (row.tag == .lost and kind == .layer)) {
+            const got = try out.names.getOrPutValue(arena, .{ .scope = if (row.tag == .derived or row.tag == .lost) scope else 0, .name = @fromBackingInt(@intCast(row.a)) }, 0);
+            got.value_ptr.* += by;
+        }
+        if (row.tag == .lost) switch (kind) {
+            .number => try out.lost.numbers.put(arena, row.a, {}),
+            .numbers => out.lost.all_numbers = true,
+            .unit => out.lost.unit = true,
+            .precision => out.lost.precision = true,
+            .connect => out.lost.connect = true,
+            .layer, .rule, .group, .word => {},
+        };
+    }
+    return out;
+}
 
 /// Per statement, whether it declares a layer outside every rule check.
 /// Such statements are lowered first, as SVRF reads its layers in any order.
@@ -206,6 +262,7 @@ fn finish(pass: *Pass) Allocator.Error!void {
 /// rule check became. A member not lowered, or a wildcard, refuses it.
 fn group(pass: *Pass, g: stmt.Group) Allocator.Error!void {
     const s = &pass.s;
+    if (pass.lost.groups.get(try std.ascii.allocLowerString(s.arena, g.name)).? > 1) return pass.note(g.owner, try std.fmt.allocPrint(s.arena, "GROUP {s}: declared twice", .{g.name}), .E3811);
     if (!State.spellable(g.name, false)) return pass.note(g.owner, try std.fmt.allocPrint(s.arena, "GROUP {s}: its name is no GPurify recipe name", .{g.name}), .E3805);
     var ids: std.ArrayList(u8) = .empty;
     for (g.members) |m| {

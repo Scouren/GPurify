@@ -17,12 +17,13 @@
 00164	E3807	`via1.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
 00165	E3807	`error_corners.forget`: error_corners, whose assignment is refused
 00166	E3820	`metal1_gt90,metal1_gt270,metal1_gt500,metal1_gt900 ...`: a multiple assignment
-00167	E3807	`metal1_gt90.edges.with_length(300.nm,nil ...`: metal1_gt90, which no earlier statement assigns
-00168	E3807	`metal1_gt270.edges.with_length(900.nm,nil ...`: metal1_gt270, which no earlier statement assigns
-00169	E3807	`metal1_gt500.edges.with_length(1.8.um,nil ...`: metal1_gt500, which no earlier statement assigns
-00170	E3807	`metal1_gt900.edges.with_length(2.7.um,nil ...`: metal1_gt900, which no earlier statement assigns
-00171	E3807	`metal1_gt1500.edges.with_length(4.um,nil ...`: metal1_gt1500, which no earlier statement assigns
+00167	E3807	`metal1_gt90.edges.with_length(300.nm,nil ...`: metal1_gt90, whose assignment is refused
+00168	E3807	`metal1_gt270.edges.with_length(900.nm,nil ...`: metal1_gt270, whose assignment is refused
+00169	E3807	`metal1_gt500.edges.with_length(1.8.um,nil ...`: metal1_gt500, whose assignment is refused
+00170	E3807	`metal1_gt900.edges.with_length(2.7.um,nil ...`: metal1_gt900, whose assignment is refused
+00171	E3807	`metal1_gt1500.edges.with_length(4.um,nil ...`: metal1_gt1500, whose assignment is refused
 00172	E3820	`[metal1_gt90,metal1_gt270,metal1_gt500,metal1_gt900 ...`: a block passed to .each
+00177	E3807	`via1.not(metal1).output("VIA1.3","VIA1.3 : via1 must be inside metal1" ...`: metal1, whose assignment is refused
 00183	E3823	`via1_edges_with_less_enclosure=metal2.enclosing ...`: .second_edges on a check's edge pairs
 00184	E3807	`error_corners=via1_edges_with_less_enclosure ...`: via1_edges_with_less_enclosure, whose assignment is refused
 00185	E3807	`via1_edges_with_less_enclosure.forget`: via1_edges_with_less_enclosure, whose assignment is refused
@@ -34,12 +35,13 @@
 00191	E3807	`via2.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
 00192	E3807	`error_corners.forget`: error_corners, whose assignment is refused
 00193	E3820	`metal2_gt90,metal2_gt270,metal2_gt500,metal2_gt900 ...`: a multiple assignment
-00194	E3807	`metal2_gt90.edges.with_length(300.nm,nil ...`: metal2_gt90, which no earlier statement assigns
-00195	E3807	`metal2_gt270.edges.with_length(900.nm,nil ...`: metal2_gt270, which no earlier statement assigns
-00196	E3807	`metal2_gt500.edges.with_length(1.8.um,nil ...`: metal2_gt500, which no earlier statement assigns
-00197	E3807	`metal2_gt900.edges.with_length(2.7.um,nil ...`: metal2_gt900, which no earlier statement assigns
-00198	E3807	`metal2_gt1500.edges.with_length(4.um,nil ...`: metal2_gt1500, which no earlier statement assigns
+00194	E3807	`metal2_gt90.edges.with_length(300.nm,nil ...`: metal2_gt90, whose assignment is refused
+00195	E3807	`metal2_gt270.edges.with_length(900.nm,nil ...`: metal2_gt270, whose assignment is refused
+00196	E3807	`metal2_gt500.edges.with_length(1.8.um,nil ...`: metal2_gt500, whose assignment is refused
+00197	E3807	`metal2_gt900.edges.with_length(2.7.um,nil ...`: metal2_gt900, whose assignment is refused
+00198	E3807	`metal2_gt1500.edges.with_length(4.um,nil ...`: metal2_gt1500, whose assignment is refused
 00199	E3820	`[metal2_gt90,metal2_gt270,metal2_gt500,metal2_gt900 ...`: a block passed to .each
+00205	E3807	`via2.not(metal2).output("VIA2.3","VIA2.3 : via2 must be inside metal2" ...`: metal2, whose assignment is refused
 00211	E3823	`via2_edges_with_less_enclosure=metal3.enclosing ...`: .second_edges on a check's edge pairs
 00212	E3807	`error_corners=via2_edges_with_less_enclosure ...`: via2_edges_with_less_enclosure, whose assignment is refused
 00213	E3807	`via2_edges_with_less_enclosure.forget`: via2_edges_with_less_enclosure, whose assignment is refused
@@ -51,85 +53,55 @@
 00219	E3807	`via3.interacting(error_corners.polygons( ...`: error_corners, whose assignment is refused
 00220	E3807	`error_corners.forget`: error_corners, whose assignment is refused
 00221	E3820	`metal3_gt90,metal3_gt270,metal3_gt500,metal3_gt900 ...`: a multiple assignment
-00222	E3807	`metal3_gt90.edges.with_length(300.nm,nil ...`: metal3_gt90, which no earlier statement assigns
-00223	E3807	`metal3_gt270.edges.with_length(900.nm,nil ...`: metal3_gt270, which no earlier statement assigns
-00224	E3807	`metal3_gt500.edges.with_length(1.8.um,nil ...`: metal3_gt500, which no earlier statement assigns
-00225	E3807	`metal3_gt900.edges.with_length(2.7.um,nil ...`: metal3_gt900, which no earlier statement assigns
-00226	E3807	`metal3_gt1500.edges.with_length(4.um,nil ...`: metal3_gt1500, which no earlier statement assigns
+00222	E3807	`metal3_gt90.edges.with_length(300.nm,nil ...`: metal3_gt90, whose assignment is refused
+00223	E3807	`metal3_gt270.edges.with_length(900.nm,nil ...`: metal3_gt270, whose assignment is refused
+00224	E3807	`metal3_gt500.edges.with_length(1.8.um,nil ...`: metal3_gt500, whose assignment is refused
+00225	E3807	`metal3_gt900.edges.with_length(2.7.um,nil ...`: metal3_gt900, whose assignment is refused
+00226	E3807	`metal3_gt1500.edges.with_length(4.um,nil ...`: metal3_gt1500, whose assignment is refused
 00227	E3820	`[metal3_gt90,metal3_gt270,metal3_gt500,metal3_gt900 ...`: a block passed to .each
+00232	E3807	`via3.not(metal3).output("VIA3.3","VIA3.3 : via3 must be inside metal3" ...`: metal3, whose assignment is refused
 00238	E3820	`metal4_gt270,metal4_gt500,metal4_gt900=classify_by_width ...`: a multiple assignment
-00239	E3807	`metal4_gt270.edges.with_length(900.nm,nil ...`: metal4_gt270, which no earlier statement assigns
-00240	E3807	`metal4_gt500.edges.with_length(1.8.um,nil ...`: metal4_gt500, which no earlier statement assigns
-00241	E3807	`metal4_gt900.edges.with_length(2.7.um,nil ...`: metal4_gt900, which no earlier statement assigns
+00239	E3807	`metal4_gt270.edges.with_length(900.nm,nil ...`: metal4_gt270, whose assignment is refused
+00240	E3807	`metal4_gt500.edges.with_length(1.8.um,nil ...`: metal4_gt500, whose assignment is refused
+00241	E3807	`metal4_gt900.edges.with_length(2.7.um,nil ...`: metal4_gt900, whose assignment is refused
 00242	E3820	`[metal4_gt270,metal4_gt500,metal4_gt900] ...`: a block passed to .each
+00247	E3807	`via4.not(metal4).output("VIA4.3","VIA4.3 : via4 must be inside metal4" ...`: metal4, whose assignment is refused
 00253	E3820	`metal5_gt270,metal5_gt500,metal5_gt900=classify_by_width ...`: a multiple assignment
-00254	E3807	`metal5_gt270.edges.with_length(900.nm,nil ...`: metal5_gt270, which no earlier statement assigns
-00255	E3807	`metal5_gt500.edges.with_length(1.8.um,nil ...`: metal5_gt500, which no earlier statement assigns
-00256	E3807	`metal5_gt900.edges.with_length(2.7.um,nil ...`: metal5_gt900, which no earlier statement assigns
+00254	E3807	`metal5_gt270.edges.with_length(900.nm,nil ...`: metal5_gt270, whose assignment is refused
+00255	E3807	`metal5_gt500.edges.with_length(1.8.um,nil ...`: metal5_gt500, whose assignment is refused
+00256	E3807	`metal5_gt900.edges.with_length(2.7.um,nil ...`: metal5_gt900, whose assignment is refused
 00257	E3820	`[metal5_gt270,metal5_gt500,metal5_gt900] ...`: a block passed to .each
+00262	E3807	`via5.not(metal5).output("VIA5.3","VIA5.3 : via5 must be inside metal5" ...`: metal5, whose assignment is refused
 00268	E3820	`metal6_gt270,metal6_gt500,metal6_gt900=classify_by_width ...`: a multiple assignment
-00269	E3807	`metal6_gt270.edges.with_length(900.nm,nil ...`: metal6_gt270, which no earlier statement assigns
-00270	E3807	`metal6_gt500.edges.with_length(1.8.um,nil ...`: metal6_gt500, which no earlier statement assigns
-00271	E3807	`metal6_gt900.edges.with_length(2.7.um,nil ...`: metal6_gt900, which no earlier statement assigns
+00269	E3807	`metal6_gt270.edges.with_length(900.nm,nil ...`: metal6_gt270, whose assignment is refused
+00270	E3807	`metal6_gt500.edges.with_length(1.8.um,nil ...`: metal6_gt500, whose assignment is refused
+00271	E3807	`metal6_gt900.edges.with_length(2.7.um,nil ...`: metal6_gt900, whose assignment is refused
 00272	E3820	`[metal6_gt270,metal6_gt500,metal6_gt900] ...`: a block passed to .each
+00277	E3807	`via6.not(metal6).output("VIA6.3","VIA6.3 : via6 must be inside metal6" ...`: metal6, whose assignment is refused
 00283	E3820	`metal7_gt500,metal7_gt900,metal7_gt1500= ...`: a multiple assignment
-00284	E3807	`metal7_gt500.edges.with_length(1.8.um,nil ...`: metal7_gt500, which no earlier statement assigns
-00285	E3807	`metal7_gt900.edges.with_length(2.7.um,nil ...`: metal7_gt900, which no earlier statement assigns
-00286	E3807	`metal7_gt1500.edges.with_length(4.um,nil ...`: metal7_gt1500, which no earlier statement assigns
+00284	E3807	`metal7_gt500.edges.with_length(1.8.um,nil ...`: metal7_gt500, whose assignment is refused
+00285	E3807	`metal7_gt900.edges.with_length(2.7.um,nil ...`: metal7_gt900, whose assignment is refused
+00286	E3807	`metal7_gt1500.edges.with_length(4.um,nil ...`: metal7_gt1500, whose assignment is refused
 00287	E3820	`[metal7_gt500,metal7_gt900,metal7_gt1500 ...`: a block passed to .each
+00292	E3807	`via7.not(metal7).output("VIA7.3","VIA7.3 : via7 must be inside metal7" ...`: metal7, whose assignment is refused
 00298	E3820	`metal8_gt500,metal8_gt900,metal8_gt1500= ...`: a multiple assignment
-00299	E3807	`metal8_gt500.edges.with_length(1.8.um,nil ...`: metal8_gt500, which no earlier statement assigns
-00300	E3807	`metal8_gt900.edges.with_length(2.7.um,nil ...`: metal8_gt900, which no earlier statement assigns
-00301	E3807	`metal8_gt1500.edges.with_length(4.um,nil ...`: metal8_gt1500, which no earlier statement assigns
+00299	E3807	`metal8_gt500.edges.with_length(1.8.um,nil ...`: metal8_gt500, whose assignment is refused
+00300	E3807	`metal8_gt900.edges.with_length(2.7.um,nil ...`: metal8_gt900, whose assignment is refused
+00301	E3807	`metal8_gt1500.edges.with_length(4.um,nil ...`: metal8_gt1500, whose assignment is refused
 00302	E3820	`[metal8_gt500,metal8_gt900,metal8_gt1500 ...`: a block passed to .each
+00307	E3807	`via8.not(metal8).output("VIA8.3","VIA8.3 : via8 must be inside metal8" ...`: metal8, whose assignment is refused
 00313	E3820	`metal9_gt500,metal9_gt900,metal9_gt1500= ...`: a multiple assignment
-00314	E3807	`metal9_gt500.edges.with_length(1.8.um,nil ...`: metal9_gt500, which no earlier statement assigns
-00315	E3807	`metal9_gt900.edges.with_length(2.7.um,nil ...`: metal9_gt900, which no earlier statement assigns
-00316	E3807	`metal9_gt1500.edges.with_length(4.um,nil ...`: metal9_gt1500, which no earlier statement assigns
+00314	E3807	`metal9_gt500.edges.with_length(1.8.um,nil ...`: metal9_gt500, whose assignment is refused
+00315	E3807	`metal9_gt900.edges.with_length(2.7.um,nil ...`: metal9_gt900, whose assignment is refused
+00316	E3807	`metal9_gt1500.edges.with_length(4.um,nil ...`: metal9_gt1500, whose assignment is refused
 00317	E3820	`[metal9_gt500,metal9_gt900,metal9_gt1500 ...`: a block passed to .each
+00322	E3807	`via9.not(metal9).output("VIA9.3","VIA9.3 : via9 must be inside metal9" ...`: metal9, whose assignment is refused
 00328	E3820	`metal10_gt500,metal10_gt900,metal10_gt1500 ...`: a multiple assignment
-00329	E3807	`metal10_gt500.edges.with_length(1.8.um,nil ...`: metal10_gt500, which no earlier statement assigns
-00330	E3807	`metal10_gt900.edges.with_length(2.7.um,nil ...`: metal10_gt900, which no earlier statement assigns
-00331	E3807	`metal10_gt1500.edges.with_length(4.um,nil ...`: metal10_gt1500, which no earlier statement assigns
+00329	E3807	`metal10_gt500.edges.with_length(1.8.um,nil ...`: metal10_gt500, whose assignment is refused
+00330	E3807	`metal10_gt900.edges.with_length(2.7.um,nil ...`: metal10_gt900, whose assignment is refused
+00331	E3807	`metal10_gt1500.edges.with_length(4.um,nil ...`: metal10_gt1500, whose assignment is refused
 00332	E3820	`[metal10_gt500,metal10_gt900,metal10_gt1500 ...`: a block passed to .each
 00341	N3851	`info("GRID section")`
 00344	E3820	`all_drawing=[:well,:active,:vtg,:vth,:pplus ...`: an array
 00345	E3820	`all_drawing.each do|dwg|` and its lines up to `end`
-00356	N3851	`info("ANTENNA section")`
-00361	E3821	`connect(gate,poly)`: the function connect
-00362	E3821	`connect(poly,cont)`: the function connect
-00363	E3821	`connect(diode,cont)`: the function connect
-00364	E3821	`connect(cont,metal1)`: the function connect
-00366	E3821	`antenna_check(gate,metal1,300.0,diode).output ...`: the function antenna_check
-00369	E3821	`connect(metal1,via1)`: the function connect
-00370	E3821	`connect(via1,metal2)`: the function connect
-00372	E3821	`antenna_check(gate,metal2,300.0,diode).output ...`: the function antenna_check
-00375	E3821	`connect(metal2,via2)`: the function connect
-00376	E3821	`connect(via2,metal3)`: the function connect
-00378	E3821	`antenna_check(gate,metal3,300.0,diode).output ...`: the function antenna_check
-00381	E3821	`connect(metal3,via3)`: the function connect
-00382	E3821	`connect(via3,metal4)`: the function connect
-00384	E3821	`antenna_check(gate,metal4,300.0,diode).output ...`: the function antenna_check
-00387	E3821	`connect(metal4,via4)`: the function connect
-00388	E3821	`connect(via4,metal5)`: the function connect
-00390	E3821	`antenna_check(gate,metal5,300.0,diode).output ...`: the function antenna_check
-00393	E3821	`connect(metal5,via5)`: the function connect
-00394	E3821	`connect(via5,metal6)`: the function connect
-00396	E3821	`antenna_check(gate,metal6,300.0,diode).output ...`: the function antenna_check
-00399	E3821	`connect(metal6,via6)`: the function connect
-00400	E3821	`connect(via6,metal7)`: the function connect
-00402	E3821	`antenna_check(gate,metal7,300.0,diode).output ...`: the function antenna_check
-00405	E3821	`connect(metal7,via7)`: the function connect
-00406	E3821	`connect(via7,metal8)`: the function connect
-00408	E3821	`antenna_check(gate,metal8,300.0,diode).output ...`: the function antenna_check
-00411	E3821	`connect(metal8,via8)`: the function connect
-00412	E3821	`connect(via8,metal9)`: the function connect
-00414	E3821	`antenna_check(gate,metal9,300.0,diode).output ...`: the function antenna_check
-00417	E3821	`connect(metal9,via9)`: the function connect
-00418	E3821	`connect(via9,metal10)`: the function connect
-00420	E3821	`antenna_check(gate,metal10,300.0,diode). ...`: the function antenna_check
-00425	E3820	`time=Time.now`: the constant Time.now
-00426	E3807	`hours=((time-tstart)/3600).to_i`: time, whose assignment is refused
-00427	E3807	`minutes=((time-tstart)/60-hours*60).to_i`: time, whose assignment is refused
-00428	E3807	`seconds=((time-tstart)-(minutes*60+hours ...`: time, whose assignment is refused
-00429	E3821	`$stdout.write"DRC finished at : #{time.hour}:#{time.min}:#{time.sec}  -  DRC duration =  #{hours} hrs. #{minutes} min. #{seconds} sec.\n"`: the method .write on nil
+00347	E3820	`binding`: it may change any variable, function or method, so no line after it is read

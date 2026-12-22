@@ -29,7 +29,8 @@ const category = @import("../klayout/layer.zig").category;
 /// Magic rules GPurify has no exact counterpart for, refused by name.
 const unlowered = [_][]const u8{ "edge4way", "edge", "exact_overlap", "extend", "widespacing", "maxwidth", "angles", "notch", "off_grid", "no_overlap", "cifwidth", "cifspacing", "cifmaxwidth", "cifarea", "cifoff_grid", "option", "stepsize" };
 
-const Rules = struct { t: *Tech, scale: Dec };
+/// `scale` null: a refused `scalefactor` left no distance known.
+const Rules = struct { t: *Tech, scale: ?Dec };
 
 /// Reads the chosen variant of the `drc` section `body`.
 pub fn read(t: *Tech, head: u32, body: []const Line) Allocator.Error!void {
@@ -37,23 +38,35 @@ pub fn read(t: *Tech, head: u32, body: []const Line) Allocator.Error!void {
     const lambda = t.lambda orelse return t.note("drc: no cifinput style says how long a Magic unit is", .E3806);
     var variant: []const u8 = "";
     var on = true;
+    var styles: u32 = 0;
     var r: Rules = .{ .t = t, .scale = lambda };
     for (body) |l| {
         t.line = l.line;
         const w = l.words[0];
         if (eql(w, "style")) {
+            styles += 1;
+            // The first style's rules are the deck's.
+            if (styles > 1) {
+                try t.note(try std.fmt.allocPrint(t.arena, "drc style {s}: another set of rules", .{if (l.words.len > 1) l.words[1] else ""}), .N3851);
+                continue;
+            }
             if (l.words.len >= 4 and eql(l.words[2], "variants")) variant = choose(t, l.words[3]);
             try t.note(try std.fmt.allocPrint(t.arena, "drc style {s}({s})", .{ if (l.words.len > 1) l.words[1] else "", variant }), .N3854);
             continue;
         }
+        if (styles > 1) continue;
         if (eql(w, "variants")) {
-            on = l.words.len == 2 and (eql(l.words[1], "*") or has(l.words[1], variant));
+            if (l.words.len != 2) return t.note(try std.fmt.allocPrint(t.arena, "variants of {d} words: no rule after it is read", .{l.words.len}), .E3802);
+            on = (eql(l.words[1], "*") or has(l.words[1], variant));
             continue;
         }
         if (!on) continue;
         rule(&r, l) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            error.Refused => try t.note(try std.fmt.allocPrint(t.arena, "{s}: {s}", .{ w, t.why.what }), t.why.code),
+            error.Refused => {
+                try t.note(try std.fmt.allocPrint(t.arena, "{s}: {s}", .{ w, t.why.what }), t.why.code);
+                if (eql(w, "scalefactor")) r.scale = null;
+            },
         };
     }
 }
@@ -184,7 +197,7 @@ fn open(t: *Tech, why: []const u8) Fail!void {
 fn amount(r: *const Rules, word: []const u8, area: bool) Fail!Dec {
     const t = r.t;
     const d = Dec.parse(word, false) orelse return t.refuse("the distance {s}", .{word}, .E3801);
-    const s = r.scale;
+    const s = r.scale orelse return t.refuse("the distance {s}, the section's scalefactor refused", .{word}, .E3807);
     if (!area) return mul(t, d, s);
     return mul(t, try mul(t, d, s), s);
 }

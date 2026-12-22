@@ -64,7 +64,9 @@ const Section = struct { name: []const u8, line: u32, body: []const Line };
 
 /// Reads the technology file `text` into rows of `prog`.
 pub fn read(arena: Allocator, text: []const u8, prog: *Program, options: Options) Allocator.Error!void {
-    const all = try tech_.lines(arena, text, options.defines);
+    var stop: ?u32 = null;
+    const all = try tech_.lines(arena, text, options.defines, &stop);
+    if (stop) |n| return prog.refuse(arena, .{ .file = options.file, .line = n }, "a preprocessor line the reader does not evaluate: no line of the file is read; run open_pdks' preproc.py on it first", .E3809);
     var sections: std.ArrayList(Section) = .empty;
     var i: usize = 0;
     while (i < all.len) : (i += 1) {
@@ -113,14 +115,33 @@ fn section(t: *Tech, s: Section) Allocator.Error!void {
             alias(t, l);
         result catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            error.Refused => try t.note(try std.fmt.allocPrint(t.arena, "{s}: {s}", .{ l.words[0], t.why.what }), t.why.code),
+            error.Refused => {
+                try t.note(try std.fmt.allocPrint(t.arena, "{s}: {s}", .{ l.words[0], t.why.what }), t.why.code);
+                try spoil(t, s.name, l);
+            },
         };
+    }
+}
+
+/// Loses every name the refused line `l` of section `name` may set.
+fn spoil(t: *Tech, name: []const u8, l: Line) Allocator.Error!void {
+    if (eql(name, "aliases")) return t.lose(l.words[0]);
+    t.types_lost = true;
+    for (l.words) |w| {
+        var it = std.mem.splitScalar(u8, w, ',');
+        while (it.next()) |n| {
+            try t.lose(n);
+            // A contact joins each of its types: `*type` holds it.
+            if (eql(name, "contact")) try t.lose(try std.fmt.allocPrint(t.arena, "*{s}", .{n}));
+        }
     }
 }
 
 /// `name,alias...`: a plane.
 fn plane(t: *Tech, l: Line) Fail!void {
     if (l.words.len != 1) return t.refuse("a plane line of {d} words", .{l.words.len}, .E3802);
+    var twice = std.mem.splitScalar(u8, l.words[0], ',');
+    while (twice.next()) |n| if (t.planes.contains(n)) return t.refuse("the plane {s} twice", .{n}, .E3811);
     const k: u8 = @intCast(t.planes.count());
     if (k == std.math.maxInt(u8)) return t.refuse("more than 254 planes", .{}, .E3804);
     var it = std.mem.splitScalar(u8, l.words[0], ',');
@@ -135,6 +156,8 @@ fn typeLine(t: *Tech, l: Line) Fail!void {
     const p = t.planes.get(pname) orelse return t.refuse("the plane {s}", .{pname}, .E3807);
     if (t.type_names.items.len == tech_.max_types) return t.refuse("more than {d} types", .{tech_.max_types}, .E3804);
     const k: u16 = @intCast(t.type_names.items.len);
+    var twice = std.mem.splitScalar(u8, l.words[1], ',');
+    while (twice.next()) |n| if (t.types.contains(n)) return t.refuse("the type {s} twice", .{n}, .E3811);
     var it = std.mem.splitScalar(u8, l.words[1], ',');
     const first = it.first();
     try t.type_names.append(t.arena, first);
@@ -152,6 +175,7 @@ fn contact(t: *Tech, l: Line) Fail!void {
     if (eql(l.words[0], "stackable")) return;
     if (l.words.len < 3) return t.refuse("a contact of {d} words", .{l.words.len}, .E3802);
     const k = t.types.get(l.words[0]) orelse return t.refuse("the type {s}", .{l.words[0]}, .E3807);
+    if (t.residues.items[k].len > 0) return t.refuse("the contact {s} twice", .{l.words[0]}, .E3811);
     const rs = try t.arena.alloc(u16, l.words.len - 1);
     for (l.words[1..], rs) |w, *r| r.* = t.types.get(w) orelse return t.refuse("the type {s}", .{w}, .E3807);
     t.residues.items[k] = rs;
@@ -160,6 +184,8 @@ fn contact(t: *Tech, l: Line) Fail!void {
 /// `name types`: an alias for a type list.
 fn alias(t: *Tech, l: Line) Fail!void {
     if (l.words.len != 2) return t.refuse("an alias of {d} words", .{l.words.len}, .E3802);
+    const name = l.words[0];
+    if (t.aliases.contains(name) or t.types.contains(name)) return t.refuse("the name {s} twice", .{name}, .E3811);
     const set = try t.typeSet(l.words[1]);
     try t.aliases.put(t.arena, l.words[0], set);
 }

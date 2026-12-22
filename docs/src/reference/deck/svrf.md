@@ -47,10 +47,34 @@ grid, and refuses a deck length the layout's grid cannot hold.
 |---|---|---|
 | `#DEFINE name`, `#UNDEFINE name` (any case; `#undef` too) | Defines the name for the conditions below it. `gpurify deck` defines nothing beforehand. | |
 | `#IFDEF name`, `#IFNDEF name`, `#ELSE`, `#ENDIF` | The branch the name picks is read, the other is not. | E3802 for an `#ELSE` or `#ENDIF` with no open condition, or an `#IFDEF` with no `#ENDIF` |
-| `#IF <expression>` | Neither branch is read. | E3809 |
+| `#IF <expression>`, `#IFDEF name value`, `#ELIF`, and `#IFDEF name` of a name such a branch or a file not read may define | Neither branch is read. | E3809 |
 | `#DECRYPT` or `#ENCRYPT` up to `#ENDCRYPT` | The block is refused on its first line and not read. | E3810 |
 | `INCLUDE path` (SVRF, PVL), `#include "path"` (all three) | The file's lines stand where the include stands. The path is read relative to the directory the command runs in. | E3808 for a file that cannot be read, a path with `$VARIABLE` in it, a `<system>` include, an include of a file already being read, includes more than 16 deep, or more than 256 files |
 | Any other `#` directive | | E3803 |
+
+### Statements not read
+
+A statement that is refused, or stands in a branch that is not read, may set something a later
+statement reads. No rule takes such a value: the name is refused everywhere (E3807), before the
+statement as after it.
+
+| Not read | Refused with it |
+|---|---|
+| `VARIABLE w ...`, or two `VARIABLE w` | Every statement that reads `w`. Calibre rejects a name defined twice. |
+| `x = ...`, `LAYER x ...`, `POLYGON ... x`, or two of them | Every use of the layer `x`; inside a rule check, that check's own `x`, never an `x` outside it. |
+| `CMACRO m a b` | The arguments the macro's body assigns; all of them when the body is not in the deck. |
+| `LAYER MAP ... n` | The layer number `n`; every number when `n` cannot be read. |
+| `UNIT LENGTH` other than `U`, `LAYOUT MAGNIFY` | Every length and area. |
+| `PRECISION` | The deck's grid: give `--precision`. |
+| `CONNECT`, `SCONNECT`, `DISCONNECT`, `DRC INCREMENTAL CONNECT` | Every `NET AREA RATIO`. |
+| A rule check or `GROUP`, or two of one name | The rule check or group. |
+| PVL: any command that writes a layer | The last layer name on it, its output. |
+| PXL: a name set twice, in an `if`, or in a function | The name; the arguments of a call of a function the deck defines; a word `#define` replaces. |
+
+One thing is assumed: a file that cannot be read (E3808) or an encrypted block (E3810) holds no
+statement that changes what the rest of the deck states, such as a `LAYER MAP`, a `CONNECT` or a
+second value in PXL. Neither its text nor its names can be known, so check the refusal before you
+trust the rules beside it. Conditions on names it may define are not evaluated.
 
 Comments are removed first: `//` to the end of the line and `/* ... */`, in all three languages.
 
@@ -299,7 +323,7 @@ an SVRF rule check does. A function definition is refused as a whole. Names keep
 | E3804 | An option or form the lowering cannot state exactly. |
 | E3805 | A layer or rule name GPurify's deck language cannot spell. |
 | E3806 | A length off the database grid, or no precision. |
-| E3807 | A layer no statement declares (or one whose own statement was refused). |
+| E3807 | A layer no statement declares, or a name a statement not read may set (above). |
 | E3808 | An include that cannot be read, a cycle, or includes too deep. |
 | E3809 | A preprocessor condition that cannot be evaluated; neither branch is read. |
 | E3810 | An encrypted block: refused by name, never read. |

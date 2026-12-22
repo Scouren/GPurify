@@ -119,6 +119,37 @@ test "a -rd value that turns a branch off leaves out exactly its rules" {
     try std.testing.expectEqualStrings(kept.items, off);
 }
 
+test "unless reads its branch when the condition is false, as a block and as a modifier" {
+    // Oracle: hand-derived from Ruby's `unless`: with $on "1", the first
+    // block's `else` and the second block's body are read, and of the
+    // modifiers the one whose condition is false; with $on "0", the others.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const text =
+        \\m1 = input(1, 0)
+        \\unless $on == "1"
+        \\  m1.output("a")
+        \\else
+        \\  m1.output("b")
+        \\end
+        \\unless $on == "0"
+        \\  m1.output("c")
+        \\end
+        \\m1.output("d") unless $on == "1"
+        \\m1.output("e") unless $on == "0"
+        \\
+    ;
+    for ([_][]const u8{ "on=1", "on=0" }, [_][]const u8{ "bce", "ad" }) |on, want| {
+        const t = try script(a, text, &.{on});
+        var got: std.ArrayList(u8) = .empty;
+        var lines = std.mem.tokenizeScalar(u8, t.text.?, '\n');
+        while (lines.next()) |l| if (std.mem.startsWith(u8, l, "rule ")) try got.append(a, l["rule ".len]);
+        try std.testing.expectEqualStrings(want, got.items);
+        try std.testing.expectEqual(0, t.notes.len);
+    }
+}
+
 test "every construct outside the reader's subset is refused by name with its code" {
     // Oracle: spec example. Each line is one construct the reader does not
     // lower and its code from docs/src/reference/deck/klayout.md's

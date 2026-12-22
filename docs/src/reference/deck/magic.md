@@ -29,7 +29,9 @@ gpurify drc layout.gds --deck sky130-magic.deck
 
 A statement is a line; a line ending in `\` continues on the next. A line starting with `#` is a
 comment, but for the preprocessor lines (`#ifdef`, `#ifndef`, `#else`, `#endif`, `#define`,
-`#undef`). Sections are read in the order Magic needs them, wherever they stand.
+`#undef`). A preprocessor line the reader does not evaluate (`#if`, `#elseif`, `#include`, an
+`#ifdef` over more than one name, a `#define` with a value) refuses the file (E3809): run
+open_pdks' `preproc.py` on it first. Sections are read in the order Magic needs them, wherever they stand.
 
 | Section | Read as |
 |---|---|
@@ -41,6 +43,12 @@ comment, but for the preprocessor lines (`#ifdef`, `#ifndef`, `#else`, `#endif`,
 | `drc` | The chosen variant's rules (below). |
 | `tech`, `version`, `styles`, `compose`, `cifoutput`, `mzrouter`, `wiring`, `router`, `plowing`, `plot` | Noted: they change no check (N3851). |
 | `connect`, `extract`, `lef` | Refused (E3803): a DRC deck holds no connectivity, devices or LEF names. |
+
+A line that is refused may set a name another line reads. The name is refused with it (E3807): an
+alias, a plane or a type set by a refused line or by two lines; `*type` for every type of a refused
+`contact` line; `~(...)` and `type/plane` after any refused type or contact; a CIF layer with one
+refused `calma` line, a type with one refused `layer` block, a `templayer` set twice; every
+distance after a refused `scalefactor`.
 
 A type list (`a,b`) is the union of its items: a type or alias, `*type` (the type and every
 contact that joins it), `type/plane` (the type where it has an image on that plane), and

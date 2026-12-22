@@ -17,8 +17,10 @@ test {
     _ = @import("ingest/foreign/antenna.zig");
     _ = @import("ingest/foreign/klayout.zig");
     _ = @import("ingest/foreign/magic.zig");
+    _ = @import("ingest/foreign/lost.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/foreign/coverage.zig");
     if (@import("paths").comparison_tests) _ = @import("ingest/foreign/klayout_coverage.zig");
+    if (@import("paths").comparison_tests) _ = @import("ingest/foreign/klayout_values.zig");
     _ = @import("ingest/netlist/root.zig");
     _ = @import("ingest/netlist/params.zig");
     _ = @import("ingest/netlist/dialects.zig");

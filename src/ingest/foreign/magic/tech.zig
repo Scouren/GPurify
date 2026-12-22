@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const Line`, `pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8) Allocator.Error![]Line`
 //! - `pub const Set`, `pub const Def`, `pub const Fail`, `pub const max_types`
-//! - `pub const Tech = struct`, `Tech.refuse`, `Tech.note`, `Tech.where`, `Tech.fresh`, `Tech.typeSet`
+//! - `pub const Tech = struct`, `Tech.refuse`, `Tech.note`, `Tech.where`, `Tech.fresh`, `Tech.lose`, `Tech.typeSet`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -54,6 +54,12 @@ pub const Tech = struct {
     /// Per type: the types a contact joins (empty for a plain type).
     residues: std.ArrayList([]const u16) = .empty,
     aliases: std.StringHashMapUnmanaged(Set) = .empty,
+    /// Names (`met1`, `*met1`) a refused line may set, or two lines do: no
+    /// list may read them.
+    lost: std.StringHashMapUnmanaged(void) = .empty,
+    /// A plane, a type or a contact was refused: which types are "every
+    /// other" or lie on a plane is not known.
+    types_lost: bool = false,
     /// Per type: what the chosen `cifinput` style reads into it.
     defs: std.ArrayList(Def) = .empty,
     /// Per type: its derived layer, once a rule names it.
@@ -92,6 +98,12 @@ pub const Tech = struct {
         return t.prog.intern(t.arena, name);
     }
 
+    /// Refuses every later use of `name`.
+    pub fn lose(t: *Tech, name: []const u8) Allocator.Error!void {
+        try t.lost.put(t.arena, name, {});
+        assert(t.lost.contains(name));
+    }
+
     /// The set of types `list` names: comma-separated items, each a type
     /// or alias name, `*name` (with every contact joining it), `name/plane`,
     /// `~(items)` or `~(items)/plane` (every other type, on that plane).
@@ -125,6 +137,7 @@ pub const Tech = struct {
             }
         }
         const negate = body.len > 0 and body[0] == '~';
+        if (t.types_lost and (negate or plane != null)) return t.refuse("{s}: the types it picks from, one of them refused", .{text}, .E3807);
         if (negate) body = body[1..];
         var set = if (body.len > 1 and body[0] == '(' and body[body.len - 1] == ')')
             try t.typeSet(body[1 .. body.len - 1])
@@ -140,10 +153,12 @@ pub const Tech = struct {
     /// One name: a type, an alias, or `*type`.
     fn named(t: *Tech, name: []const u8) Fail!Set {
         if (std.mem.eql(u8, name, "0") or std.mem.eql(u8, name, "space")) return t.refuse("the space type", .{}, .E3804);
+        if (t.lost.contains(name)) return t.refuse("{s}, which a refused line or more than one line sets", .{name}, .E3807);
         if (t.aliases.get(name)) |s| return s.clone(t.arena);
         var set = try Set.initEmpty(t.arena, t.type_names.items.len);
         const star = name.len > 1 and name[0] == '*';
         const base = if (star) name[1..] else name;
+        if (star and t.lost.contains(base)) return t.refuse("{s}, which a refused line or more than one line sets", .{base}, .E3807);
         const k = t.types.get(base) orelse if (star) (if (t.aliases.get(base)) |s| {
             // `*alias`: each of its types with its contacts.
             var all = try Set.initEmpty(t.arena, t.type_names.items.len);
@@ -167,17 +182,21 @@ pub const Tech = struct {
     }
 };
 
-/// The deepest `#ifdef` nesting read; deeper ones are read as comments.
+/// The deepest `#ifdef` nesting read.
 const max_if_depth = 64;
 
-const Directive = struct { kind: enum { ifdef, ifndef, @"else", endif, define, undef }, name: []const u8 };
+/// `other`: one the reader does not evaluate.
+const Directive = struct { kind: enum { ifdef, ifndef, @"else", endif, define, undef, other }, name: []const u8 };
 
 /// The statements of `text`: `#` comment lines dropped, `\\` continuations
 /// joined, words split at blanks, a `"..."` string one word. The
 /// preprocessor lines open_pdks writes its sources with (`#ifdef NAME`,
 /// `#ifndef`, `#else`, `#endif`, `#define NAME`, `#undef`) are obeyed,
-/// `defines` (`NAME` or `NAME=value`) defined before the first line.
-pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8) Allocator.Error![]Line {
+/// `defines` (`NAME` or `NAME=value`) defined before the first line. At
+/// one it does not evaluate (`#if`, `#include`, a `#define` with a value)
+/// no line of the file can be trusted: its number goes to `stop`.
+pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8, stop: *?u32) Allocator.Error![]Line {
+    stop.* = null;
     var out: std.ArrayList(Line) = .empty;
     var words: std.ArrayList([]const u8) = .empty;
     var defined: std.StringHashMapUnmanaged(void) = .empty;
@@ -192,7 +211,13 @@ pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8) Al
         n += 1;
         const on = depth == 0 or stack[depth - 1].on;
         if (directive(raw)) |d| {
+            const nested = (d.kind == .ifdef or d.kind == .ifndef) and depth == max_if_depth;
+            if (nested or (d.kind == .other and on)) {
+                stop.* = n;
+                return &.{};
+            }
             switch (d.kind) {
+                .other => {},
                 .ifdef, .ifndef => if (depth < max_if_depth) {
                     const has = defined.contains(d.name);
                     const take = on and (has == (d.kind == .ifdef));
@@ -230,11 +255,18 @@ pub fn lines(arena: Allocator, text: []const u8, defines: []const []const u8) Al
 
 /// The preprocessor line `raw` is, if it is one.
 fn directive(raw: []const u8) ?Directive {
-    if (raw.len < 2 or raw[0] != '#') return null;
-    var f = std.mem.tokenizeAny(u8, raw[1..], " \t\r");
+    const l = std.mem.trimStart(u8, raw, " \t");
+    if (l.len < 2 or l[0] != '#' or l[1] == ' ' or l[1] == '\t') return null;
+    var f = std.mem.tokenizeAny(u8, l[1..], " \t\r");
     const word = f.next() orelse return null;
+    for ([_][]const u8{ "if", "elif", "elseif", "include" }) |o| if (std.mem.eql(u8, word, o)) return .{ .kind = .other, .name = "" };
     const kind = std.meta.stringToEnum(@FieldType(Directive, "kind"), word) orelse return null;
-    return .{ .kind = kind, .name = f.next() orelse "" };
+    if (kind == .other) return null;
+    const name = f.next() orelse "";
+    // A second word: a condition over names, or a value every later line
+    // reads in the name's place. `#endif (NAME)` is only a remark.
+    const more = f.next() != null and kind != .@"else" and kind != .endif;
+    return .{ .kind = if (more or (name.len == 0 and kind != .@"else" and kind != .endif)) .other else kind, .name = name };
 }
 
 fn split(arena: Allocator, body: []const u8, words: *std.ArrayList([]const u8)) Allocator.Error!void {
@@ -261,7 +293,8 @@ test "continuation lines join and a quoted reason is one word" {
     // statement, `#` starts a comment line, a reason is in double quotes.
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const ls = try lines(arena.allocator(), "# c\n width m1 3 \\\n \"Metal1 width < 3 (7.1)\"\n\nend\n", &.{});
+    var stop: ?u32 = null;
+    const ls = try lines(arena.allocator(), "# c\n width m1 3 \\\n \"Metal1 width < 3 (7.1)\"\n\nend\n", &.{}, &stop);
     try std.testing.expectEqual(@as(usize, 2), ls.len);
     try std.testing.expectEqual(@as(u32, 2), ls[0].line);
     try std.testing.expectEqualStrings("Metal1 width < 3 (7.1)", ls[0].words[3]);
@@ -275,8 +308,17 @@ test "an #ifdef reads its branch only when the name is defined, #else the other"
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const text = "#ifdef A\na1\n#ifdef B\nb1\n#else (!B)\nb2\n#endif\n#define B\n#else\na2\n#endif\n#ifndef B\nb3\n#endif (B)\n#ifdef B\nb4\n#endif\n";
-    const ls = try lines(arena.allocator(), text, &.{"A=1"});
+    var stop: ?u32 = null;
+    const ls = try lines(arena.allocator(), text, &.{"A=1"}, &stop);
     var got: std.ArrayList(u8) = .empty;
     for (ls) |l| try got.appendSlice(arena.allocator(), l.words[0]);
     try std.testing.expectEqualStrings("a1b2b4", got.items);
+    // One it does not evaluate where lines are read ends the reading; `# if`
+    // is a remark.
+    for ([_][]const u8{ "a\n # if it\n #if A == 1\nb\n", "a\n\n#ifdef A || B\n", "a\n\n#define W 3\n", "a\n\n#include x\n" }) |t| {
+        try std.testing.expectEqual(@as(usize, 0), (try lines(arena.allocator(), t, &.{}, &stop)).len);
+        try std.testing.expectEqual(@as(?u32, 3), stop);
+    }
+    _ = try lines(arena.allocator(), "#ifdef C\n#if A == 1\nb\n#endif\n", &.{}, &stop);
+    try std.testing.expectEqual(null, stop);
 }

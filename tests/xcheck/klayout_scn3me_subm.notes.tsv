@@ -194,27 +194,27 @@
 05796	E3807	width: nwell, whose cifinput layer was refused
 05799	E3807	width: rnw, whose cifinput layer was refused
 05802	E3807	width: pwell, whose cifinput layer was refused
-05805	E3807	width: the type ndiff
-05808	E3807	width: nfet, whose cifinput layer was refused
+05805	E3807	width: ndiff, which a refused line or more than one line sets
+05808	E3807	width: pc/a: the types it picks from, one of them refused
 05811	N3856	types nselect: no cifinput layer reads them, so the rule never fires
 05814	N3856	types pselect: no cifinput layer reads them, so the rule never fires
-05817	E3807	width: pc, whose cifinput layer was refused
+05817	E3807	width: pc/m1: the types it picks from, one of them refused
 05820	E3807	width: gc, whose cifinput layer was refused
-05823	N3856	types ndc/m1: no cifinput layer reads them, so the rule never fires
-05826	E3807	width: nsc, whose cifinput layer was refused
-05829	N3856	types pdc/m1: no cifinput layer reads them, so the rule never fires
-05832	E3807	width: psc, whose cifinput layer was refused
-05835	E3807	width: elc, whose cifinput layer was refused
+05823	E3807	width: ndc/m1: the types it picks from, one of them refused
+05826	E3807	width: nsc/m1: the types it picks from, one of them refused
+05829	E3807	width: pdc/m1: the types it picks from, one of them refused
+05832	E3807	width: psc/m1: the types it picks from, one of them refused
+05835	E3807	width: ndc/m1: the types it picks from, one of them refused
 05838	E3807	width: gv1, whose cifinput layer was refused
-05841	E3807	width: m2c, whose cifinput layer was refused
-05844	E3807	width: m2c, whose cifinput layer was refused
+05841	E3807	width: m2c/m1: the types it picks from, one of them refused
+05844	E3807	width: m2c/m2: the types it picks from, one of them refused
 05847	E3807	width: ecap, whose cifinput layer was refused
 05850	E3807	width: poly2, whose cifinput layer was refused
 05853	E3807	width: gc2, whose cifinput layer was refused
 05856	E3807	width: elc, whose cifinput layer was refused
 05859	E3807	width: gv2, whose cifinput layer was refused
-05862	E3807	width: m3c, whose cifinput layer was refused
-05865	E3807	width: m3c, whose cifinput layer was refused
+05862	E3807	width: m3c/m2: the types it picks from, one of them refused
+05865	E3807	width: m3c/m3: the types it picks from, one of them refused
 05868	E3807	width: hr, whose cifinput layer was refused
 05871	E3807	width: phr, whose cifinput layer was refused
 05874	E3807	width: nfi, whose cifinput layer was refused
@@ -222,24 +222,24 @@
 05880	E3807	spacing: pwell, whose cifinput layer was refused
 05883	E3807	spacing: rnw, whose cifinput layer was refused
 05886	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
-05889	E3807	spacing: the type ndiff
+05889	E3807	spacing: ndiff, which a refused line or more than one line sets
 05892	E3807	spacing: nwell, whose cifinput layer was refused
 05895	E3807	spacing: pwell, whose cifinput layer was refused
-05898	E3807	spacing: the type ndiff
+05898	E3807	spacing: ndiff, which a refused line or more than one line sets
 05901	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05904	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05907	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05910	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
-05913	E3807	spacing: the type ndiff
-05916	E3807	spacing: the type pdiff
+05913	E3807	spacing: ndiff, which a refused line or more than one line sets
+05916	E3807	spacing: pdiff, which a refused line or more than one line sets
 05919	E3807	spacing: nwell, whose cifinput layer was refused
 05922	E3807	spacing: pwell, whose cifinput layer was refused
-05925	E3807	spacing: psd, whose cifinput layer was refused
-05928	E3807	spacing: nsd, whose cifinput layer was refused
-05931	E3807	spacing: the type ndiff
-05934	E3807	spacing: the type pdiff
-05937	E3807	spacing: nfet, whose cifinput layer was refused
-05940	E3807	spacing: nfet, whose cifinput layer was refused
+05925	E3807	spacing: psc/a: the types it picks from, one of them refused
+05928	E3807	spacing: nsc/a: the types it picks from, one of them refused
+05931	E3807	spacing: ndiff, which a refused line or more than one line sets
+05934	E3807	spacing: pdiff, which a refused line or more than one line sets
+05937	E3807	spacing: pc/a: the types it picks from, one of them refused
+05940	E3807	spacing: pc/a: the types it picks from, one of them refused
 05943	E3807	spacing: fp, whose cifinput layer was refused
 05946	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 05949	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -261,7 +261,7 @@
 06003	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06006	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06009	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
-06012	E3807	width: psd, whose cifinput layer was refused
+06012	E3807	width: nsc/a: the types it picks from, one of them refused
 06015	N3856	types nselect: no cifinput layer reads them, so the rule never fires
 06018	N3856	types pselect: no cifinput layer reads them, so the rule never fires
 06021	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -272,18 +272,18 @@
 06036	E3807	spacing: gc, whose cifinput layer was refused
 06039	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06042	E3807	spacing: gv1, whose cifinput layer was refused
-06045	E3807	spacing: poly, whose cifinput layer was refused
+06045	E3807	spacing: pc/a: the types it picks from, one of them refused
 06048	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06051	E3807	spacing: gc, whose cifinput layer was refused
-06054	E3807	spacing: nsc, whose cifinput layer was refused
-06057	E3807	spacing: psc, whose cifinput layer was refused
+06054	E3807	spacing: nsc/m1: the types it picks from, one of them refused
+06057	E3807	spacing: psc/m1: the types it picks from, one of them refused
 06060	E3807	spacing: nfet, whose cifinput layer was refused
 06063	E3807	spacing: nfet, whose cifinput layer was refused
-06066	E3807	spacing: the type ndiff
-06069	E3807	spacing: the type ndiff
-06072	E3807	spacing: pc, whose cifinput layer was refused
-06075	E3807	spacing: elc, whose cifinput layer was refused
-06078	E3807	spacing: elc, whose cifinput layer was refused
+06066	E3807	spacing: ndiff, which a refused line or more than one line sets
+06069	E3807	spacing: ndiff, which a refused line or more than one line sets
+06072	E3807	spacing: pc/a: the types it picks from, one of them refused
+06075	E3807	spacing: ndc/m1: the types it picks from, one of them refused
+06078	E3807	spacing: ndc/m1: the types it picks from, one of them refused
 06081	E3807	spacing: fm1, whose cifinput layer was refused
 06084	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06087	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -294,8 +294,8 @@
 06102	E3807	spacing: gc, whose cifinput layer was refused
 06105	E3807	spacing: gc, whose cifinput layer was refused
 06108	E3807	spacing: gc, whose cifinput layer was refused
-06111	E3807	spacing: m2c, whose cifinput layer was refused
-06114	E3807	spacing: m2c, whose cifinput layer was refused
+06111	E3807	spacing: m2c/m2: the types it picks from, one of them refused
+06114	E3807	spacing: m2c/m2: the types it picks from, one of them refused
 06117	E3807	spacing: fm2, whose cifinput layer was refused
 06120	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06123	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -322,8 +322,8 @@
 06186	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06189	E3807	spacing: gv1, whose cifinput layer was refused
 06192	E3807	spacing: gv1, whose cifinput layer was refused
-06195	E3807	spacing: m3c, whose cifinput layer was refused
-06198	E3807	spacing: m3c, whose cifinput layer was refused
+06195	E3807	spacing: m3c/m3: the types it picks from, one of them refused
+06198	E3807	spacing: m3c/m3: the types it picks from, one of them refused
 06201	E3807	spacing: fm3, whose cifinput layer was refused
 06204	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06207	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
@@ -340,8 +340,8 @@
 06240	E3807	spacing: nfi, whose cifinput layer was refused
 06243	E3807	spacing: pfi, whose cifinput layer was refused
 06246	E3807	spacing: nfi, whose cifinput layer was refused
-06249	E3807	spacing: the type pdiff
-06252	E3807	spacing: the type ndiff
+06249	E3807	spacing: pdiff, which a refused line or more than one line sets
+06252	E3807	spacing: ndiff, which a refused line or more than one line sets
 06255	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06258	E3804	edge4way: a rule GPurify's deck has no exact counterpart for
 06261	E3807	spacing: fa, whose cifinput layer was refused

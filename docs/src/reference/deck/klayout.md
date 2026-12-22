@@ -40,13 +40,38 @@ chains sky130A_mr.drc writes).
 | `x = expression` | A variable. A layer expression becomes a derived layer named `x` (`x_2` for a second `x`); a drawn layer takes the variable's name; a number, string or check is kept until read. |
 | `a, b = l.andnot(o)`, `(a, b) = l.split_interacting(o)` | Two layers: the `and` and the `not`, or the selection and its rest. |
 | `$x = value`, `$x ||= value` | A global, as `--rd` sets it. |
-| `if c` ... `elsif c` ... `else` ... `end`, `unless c`, `statement if c` | The branch whose condition holds is read, the others are not. A condition reads numbers, strings, `true`, `false`, `nil`, globals, variables, `defined?`, `==`, `!=`, `<` and the other comparisons, `!`, `not`, `&&`, `||`, `and`, `or` and `c ? a : b`. A condition the reader cannot evaluate refuses the whole block (E3822). |
-| `# %include path` on its own line | The file, read where the line stands, its path relative to the file that names it. Its statements are named with its own file and line. A file that cannot be read, a cycle, or a chain 16 deep is refused (E3808). |
+| `if c` ... `elsif c` ... `else` ... `end`, `unless c`, `statement if c` | The branch whose condition holds is read, the others are not. A condition reads numbers, strings, `true`, `false`, `nil`, globals, variables, `defined?`, `==`, `!=`, `<` and the other comparisons, `!`, `not`, `&&`, `||`, `and`, `or` and `c ? a : b`. A condition the reader cannot evaluate, or a comparison only float rounding decides, refuses the whole block (E3822). |
+| `# %include path` on its own line | The file, read where the line stands, its path relative to the file that names it. Its statements are named with its own file and line. A file that cannot be read, a cycle, or a chain 16 deep is refused (E3808), and no line after it is read: its lines may set any name again. |
 | `def`, `class`, `module`, `case`, `while`, `until`, `begin`, `for`, a `do ... end` block | Refused with every line up to its `end` (E3820). |
 | `source`, `report`, `deep`, `flat`, `tiles`, `tile_borders`, `threads`, `verbose`, `log`, `info`, `puts`, `logger`, `require` | Noted: run control changes no check (N3851). |
 
-A variable whose assignment was refused is not dropped: every statement that reads it is refused
-too (E3807), naming the variable.
+### Lines not read
+
+Ruby runs every line, the reader only some. A rule must not take a value that a line not read has
+changed since, so whatever a refused statement, a refused block or a branch behind an unread
+condition could change is refused from there on, by name (E3807):
+
+- **A name it could assign.** `=`, `+=` and every other `op=`, `||=`, `a, b = ...`, `for x in`, a
+  `rescue => e`, and an assignment inside a condition, a block, a string's `#{...}` or a here-doc,
+  for variables and globals alike. A later assignment that is read gives the name a value again.
+- **A layer it could change in place.** `size`, `merge`, `insert`, `select_interacting`, `move`, any
+  method ending in `!`, a layer passed to a method the script defines: the layer is refused under
+  every name that holds it. `x.size(d)` on a layer no variable holds is read as `sized`; on a layer
+  a variable holds it is refused.
+- **What a method or a kept block could set.** The body of a `def`, `lambda`, `proc` or
+  `define_method` runs when it is called, which the reader does not follow. A global it assigns,
+  and a variable a kept block assigns, is refused for the whole rest of the script, a later
+  assignment included. A method's own local variables are not the script's. A function or an
+  operator the script defines again is refused wherever it is called (E3820).
+- **Everything.** After `eval`, `instance_eval`, `binding`, `load`, a `require` of a file that is no
+  Ruby library, `send`, `alias`, `undef` or `prepend`, any name may hold anything: the reading ends
+  there, with a note (E3820). It ends at an `exit`, `abort` or `raise` that Ruby reaches, too.
+- **The database unit.** After a `dbu` call the reader does not read, every length written as an
+  integer is refused. (`dbu = x` in a script only makes a variable; `dbu(x)` sets the unit.)
+
+A name assigned only in a branch that is not taken reads as `nil`, as in Ruby. A refused `connect`
+or `clear_connections` in an LVS script leaves the connections named above and below it: the
+netlist is then not the script's, and the refusal says so.
 
 ## Values
 
@@ -137,6 +162,11 @@ script's own:
 | E3823 | A check's edge pairs used other than as an output. |
 
 ## What it was checked against
+
+Values and branches are checked against Ruby: `tests/ingest/foreign/klayout_values.zig` writes 600
+random scripts in the forms above with statements the reader refuses mixed in, KLayout runs them,
+and every rule of each translation must be one KLayout ran exactly once, with the same check, limit
+and layers.
 
 | Script | Source | Licence |
 |---|---|---|

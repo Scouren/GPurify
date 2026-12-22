@@ -1,16 +1,16 @@
 00040	N3851	`require"time"`
 00041	N3851	`require"logger"`
 00043	E3820	`exec_start_time=Time.now`: the constant Time.now
-00045	N3851	`logger=Logger.new(STDOUT)`
+00045	E3820	`logger=Logger.new(STDOUT)`: the constant Logger.new
 00047	E3820	`logger.formatter=proc do|severity,datetime ...` and its lines up to `end`
 00058	N3851	`report("SKY130 DRC runset",File.join(File ...`
-00128	N3851	`logger.info("Args:")`
-00129	N3851	`logger.info("\tsram_exclude: #{$sram_exclude}" ...`
-00130	N3851	`logger.info("\tfeol: #{$feol}")`
-00131	N3851	`logger.info("\tbeol: #{$beol}")`
-00132	N3851	`logger.info("\tfloating_met: #{$floating_met}" ...`
-00133	N3851	`logger.info("\toffgrid: #{$offgrid}")`
-00134	N3851	`logger.info("\tseal: #{$seal}")`
+00128	E3807	`logger.info("Args:")`: logger, whose assignment is refused
+00129	E3807	`logger.info("\tsram_exclude: #{$sram_exclude}" ...`: logger, whose assignment is refused
+00130	E3807	`logger.info("\tfeol: #{$feol}")`: logger, whose assignment is refused
+00131	E3807	`logger.info("\tbeol: #{$beol}")`: logger, whose assignment is refused
+00132	E3807	`logger.info("\tfloating_met: #{$floating_met}" ...`: logger, whose assignment is refused
+00133	E3807	`logger.info("\toffgrid: #{$offgrid}")`: logger, whose assignment is refused
+00134	E3807	`logger.info("\tseal: #{$seal}")`: logger, whose assignment is refused
 00145	N3851	`deep`
 00147	N3851	`threads`
 00151	N3851	`verbose(true)`
@@ -26,7 +26,7 @@
 00318	E3807	`not_sram_nwell=not_sram.input(nwell_wildcard ...`: not_sram, whose assignment is refused
 00322	E3821	`not_io=layout(source.cell_obj).select("-*sky130_fd_io__gpiov2_amux" ...`: the method .cell_obj on nil
 00322	N3851	`source`
-00327	E3807	`not_io_nwell=not_io.input(nwell_wildcard ...`: not_io, whose assignment is refused
+00327	E3807	`not_io_nwell=not_io.input(nwell_wildcard ...`: nwell_wildcard, whose assignment is refused
 00330	N3851	`log("START: 64/20 (nwell)")`
 00339	E3807	`nwell_interact=not_sram_nwell.and(not_io_nwell ...`: not_io_nwell, whose assignment is refused
 00340	E3807	`dnwell.enclosing(nwell_interact.holes,1.03 ...`: nwell_interact, whose assignment is refused
@@ -150,7 +150,7 @@
 01183	E3807	`not_in_cell6_m1.enclosing(mconnotace,0.03 ...`: not_in_cell6_m1, whose assignment is refused
 01191	E3821	`in_cell6=layout(source.cell_obj).select( ...`: the method .cell_obj on nil
 01191	N3851	`source`
-01201	E3807	`in_cell6_m1=in_cell6.input(m1_wildcard)`: in_cell6, whose assignment is refused
+01201	E3807	`in_cell6_m1=in_cell6.input(m1_wildcard)`: m1_wildcard, whose assignment is refused
 01202	E3807	`in_cell6_m1.enclosing(mcon,0.005,euclidian ...`: in_cell6_m1, whose assignment is refused
 01207	E3807	`in_cell6_m1.not(m1).output("m1.4a_a","m1.4a_a : mcon periph must be enclosed by met1 for specific cells" ...`: in_cell6_m1, whose assignment is refused
 01227	E3823	`mconnotace_edges_with_less_enclosure_m1= ...`: .second_edges on a check's edge pairs
@@ -291,9 +291,9 @@
 01773	E3821	`vhvi.with_angle(0..45).output("vhvi_angle" ...`: the method .with_angle
 01775	E3821	`uhvi.with_angle(0..45).output("uhvi_angle" ...`: the method .with_angle
 01780	E3821	`pwell_rs.with_angle(0..45).output("pwell_rs_angle" ...`: the method .with_angle
-01789	N3851	`logger.info(" ")`
-01790	N3851	`logger.info("Cell exclusion list:")`
-01791	N3851	`logger.info("   rule    | cell")`
-01801	N3851	`logger.info("   nwell.6 | sky130_fd_io__gpiov2_amux, sky130_fd_io__simple_pad_and_busses" ...`
-01805	N3851	`logger.info(" ")`
-01806	N3851	`logger.info("release #{release}")`
+01789	E3807	`logger.info(" ")`: logger, whose assignment is refused
+01790	E3807	`logger.info("Cell exclusion list:")`: logger, whose assignment is refused
+01791	E3807	`logger.info("   rule    | cell")`: logger, whose assignment is refused
+01801	E3807	`logger.info("   nwell.6 | sky130_fd_io__gpiov2_amux, sky130_fd_io__simple_pad_and_busses" ...`: logger, whose assignment is refused
+01805	E3807	`logger.info(" ")`: logger, whose assignment is refused
+01806	E3807	`logger.info("release #{release}")`: logger, whose assignment is refused

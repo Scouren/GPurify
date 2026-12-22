@@ -16,7 +16,7 @@
 00171	E3821	`gate.drc(width(projection)!=20.nm).with_angle ...`: the universal DRC, .drc(...)
 00173	E3823	`gate.space(100.nm,projection).polygons.not ...`: .not on a check's edge pairs
 00176	E3821	`gate.corners(0..90).sized(1.nm).output("GATE.AUX.1" ...`: the method .corners
-00177	E3821	`gate.sized(1.dbu,1.mm).and(gate).with_holes ...`: the method .with_holes
+00177	E3820	`gate.sized(1.dbu,1.mm).and(gate).with_holes ...`: .with_holes, which the script defines itself
 00181	E3823	`gatenogcut.separation(active,9.nm,projection ...`: .not_interacting on a check's edge pairs
 00186	E3821	`active.without_bbox_height(27.nm).and(active ...`: the method .without_bbox_height
 00189	E3823	`active.interacting(gate).space(92.nm,projection ...`: .edges on a check's edge pairs

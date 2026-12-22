@@ -31,7 +31,6 @@ const Layer = state.Layer;
 const Pairs = state.Pairs;
 const Fail = state.Fail;
 const Dec = @import("../../deck/units.zig").Dec;
-const num = @import("../lower/num.zig");
 
 const booleans = [_]struct { []const u8, Node.Tag }{
     .{ "and", .@"and" }, .{ "or", .@"or" }, .{ "join", .@"or" }, .{ "not", .not }, .{ "xor", .xor },
@@ -159,10 +158,12 @@ pub fn method(r: *Reader, l: Layer, name: []const u8, a: []const Value) Fail!Val
         const kept = try node(r, f.tag, l.node, try bounds(r, a, f.tag == .with_area, name), false);
         return if (eql(name, f.name)) kept else boolean(r, .not, l, kept.layer);
     };
+    if (eql(name, "size") and r.holds(l.node)) return r.refuse(".size of a layer a variable holds, which it changes in place", .{}, .E3821);
     if (eql(name, "sized") or eql(name, "size")) return sized(r, l, a);
     if (eql(name, "ongrid")) {
         if (a.len != 1) return r.refuse(".ongrid with a grid per axis", .{}, .E3804);
         const pitch = try r.length(a[0], ".ongrid");
+        _ = try r.unit();
         const g = state.mul(pitch, r.precision) orelse return r.refuse(".ongrid: a grid too large", .{}, .E3804);
         if (g.integer() == null or g.m <= 0) return r.refuse(".ongrid: a grid off the database unit", .{}, .E3806);
         return .{ .pairs = .{ .check = .off_grid, .a = l.node, .b = none, .limit = g } };
@@ -380,7 +381,7 @@ fn output(r: *Reader, v: Value, a: []const Value) Fail!Value {
             // An edge is drawn as a box one database unit out of its shape.
             const shown = if (!l.edges) l.node else blk: {
                 const zero = @backingInt(try r.prog.number(r.arena, .{ .m = 0, .e = 0 }));
-                const unit = @backingInt(try r.prog.number(r.arena, num.gridOf(r.precision).?));
+                const unit = @backingInt(try r.prog.number(r.arena, try r.unit()));
                 break :blk (try node(r, .extended, l.node, try r.prog.list(r.arena, &.{ zero, zero, unit, zero }), false)).layer.node;
             };
             try r.prog.stmt(r.arena, .output, r.where(), @backingInt(shown), 0);

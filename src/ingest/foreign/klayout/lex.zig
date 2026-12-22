@@ -11,6 +11,9 @@
 //! `Tokens` and the statements as token ranges. Cites
 //! docs/src/reference/deck/klayout.md (Reading the script).
 //!
+//! A regular expression, a `%w[...]`, a `` `...` `` and a here-document
+//! are one `literal` token, so their text is never read as statements.
+//!
 //! Contents:
 //! - `pub const Tag = enum(u8)`, `pub const Tokens`, `Tokens.text`, `Tokens.len`, `pub const Span`
 //! - `pub fn script(arena: Allocator, text: []const u8) Allocator.Error![]const u8`
@@ -38,8 +41,14 @@ pub const Tag = enum(u8) {
     /// `"..."` holding `#{...}`: a value only Ruby can compute.
     interp,
     punct,
+    /// `/.../`, `%w[...]`, a here-document, `` `...` ``: a literal only Ruby
+    /// computes, its text as written.
+    literal,
     /// The end of a line that ends a statement, or `;`.
     newline,
+    /// The end of a line, or `;`, inside a `{ ... }` block: a statement of
+    /// the block ends there, the statement holding the block goes on.
+    soft,
     /// A character, or an unterminated string, this reader does not read.
     bad,
 };
@@ -99,7 +108,9 @@ pub fn script(arena: Allocator, text: []const u8) Allocator.Error![]const u8 {
 /// Appends every token of `text` to `out`. A line break is a `newline`
 /// token only where it ends a statement.
 pub fn lex(arena: Allocator, text: []const u8, out: *Tokens) Allocator.Error!void {
-    var depth: u32 = 0;
+    var open: std.ArrayList(u8) = .empty;
+    // The here-documents this line starts, whose bodies follow it.
+    var here: std.ArrayList([]const u8) = .empty;
     var line: u32 = 1;
     var i: usize = 0;
     var line_start = true;
@@ -113,7 +124,16 @@ pub fn lex(arena: Allocator, text: []const u8, out: *Tokens) Allocator.Error!voi
             i = std.mem.indexOfScalarPos(u8, text, @min(stop + 1, text.len), '\n') orelse text.len;
             continue;
         }
+        if (line_start and std.mem.startsWith(u8, text[i..], "__END__") and (i + 7 == text.len or text[i + 7] == '\n' or text[i + 7] == '\r')) break;
         line_start = false;
+        // Where a value starts, `/`, `%`, `<<` and `` ` `` open a literal.
+        if (literalEnd(text, i, valueNext(out, text, i))) |stop| {
+            if (c == '<') try here.append(arena, hereName(text[i..stop]));
+            try push(arena, out, .literal, line, text[i..stop]);
+            line += @intCast(std.mem.count(u8, text[i..stop], "\n"));
+            i = stop;
+            continue;
+        }
         const tag: Tag = switch (c) {
             ' ', '\t', '\r' => {
                 i += 1;
@@ -138,25 +158,33 @@ pub fn lex(arena: Allocator, text: []const u8, out: *Tokens) Allocator.Error!voi
                 i += 1;
                 line += 1;
                 line_start = true;
-                const fresh = out.len() == 0 or out.tags.items[out.len() - 1] == .newline;
-                if (depth == 0 and !fresh and !continues(out) and !leadsOn(text, i)) try push(arena, out, .newline, line - 1, "");
+                const ended = line - 1;
+                for (here.items) |name| {
+                    const stop = hereEnd(text, i, name);
+                    // A `#{...}` in the body runs: the reader sees it.
+                    if (std.mem.indexOf(u8, text[i..stop], "#{") != null) try push(arena, out, .interp, line, text[i..stop]);
+                    line += @intCast(std.mem.count(u8, text[i..stop], "\n"));
+                    i = stop;
+                }
+                here.clearRetainingCapacity();
+                const last = if (out.len() == 0) Tag.newline else out.tags.items[out.len() - 1];
+                const tag = ender(open.items) orelse continue;
+                if (last != .newline and last != .soft and !continues(out) and !leadsOn(text, i, tag == .soft)) try push(arena, out, tag, ended, "");
                 continue;
             },
             ';' => blk: {
                 i += 1;
-                break :blk .newline;
+                break :blk ender(open.items) orelse .soft;
             },
             '\'', '"' => blk: {
-                i += 1;
-                var interp = false;
-                while (i < text.len and text[i] != c) {
-                    if (text[i] == '\n') line += 1;
-                    if (c == '"' and text[i] == '#' and i + 1 < text.len and text[i + 1] == '{') interp = true;
-                    i += if (text[i] == '\\' and i + 1 < text.len) 2 else 1;
-                }
-                if (i >= text.len) break :blk .bad;
-                i += 1;
-                try push(arena, out, if (c == '\'') .string else if (interp) .interp else .dstring, line, text[start + 1 .. i - 1]);
+                i = stringEnd(text, i) orelse {
+                    i = text.len;
+                    break :blk .bad;
+                };
+                const body = text[start + 1 .. i - 1];
+                line += @intCast(std.mem.count(u8, body, "\n"));
+                const interp = c == '"' and std.mem.indexOf(u8, body, "#{") != null;
+                try push(arena, out, if (c == '\'') .string else if (interp) .interp else .dstring, line, body);
                 continue;
             },
             '0'...'9' => blk: {
@@ -185,12 +213,12 @@ pub fn lex(arena: Allocator, text: []const u8, out: *Tokens) Allocator.Error!voi
                 break :blk .punct;
             },
             '(', '[', '{' => blk: {
-                depth += 1;
+                try open.append(arena, c);
                 i += 1;
                 break :blk .punct;
             },
             ')', ']', '}' => blk: {
-                depth -|= 1;
+                _ = open.pop();
                 i += 1;
                 break :blk .punct;
             },
@@ -252,9 +280,134 @@ fn continues(out: *const Tokens) bool {
     return true;
 }
 
+/// What a line's end is inside the brackets `open`: a statement's end, a
+/// block statement's end, or nothing.
+fn ender(open: []const u8) ?Tag {
+    if (open.len == 0) return .newline;
+    return if (open[open.len - 1] == '{') .soft else null;
+}
+
+/// Whether the token after `out` at `text[i]` starts a value rather than
+/// following one: after an operator, an open bracket or a keyword, or
+/// after a name when a blank stands before it and none after (`f /x/`).
+fn valueNext(out: *const Tokens, text: []const u8, i: usize) bool {
+    const n = out.len();
+    if (n == 0) return true;
+    const t = out.text(n - 1);
+    switch (out.tags.items[n - 1]) {
+        .newline, .soft => return true,
+        .punct => return !(std.mem.eql(u8, t, ")") or std.mem.eql(u8, t, "]") or std.mem.eql(u8, t, "}")),
+        .word => {
+            if (n > 1 and std.mem.eql(u8, out.text(n - 2), ".")) return false;
+            const before = [_][]const u8{ "if", "unless", "while", "until", "and", "or", "not", "when", "in", "then", "do", "else", "elsif", "return", "case", "puts" };
+            for (before) |w| if (std.mem.eql(u8, t, w)) return true;
+            if (i == 0 or i + 1 >= text.len) return false;
+            const blank = " \t";
+            return std.mem.indexOfScalar(u8, blank, text[i - 1]) != null and std.mem.indexOfAny(u8, text[i + 1 ..][0..1], " \t=\n") == null;
+        },
+        .number, .string, .dstring, .interp, .literal, .global, .ivar, .symbol, .bad => return false,
+    }
+}
+
+/// Where the literal at `i` ends, or null when none starts there: a
+/// regular expression, `%w[...]` and its kin, `` `...` ``, and a
+/// here-document's `<<~NAME`, whose body the next line starts.
+fn literalEnd(text: []const u8, i: usize, value: bool) ?usize {
+    const c = text[i];
+    const next: u8 = if (i + 1 < text.len) text[i + 1] else 0;
+    if (c == '`') return until(text, i + 1, '`');
+    if (!value) return null;
+    if (c == '/') {
+        var k = until(text, i + 1, '/') orelse return null;
+        while (k < text.len and std.mem.indexOfScalar(u8, "imxounse", text[k]) != null) k += 1;
+        return k;
+    }
+    if (c == '%') {
+        const lead: usize = if (std.mem.indexOfScalar(u8, "wWiIqQrsx", next) != null) 2 else 1;
+        if (i + lead >= text.len) return null;
+        const o = text[i + lead];
+        const close: u8 = switch (o) {
+            '(' => ')',
+            '[' => ']',
+            '{' => '}',
+            '<' => '>',
+            '|', '!', '/' => o,
+            else => return null,
+        };
+        return until(text, i + lead + 1, close);
+    }
+    if (c == '<' and next == '<') {
+        var k = i + 2;
+        if (k < text.len and (text[k] == '~' or text[k] == '-')) k += 1;
+        const quoted = k < text.len and (text[k] == '"' or text[k] == '\'');
+        if (quoted) k += 1;
+        if (k >= text.len or !(std.ascii.isUpper(text[k]) or text[k] == '_' or quoted)) return null;
+        const start = k;
+        while (k < text.len and (std.ascii.isAlphanumeric(text[k]) or text[k] == '_')) k += 1;
+        if (k == start) return null;
+        return if (quoted) k + 1 else k;
+    }
+    return null;
+}
+
+/// The name that ends the here-document `<<~NAME` starts.
+fn hereName(head: []const u8) []const u8 {
+    return std.mem.trim(u8, head, "<~-\"'");
+}
+
+/// Past the line holding only `name`, from `at`: a here-document's body.
+fn hereEnd(text: []const u8, at: usize, name: []const u8) usize {
+    var i = at;
+    while (i < text.len) {
+        const stop = std.mem.indexOfScalarPos(u8, text, i, '\n') orelse text.len;
+        const line = std.mem.trim(u8, text[i..stop], " \t\r");
+        i = @min(stop + 1, text.len);
+        if (std.mem.eql(u8, line, name)) break;
+    }
+    return i;
+}
+
+/// Past the next `close` from `at`, escapes stepped over.
+fn until(text: []const u8, at: usize, close: u8) ?usize {
+    var i = at;
+    while (i < text.len and text[i] != close) i += if (text[i] == '\\' and i + 1 < text.len) 2 else 1;
+    return if (i < text.len) i + 1 else null;
+}
+
+/// Past the string that opens at `at`; a `#{...}` in a double-quoted one
+/// may hold strings of its own.
+fn stringEnd(text: []const u8, at: usize) ?usize {
+    const quote = text[at];
+    var i = at + 1;
+    var braces: u32 = 0;
+    while (i < text.len) {
+        const c = text[i];
+        if (c == '\\') {
+            i += 2;
+            continue;
+        }
+        if (braces == 0) {
+            if (c == quote) return i + 1;
+            if (quote == '"' and c == '#' and i + 1 < text.len and text[i + 1] == '{') {
+                braces = 1;
+                i += 1;
+            }
+        } else if (c == '{') {
+            braces += 1;
+        } else if (c == '}') {
+            braces -= 1;
+        } else if (c == '"' or c == '\'') {
+            i = until(text, i + 1, c) orelse return null;
+            continue;
+        }
+        i += 1;
+    }
+    return null;
+}
+
 /// Whether the next line that holds code starts a continuation: `.x`
-/// (not `..`), `&&` or `||`.
-fn leadsOn(text: []const u8, from: usize) bool {
+/// (not `..`), `&&` or `||`, or, inside braces, their close.
+fn leadsOn(text: []const u8, from: usize, braces: bool) bool {
     var i = from;
     while (i < text.len) {
         while (i < text.len and (text[i] == ' ' or text[i] == '\t' or text[i] == '\r')) i += 1;
@@ -268,6 +421,7 @@ fn leadsOn(text: []const u8, from: usize) bool {
         break;
     }
     const rest = text[i..];
+    if (braces and rest.len > 0 and rest[0] == '}') return true;
     if (std.mem.startsWith(u8, rest, "&&") or std.mem.startsWith(u8, rest, "||")) return true;
     return rest.len >= 2 and rest[0] == '.' and rest[1] != '.';
 }
@@ -301,7 +455,7 @@ fn numberEnd(s: []const u8, from: usize) usize {
 
 /// The length of the operator at the start of `s`: the longest of Ruby's.
 fn punctLen(s: []const u8) usize {
-    const long = [_][]const u8{ "...", "**=", "||=", "&&=", "<=>", "==", "!=", ">=", "<=", "&&", "||", "..", "=>", "->", "+=", "-=", "*=", "/=", "|=", "&=", "=~", "!~", "**", "<<", ">>" };
+    const long = [_][]const u8{ "...", "**=", "||=", "&&=", "<<=", ">>=", "<=>", "==", "!=", ">=", "<=", "&&", "||", "..", "=>", "->", "+=", "-=", "*=", "/=", "|=", "&=", "%=", "^=", "=~", "!~", "**", "<<", ">>" };
     for (long) |op| if (std.mem.startsWith(u8, s, op)) return op.len;
     return 1;
 }

@@ -144,6 +144,7 @@ pub const Eval = struct {
 
     fn operate(e: *Eval, op: []const u8, left: Value, right: Value) Fail!Value {
         const r = e.r;
+        if (r.redefined.contains(op)) return r.refuse("`{s}`, which the script defines itself", .{op}, .E3820);
         for ([2]Value{ left, right }) |v| if (v == .refused) return r.refuse("{s}, whose assignment is refused", .{v.refused}, .E3807);
         if (eql(op, "==") or eql(op, "!=")) {
             const same = try e.equal(left, right);
@@ -156,12 +157,12 @@ pub const Eval = struct {
             const float = a.float or b.float;
             if (eql(op, "+") or eql(op, "-")) {
                 const nb: Dec = if (eql(op, "-")) num.negated(b.d) else b.d;
-                return .{ .number = .{ .d = state.add(a.d, nb) orelse return r.refuse("a number too large", .{}, .E3801), .float = float } };
+                return .{ .number = .{ .d = state.add(a.d, nb) orelse return r.refuse("a number too large", .{}, .E3801), .float = float, .exact = !float } };
             }
-            if (eql(op, "*")) return .{ .number = .{ .d = state.mul(a.d, b.d) orelse return r.refuse("a number too large", .{}, .E3801), .float = float } };
-            if (eql(op, "/")) return .{ .number = .{ .d = try e.divide(a.d, b.d), .float = float } };
+            if (eql(op, "*")) return .{ .number = .{ .d = state.mul(a.d, b.d) orelse return r.refuse("a number too large", .{}, .E3801), .float = float, .exact = !float } };
+            if (eql(op, "/")) return .{ .number = .{ .d = if (float) try e.divide(a.d, b.d) else try e.floorDivide(a.d, b.d), .float = float, .exact = !float } };
             if (eql(op, "<") or eql(op, "<=") or eql(op, ">") or eql(op, ">=")) {
-                const c = compare(a.d, b.d) orelse return r.refuse("a comparison of numbers too large", .{}, .E3801);
+                const c = try e.order(a, b);
                 const holds = if (eql(op, "<")) c < 0 else if (eql(op, "<=")) c <= 0 else if (eql(op, ">")) c > 0 else c >= 0;
                 return .{ .boolean = holds };
             }
@@ -183,11 +184,27 @@ pub const Eval = struct {
         return switch (a) {
             .nil => b == .nil,
             .boolean => |x| b == .boolean and b.boolean == x,
-            .number => |x| b == .number and compare(x.d, b.number.d) == 0,
+            .number => |x| b == .number and try e.order(x, b.number) == 0,
             .string => |x| b == .string and eql(x.text, b.string.text),
             .word => |x| b == .word and eql(x, b.word),
             else => e.r.refuse("a comparison of {s} values", .{@tagName(a)}, .E3822),
         };
+    }
+
+    /// -1, 0 or 1 as `a` is below, equal to or above `b`. Two numbers equal
+    /// as decimals, one of them computed in floats, Ruby may order either way.
+    fn order(e: *Eval, a: Num, b: Num) Fail!i2 {
+        const c = compare(a.d, b.d) orelse return e.r.refuse("a comparison of numbers too large", .{}, .E3801);
+        if (c == 0 and !(a.exact and b.exact)) return e.r.refuse("a comparison float rounding decides", .{}, .E3822);
+        return c;
+    }
+
+    /// Ruby's quotient of two integers, rounded down.
+    fn floorDivide(e: *Eval, a: Dec, b: Dec) Fail!Dec {
+        const x = a.integer() orelse return e.r.refuse("a division of a fraction", .{}, .E3804);
+        const y = b.integer() orelse return e.r.refuse("a division by a fraction", .{}, .E3804);
+        if (y == 0) return e.r.refuse("a division by zero", .{}, .E3801);
+        return .{ .m = @divFloor(x, y), .e = 0 };
     }
 
     fn divide(e: *Eval, a: Dec, b: Dec) Fail!Dec {
@@ -218,7 +235,7 @@ pub const Eval = struct {
             const v = try e.binary(13);
             if (e.dry) return .nil;
             if (v != .number) return e.r.refuse("`-` on {s}", .{@tagName(v)}, .E3821);
-            return .{ .number = .{ .d = num.negated(v.number.d), .float = v.number.float } };
+            return .{ .number = .{ .d = num.negated(v.number.d), .float = v.number.float, .exact = v.number.exact } };
         }
         if (tag == .word and eql(t, "defined?")) {
             e.at += 1;
@@ -230,11 +247,14 @@ pub const Eval = struct {
             e.at += 1;
             if (paren) try e.expect(")");
             const known = switch (kind) {
-                .global => e.r.globals.contains(name[1..]),
-                .word => e.r.vars.contains(name),
+                .global => e.r.globals.get(name[1..]),
+                .word => e.r.vars.get(name),
                 else => return e.r.refuse("defined? on `{s}`", .{name}, .E3822),
             };
-            return .{ .boolean = known };
+            if (known != null and known.? == .refused) return e.r.refuse("defined? on {s}, whose assignment is refused", .{name}, .E3807);
+            // A function's name is defined too, and only Ruby knows them all.
+            if (known == null and kind == .word) return e.r.refuse("defined? on `{s}`", .{name}, .E3822);
+            return .{ .boolean = known != null };
         }
         return e.postfix(try e.primary());
     }
@@ -253,10 +273,12 @@ pub const Eval = struct {
             },
             .string, .dstring => return .{ .string = .{ .text = try unescape(r.arena, t), .interp = false } },
             .interp => return .{ .string = .{ .text = t, .interp = true } },
-            .global => return r.globals.get(t[1..]) orelse .nil,
+            .global => return r.globals.get(t[1..]) orelse if (rubys(t[1..])) .{ .ruby = try std.fmt.allocPrint(r.arena, "the global {s}", .{t}) } else .nil,
             .symbol => return .{ .ruby = try std.fmt.allocPrint(r.arena, "the symbol {s}", .{t}) },
             .ivar => return .{ .ruby = try std.fmt.allocPrint(r.arena, "the variable {s}", .{t}) },
+            .literal => return .{ .ruby = "a literal only Ruby computes" },
             .bad => return r.refuse("`{s}`", .{t}, .E3801),
+            .soft => return r.refuse("a block of several statements", .{}, .E3820),
             .newline => unreachable,
             .punct => {
                 if (eql(t, "(")) {
@@ -291,6 +313,7 @@ pub const Eval = struct {
         const constructs = [_][]const u8{ "if", "unless", "case", "while", "until", "begin", "def", "class", "module", "lambda", "proc", "for", "yield", "self", "super", "return", "break", "next" };
         for (constructs) |c| if (eql(t, c)) return r.refuse("`{s}` inside an expression", .{t}, .E3820);
         if (!e.isAt(0, "(")) if (r.vars.get(t)) |v| return v;
+        if (r.redefined.contains(t)) return r.refuse("{s}, which the script defines itself", .{t}, .E3820);
         if (r.mode == .lvs) if (try lvs.function(e, t)) |v| return v;
         if (!e.isAt(0, "(") and !e.dry and std.ascii.isLower(t[0]) and std.mem.indexOfAny(u8, t, "?!") == null and !isFunction(t)) {
             return r.refuse("{s}, which no earlier statement assigns", .{t}, .E3807);
@@ -356,6 +379,7 @@ pub const Eval = struct {
         const a = try e.args(&buf);
         if (e.dry) return .nil;
         if (recv == .refused) return r.refuse("{s}, whose assignment is refused", .{recv.refused}, .E3807);
+        if (r.redefined.contains(name)) return r.refuse(".{s}, which the script defines itself", .{name}, .E3820);
         if (eql(name, "nil?")) return .{ .boolean = recv == .nil };
         switch (recv) {
             .layer => |l| return layer.method(r, l, name, a),
@@ -367,10 +391,10 @@ pub const Eval = struct {
             },
             .number => |n| {
                 if (eql(name, "um") or eql(name, "micron") or eql(name, "nm") or eql(name, "mm")) return unit(r, name, n);
-                if (eql(name, "dbu")) return .{ .number = .{ .d = try r.lengthOf(.{ .d = n.d, .float = false }), .float = true } };
-                if (eql(name, "to_f")) return .{ .number = .{ .d = n.d, .float = true } };
-                if (eql(name, "to_i") and n.d.integer() != null) return .{ .number = .{ .d = n.d, .float = false } };
-                if (eql(name, "abs")) return .{ .number = .{ .d = .{ .m = @intCast(@abs(n.d.m)), .e = n.d.e }, .float = n.float } };
+                if (eql(name, "dbu")) return .{ .number = .{ .d = try r.lengthOf(.{ .d = n.d, .float = false }), .float = true, .exact = false } };
+                if (eql(name, "to_f")) return .{ .number = .{ .d = n.d, .float = true, .exact = n.exact } };
+                if (eql(name, "to_i") and n.exact and n.d.integer() != null) return .{ .number = .{ .d = n.d, .float = false } };
+                if (eql(name, "abs")) return .{ .number = .{ .d = .{ .m = @intCast(@abs(n.d.m)), .e = n.d.e }, .float = n.float, .exact = n.exact } };
             },
             .string => |s| if (!s.interp) {
                 if (eql(name, "to_s") or eql(name, "strip")) return recv;
@@ -415,6 +439,13 @@ fn eql(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }
 
+/// Whether global `name` is one Ruby or KLayout sets, not the script.
+fn rubys(name: []const u8) bool {
+    const own = [_][]const u8{ "DEBUG", "FILENAME", "LOADED_FEATURES", "LOAD_PATH", "PROGRAM_NAME", "VERBOSE", "_", "stderr", "stdin", "stdout", "app", "drc_force_gc" };
+    for (own) |o| if (eql(name, o)) return true;
+    return name.len > 0 and std.ascii.isDigit(name[0]);
+}
+
 /// The DSL's functions and words an argument-free call may name.
 fn isFunction(t: []const u8) bool {
     const known = [_][]const u8{ "extent", "source", "angle_limit", "input", "polygons", "labels", "um", "micron", "nm", "mm" };
@@ -448,7 +479,7 @@ fn compare(a: Dec, b: Dec) ?i2 {
 fn unit(r: *Reader, name: []const u8, n: Num) Fail!Value {
     const shift: i32 = if (eql(name, "nm")) -3 else if (eql(name, "mm")) 3 else 0;
     _ = r;
-    return .{ .number = .{ .d = n.d.shifted(shift), .float = true } };
+    return .{ .number = .{ .d = n.d.shifted(shift), .float = true, .exact = n.exact and shift == 0 } };
 }
 
 /// A string's text with `\\`, `\'` and `\"` decoded.

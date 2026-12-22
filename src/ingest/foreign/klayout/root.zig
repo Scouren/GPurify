@@ -5,7 +5,9 @@
 //! statements whose chain ends in `output`. A Ruby construct around them
 //! (`def`, `class`, a block, a loop) is refused with every line up to its
 //! `end` (E3820); a condition the reader cannot evaluate refuses both its
-//! branches (E3822); run control is noted (N3851). In: the script and
+//! branches (E3822); run control is noted (N3851). Whatever a statement
+//! not run could have changed is refused from there on (taint.zig), so a
+//! rule never takes a value the script no longer holds. In: the script and
 //! the files its `# %include` lines name (include.zig), and the `-rd`
 //! values. Out: rows appended to a `Program`. Cites
 //! docs/src/reference/deck/klayout.md.
@@ -32,6 +34,9 @@ const Reader = state.Reader;
 const Value = state.Value;
 const Fail = state.Fail;
 const Eval = @import("eval.zig").Eval;
+const blocks = @import("blocks.zig");
+const taint = @import("taint.zig");
+const Scope = taint.Scope;
 
 pub const Mode = state.Mode;
 
@@ -46,12 +51,26 @@ pub const Options = struct {
 
 const max_depth = 64;
 
-/// The statement words that open a block closed by `end`.
-const openers = [_][]const u8{ "if", "unless", "while", "until", "case", "def", "class", "module", "begin", "for" };
+/// Whether Ruby runs a statement: yes, no, or the reader cannot tell.
+const Live = enum { on, off, maybe };
 
-/// One open block: an `if` (its branch taken so far, the one being read)
-/// or a construct skipped whole.
-const Frame = struct { file: u16, line: u32, skip: bool, outer: bool, taken: bool, on: bool };
+/// One open block: an `if`, its branches chosen one after another, or a
+/// construct refused whole. `live` is the state of the lines being read.
+const Frame = struct {
+    file: u16,
+    line: u32,
+    branch: bool,
+    outer: Live,
+    live: Live,
+    /// A branch was taken; `unsure`: a condition could not be read, so any
+    /// branch from it on may be.
+    taken: bool = false,
+    unsure: bool = false,
+    scope: Scope,
+};
+
+/// Words that end the script where they stand.
+const enders = [_][]const u8{ "exit", "exit!", "abort", "raise", "fail", "return", "throw" };
 
 const Runner = struct {
     r: *Reader,
@@ -59,8 +78,12 @@ const Runner = struct {
     frames: [max_depth]Frame = undefined,
     depth: u32 = 0,
 
-    fn on(run: *const Runner) bool {
-        return run.depth == 0 or run.frames[run.depth - 1].on;
+    fn live(run: *const Runner) Live {
+        return if (run.depth == 0) .on else run.frames[run.depth - 1].live;
+    }
+
+    fn scope(run: *const Runner) Scope {
+        return if (run.depth == 0) .{} else run.frames[run.depth - 1].scope;
     }
 
     fn word(run: *const Runner, at: u32, w: []const u8) bool {
@@ -70,54 +93,25 @@ const Runner = struct {
     fn statement(run: *Runner, span: Span) Allocator.Error!void {
         const r = run.r;
         assert(span.end > span.start);
+        if (r.stopped) return;
         r.line = run.toks.lines.items[span.start];
         r.file = run.toks.files.items[span.start];
         r.last_drawn = null;
-        const head = run.toks.text(span.start);
-        const is_word = run.toks.tags.items[span.start] == .word;
-        if (is_word and std.mem.eql(u8, head, "end")) {
+        if (run.word(span.start, "elsif") or run.word(span.start, "else")) return run.branch(span);
+        const shape = try blocks.shape(r.arena, run.toks, span);
+        if (run.word(span.start, "end") and span.end == span.start + 1) {
             if (run.depth == 0) return r.note("an `end` with no block", .E3802);
             run.depth -= 1;
             return;
         }
-        if (is_word and (std.mem.eql(u8, head, "elsif") or std.mem.eql(u8, head, "else"))) {
-            if (run.depth == 0) return r.note("`elsif` or `else` with no `if`", .E3802);
-            const f = &run.frames[run.depth - 1];
-            if (f.skip or !f.outer or f.taken) {
-                f.on = false;
-                return;
-            }
-            const yes = if (std.mem.eql(u8, head, "else")) true else try run.condition(.{ .start = span.start + 1, .end = span.end }, false) orelse blk: {
-                // Unreadable: this branch and every later one go unread.
-                f.taken = true;
-                break :blk false;
-            };
-            f.on = yes;
-            f.taken = f.taken or yes;
-            return;
+        const one = shape.opens.len == 1 and shape.closes == 0 and !shape.whole;
+        if (one and shape.opens[0].at == span.start and shape.opens[0].kind == .branch) return run.open(span);
+        if (shape.opens.len > 0 or shape.closes > 0 or shape.whole) return run.construct(span, shape);
+        switch (run.live()) {
+            .off => return taint.unrun(r, run.toks, span, run.scope()),
+            .maybe => return taint.spoil(r, run.toks, span, run.scope()),
+            .on => {},
         }
-        const block = is_word and isOpener(head);
-        const opens = block or run.hasDo(span);
-        // `if c then x end` on one line opens nothing.
-        const closed = opens and run.word(span.end - 1, "end");
-        if (opens and !closed) {
-            if (run.depth == max_depth) return r.note("blocks nested deeper than 64", .E3812);
-            const outer = run.on();
-            var f: Frame = .{ .file = r.file, .line = r.line, .skip = true, .outer = outer, .taken = true, .on = false };
-            if (outer and block and (std.mem.eql(u8, head, "if") or std.mem.eql(u8, head, "unless"))) {
-                const negate = std.mem.eql(u8, head, "unless");
-                if (try run.condition(.{ .start = span.start + 1, .end = span.end }, negate)) |yes| {
-                    f = .{ .file = r.file, .line = r.line, .skip = false, .outer = true, .taken = yes, .on = yes };
-                }
-            } else if (outer) {
-                try r.note(try std.fmt.allocPrint(r.arena, "`{s}` and its lines up to `end`", .{try run.label(span)}), .E3820);
-            }
-            run.frames[run.depth] = f;
-            run.depth += 1;
-            return;
-        }
-        if (!run.on()) return;
-        if (closed) return r.note(try std.fmt.allocPrint(r.arena, "`{s}` on one line", .{try run.label(span)}), .E3820);
         // `x if c` / `x unless c`: the condition first.
         var depth: i32 = 0;
         var k = span.start;
@@ -128,24 +122,101 @@ const Runner = struct {
                 if (std.mem.indexOfAny(u8, t, ")]}") != null and t.len == 1) depth -= 1;
             }
             if (depth == 0 and k > span.start and (run.word(k, "if") or run.word(k, "unless"))) {
-                const yes = try run.condition(.{ .start = k + 1, .end = span.end }, run.word(k, "unless")) orelse return;
-                if (!yes) return;
+                const yes = try run.condition(.{ .start = k + 1, .end = span.end }, run.word(k, "unless")) orelse return taint.spoil(r, run.toks, span, .{});
+                if (!yes) return taint.unrun(r, run.toks, span, .{});
                 return run.simple(.{ .start = span.start, .end = k });
             }
         }
         return run.simple(span);
     }
 
-    fn isOpener(head: []const u8) bool {
-        for (openers) |o| if (std.mem.eql(u8, head, o)) return true;
-        return false;
+    /// `if c` or `unless c`, its lines to follow.
+    fn open(run: *Runner, span: Span) Allocator.Error!void {
+        const r = run.r;
+        const outer = run.live();
+        var f: Frame = .{ .file = r.file, .line = r.line, .branch = true, .outer = outer, .live = outer, .scope = run.scope() };
+        if (outer == .maybe) try taint.spoil(r, run.toks, span, f.scope);
+        if (outer == .on) {
+            if (try run.condition(.{ .start = span.start + 1, .end = span.end }, run.word(span.start, "unless"))) |yes| {
+                f.live = if (yes) .on else .off;
+                f.taken = yes;
+            } else {
+                f.live = .maybe;
+                f.unsure = true;
+                try taint.spoil(r, run.toks, span, f.scope);
+            }
+        }
+        return run.push(f);
     }
 
-    /// Whether the statement passes a `do ... end` block.
-    fn hasDo(run: *const Runner, span: Span) bool {
-        var k = span.start;
-        while (k < span.end) : (k += 1) if (run.word(k, "do")) return true;
-        return false;
+    /// `elsif c` or `else`: the next branch of the open `if`.
+    fn branch(run: *Runner, span: Span) Allocator.Error!void {
+        const r = run.r;
+        if (run.depth == 0) return r.note("`elsif` or `else` with no `if`", .E3802);
+        const f = &run.frames[run.depth - 1];
+        const last = run.word(span.start, "else");
+        const rest: Span = .{ .start = span.start + 1, .end = span.end };
+        if (f.branch and f.outer == .on) {
+            if (f.taken) {
+                f.live = .off;
+            } else if (f.unsure) {
+                f.live = .maybe;
+            } else if (last) {
+                f.live = .on;
+            } else if (try run.condition(rest, false)) |yes| {
+                f.live = if (yes) .on else .off;
+                f.taken = yes;
+                return;
+            } else {
+                // Unreadable: this branch and every later one may run.
+                f.unsure = true;
+                f.live = .maybe;
+            }
+        }
+        if (last) return if (rest.end > rest.start) run.statement(rest) else {};
+        if (f.live == .maybe) try taint.spoil(r, run.toks, span, f.scope);
+    }
+
+    /// A construct the reader does not read, whole on the line or with its
+    /// lines to follow: named, and what it could change refused.
+    fn construct(run: *Runner, span: Span, shape: blocks.Shape) Allocator.Error!void {
+        const r = run.r;
+        const now = run.live();
+        const outer = run.scope();
+        switch (now) {
+            .off => try taint.unrun(r, run.toks, span, outer),
+            .maybe => try taint.spoil(r, run.toks, span, outer),
+            .on => {
+                const how = if (shape.opens.len > 0) "`{s}` and its lines up to `end`" else if (shape.closes > 0) "`{s}`" else "`{s}` on one line";
+                const text = try run.label(span);
+                try r.note(try std.mem.replaceOwned(u8, r.arena, how, "{s}", text), .E3820);
+                try taint.spoil(r, run.toks, span, outer);
+            },
+        }
+        for (0..shape.closes) |_| {
+            if (run.depth == 0) return r.note("an `end` with no block", .E3802);
+            run.depth -= 1;
+        }
+        const live_now: Live = if (run.live() == .on) .maybe else run.live();
+        for (shape.opens) |o| try run.push(.{
+            .file = r.file,
+            .line = r.line,
+            .branch = false,
+            .outer = run.live(),
+            .live = live_now,
+            .scope = taint.within(run.toks, span, o, run.scope()),
+        });
+    }
+
+    fn push(run: *Runner, f: Frame) Allocator.Error!void {
+        if (run.depth == max_depth) {
+            // Which `end` closes what is lost, and every line after with it.
+            try run.r.note("blocks nested deeper than 64: no line after it is read", .E3812);
+            run.r.stopped = true;
+            return;
+        }
+        run.frames[run.depth] = f;
+        run.depth += 1;
     }
 
     /// The statement's first words, to name it.
@@ -192,20 +263,21 @@ const Runner = struct {
             error.OutOfMemory => return error.OutOfMemory,
             error.Refused => {
                 try r.note(try std.fmt.allocPrint(r.arena, "`{s}`: {s}", .{ try run.label(span), r.why.what }), r.why.code);
-                // A variable whose value was refused refuses what reads it.
-                if (run.target(span)) |name| try r.vars.put(r.arena, name, .{ .refused = name });
-                if (run.pair(span)) |p| for (p.names) |name| try r.vars.put(r.arena, name, .{ .refused = name });
+                // Ruby runs it all the same: what it could change is refused.
+                try taint.spoil(r, run.toks, span, .{});
+                return run.ends(span, false);
             },
         };
+        return taint.strings(r, run.toks, span);
     }
 
-    /// The variable an assignment statement writes, if it is one.
-    fn target(run: *const Runner, span: Span) ?[]const u8 {
-        if (span.end - span.start < 3 or run.toks.tags.items[span.start] != .word) return null;
-        const op = run.toks.text(span.start + 1);
-        if (run.toks.tags.items[span.start + 1] != .punct) return null;
-        if (!std.mem.eql(u8, op, "=") and !std.mem.eql(u8, op, "||=")) return null;
-        return run.toks.text(span.start);
+    /// `exit` or `raise` where Ruby runs it: no later line does.
+    fn ends(run: *Runner, span: Span, said: bool) Allocator.Error!void {
+        const r = run.r;
+        for (enders) |w| if (run.word(span.start, w)) {
+            if (!r.stopped and !said) try r.note(try std.fmt.allocPrint(r.arena, "`{s}`: the script ends here", .{w}), .N3851);
+            r.stopped = true;
+        };
     }
 
     /// `a, b = x` or `(a, b) = x`: the two names and where `x` starts.
@@ -229,16 +301,20 @@ const Runner = struct {
         const r = run.r;
         const first = run.toks.text(span.start);
         const tag = run.toks.tags.items[span.start];
-        if (tag == .word) for (state.control) |c| if (std.mem.eql(u8, first, c)) {
-            return r.note(try std.fmt.allocPrint(r.arena, "`{s}`", .{try run.label(span)}), .N3851);
-        };
-        if (tag == .word and std.mem.eql(u8, first, "dbu")) return run.dbu(span);
         const two = span.end - span.start >= 3 and run.toks.tags.items[span.start + 1] == .punct;
         const op = if (two) run.toks.text(span.start + 1) else "";
+        // `mode = 0.3` is a variable, whatever `mode(...)` does.
+        const call = tag == .word and !std.mem.endsWith(u8, op, "=") and !std.mem.eql(u8, op, ",") and !r.vars.contains(first) and !r.redefined.contains(first);
+        if (call) for (state.control) |c| if (std.mem.eql(u8, first, c)) {
+            try r.note(try std.fmt.allocPrint(r.arena, "`{s}`", .{try run.label(span)}), .N3851);
+            try taint.spoil(r, run.toks, span, .{});
+            return run.ends(span, true);
+        };
+        if (call and std.mem.eql(u8, first, "dbu")) return run.dbu(span);
         if (two and (tag == .word or tag == .global) and (std.mem.eql(u8, op, "=") or std.mem.eql(u8, op, "||="))) {
             const name = if (tag == .global) first[1..] else first;
             const map = if (tag == .global) &r.globals else &r.vars;
-            if (std.mem.eql(u8, op, "||=")) if (map.get(name)) |old| if (old != .nil and !(old == .boolean and !old.boolean)) return;
+            if (std.mem.eql(u8, op, "||=")) if (map.get(name)) |old| if (old != .nil and !(old == .boolean and !old.boolean)) return if (old == .refused) r.refuse("{s}, whose assignment is refused", .{old.refused}, .E3807) else {};
             var e: Eval = .{ .r = r, .toks = run.toks, .at = span.start + 2, .end = span.end };
             const v = try e.expression();
             if (e.at != span.end) return r.refuse("`{s}` after an expression", .{e.peek()}, .E3802);
@@ -267,6 +343,8 @@ const Runner = struct {
 
     fn assign(run: *Runner, map: *std.StringHashMapUnmanaged(Value), name: []const u8, local: bool, v: Value) Fail!void {
         const r = run.r;
+        const held = if (local) &r.held_vars else &r.held_globals;
+        if (held.contains(name)) return r.refuse("{s}{s}, which a method or kept block the reader did not read may set at any line", .{ if (local) "" else "$", name }, .E3807);
         switch (v) {
             .ruby => |what| return r.refuse("{s}", .{what}, .E3820),
             .layer => |l| if (local) {
@@ -319,7 +397,7 @@ pub fn read(arena: Allocator, files: []const File, prog: *Program, options: Opti
     }
     var run: Runner = .{ .r = &r, .toks = &toks };
     for (spans) |span| try run.statement(span);
-    if (run.depth > 0) {
+    if (run.depth > 0 and !r.stopped) {
         r.line = run.frames[run.depth - 1].line;
         r.file = run.frames[run.depth - 1].file;
         try r.note("a block with no `end`", .E3802);

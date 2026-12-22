@@ -149,11 +149,14 @@ test {
     _ = @import("cursor.zig");
     _ = @import("svrf/expr.zig");
     _ = @import("svrf/root.zig");
+    _ = @import("svrf/taint.zig");
     _ = @import("lower/num.zig");
     _ = @import("lower/root.zig");
     _ = @import("klayout/root.zig");
     _ = @import("klayout/include.zig");
     _ = @import("klayout/lex.zig");
+    _ = @import("klayout/blocks.zig");
+    _ = @import("klayout/taint.zig");
     _ = @import("klayout/state.zig");
     _ = @import("klayout/eval.zig");
     _ = @import("klayout/layer.zig");

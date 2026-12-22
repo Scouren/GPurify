@@ -14,9 +14,9 @@
 //! Contents:
 //! - `pub const StrId`, `pub const NodeId`, `pub const NumId`, `pub const none`
 //! - `pub const Node`, `Node.Tag`, `pub const Select`, `pub const SizeMode`, `pub const Cmp`, `pub const Bound`
-//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`
+//! - `pub const Stmt`, `Stmt.Tag`, `pub const Check`, `pub const Where`, `pub const DeviceKind`, `pub const Control`, `pub const Lost`
 //! - `pub const Program`, `Program.intern`, `Program.name`, `Program.number`, `Program.node`,
-//!   `Program.stmt`, `Program.list`, `Program.items`, `Program.num`, `Program.refuse`
+//!   `Program.stmt`, `Program.list`, `Program.items`, `Program.num`, `Program.lose`, `Program.refuse`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -184,6 +184,27 @@ pub const Control = enum(u8) {
     merge,
 };
 
+/// What a `lost` row makes unknown: a statement refused, or in a branch
+/// not read, may have set it, so nothing may read the value it has.
+pub const Lost = enum(u8) {
+    /// A layer name, `a` = its `StrId`; inside a rule, the rule's own layer.
+    layer,
+    /// `a` = the layer number whose GDS layers a refused map changes.
+    number,
+    /// Every layer number's; `a` unused, as below.
+    numbers,
+    /// The length unit.
+    unit,
+    precision,
+    /// What is connected.
+    connect,
+    /// A rule check's or a group's name, `a` = its `StrId`.
+    rule,
+    group,
+    /// A word the preprocessor replaces, `a` = its `StrId` (PXL).
+    word,
+};
+
 /// Where a row came from: the file (index into the translation's files)
 /// and the 1-based line.
 pub const Where = struct { file: u16, line: u32 };
@@ -235,6 +256,9 @@ pub const Stmt = struct {
         device,
         /// `a` = `Control`; `b` = extra offset of its values (`Control` says which).
         control,
+        /// `a` as `Lost` says; `b` = `Lost`: what no later or earlier row
+        /// may read. Prints nothing: the refusal beside it is the note.
+        lost,
         /// `a` = `StrId` of the statement's name; `b` = `Code`: read and not
         /// lowered, refused (an `E` code) or noted as changing no check (`N`).
         not_lowered,
@@ -317,6 +341,13 @@ pub const Program = struct {
         const n = p.extra.items[offset];
         assert(offset + 1 + n <= p.extra.items.len);
         return p.extra.items[offset + 1 ..][0..n];
+    }
+
+    /// Appends a `lost` row: `name` (for a layer, a rule, a group or a
+    /// word) or the whole kind is not to be read.
+    pub fn lose(p: *Program, arena: Allocator, where: Where, what: Lost, lost: []const u8) Allocator.Error!void {
+        assert(what != .number);
+        try p.stmt(arena, .lost, where, @backingInt(try p.intern(arena, lost)), @backingInt(what));
     }
 
     /// Appends a `not_lowered` row naming the statement `what` and why.

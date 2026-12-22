@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const Num`, `pub const Str`, `pub const Layer`, `pub const Pairs`, `pub const Range`, `pub const Value`, `pub const Fail`,
 //!   `pub const Why`, `pub const Mode`
-//! - `pub const Reader`, `Reader.refuse`, `Reader.note`, `Reader.where`, `Reader.fresh`, `Reader.drawn`,
+//! - `pub const Reader`, `Reader.refuse`, `Reader.note`, `Reader.stop`, `Reader.holds`, `Reader.spoilValue`, `Reader.unit`, `Reader.where`, `Reader.fresh`, `Reader.drawn`,
 //!   `Reader.layerNode`, `Reader.length`, `Reader.area`, `Reader.lengthOf`
 //! - `pub const control`
 //! - `pub fn add(a: Dec, b: Dec) ?Dec`, `pub fn mul(a: Dec, b: Dec) ?Dec`
@@ -29,8 +29,10 @@ const num = @import("../lower/num.zig");
 
 /// A Ruby number, exact: `float` for a literal with a point or exponent and
 /// for every result of a unit method (`.um`), else an integer, which the
-/// DSL reads as database units where a length goes.
-pub const Num = struct { d: Dec, float: bool };
+/// DSL reads as database units where a length goes. `exact` until float
+/// arithmetic made it: Ruby's own value may then differ in its last bit,
+/// which a length does not show and a comparison may.
+pub const Num = struct { d: Dec, float: bool, exact: bool = true };
 
 /// A Ruby string; `interp` when it holds `#{...}`, a text only Ruby computes.
 pub const Str = struct { text: []const u8, interp: bool };
@@ -111,6 +113,18 @@ pub const Reader = struct {
     /// The `assign` row and node the statement being read declared, which
     /// an assignment renames after its variable.
     last_drawn: ?struct { row: u32, node: NodeId } = null,
+    /// Per refused name (`$x` for a global): the layers and strings it may
+    /// still hold, which a later in-place change of it would change.
+    was: std.StringHashMapUnmanaged(std.ArrayList(Value)) = .empty,
+    /// Names a kept block or a method body sets: refused for good.
+    held_vars: std.StringHashMapUnmanaged(void) = .empty,
+    held_globals: std.StringHashMapUnmanaged(void) = .empty,
+    /// Functions, methods and operators the script defines itself.
+    redefined: std.StringHashMapUnmanaged(void) = .empty,
+    /// An unread statement may have set `dbu`: an integer length is refused.
+    units_lost: bool = false,
+    /// Nothing after this is read: Ruby may have changed anything, or ended.
+    stopped: bool = false,
     why: Why = .{ .what = "", .code = .E3821 },
 
     pub fn refuse(r: *Reader, comptime fmt: []const u8, args: anytype, code: Code) Fail {
@@ -122,6 +136,42 @@ pub const Reader = struct {
     /// Appends a `not_lowered` row for the statement being read.
     pub fn note(r: *Reader, what: []const u8, code: Code) Allocator.Error!void {
         try r.prog.refuse(r.arena, r.where(), what, code);
+    }
+
+    /// Ends the reading at the word `what`, which lets Ruby change any name
+    /// or method out of the reader's sight.
+    pub fn stop(r: *Reader, what: []const u8) Allocator.Error!void {
+        if (r.stopped) return;
+        r.stopped = true;
+        try r.note(try std.fmt.allocPrint(r.arena, "`{s}`: it may change any variable, function or method, so no line after it is read", .{what}), .E3820);
+    }
+
+    /// Whether a variable or global holds the layer `node`.
+    pub fn holds(r: *const Reader, node: NodeId) bool {
+        for ([_]*const std.StringHashMapUnmanaged(Value){ &r.vars, &r.globals }) |names| {
+            var it = names.valueIterator();
+            while (it.next()) |v| if (reaches(v.*, node)) return true;
+        }
+        return false;
+    }
+
+    /// Refuses every name that holds `old` or a part of it: something may
+    /// have changed it in place. Layers equal by node are one to the
+    /// reader, though Ruby may hold two: refusing both is safe.
+    pub fn spoilValue(r: *Reader, old: Value) Allocator.Error!void {
+        assert(old != .refused);
+        for ([_]*std.StringHashMapUnmanaged(Value){ &r.vars, &r.globals }) |names| {
+            var it = names.iterator();
+            while (it.next()) |e| if (shares(e.value_ptr.*, old)) {
+                e.value_ptr.* = .{ .refused = e.key_ptr.* };
+            };
+        }
+    }
+
+    /// The database unit in micrometres; refused once unread text may have set it.
+    pub fn unit(r: *Reader) Fail!Dec {
+        if (r.units_lost) return r.refuse("a length in database units after a `dbu` that was not read", .{}, .E3807);
+        return num.gridOf(r.precision).?;
     }
 
     pub fn where(r: *const Reader) Where {
@@ -165,7 +215,7 @@ pub const Reader = struct {
     /// that many database units.
     pub fn lengthOf(r: *Reader, n: Num) Fail!Dec {
         if (n.float) return n.d;
-        return mul(n.d, num.gridOf(r.precision).?) orelse r.refuse("a length too large", .{}, .E3804);
+        return mul(n.d, try r.unit()) orelse r.refuse("a length too large", .{}, .E3804);
     }
 
     /// The value `v` as a length in micrometres; `what` names the argument.
@@ -184,7 +234,7 @@ pub const Reader = struct {
             else => return r.refuse("{s}: wants an area, got {s}", .{ what, @tagName(v) }, .E3802),
         };
         if (n.float) return n.d;
-        const g = num.gridOf(r.precision).?;
+        const g = try r.unit();
         return mul(n.d, mul(g, g) orelse return r.refuse("an area too large", .{}, .E3804)) orelse r.refuse("an area too large", .{}, .E3804);
     }
 };
@@ -204,6 +254,28 @@ pub fn mul(a: Dec, b: Dec) ?Dec {
     if (m[1] != 0) return null;
     const e = @addWithOverflow(a.e, b.e);
     return if (e[1] == 0) .{ .m = m[0], .e = e[0] } else null;
+}
+
+// ---- private ----
+
+/// Whether `v` holds the layer `node`.
+fn reaches(v: Value, node: NodeId) bool {
+    return switch (v) {
+        .layer => |l| l.node == node,
+        .split => |two| two[0].node == node or two[1].node == node,
+        else => false,
+    };
+}
+
+/// Whether `v` may be the object `old` is, or hold a part of it.
+fn shares(v: Value, old: Value) bool {
+    return switch (old) {
+        .layer => |l| reaches(v, l.node),
+        .split => |two| reaches(v, two[0].node) or reaches(v, two[1].node),
+        .pairs => |p| v == .pairs and std.meta.eql(v.pairs, p),
+        .string => |t| v == .string and v.string.text.ptr == t.text.ptr,
+        else => false,
+    };
 }
 
 // ---- tests ----

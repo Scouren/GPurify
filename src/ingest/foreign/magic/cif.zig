@@ -77,7 +77,12 @@ pub fn read(t: *Tech, head: u32, body: []const Line) Allocator.Error!void {
         t.line = l.line;
         const w = l.words[0];
         if (eql(w, "variants")) {
-            on = l.words.len == 2 and (eql(l.words[1], "*") or hasVariant(l.words[1], variant));
+            if (l.words.len != 2) {
+                // Which lines the style reads from here on is not known.
+                t.lambda = null;
+                return t.note(try std.fmt.allocPrint(t.arena, "variants of {d} words: the style is not read", .{l.words.len}), .E3802);
+            }
+            on = (eql(l.words[1], "*") or hasVariant(l.words[1], variant));
             continue;
         }
         if (!on) continue;
@@ -86,6 +91,10 @@ pub fn read(t: *Tech, head: u32, body: []const Line) Allocator.Error!void {
             while (j < end and isStep(body[j].words[0])) j += 1;
             if (l.words.len != 3) {
                 try t.note(try std.fmt.allocPrint(t.arena, "{s} of {d} words", .{ w, l.words.len }), .E3802);
+                if (l.words.len > 1) {
+                    const why: Def = .{ .refused = try std.fmt.allocPrint(t.arena, "{s}, whose cifinput layer was refused", .{l.words[1]}) };
+                    if (eql(w, "templayer")) try s.temps.put(t.arena, l.words[1], why) else if (t.types.get(l.words[1])) |k| t.defs.items[k] = why;
+                }
             } else if (eql(w, "layer") and t.types.get(l.words[1]) == null) {
                 try t.note(try std.fmt.allocPrint(t.arena, "layer {s}: no such type", .{l.words[1]}), .E3807);
             } else {
@@ -96,10 +105,16 @@ pub fn read(t: *Tech, head: u32, body: []const Line) Allocator.Error!void {
         }
         statement(&s, l) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            error.Refused => try t.note(try std.fmt.allocPrint(t.arena, "{s}: {s}", .{ w, t.why.what }), t.why.code),
+            error.Refused => {
+                try t.note(try std.fmt.allocPrint(t.arena, "{s}: {s}", .{ w, t.why.what }), t.why.code);
+                if (eql(w, "scalefactor")) s.unit = null;
+                const said = l.words.len > 1 and s.calma.contains(l.words[1]) and s.calma.get(l.words[1]).? == .refused;
+                if (eql(w, "calma") and l.words.len > 1 and !said) try s.calma.put(t.arena, l.words[1], .{ .refused = try std.fmt.allocPrint(t.arena, "CIF layer {s}, a calma line of it refused", .{l.words[1]}) });
+            },
         };
     }
     t.line = style.line;
+    if (s.unit == null) t.lambda = null;
     if (s.unit == null) return t.note("cifinput: no scalefactor", .E3806);
     for (blocks.items) |b| for (b.steps) |st| if (eql(st.words[0], "copyup") and st.words.len == 2) try s.copyups.put(t.arena, st.words[1], {});
     for (blocks.items) |b| try block(&s, b);
@@ -164,7 +179,10 @@ fn statement(s: *Style, l: Line) Fail!void {
                 std.fmt.parseInt(u16, d, 10) catch return t.refuse("the GDS datatype {s}", .{d}, .E3801),
             });
         }
-        if (s.calma.get(l.words[1])) |old| if (old == .pairs) try pairs.appendSlice(t.arena, old.pairs);
+        if (s.calma.get(l.words[1])) |old| switch (old) {
+            .refused => return,
+            .pairs => |ps| try pairs.appendSlice(t.arena, ps),
+        };
         try s.calma.put(t.arena, l.words[1], .{ .pairs = pairs.items });
         return;
     }
@@ -186,6 +204,9 @@ fn block(s: *Style, b: Block) Allocator.Error!void {
     };
     if (b.type) |k| {
         t.defs.items[k] = try join(t, t.defs.items[k], def);
+    } else if (s.temps.contains(b.name)) {
+        try t.note(try std.fmt.allocPrint(t.arena, "templayer {s} twice", .{b.name}), .E3811);
+        try s.temps.put(t.arena, b.name, .{ .refused = try std.fmt.allocPrint(t.arena, "{s}, which two templayers set", .{b.name}) });
     } else try s.temps.put(t.arena, b.name, def);
 }
 
