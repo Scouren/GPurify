@@ -49,8 +49,8 @@ test "a refined solve reports its finest level and stops at its target" {
     // accuracy names; at least three levels are solved (the default
     // `min_level`), and the estimate meets the target or the level cap.
     var c = try Case.init(&.{
-        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 2_000, 500 } },
-        .{ .layer = 0, .net = 1, .r = .{ 0, 1_000, 2_000, 1_500 } },
+        .{ .layer = 0, .net = 0, .r = .{ 0, 0, 500, 500 } },
+        .{ .layer = 0, .net = 1, .r = .{ 0, 1_000, 500, 1_500 } },
     }, &.{}, 3);
     defer c.deinit();
     const problem = c.problem(&fixture.coarse);

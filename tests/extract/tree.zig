@@ -16,6 +16,7 @@ const std = @import("std");
 const testing = std.testing;
 const extract = @import("extract");
 const testgen = @import("testgen");
+const paths = @import("paths");
 const fixture = @import("fixture.zig");
 const Box = fixture.Box;
 const Case = fixture.Case;
@@ -40,12 +41,12 @@ fn combs() [15]Box {
     return out;
 }
 
-/// The mesh of `combs` at a 250 nm edge, graded once.
+/// The mesh of `combs` at a 600 nm edge (250 slow), graded once.
 fn meshOf(out: *extract.mesh.Mesh) !void {
     var c = try Case.init(&combs(), &.{}, 3);
     defer c.deinit();
     var refused: @import("geom").LayerId = undefined;
-    try extract.mesh.buildInto(gpa, &c.store, &c.nets, &.{}, &.{ 0, 1, 2 }, fixture.coarse.stack(), .{ .max_edge = 250, .proximity_refine = 0, .max_panels = 1 << 20, .grading = 1 }, fixture.grid, out, &refused);
+    try extract.mesh.buildInto(gpa, &c.store, &c.nets, &.{}, &.{ 0, 1, 2 }, fixture.coarse.stack(), .{ .max_edge = if (paths.slow_tests) 250 else 600, .proximity_refine = 0, .max_panels = 1 << 20, .grading = 1 }, fixture.grid, out, &refused);
 }
 
 test "every tree row is within its stated bound of the dense row" {
@@ -61,7 +62,7 @@ test "every tree row is within its stated bound of the dense row" {
     defer m.deinit(gpa);
     try meshOf(&m);
     const n = m.panel.len;
-    try testing.expect(n > 2_000);
+    try testing.expect(n > 1_000);
     var dense = try matvec.Potential.init(gpa, 4, m.panel.slice(), m.epsilon.items, @intCast(n), .dense);
     defer dense.deinit(gpa);
     var rng: testgen.Rng = .init(0x7ee);

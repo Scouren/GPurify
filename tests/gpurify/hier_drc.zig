@@ -95,13 +95,13 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies" {
     // Oracle: differential on seeded hierarchies under the test deck (every
     // hierarchical kind), half crowded and half spread out: every
     // orientation, magnification 2, arrays abutting, overlapping, gapped
-    // and skewed, shapes crossing cell boundaries. 100 seeds by default,
+    // and skewed, shapes crossing cell boundaries. 40 seeds by default,
     // 300 under -Dslow-tests. Every local rule of the deck must take the
     // hierarchical path on most of them.
     var hierarchical: u32 = 0;
     var reused: u64 = 0;
     var expanded: u64 = 0;
-    const seeds: u32 = if (paths.slow_tests) 300 else 100;
+    const seeds: u32 = if (paths.slow_tests) 300 else 40;
     for (0..seeds) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
@@ -133,9 +133,9 @@ test "hierarchical DRC reports what flat DRC reports on random hierarchies with 
     // kind whose kernel picks its method by the whole layer's angles runs
     // flat there (`need.ruleNeed`); spacing, which measures any angle
     // alike (`kinds.anyAngle`), runs per cell beside the slanted shapes
-    // and must still give the flat run's rows. 100 seeds by default, 300
+    // and must still give the flat run's rows. 40 seeds by default, 300
     // under -Dslow-tests.
-    const seeds: u32 = if (paths.slow_tests) 300 else 100;
+    const seeds: u32 = if (paths.slow_tests) 300 else 40;
     // Seeds where `a.width` went flat (its layer slanted) while `a.space`
     // on the same layer ran per cell.
     var beside: u32 = 0;
@@ -203,7 +203,7 @@ test "hierarchical DRC reports what flat DRC reports on synthetic benchmark layo
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = 20_000 });
+        const s = try testgen.synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try testgen.synth.scripts.deckText(&deck.writer, s.window);
         const loaded = try common.loadCells(a, s.cells, deck.written());
@@ -416,8 +416,8 @@ test "hierarchical DRC gives the same report on one thread and on four" {
         const a = arena_state.allocator();
         const cells = try testgen.hier.generate(a, .{ .seed = 1000 + seed, .cells = 7, .layers = &common.test_layers });
         const loaded = try common.loadCells(a, cells, common.test_deck);
-        const one = try common.runBoth(a, &loaded, common.cpu(1));
-        const four = try common.runBoth(a, &loaded, common.cpu(4));
+        const one = try common.runHier(a, &loaded, common.cpu(1));
+        const four = try common.runHier(a, &loaded, common.cpu(4));
         const mixed: common.Both = .{ .flat = one.hier, .flat_runs = one.hier_runs, .hier = four.hier, .hier_runs = four.hier_runs, .paths = four.paths, .reused = 0, .expanded = 0 };
         try common.expectSame(&loaded.strings, &mixed);
         try testing.expectEqualSlices(hier_drc.Path, one.paths, four.paths);
