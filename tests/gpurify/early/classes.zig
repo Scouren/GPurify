@@ -25,6 +25,7 @@ const geom = @import("geom");
 const check = @import("check");
 const report = check.report;
 const gpurify = @import("gpurify");
+const paths = @import("paths");
 const classes = gpurify.early.classes;
 const common = @import("common.zig");
 const gpa = testing.allocator;
@@ -152,12 +153,17 @@ fn kindOf(loaded: *const gpurify.Loaded, rule: geom.StrId) []const u8 {
     return "custom";
 }
 
-/// The rules of `deck` the reach relation fails for on `base` (and
-/// `polys`) plus `far`: their window findings or their outcome differ.
-fn reachBreaks(a: Allocator, dir: std.Io.Dir, deck: []const u8, base: []const common.Rect, polys: []const common.Poly, far: []const common.Rect) ![]const []const u8 {
+/// The flat DRC of `deck` over `base` and `polys`.
+fn runBase(a: Allocator, dir: std.Io.Dir, deck: []const u8, base: []const common.Rect, polys: []const common.Poly) !gpurify.Run {
     try dir.writeFile(io, .{ .sub_path = "base.gds", .data = try common.gdsWith(a, base, polys) });
+    return common.runDrc(a, dir, "base.gds", deck, .{ .drc_mode = .flat });
+}
+
+/// The rules of `deck` the reach relation fails for on `base` (and
+/// `polys`) plus `far`, `ra` the run without `far` (`runBase`): their
+/// window findings or their outcome differ.
+fn reachBreaks(a: Allocator, dir: std.Io.Dir, deck: []const u8, ra: *const gpurify.Run, base: []const common.Rect, polys: []const common.Poly, far: []const common.Rect) ![]const []const u8 {
     try dir.writeFile(io, .{ .sub_path = "both.gds", .data = try common.gdsWith(a, try std.mem.concat(a, common.Rect, &.{ base, far }), polys) });
-    const ra = try common.runDrc(a, dir, "base.gds", deck, .{ .drc_mode = .flat });
     const rb = try common.runDrc(a, dir, "both.gds", deck, .{ .drc_mode = .flat });
     var out: std.ArrayList([]const u8) = .empty;
     for (ra.outputs.runs.items) |run| {
@@ -176,13 +182,13 @@ fn reachBreaks(a: Allocator, dir: std.Io.Dir, deck: []const u8, base: []const co
 fn netBreaks(a: Allocator, r: *const gpurify.Run) ![]const []const u8 {
     const loaded = &r.loaded;
     const rows = loaded.store.polyCount();
-    const extracted = r.extracted.nets.netColumn();
-    try testing.expectEqual(rows, extracted.len);
+    try testing.expectEqual(rows, r.extracted.nets.netColumn().len);
     const zeros = try a.alloc(u32, rows);
     @memset(zeros, 0);
     const own = try a.alloc(u32, rows);
     for (own, 0..) |*n, k| n.* = @intCast(k);
-    const columns = [_]?[]const u32{ extracted, null, zeros, own };
+    // `r` itself ran at the extracted column.
+    const columns = [_]?[]const u32{ null, zeros, own };
     var found: [columns.len]report.Violations = @splat(.{});
     var runs: [columns.len]std.ArrayList(report.RuleRun) = @splat(.empty);
     defer for (&found, &runs) |*f, *ru| {
@@ -195,9 +201,10 @@ fn netBreaks(a: Allocator, r: *const gpurify.Run) ![]const []const u8 {
     }
     var out: std.ArrayList([]const u8) = .empty;
     for (runs[0].items, 0..) |run, k| {
-        const want = try windowFindings(a, &loaded.strings, &loaded.deck.deck.layers, &found[0], run.rule);
-        const breaks = for (found[1..], runs[1..]) |*f, ru| {
-            if (!std.meta.eql(run.outcome, ru.items[k].outcome)) break true;
+        const want = try windowFindings(a, &loaded.strings, &loaded.deck.deck.layers, &r.outputs.violations, run.rule);
+        const outcome = recordOf(r, run.rule).?.outcome;
+        const breaks = for (&found, &runs) |*f, ru| {
+            if (!std.meta.eql(outcome, ru.items[k].outcome)) break true;
             if (!try sameLines(a, want, try windowFindings(a, &loaded.strings, &loaded.deck.deck.layers, f, run.rule))) break true;
         } else false;
         if (breaks) try out.append(a, loaded.strings.resolve(run.rule));
@@ -220,8 +227,8 @@ fn holdLocal(a: Allocator, dir: std.Io.Dir, deck: []const u8, source: []const u8
         const base = if (h.shaped) try std.mem.concat(a, common.Rect, &.{ drawn, try targetRects(a, seed) }) else drawn;
         const polys = if (h.shaped) try randomPolys(a, base, seed) else &.{};
         const far = try common.randomRectsIn(a, source, seed + 1000, h.per_layer, far_x0, h.field);
-        const reach = try reachBreaks(a, dir, deck, base, polys, far);
-        const r = try common.runDrc(a, dir, "base.gds", deck, .{ .drc_mode = .flat });
+        const r = try runBase(a, dir, deck, base, polys);
+        const reach = try reachBreaks(a, dir, deck, &r, base, polys, far);
         const nets = try netBreaks(a, &r);
         for (r.outputs.runs.items) |run| {
             if (gpurify.early.classOf(&r.loaded, run.rule) != .local) continue;
@@ -303,8 +310,8 @@ fn contains(list: []const []const u8, name: []const u8) bool {
 // ---- tests ----
 
 test "every rule classed local keeps its findings under far shapes and under any nets" {
-    // Oracle: the two relations (module doc), on two seeded layouts of
-    // each shipped deck and of `extra_deck`; every local DRC kind and every
+    // Oracle: the two relations (module doc), on three seeded layouts of
+    // each shipped deck and two of `extra_deck` (four slow); every local DRC kind and every
     // local measure source must be held, and the kinds no layout found
     // anything for are exactly `vacuous`, compared by name.
     var tmp = testing.tmpDir(.{});
@@ -317,7 +324,7 @@ test "every rule classed local keeps its findings under far shapes and under any
     try tmp.dir.writeFile(io, .{ .sub_path = "extra.deck", .data = extra_deck });
     var broken: std.ArrayList([]const u8) = .empty;
     for (gpurify.pdks.all) |deck| try holdLocal(a, tmp.dir, deck.name, deck.name, .{ .per_layer = 10, .seeds = 3, .shaped = false, .field = .{ .span = 5_000, .side = 1_000 } }, &covered, &found, &broken);
-    try holdLocal(a, tmp.dir, "extra.deck", extra_deck, .{ .per_layer = 20, .seeds = 4, .shaped = true, .field = .{ .span = 4_000, .side = 600 } }, &covered, &found, &broken);
+    try holdLocal(a, tmp.dir, "extra.deck", extra_deck, .{ .per_layer = 20, .seeds = if (paths.slow_tests) 4 else 2, .shaped = true, .field = .{ .span = 4_000, .side = 600 } }, &covered, &found, &broken);
     for (broken.items) |b| std.debug.print("{s}\n", .{b});
     try testing.expectEqual(0, broken.items.len);
     var missing: std.ArrayList([]const u8) = .empty;
@@ -364,10 +371,10 @@ test "a window density breaks the reach relation and a net spacing the nets one"
         .{ 3, 0, .{ 0, 0, 2050, 1000 } },
     };
     const far = [_]common.Rect{.{ 1, 0, .{ far_x0, 0, far_x0 + 500, 500 } }};
-    const reach = try reachBreaks(a, tmp.dir, "demo.deck", &base, &.{}, &far);
+    const r = try runBase(a, tmp.dir, "demo.deck", &base, &.{});
+    const reach = try reachBreaks(a, tmp.dir, "demo.deck", &r, &base, &.{}, &far);
     try testing.expect(contains(reach, "m1.den"));
     try testing.expect(!contains(reach, "m1.w"));
-    const r = try common.runDrc(a, tmp.dir, "base.gds", "demo.deck", .{ .drc_mode = .flat });
     const nets = try netBreaks(a, &r);
     try testing.expect(contains(nets, "m1.ns"));
     try testing.expect(!contains(nets, "m1.w"));

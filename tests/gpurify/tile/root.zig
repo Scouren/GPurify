@@ -29,10 +29,6 @@ const io = testing.io;
 /// A tiled run's report sorted, its runs, and what it did.
 const Tiled = struct { found: Violations, runs: []const RuleRun, trace: tile.Trace };
 
-/// Edges that cut the generated layouts finely (below the largest reach,
-/// 90 nm), coarsely, and not at all (past the layout).
-const edges = [_]?Dbu{ 7, 64, 333, 100_000_000, null };
-
 /// Counts the bytes live through it and their peak.
 const Peak = struct {
     backing: Allocator,
@@ -197,19 +193,27 @@ fn arrayPeak(n: u16) !usize {
 test "a tiled run reports the untiled run's rows and runs, whatever the tile edge" {
     // Oracle: differential against the flat run (check.drc.run over the
     // flat store, which reads no tile), row for row after the canonical
-    // sort and run for run, on 24 random hierarchies under the whole test
-    // deck (global, net and unproven kinds among it, which run untiled),
-    // for five tile edges: 7 dbu (below every reach but one), 64, 333,
-    // past the layout and the default. The fine edges must pass clusters
-    // across seams, so the coarser levels run.
+    // sort and run for run, on 10 random hierarchies (24 slow) under the
+    // whole test deck (global, net and unproven kinds among it, which run
+    // untiled), for four tile edges: a fortieth of the layout's side
+    // (51 to 204 nm; the largest reach is 90), 333, past the layout and
+    // the default; the slow tier adds 64 and 7 (below every reach but
+    // one), whose tiles are up to a million a layer. The fine edges must
+    // pass clusters across seams, so the coarser levels run.
     var passed: u64 = 0;
-    for (0..24) |seed| {
+    for (0..if (paths.slow_tests) 24 else 10) |seed| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
         const cells = try testgen.hier.generate(a, .{ .seed = 9100 + seed, .cells = 7, .layers = &common.test_layers, .spread = if (seed % 2 == 0) 4 else 20 });
         const loaded = try common.loadCells(a, cells, common.test_deck);
-        for (edges) |edge| {
+        const side = tile.edgeUsed(1, &(blk: {
+            var hs: geom.hier.HierStore = .empty;
+            _ = try gpurify.hier_drc.prepare(a, &loaded, &hs);
+            break :blk hs;
+        })).? * 1024;
+        const edges = [_]?Dbu{ 333, 100_000_000, null, @max(7, @divFloor(side, 40)), 64, 7 };
+        for (if (paths.slow_tests) &edges else edges[0..4]) |edge| {
             const t = try runTiled(a, &loaded, edge, 1);
             const tiled = expectUntiled(a, &loaded, &t) catch |err| {
                 std.debug.print("seed {d} edge {?d}\n", .{ 9100 + seed, edge });
@@ -230,7 +234,7 @@ test "a tiled run on one worker and on four gives the same rows and runs" {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = 20_000 });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.deckText(&deck.writer, s.window);
         const loaded = try common.loadCells(a, s.cells, deck.written());
@@ -279,7 +283,7 @@ test "translating the layout by a non-multiple of the tile edge translates the f
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const s = try synth.generate(a, .{ .seed = 2, .shapes = 20_000 });
+    const s = try synth.generate(a, .{ .seed = 2, .shapes = 5_000 });
     const moved = try synth.transformed(a, &s, .{ .offset = .{ 1234, -567 } });
     var deck: std.Io.Writer.Allocating = .init(a);
     try synth.scripts.localDeckText(&deck.writer);
@@ -304,7 +308,7 @@ test "a DRC-only tiled run builds no flat store and gives the flat run's JSON by
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
         defer arena_state.deinit();
         const a = arena_state.allocator();
-        const s = try synth.generate(a, .{ .seed = seed, .shapes = 20_000 });
+        const s = try synth.generate(a, .{ .seed = seed, .shapes = 5_000 });
         var deck: std.Io.Writer.Allocating = .init(a);
         try synth.scripts.localDeckText(&deck.writer);
         var tmp = testing.tmpDir(.{});

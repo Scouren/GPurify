@@ -268,8 +268,9 @@ test "a face-to-face pair as one flat stack equals the assembly" {
     // joined height, extracted by `gpurify pex` (a system of that one
     // die), with the plate's couplings counted as ground, equals the
     // assembly: the same field solved twice in another conductor order,
-    // to 1e-6 (GMRES stops at a 1e-10 residual). Plates of 1 µm, two gaps
-    // wide, keep both solves small enough for Debug.
+    // to 1e-6 (GMRES stops at a 1e-10 residual). Slow tier: 280 s of CPU
+    // in Debug, with plates of 1 µm, two gaps wide.
+    if (!paths.slow_tests) return;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

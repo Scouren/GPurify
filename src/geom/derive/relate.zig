@@ -35,6 +35,37 @@ const index = @import("../index.zig");
 const boolean = @import("../boolean/root.zig");
 const width = @import("../width.zig");
 
+/// Whether two polygons share area, and the layers its boolean reuses.
+const Sharing = struct {
+    one: ValidatedLayer = .empty,
+    other: ValidatedLayer = .empty,
+    common: ValidatedLayer = .empty,
+
+    fn deinit(s: *Sharing, gpa: Allocator) void {
+        s.one.deinit(gpa);
+        s.other.deinit(gpa);
+        s.common.deinit(gpa);
+    }
+
+    /// Whether polygon `i` of `a` and polygon `j` of `b` share area. A
+    /// vertex of either strictly inside the other shares (the polygon has
+    /// area at its vertex), as does a point strictly inside both; a line
+    /// along an edge of either with the two on its two sides parts them.
+    /// What none of these settles the intersection of the two decides, at
+    /// hundreds of times their cost.
+    fn share(s: *Sharing, gpa: Allocator, a: *const ValidatedLayer, i: u32, b: *const ValidatedLayer, j: u32) Allocator.Error!bool {
+        const p = a.get(i);
+        const q = b.get(j);
+        if (vertexStrictlyIn(p, q) or vertexStrictlyIn(q, p)) return true;
+        if (edgeParts(p, q) or edgeParts(q, p)) return false;
+        if (cornerInBoth(p, q) or cornerInBoth(q, p)) return true;
+        try a.copyPolygonInto(gpa, i, &s.one);
+        try b.copyPolygonInto(gpa, j, &s.other);
+        try boolean.intersectionInto(gpa, &s.one, &s.other, &s.common);
+        return s.common.len() > 0;
+    }
+};
+
 /// KLayout `interacting` (`keep`) / `not_interacting`: polygons of `a` that
 /// touch or overlap `b`; a shared corner counts.
 pub fn interactingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, keep: bool, out: *ValidatedLayer) Allocator.Error!void {
@@ -118,15 +149,19 @@ pub fn coveringInto(gpa: Allocator, a: *const ValidatedLayer, b: *const Validate
 /// with, or null, into `home` (one row per part). Where `figures` is a merge
 /// that `parts` lies in, that is the figure holding it, at any angle.
 pub fn holdingFigures(gpa: Allocator, figures: *const ValidatedLayer, parts: *const ValidatedLayer, home: []?u32) Allocator.Error!void {
-    // ponytail: a boolean per pair whose boxes meet; one overlay sweep
+    // ponytail: up to a boolean per pair whose boxes meet; one overlay sweep
     // labelling both operands' faces if large any-angle layers get slow.
     assert(home.len == parts.len());
     @memset(home, null);
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(gpa);
-    try sharingAreaPairs(gpa, parts, figures, &pairs);
+    try boxPairs(gpa, parts.bboxes(), figures.bboxes(), &pairs);
+    var sharing: Sharing = .{};
+    defer sharing.deinit(gpa);
+    // Ascending by part then figure: the first figure sharing area wins, and
+    // the part's later figures need no test.
     for (pairs.items) |ji| {
-        if (home[ji[0]] == null) home[ji[0]] = ji[1];
+        if (home[ji[0]] == null and try sharing.share(gpa, parts, ji[0], figures, ji[1])) home[ji[0]] = ji[1];
     }
 }
 
@@ -215,31 +250,16 @@ pub fn boxPairs(gpa: Allocator, a: []const Bbox, b: []const Bbox, out: *std.Arra
 }
 
 /// Every `(i, j)` where polygon `i` of `a` and polygon `j` of `b` share area,
-/// ascending, among the pairs whose boxes meet: a vertex of either strictly
-/// inside the other shares (the polygon has area at its vertex); otherwise
-/// the intersection of the two polygons alone decides.
+/// ascending, among the pairs whose boxes meet (`Sharing.share`).
 pub fn sharingAreaPairs(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *std.ArrayList([2]u32)) Allocator.Error!void {
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(gpa);
     try boxPairs(gpa, a.bboxes(), b.bboxes(), &pairs);
-    var one: ValidatedLayer = .empty;
-    defer one.deinit(gpa);
-    var other: ValidatedLayer = .empty;
-    defer other.deinit(gpa);
-    var common: ValidatedLayer = .empty;
-    defer common.deinit(gpa);
+    var sharing: Sharing = .{};
+    defer sharing.deinit(gpa);
     out.clearRetainingCapacity();
     for (pairs.items) |ij| {
-        const p = a.get(ij[0]);
-        const q = b.get(ij[1]);
-        var shares = strictlyIn(p, firstOf(q)) or strictlyIn(q, firstOf(p));
-        if (!shares) {
-            try a.copyPolygonInto(gpa, ij[0], &one);
-            try b.copyPolygonInto(gpa, ij[1], &other);
-            try boolean.intersectionInto(gpa, &one, &other, &common);
-            shares = common.len() > 0;
-        }
-        if (shares) try out.append(gpa, ij);
+        if (try sharing.share(gpa, a, ij[0], b, ij[1])) try out.append(gpa, ij);
     }
 }
 
@@ -312,15 +332,66 @@ fn freeOf(gpa: Allocator, a: *const ValidatedLayer, parts: *const ValidatedLayer
     }
 }
 
-/// Whether the grid point `p` lies in a polygon's material and on none of
-/// its rings.
-fn strictlyIn(poly: Polygon, p: Point) bool {
+/// Whether the point `(p.x / scale, p.y / scale)` lies in a polygon's
+/// material and on none of its rings.
+fn strictlyIn(poly: Polygon, p: Point, scale: i64) bool {
     var it = width.polyEdges(poly);
-    while (it.next()) |s| if (ops.segmentsIntersect(s, .{ .a = p, .b = p })) return false;
-    return crossesOdd(poly, p.x, p.y, 1);
+    while (it.next()) |s| {
+        const edge: Seg = .{ .a = .{ .x = scale * s.a.x, .y = scale * s.a.y }, .b = .{ .x = scale * s.b.x, .y = scale * s.b.y } };
+        if (ops.segmentsIntersect(edge, .{ .a = p, .b = p })) return false;
+    }
+    return crossesOdd(poly, p.x, p.y, scale);
 }
 
-fn firstOf(poly: Polygon) Point {
+/// Whether the centroid of some corner of `p`'s outer ring and its two
+/// neighbours lies strictly inside both polygons.
+fn cornerInBoth(p: Polygon, q: Polygon) bool {
+    const r = p.outer();
+    for (r.xs, r.ys, 0..) |x, y, i| {
+        const before = if (i == 0) r.xs.len - 1 else i - 1;
+        const next = if (i + 1 == r.xs.len) 0 else i + 1;
+        const third: Point = .{ .x = r.xs[before] + x + r.xs[next], .y = r.ys[before] + y + r.ys[next] };
+        if (strictlyIn(q, third, 3) and strictlyIn(p, third, 3)) return true;
+    }
+    return false;
+}
+
+/// Whether a vertex of `p`'s outer ring lies strictly inside `poly`.
+fn vertexStrictlyIn(poly: Polygon, p: Polygon) bool {
+    const r = p.outer();
+    const box = poly.bbox();
+    for (r.xs, r.ys) |x, y| {
+        if (x <= box.xlo or x >= box.xhi or y <= box.ylo or y >= box.yhi) continue;
+        if (strictlyIn(poly, .{ .x = x, .y = y }, 1)) return true;
+    }
+    return false;
+}
+
+/// Whether the line along an edge of `p`'s outer ring has `p` on one side
+/// and `q` on the other, either touching it: they share no area.
+fn edgeParts(p: Polygon, q: Polygon) bool {
+    const r = p.outer();
+    for (r.xs, r.ys, 0..) |x, y, i| {
+        const next = if (i + 1 == r.xs.len) 0 else i + 1;
+        const a: Point = .{ .x = x, .y = y };
+        const b: Point = .{ .x = r.xs[next], .y = r.ys[next] };
+        const side = sideOf(a, b, p) orelse continue;
+        const across = sideOf(a, b, q) orelse continue;
+        if (side != across) return true;
+    }
+    return false;
+}
+
+/// The one side of the line `a` to `b` that `poly` lies on, touching it
+/// allowed; null when it lies on both.
+fn sideOf(a: Point, b: Point, poly: Polygon) ?std.math.Order {
+    var side: std.math.Order = .eq;
     const r = poly.outer();
-    return .{ .x = r.xs[0], .y = r.ys[0] };
+    for (r.xs, r.ys) |x, y| {
+        const s = std.math.order(ops.cross(a, b, .{ .x = x, .y = y }), 0);
+        if (s == .eq or s == side) continue;
+        if (side != .eq) return null;
+        side = s;
+    }
+    return side;
 }
