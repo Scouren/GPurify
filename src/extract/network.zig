@@ -11,7 +11,7 @@
 //!
 //! Contents:
 //! - `pub const NodeId = enum(u32)`, `NodeId.ground`, `NodeId.at(index: usize) NodeId`
-//! - `pub const Kind = enum(u8) { resistance, ground_cap, coupling_cap, inductance, mutual_inductance, substrate_resistance }`
+//! - `pub const Kind = enum(u8) { resistance, ground_cap, coupling_cap, inductance, mutual_inductance, substrate_resistance, junction_cap }`
 //! - `pub const Terminal = enum(u8) { gate, source, drain }`
 //! - `pub const ParasiticNetwork = struct`, `ParasiticNetwork.empty`, `deinit`, `clear`, `nodeCount`, `elementCount`,
 //!   `push(n: *ParasiticNetwork, gpa: Allocator, from: NodeId, to: NodeId, kind: Kind, value: f64) Allocator.Error!void`,
@@ -56,6 +56,10 @@ pub const Kind = enum(u8) {
     /// Resistance through the silicon between two nets' substrate contacts,
     /// or from one to the grounded backside.
     substrate_resistance,
+    /// A well's or diffusion's junction capacitance: from its net's node to
+    /// the node on the junction's silicon side, a node of the same net
+    /// (extract.substrate).
+    junction_cap,
 };
 
 /// A device terminal that may sit on a node inside the device (report
@@ -140,8 +144,8 @@ pub const ParasiticNetwork = struct {
     }
 
     /// Every net's total capacitance in fF into `out` (cleared), indexed by
-    /// net: a coupling counts on both of its nets. Each net's sum is a strict
-    /// fold in element order. An element whose node is past `node_net`
+    /// net: a coupling counts on both of its nets, a junction's on its one.
+    /// Each net's sum is a strict fold in element order. An element whose node is past `node_net`
     /// counts onto no net.
     pub fn capacitancePerNetInto(n: *const ParasiticNetwork, gpa: Allocator, out: *std.ArrayList(f64)) Allocator.Error!void {
         var nets: usize = 0;
@@ -150,7 +154,7 @@ pub const ParasiticNetwork = struct {
         @memset(out.items, 0.0);
         for (n.from.items, n.to.items, n.kind.items, n.value.items) |from, to, kind, value| {
             switch (kind) {
-                .ground_cap, .coupling_cap => {},
+                .ground_cap, .coupling_cap, .junction_cap => {},
                 .resistance, .inductance, .mutual_inductance, .substrate_resistance => continue,
             }
             const near = n.netOf(from);

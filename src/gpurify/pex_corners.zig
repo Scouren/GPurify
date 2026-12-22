@@ -342,7 +342,7 @@ fn nextBranch(n: *const ParasiticNetwork, from: usize) usize {
     assert(from <= n.elementCount());
     for (from..n.elementCount()) |e| switch (n.kind.items[e]) {
         .resistance, .inductance, .substrate_resistance => return e,
-        .ground_cap, .coupling_cap, .mutual_inductance => {},
+        .ground_cap, .coupling_cap, .mutual_inductance, .junction_cap => {},
     };
     return n.elementCount();
 }

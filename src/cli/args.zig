@@ -152,6 +152,9 @@ pub const Cli = struct {
     /// `--dynamic-waves FILE`: the dynamic IR drop walk's probe wave table
     /// (cli/markers.zig, gpurify/export/dynamic.zig, catalog ERC-E11).
     dynamic_waves: ?[]const u8 = null,
+    /// `--noise-map FILE`: the substrate noise rows' CSV (cli/markers.zig,
+    /// gpurify/substrate/noise.zig, reports E30, P31).
+    noise_map: ?[]const u8 = null,
     /// `--sim-models FILE`, repeated: the model files the simulated ERC
     /// rows' benches include (catalog ERC-H5).
     sim_models: []const []const u8 = &.{},
@@ -217,6 +220,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
     var vcd: ?[]const u8 = null;
     var windows: ?[]const u8 = null;
     var dynamic_waves: ?[]const u8 = null;
+    var noise_map: ?[]const u8 = null;
     var sim_models: std.ArrayList([]const u8) = .empty;
     var spec: ?[]const u8 = null;
     var output_dir: ?[]const u8 = null;
@@ -311,6 +315,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
             .vcd => vcd = v,
             .windows => windows = v,
             .@"dynamic-waves" => dynamic_waves = v,
+            .@"noise-map" => noise_map = v,
             .@"sim-models" => try sim_models.append(arena, v),
             .reference => try reference.append(arena, v),
             .quasistatic => try quasistatic.append(arena, v),
@@ -536,7 +541,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         // Only the results database and an area draw markers: the heat map
         // counts findings and the dump copies layers, both from the flat
         // layout.
-        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .pex_hierarchical = checks.pex and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .floorplan = floorplan },
+        .options = .{ .checks = checks, .quasistatic_nets = quasistatic.items, .random_walk = random_walk, .loops = .{ .signals = loop_nets.items, .returns = return_nets.items, .frequencies_hz = loops.ascending(frequencies.items), .ladder = loop_files.ladder != null }, .drc_mode = if (checks.drc) hierarchy else null, .erc_mode = if (checks.erc) hierarchy else null, .pex_hierarchical = checks.pex and hierarchy == .hierarchical, .tile_um = tile_um, .markers = markers.rdb != null or area_um != null, .reads_layout = markers.heatmap != null or markers.dump_layers != null, .recipe = recipe, .early = if (early_rules) .{ .budget = early_budget } else null, .shorts = shorts, .lvs_report = compared, .lvs_mode = if (early) .early else .full, .dynamic_waves = dynamic_waves != null, .noise_map = noise_map != null, .floorplan = floorplan },
         .format = format,
         .command = .check,
         .backend = backend,
@@ -551,6 +556,7 @@ pub fn parse(arena: Allocator, argv: []const []const u8, message: *[]const u8) E
         .esd_netlist = esd_netlist,
         .thermal_map = thermal_map,
         .dynamic_waves = dynamic_waves,
+        .noise_map = noise_map,
         .sim_models = sim_models.items,
         .loop_files = loop_files,
         .checkpoint = checkpoint,

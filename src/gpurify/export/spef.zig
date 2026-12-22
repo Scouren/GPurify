@@ -19,7 +19,8 @@
 //! OpenSTA's reader (`SpefReader::makeCapacitor`) needs. A mutual
 //! inductance, which the standard lacks, is a comment in the first net's
 //! block, `// mutual <node> <node> <pH>`; so is a substrate resistance,
-//! `// substrate <node> <node | 0> <Ω>`. With corners, every value is a
+//! `// substrate <node> <node | 0> <Ω>`, and a junction capacitance to its
+//! silicon node, `// junction <node> <node> <fF>`. With corners, every value is a
 //! `min:typ:max` triplet: the envelope over the nominal and every corner
 //! (`writeSpefCorners`, envelope.zig), or three named corners' values, the
 //! IEEE 1481 reading (`writeSpefTriplet`), which a `// triplet` line names.
@@ -287,6 +288,11 @@ fn writeValues(c: Ctx, gpa: Allocator, head: *const Header) Error!void {
             try w.writeAll("// substrate ");
             try elementLine(c, row, .from_first);
         };
+        // A junction's silicon node hangs on the substrate resistors.
+        for (element..element_end) |row| if (network.kind.items[row] == .junction_cap) {
+            try w.writeAll("// junction ");
+            try elementLine(c, row, .from_first);
+        };
         try w.writeAll("*END\n\n");
     }
     // A row no net claimed points outside the node columns.
@@ -311,7 +317,7 @@ fn section(c: Ctx, lo: usize, hi: usize, mirrored: []const u64, which: Section) 
             .ground_cap, .coupling_cap => .cap,
             .resistance => .res,
             .inductance => .induc,
-            .mutual_inductance, .substrate_resistance => null,
+            .mutual_inductance, .substrate_resistance, .junction_cap => null,
         };
         if (in != which) continue;
         try c.w.print("{d} ", .{index});
@@ -343,7 +349,7 @@ fn elementLine(c: Ctx, row: usize, order: enum { from_first, far_first }) Error!
     } else switch (network.kind.items[row]) {
         .ground_cap, .coupling_cap => {},
         .substrate_resistance => try c.w.writeAll(" 0"),
-        .resistance, .inductance, .mutual_inductance => {
+        .resistance, .inductance, .mutual_inductance, .junction_cap => {
             c.diag.what = "a resistance or inductance with no far node";
             return error.Unrepresentable;
         },
@@ -355,7 +361,7 @@ fn elementLine(c: Ctx, row: usize, order: enum { from_first, far_first }) Error!
     }
     const varies = switch (network.kind.items[row]) {
         .ground_cap, .coupling_cap, .resistance => c.derivatives.len > 0,
-        .inductance, .mutual_inductance, .substrate_resistance => false,
+        .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => false,
     };
     if (varies) try c.w.writeAll(" *SC");
     if (varies) for (c.derivatives, 1..) |d, index| {

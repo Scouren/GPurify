@@ -60,6 +60,7 @@ const changed_options = .{
     .{ "lvs_report", true },
     .{ "lvs_mode", .early },
     .{ "dynamic_waves", true },
+    .{ "noise_map", true },
     .{ "floorplan", true },
 };
 

@@ -130,7 +130,7 @@ fn holds(polys: []const Poly, claim: Claim) !void {
                 switch (kind) {
                     .resistance => ohm += v,
                     .ground_cap => ff += v,
-                    .coupling_cap, .inductance, .mutual_inductance, .substrate_resistance => {},
+                    .coupling_cap, .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => {},
                 }
             }
             if (claim.ohm) |want| try testing.expectApproxEqRel(want, ohm, exact);

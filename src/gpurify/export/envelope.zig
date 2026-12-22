@@ -76,7 +76,7 @@ pub fn alignInto(gpa: Allocator, networks: []const *const ParasiticNetwork, out:
             } else switch (kind) {
                 // A coupling out of reach at one stack is no coupling there.
                 .ground_cap, .coupling_cap => 0.0,
-                .resistance, .inductance, .mutual_inductance, .substrate_resistance => {
+                .resistance, .inductance, .mutual_inductance, .substrate_resistance, .junction_cap => {
                     diag.what = "a resistance or inductance at one process corner and not another";
                     return error.Unrepresentable;
                 },
@@ -167,7 +167,7 @@ fn slots(arena: Allocator, network: *const ParasiticNetwork) Allocator.Error![]c
             const a = raw[n - 1].value;
             raw[n - 1].value = switch (@as(Kind, @fromBackingInt(@intCast(@as(u8, @truncate(s.key)))))) {
                 .resistance, .inductance, .substrate_resistance => a * s.value / (a + s.value),
-                .ground_cap, .coupling_cap, .mutual_inductance => a + s.value,
+                .ground_cap, .coupling_cap, .mutual_inductance, .junction_cap => a + s.value,
             };
         } else {
             raw[n] = s;

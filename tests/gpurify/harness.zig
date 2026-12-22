@@ -646,7 +646,7 @@ fn passivityInto(arena: Allocator, r: *const gpurify.Run, out: *std.ArrayList([]
     const network = &(r.outputs.parasitics orelse return);
     for (network.from.items, network.to.items, network.kind.items, network.value.items, 0..) |from, to, k, v, row| {
         const passive = switch (k) {
-            .resistance, .substrate_resistance, .ground_cap, .coupling_cap, .inductance => v >= 0,
+            .resistance, .substrate_resistance, .ground_cap, .coupling_cap, .junction_cap, .inductance => v >= 0,
             .mutual_inductance => v * v <= inductanceAt(network, from) * (if (to == .ground) std.math.nan(f64) else inductanceAt(network, to)),
         };
         if (!passive) try out.append(arena, try std.fmt.allocPrint(arena, "pex: element {d}, {t} {d}, is not passive", .{ row, k, v }));

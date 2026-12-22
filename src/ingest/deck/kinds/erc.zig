@@ -177,6 +177,10 @@ pub const rows = [_]Kind{
         omitted("package_capacitance", "package_capacitance", .capacitance),
         omitted("wire_inductance", "wire_inductance", .inductance_per_length_list),
     }),
+    // Substrate noise (E30, P31): each aggressor net's current injected
+    // into the PEX substrate network, the quiet nets held at 0 V, each
+    // victim's noise at each frequency (absent: DC) held to `max`.
+    erc("substrate_noise", &.{}, false, &.{ p("aggressors", "aggressor", .names), p("currents", "current", .current_list), p("victims", "victim", .names), omitted("quiet", "quiet", .names), omitted("frequencies", "frequency", .frequency_list), p("max", "max", .voltage) }),
 };
 
 /// A pad's off-chip over- and undershoot (ERC-D5), each omittable.

@@ -7,7 +7,8 @@
 //! Closed forms over every net, or the deck's pattern tables
 //! (pex_patterns.zig); the named nets and those its `pex_field` policy
 //! sends field-solved for capacitance and inductance and laid over them; device-region, TSV,
-//! substrate and fill effects; reduced to the deck's extraction type,
+//! substrate and fill effects, the deck's virtual fill drawn first
+//! (pex_fill.zig); reduced to the deck's extraction type,
 //! scaled by its `pex_scale` lines (pex_scale.zig), kept to its
 //! `pex_select` nets (pex_select.zig) and reduced by its
 //! `pex_reduce` lines (pex_reduce.zig), over the shapes its `pex_exclude`
@@ -26,9 +27,10 @@
 //!   `pub const FieldShapes = struct { store, poly_net, nets, selected }`, `pub const soft_via`
 //! - `pub fn reciprocityRefusal(arena: Allocator, accuracy: Accuracy) Allocator.Error!?[]const u8`
 //! - `pub const walk_reciprocity: f64`, `pub fn walkAccuracyRefusal(arena: Allocator, report: extract.frw.Report, target: f64) Allocator.Error!?[]const u8`
-//! - `pub const no_halo`, `pub fn couplingHalo(extraction: ingest.deck.Extraction) ?f64`, `pub fn stackOf(s: *const ProcessStack) extract.Stack`
+//! - `pub const no_halo`, `pub fn couplingHalo(extraction: ingest.deck.Extraction) ?f64`
 //! - `pub fn pexRefusal(arena: Allocator, loaded: *const Loaded, err: extract.analytical.Error, layer: LayerId) Allocator.Error![]const u8`
 //! - `pub fn solveRefusal(arena: Allocator, loaded: *const Loaded, err: extract.capacitance.Error, diag: extract.capacitance.Diagnostic) Allocator.Error![]const u8`
+//! - `pub fn stackOf(s: *const ProcessStack) extract.Stack`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -61,6 +63,8 @@ const pex_resistance = @import("pex_resistance.zig");
 const pex_inner = @import("pex_inner.zig");
 const pex_effects = @import("pex_effects.zig");
 const pex_patterns = @import("pex_patterns.zig");
+const pex_fill = @import("pex_fill.zig");
+const substrate = @import("substrate/root.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -103,6 +107,8 @@ const Pex = struct {
     clamps: ?*extract.process.Clamps = null,
     /// The deck's pattern capacitance tables (pex_patterns.zig).
     patterns: ?pex_patterns.Tables = null,
+    /// The virtual fill's nets, after the design's (pex_fill.zig).
+    virtual: []const extract.fill.Fill = &.{},
 
     /// One stack's network in the run arena, or null with `why` set.
     fn network(p: Pex, stack_in: *const ProcessStack, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
@@ -155,21 +161,14 @@ const Pex = struct {
             };
             return null;
         };
-        if (deck.pex_models.substrate) |model| {
-            var ports: std.ArrayList(LayerId) = .empty;
-            for (model.ports) |name| if (deck.layers.id(&loaded.strings, name)) |l| try ports.append(scratch, l);
-            // nm and Ω·cm to µm and Ω·µm.
-            const layers = try scratch.alloc([2]f64, model.layers.len);
-            for (model.layers, layers) |l, *o| o.* = .{ l[0] / 1000.0, l[1] * 1e4 };
-            const profile: extract.substrate.Profile = .{ .layers = layers, .backside = if (model.grounded) .grounded else .floating };
+        if (try substrate.modelOf(scratch, loaded)) |model| {
             var sub_refusal: extract.substrate.Refusal = .{};
-            extract.substrate.addInto(scratch, p.device.threads, &net, p.store, poly_net, profile, ports.items, designExtent(loaded), grid, &sub_refusal) catch |err| {
-                why.* = switch (err) {
-                    error.TooLarge => try std.fmt.allocPrint(p.run_arena, "pex_substrate: the substrate grid needs {d} lines on an axis, more than {d}", .{ sub_refusal.lines, extract.substrate.max_lines }),
-                    error.NoConvergence => "pex_substrate: the substrate solve did not converge",
-                    error.OutOfMemory => return error.OutOfMemory,
-                };
-                return null;
+            extract.substrate.addInto(scratch, p.device.threads, &net, p.store, poly_net, model, designExtent(loaded), grid, &sub_refusal) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => |e| {
+                    why.* = try substrate.refusalText(p.run_arena, e, sub_refusal);
+                    return null;
+                },
             };
         }
         var fill_refusal: extract.fill.Refusal = .{};
@@ -203,7 +202,7 @@ const Pex = struct {
     /// `shapes`; `p` itself with no edits; null with `why` set.
     fn over(p: Pex, edits: []const ingest.deck.CornerEdit, shapes: *pex_corners.Shapes, why: *[]const u8) Allocator.Error!?Pex {
         if (edits.len == 0) return p;
-        if (try pex_corners.editedInto(p.scratch, p.store, p.poly_net, p.extracted.nets.netCount(), edits, shapes)) |r| {
+        if (try pex_corners.editedInto(p.scratch, p.store, p.poly_net, p.extracted.nets.netCount() + @as(u32, @intCast(p.virtual.len)), edits, shapes)) |r| {
             why.* = try pex_corners.refusalText(p.run_arena, p.loaded, p.extracted, r);
             return null;
         }
@@ -342,7 +341,8 @@ const Pex = struct {
     }
 
     /// Every net drawn only on `pex_fill` layers, ascending, with the
-    /// treatment of the first fill layer (deck order) it is on.
+    /// treatment of the first fill layer (deck order) it is on; then the
+    /// virtual fill's.
     fn fillNets(p: Pex) Allocator.Error![]const extract.fill.Fill {
         const loaded = p.loaded;
         const deck = &loaded.deck.deck;
@@ -353,8 +353,7 @@ const Pex = struct {
             try treatments.append(p.scratch, row.treatment);
         };
         var out: std.ArrayList(extract.fill.Fill) = .empty;
-        if (layers.items.len == 0) return out.items;
-        for (0..p.extracted.nets.netCount()) |n| {
+        if (layers.items.len != 0) for (0..p.extracted.nets.netCount()) |n| {
             const polys = p.extracted.nets.polysOf(@fromBackingInt(@as(u32, @intCast(n))));
             if (polys.len == 0) continue;
             const all_fill = for (polys) |poly| {
@@ -365,7 +364,8 @@ const Pex = struct {
                 if (for (polys) |poly| (if (loaded.store.polyLayer(poly) == l) break true) else false) break t;
             } else unreachable; // every polygon is on a fill layer
             try out.append(p.scratch, .{ .net = @intCast(n), .treatment = first });
-        }
+        };
+        try out.appendSlice(p.scratch, p.virtual);
         return out.items;
     }
 };
@@ -389,6 +389,16 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
             pex.poly_net = s.poly_net.items;
             pex.nets = &s.nets;
             out.pex_shapes = s;
+        },
+    }
+    switch (try pex_fill.virtualShapes(scratch, run_arena, loaded, pex.store, pex.poly_net, extracted.nets.netCount())) {
+        .none => {},
+        .refused => |why| return .{ .refused = why },
+        .filled => |f| {
+            pex.store = &f.shapes.store;
+            pex.poly_net = f.shapes.poly_net.items;
+            pex.nets = &f.shapes.nets;
+            pex.virtual = f.fills;
         },
     }
     const deck = &loaded.deck.deck;
@@ -545,7 +555,7 @@ pub fn solveRefusal(arena: Allocator, loaded: *const Loaded, err: extract.capaci
     return std.fmt.allocPrint(arena, "layer {s}: {s}", .{ try layerName(arena, loaded, diag.layer), mesh });
 }
 
-/// The deck's stack as extract reads it.
+/// A deck's process stack as the field solver's plain columns.
 pub fn stackOf(s: *const ProcessStack) extract.Stack {
     return .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k, .side_k = s.side_k };
 }

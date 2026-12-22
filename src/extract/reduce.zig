@@ -74,6 +74,10 @@ pub fn reduce(gpa: Allocator, network: *ParasiticNetwork, extraction: Extraction
         switch (k) {
             .resistance, .inductance, .mutual_inductance, .substrate_resistance => if (keeps_resistance) try network.push(gpa, near, far, k, v),
             .ground_cap => if (keeps_capacitance) try network.push(gpa, near, far, k, v),
+            // Without resistance the silicon is ground.
+            .junction_cap => if (keeps_capacitance) {
+                if (keeps_resistance) try network.push(gpa, near, far, k, v) else try network.push(gpa, near, .ground, .ground_cap, v);
+            },
             .coupling_cap => {
                 if (!keeps_capacitance) continue;
                 if (v < threshold) {
@@ -132,6 +136,7 @@ fn lump(gpa: Allocator, network: *ParasiticNetwork) Allocator.Error!void {
                 if (far != near) try couplings.append(gpa, .{ .lo = @min(near, far), .hi = @max(near, far), .value = value });
             },
             .resistance, .inductance, .mutual_inductance, .substrate_resistance => {},
+            .junction_cap => unreachable, // `reduce` grounds a junction where it lumps
         }
     }
     network.from.clearRetainingCapacity();
