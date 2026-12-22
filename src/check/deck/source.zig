@@ -84,6 +84,7 @@ pub fn sourceOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     doc.patterns = d.patterns;
     doc.duplicate_cells = if (d.layout.duplicate_cells == .refuse) null else d.layout.duplicate_cells;
     doc.text_depth = if (d.layout.text_depth == .top) null else d.layout.text_depth;
+    doc.select_text_depth = if (d.layers.select_text_depth == .all) null else d.layers.select_text_depth;
     const text = d.layout.text;
     doc.text_cut = if (text.cut.len == 0) null else text.cut;
     doc.text_replace = if (text.replace.len == 0) null else .{ text.replace, try arena.dupe(u8, &.{text.replace_with}) };

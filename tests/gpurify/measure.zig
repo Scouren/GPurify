@@ -127,6 +127,7 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "diag_spacing", "a spacings source over diagonal edges at any angle" },
     .{ "diag_min_edge_length", "an edge source filtered to diagonal directions" },
     .{ "edge_enclosure_round", "an edge-layer source with a Euclidean distance to any outer edge" },
+    .{ "separation_euclidean", "a two-layer pair source over facing edges" },
     .{ "pad_shape", "a figure source with each figure's vertex count and edge directions" },
     .{ "slot_pattern", "nothing: every row is refused at load" },
 };

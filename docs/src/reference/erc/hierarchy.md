@@ -116,8 +116,8 @@ and taps over the whole layer, where a cell's well may merge with its parent's; 
 kinds take a net's voltage through device channels from the top's labelled supplies. Of the shipped
 decks, sky130 checks every rule flat in a hierarchical run because it states `connect global psub`
 (the substrate is one net through every cell, and every NMOS body is on it) and `lvs blackbox`;
-ihp_sg13g2 because its derived layers read texts (`with_text`), and under `layout text_depth top` a
-cell's figure takes its text from the top cell, outside it. Both answers come from hierarchical LVS's
+ihp_sg13g2 because its derived layers read texts (`with_text`), and a cell's figure may take its
+text from another cell that lies on it. Both answers come from hierarchical LVS's
 extraction, which these decks flatten too. A finding names a flat
 shape, not an instance path. `--hierarchy tiled` is refused for ERC, and so is `--hierarchy` on a
 netlist alone.

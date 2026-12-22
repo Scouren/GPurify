@@ -50,9 +50,10 @@ Measured on 22 Dec 2026:
 Since then: the decks load every pinned standard cell (1 done), the suite runs
 in 17 to 19 minutes on the same shared machine (4 done), and 524 foundry checks
 are still without a rule of ours: 337 in gf180mcu, 132 in ihp_sg13g2, 55 in
-sky130 (2). The cells showed a new one: as shipped, LVS is clean on 1 of 229
+sky130 (2). The cells showed a new one: as shipped, LVS was clean on 1 of 229
 gf180mcu cells and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes
-are misread. LVS-CELLS is for that.
+were misread. LVS-CELLS is for that; tests/xcheck/cells.tsv has the verdict on
+every cell, 220 of gf180mcu's 229 matching now.
 
 ## Rules from here
 

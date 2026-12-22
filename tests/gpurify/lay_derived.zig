@@ -30,7 +30,7 @@ pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)
 /// `f{i}` forbids `exprs[i].0`, declared as layer `d{i}`, and must report
 /// exactly `exprs[i].1`.
 pub fn derived(arena: Allocator, name: []const u8, catalog: []const []const u8, layers: []const []const u8, exprs: []const Expr, layout: Layout) !Fixture {
-    const ids = [_][]const u8{ "f0", "f1", "f2", "f3" };
+    const ids = [_][]const u8{ "f0", "f1", "f2", "f3", "f4", "f5" };
     std.debug.assert(exprs.len <= ids.len);
     var body: std.ArrayList(u8) = .empty;
     const rows = try arena.alloc(c.Row, exprs.len);

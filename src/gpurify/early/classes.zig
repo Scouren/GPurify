@@ -57,7 +57,7 @@ pub fn drcClass(kind: DrcKind) Class {
         .min_width, .max_width, .cut_size, .notch, .min_spacing, .min_spacing_diff, .corner_to_corner, .wide_dependent_spacing => .local,
         .min_area, .min_enclosed_area, .min_enclosure, .noncoincident_enclosure, .full_width, .asymmetric_enclosure, .adjacent_enclosure => .local,
         .min_extension, .overlap, .angle, .forbidden, .attached_wide_spacing, .width_table => .local,
-        .edge_min_length, .edge_spacing, .edge_enclosure, .edge_width, .edge_facing_space, .edge_enclosure_euclidean, .enclosure_euclidean => .local,
+        .edge_min_length, .edge_spacing, .edge_enclosure, .edge_width, .edge_facing_space, .edge_enclosure_euclidean, .enclosure_euclidean, .separation_euclidean => .local,
         // Local by the same reading, not yet held per cell by hier_drc's
         // differential: edges, ends, steps, tables and cuts near one shape.
         .min_edge_length, .projection_spacing, .eol_spacing, .prl_spacing, .cheesing, .max_enclosure, .gate_corner, .off_grid => .local,
@@ -122,7 +122,7 @@ pub fn measureClass(source: Source) Class {
 /// reads its operands' shapes within its own lengths.
 pub fn layerClass(op: DerivedOp) Class {
     return switch (op) {
-        .@"and", .@"or", .not, .sized, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents => .local,
+        .@"and", .@"or", .not, .sized, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents => .local,
         .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented => .local,
         .with_text, .texts_outside, .extended, .in_cells => .local,
         .nets, .nets_touching, .supply_nets => .connectivity,

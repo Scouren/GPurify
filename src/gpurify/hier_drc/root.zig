@@ -253,18 +253,15 @@ pub fn run(gpa: Allocator, eval_backing: Allocator, device: Device, resident: ?*
     const local = try gpa.alloc(?RuleRun, n);
     defer gpa.free(local);
     @memset(local, null);
-    // Each cell's own selection tag and the roots' texts; none without a
-    // library, and a rule reading them then runs flat or refuses. The
-    // roots' texts are all the flat run places unless the deck places
-    // every cell's (`text_depth all`).
+    // Each cell's own selection tag and the texts selections read; none
+    // without a library, and a rule reading them then runs flat or refuses.
     const table = &loaded.deck.deck.layers;
     const tags: []u64 = if (loaded.library) |*lib| try select.tagsInto(gpa, lib, &loaded.strings, table) else &.{};
     defer if (tags.len != 0) gpa.free(tags);
-    var texts: std.MultiArrayList(ingest.provenance.PlacedLabel) = .empty;
+    var texts: ingest.layout.CellTexts = .{};
     defer texts.deinit(gpa);
-    const top_texts = loaded.library != null and loaded.deck.deck.layout.text_depth == .top;
-    if (top_texts) try ingest.layout.rootTextsInto(gpa, &loaded.library.?, table, &texts);
-    const names: cells.Names = .{ .tags = tags, .texts = if (top_texts) texts.slice() else null, .strings = &loaded.strings };
+    if (loaded.library) |*lib| try ingest.layout.cellTextsInto(gpa, lib, table, &loaded.strings, &texts);
+    const names: cells.Names = .{ .tags = tags, .texts = if (loaded.library != null) &texts else null, .strings = &loaded.strings };
     // Without a flat store, derived figures are numbered per cell.
     var numbers: ?numbering.Numbering = if (no_flat and n != 0) try .init(gpa, eval_backing, device, hs.?, table, rs, names) else null;
     defer if (numbers) |*m| m.deinit();

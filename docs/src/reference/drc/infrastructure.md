@@ -60,6 +60,7 @@ A 170 nm licon on the gate, where poly crosses diff, is a 28 900 nm² shape on `
 | `and`, `or`, `not` | layer | Intersection, union and difference, left to right. |
 | `.sized(len)` | length | Every shape grown by `len` on all sides, corners square; a negative `len` shrinks, and a part no wider than twice the shrink disappears. `.sized(-a).sized(a)` keeps the parts wider than `2a`. |
 | `.interacting(L)` / `.not_interacting(L)` | layer | The shapes that touch or overlap a shape on `L`, a shared corner included, or the others. |
+| `.interacting(L, lo, hi)` / `.not_interacting(L, lo, hi)` | layer, counts | The shapes that touch or overlap `lo` to `hi` shapes of `L`, or the others; without `hi`, `lo` or more. |
 | `.inside(L)` | layer | The shapes entirely covered by `L`; touching `L`'s boundary from inside counts. |
 | `.outside(L)` / `.not_overlapping(L)` | layer | The shapes that share no area with `L`; touching is outside. |
 | `.holes()` | none | Each hole, filled, islands in it included. |
@@ -68,8 +69,8 @@ A 170 nm licon on the gate, where poly crosses diff, is a 28 900 nm² shape on `
 | `.with_width(bounds)` | length bounds | The shapes whose narrowest width is within the bounds, compared exactly. |
 | `.with_bbox_max(bounds)` / `.with_bbox_min(bounds)` | length bounds | The shapes whose bounding box's longer, or shorter, side is within the bounds. |
 | `.with_holes(bounds)` | whole-number bounds | The shapes whose number of holes is within the bounds. A hole pinched at a point is two. |
-| `.with_text(T, "pattern")` / `.without_text(T, "pattern")` | text layer, pattern | The shapes holding a text on drawn layer `T` that matches, or the others. `*` matches any run of characters, `?` one. |
-| `T.texts_outside(L)` | layer | Each text on `T` that lies on no shape of `L`, as a one-grid-unit box. |
+| `.with_text(T, "pattern")` / `.without_text(T, "pattern")` | text layer, pattern | The shapes holding a text on drawn layer `T` that matches, or the others. `*` matches any run of characters, `?` one. Every cell's texts are read ([`layout select_text_depth`](../deck/layout.md#selection-text-depth)). |
+| `T.texts_outside(L)` | layer | Each text on `T` that lies on no shape of `L`, as a one-grid-unit box, every cell's texts read. |
 | `.in_cells("pattern", ..)` / `.not_in_cells("pattern", ..)` | patterns | The shapes of a drawn layer placed under a cell whose name matches, or the others. At most 64 per deck. |
 | `placements("pattern", ..)` | patterns | One box per placement of a cell whose name matches: the bounding box of what that placement holds, unmerged. At most 64 per deck. |
 

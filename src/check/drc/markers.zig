@@ -130,6 +130,7 @@ pub fn sourceOf(kind: Kind) Source {
         .pad_shape,
         .slot_pattern,
         .enclosure_euclidean,
+        .separation_euclidean,
         .edge_width,
         .edge_facing_space,
         .max_cut_spacing,

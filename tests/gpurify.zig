@@ -69,6 +69,8 @@ test {
     _ = @import("gpurify/hier_wide.zig");
     _ = @import("gpurify/hier_select.zig");
     _ = @import("gpurify/hier_text.zig");
+    _ = @import("gpurify/select_text.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/klayout_texts.zig");
     _ = @import("gpurify/hier_lvs_compare.zig");
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");

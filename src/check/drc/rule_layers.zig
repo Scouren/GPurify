@@ -80,7 +80,7 @@ pub fn layersOf(rule: Rule) Layers {
         .global_density => |r| of(r.layer, r.boundary, null),
         .eol_within_spacing => |r| of(r.layer, if (r.lef58.enclose_cut) |e| e.cut else null, null),
         .min_enclosure, .asymmetric_enclosure => |r| of(r.outer, r.inner, if (r.wire.extra_cut) |e| e.other else null),
-        .min_spacing_diff, .projection_spacing, .overlap => |r| of(r.a, r.b, null),
+        .min_spacing_diff, .projection_spacing, .overlap, .separation_euclidean => |r| of(r.a, r.b, null),
         .density_balance => |r| .{ .main = of(r.a, r.b, null).main, .more = .{ r.boundary, null, null, null } },
         .cover_density => |r| .{ .main = of(r.layer, r.cover, null).main, .more = .{ r.boundary, null, null, null } },
         .max_enclosure, .adjacent_enclosure, .noncoincident_enclosure => |r| of(r.outer, r.inner, null),

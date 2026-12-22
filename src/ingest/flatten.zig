@@ -1,5 +1,6 @@
 //! Flatten: a parsed `Library` and the deck's `LayerTable` → one flat,
-//! layer-sorted `GeometryStore` of the drawn layers, the placed `TEXT`s,
+//! layer-sorted `GeometryStore` of the drawn layers, the placed `TEXT`s
+//! that label nets, those selections read (`selection_texts.zig`),
 //! each stored row's `in_cells` tag, and each box a `placements` layer
 //! selects (`Provenance.placement_box`). A depth-first walk from each root in
 //! file order, each cell's own shapes before its references', an array row
@@ -10,7 +11,7 @@
 //! `Flatten::{visit, layer, place, emit_placed, emit, push}`, `shift`, `block`).
 //!
 //! Contents:
-//! - `pub const UnknownLayers = enum { reject, drop }`, `pub const LabelDepth = enum { top, all }`
+//! - `pub const UnknownLayers = enum { reject, drop }`, `pub const LabelDepth = TextDepth`
 //! - `pub fn flattenInto(gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, unknown: UnknownLayers, depth: LabelDepth, store: *GeometryStore, provenance: *Provenance, cell_tags: *std.ArrayList(u64), diag: *Diagnostic) Error!void`
 //! - `pub fn layoutInto(scratch: Allocator, gpa: Allocator, lib: *const Library, layers: *const LayerTable, strings: *const StrTable, unknown: UnknownLayers, depth: LabelDepth, store: *GeometryStore, provenance: *Provenance, diag: *Diagnostic) Error!void`
 
@@ -30,10 +31,13 @@ const Library = gds.Library;
 const Xform = gds.Xform;
 const LayerTable = @import("deck/layers.zig").LayerTable;
 const DerivedOp = @import("deck/layers.zig").DerivedOp;
+const TextDepth = @import("deck/layers.zig").TextDepth;
 const provenance_mod = @import("provenance.zig");
 const Provenance = provenance_mod.Provenance;
+const PlacedLabel = provenance_mod.PlacedLabel;
 const no_box = provenance_mod.no_box;
 const counting = @import("flat_count.zig");
+const selection_texts = @import("selection_texts.zig");
 const globMatches = @import("glob.zig").globMatches;
 const deriveLayersInto = @import("derive_layers.zig").deriveLayersInto;
 
@@ -47,14 +51,7 @@ pub const UnknownLayers = enum {
 };
 
 /// Which cells' `TEXT`s are placed as labels.
-pub const LabelDepth = enum {
-    /// Root cells only: a sub-cell's text names a net of that sub-cell, not
-    /// of the design. Calibre's `TEXT DEPTH PRIMARY` default.
-    top,
-    /// Every cell, transformed into the root frame; counted with the
-    /// polygons and held to the same cap.
-    all,
-};
+pub const LabelDepth = TextDepth;
 
 /// The hierarchy walk and the tables it fills.
 const Walk = struct {
@@ -70,6 +67,11 @@ const Walk = struct {
     diag: *Diagnostic,
     /// Each cell's flat `[polygons, texts]`.
     counts: []const [2]u64,
+    /// Per library text, whether a selection reads it, and per cell how
+    /// many of those one placement flattens to; both empty when the deck
+    /// selects by no text.
+    chosen: std.ArrayList(bool) = .empty,
+    chosen_below: std.ArrayList(u64) = .empty,
     builder: geom.GeometryStoreBuilder = .empty,
     /// Each cell's own tag; empty when the deck makes no `in_cells`
     /// selection, and then nothing is tagged.
@@ -104,11 +106,12 @@ const Walk = struct {
     row_box: std.ArrayList(u32) = .empty,
 
     fn deinit(w: *Walk) void {
-        inline for (.{ &w.builder, &w.own, &w.tags, &w.place_own, &w.frames, &w.max_coord, &w.rx, &w.ry, &w.tx, &w.ty, &w.boxed, &w.boxes_below, &w.row_box }) |list| list.deinit(w.gpa);
+        inline for (.{ &w.builder, &w.own, &w.tags, &w.place_own, &w.frames, &w.max_coord, &w.rx, &w.ry, &w.tx, &w.ty, &w.chosen, &w.chosen_below, &w.boxed, &w.boxes_below, &w.row_box }) |list| list.deinit(w.gpa);
     }
 
     /// Emits one cell's geometry under `at`, then recurses into its
-    /// references. Labels are placed when `root`, or under `.all`. The count
+    /// references. Labels are placed when `root`, or under `.all`, and the
+    /// texts selections read likewise under their own depth. The count
     /// refused cycles and chains past the cap, so recursion is bounded.
     fn visit(w: *Walk, cell: u32, at: Xform, root: bool, level: u32) Error!void {
         assert(level <= counting.max_hierarchy_depth);
@@ -123,16 +126,21 @@ const Walk = struct {
         if (root or w.depth == .all) {
             for (entry.text_start..entry.text_end) |t| try w.place(@intCast(t), at);
         }
+        const select = w.chosen.items.len != 0 and (root or w.layers.select_text_depth == .all);
+        if (select) for (entry.text_start..entry.text_end) |t| {
+            if (w.chosen.items[t]) try w.provenance.selection_texts.append(w.out, (try w.textAt(@intCast(t), at)).?);
+        };
         const refs = w.lib.refs.slice();
         for (entry.ref_start..entry.ref_end) |i| {
             const r = refs.get(i);
             // Below the root only polygons are placed, and texts under
-            // `.all`: a cell holding neither, at any depth, is not walked,
-            // since an array of an empty cell is up to 32767² placements.
+            // `.all`, a label's or a selection's: a cell holding none, at
+            // any depth, is not walked, since an array of an empty cell is
+            // up to 32767² placements.
             const c = w.counts[r.child];
             // A box opens where the walk is under none, as the box list numbers them.
             const opens = w.boxed.items.len != 0 and w.box == no_box and w.boxed.items[r.child];
-            if (c[0] == 0 and (w.depth == .top or c[1] == 0)) {
+            if (c[0] == 0 and (w.depth == .top or c[1] == 0) and !w.selectsBelow(r.child)) {
                 if (w.boxed.items.len != 0 and w.box == no_box) w.next_box += @as(u64, r.rows) * r.cols * (if (opens) 1 else w.boxes_below.items[r.child]);
                 continue;
             }
@@ -153,6 +161,13 @@ const Walk = struct {
         }
     }
 
+    /// Whether a placement of `cell` below a root places a text a
+    /// selection reads.
+    fn selectsBelow(w: *const Walk, cell: u32) bool {
+        if (w.chosen_below.items.len == 0 or w.layers.select_text_depth == .top) return false;
+        return w.chosen_below.items[cell] != 0;
+    }
+
     /// The deck layer for a stream pair; null drops it. A pair the deck
     /// ignores is dropped whatever `unknown` says.
     fn layer(w: *const Walk, stream: u16, datatype: u16) Error!?LayerId {
@@ -167,12 +182,17 @@ const Walk = struct {
         }
     }
 
-    /// Transforms text `t`'s point into the root frame and records it.
+    /// Records text `t` as a label, its point in the root frame.
     fn place(w: *Walk, t: u32, at: Xform) Error!void {
+        try w.provenance.placeLabel(w.out, try w.textAt(t, at) orelse return);
+    }
+
+    /// Text `t` with its point in the root frame; null on a dropped pair.
+    fn textAt(w: *const Walk, t: u32, at: Xform) Error!?PlacedLabel {
         const text = w.lib.texts.get(t);
-        const id = try w.layer(text.layer, text.texttype) orelse return;
+        const id = try w.layer(text.layer, text.texttype) orelse return null;
         const p = at.apply(text.x, text.y) orelse return error.UnsupportedTransform;
-        try w.provenance.placeLabel(w.out, .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string });
+        return .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string };
     }
 
     /// One placement's elements `first..past` at once: their vertex runs are
@@ -258,8 +278,9 @@ const Walk = struct {
 };
 
 /// Resolves the hierarchy into `store` (replaced; `layers.len()` layers,
-/// derived ones empty), placing labels into `provenance.placed` (cleared and
-/// refilled) and each stored row's cell tag into `cell_tags` (cleared and
+/// derived ones empty), placing labels into `provenance.placed`, the texts
+/// selections read into `provenance.selection_texts` (each cleared and
+/// refilled), and each stored row's cell tag into `cell_tags` (cleared and
 /// refilled): bit `k` when a cell on its placement path matches the deck's
 /// `k`th `in_cells` selection, empty when the deck makes none. A root is a
 /// structure no reference names; several roots all flatten, each at the
@@ -271,8 +292,8 @@ const Walk = struct {
 /// under, never to the box whose extent it lies in.
 ///
 /// From the count, before anything is expanded: `CyclicHierarchy`,
-/// `HierarchyTooDeep`, `TooManyPolygons`, then (under `.all`)
-/// `TooManyLabels`. While placing: `UnknownLayer` (under `.reject`),
+/// `HierarchyTooDeep`, `TooManyPolygons`, then (under `.all`, or for the
+/// texts selections read) `TooManyLabels`. While placing: `UnknownLayer` (under `.reject`),
 /// `UnsupportedTransform`, `CoordinateOutOfRange`.
 pub fn flattenInto(
     gpa: Allocator,
@@ -355,14 +376,23 @@ fn walkInto(
     try ownTags(scratch, lib, layers, strings, .placements, &w.place_own);
     try maxCoords(scratch, lib, &w.max_coord);
     try boxedCells(scratch, lib, provenance, &w.boxed, &w.boxes_below);
+    try selection_texts.chosenInto(scratch, lib, layers, strings, &w.chosen);
+    if (w.chosen.items.len != 0) try selection_texts.belowInto(scratch, lib, w.chosen.items, &w.chosen_below);
     try w.builder.ensureUnusedCapacity(scratch, lib.elems.len, lib.xs.items.len);
     provenance.placed.clearRetainingCapacity();
+    provenance.selection_texts.clearRetainingCapacity();
     provenance.placement_box.clearRetainingCapacity();
     provenance.placement_tag.clearRetainingCapacity();
 
     var roots: std.ArrayList(u32) = .empty;
     defer roots.deinit(scratch);
     try counting.rootsInto(scratch, lib, &roots);
+    var selecting: u64 = 0;
+    for (roots.items) |root| selecting +|= if (w.chosen.items.len != 0) w.chosen_below.items[root] else 0;
+    if (layers.select_text_depth == .all and selecting > counting.max_flat_polygons) {
+        diag.count = selecting;
+        return error.TooManyLabels;
+    }
     for (roots.items) |root| try w.visit(root, .identity, true, 1);
 
     var order: std.ArrayList(u32) = .empty;

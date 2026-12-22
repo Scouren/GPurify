@@ -44,11 +44,12 @@
 //! so a cell's result is memoised per mask and a placement hands its
 //! children its mask with its own matches added.
 //!
-//! A `with_text` layer keeps the figures holding a root's text (the only
-//! texts the flat run places by default). Only the roots' frame holds
-//! them: each isolates as a point there, so a placement whose figure
-//! holds one joins the residue, which derives the layer with the texts;
-//! any other frame derives it with none, which no text comes near.
+//! A `with_text` layer keeps the figures holding a text, in whichever cell
+//! each is drawn (`layout select_text_depth`). A cell's own texts the rule
+//! reads are points it draws: they count in its box, isolate in a frame as
+//! its rings do, and its residue derives the layer with them. So a text
+//! over another cell's figure brings that cell into the same residue, and
+//! one no other cell comes near is read where it lies.
 //!
 //! Contents:
 //! - `pub const max_layers`, `pub const per_cell_layer`, `pub const Error`
@@ -56,7 +57,7 @@
 //! - `pub const Eval = struct`, `Eval.init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval`, `Eval.deriving(e: *Eval, derived: []const LayerId, table: *const LayerTable) void`,
 //!   `Eval.selecting(e: *Eval, table: *const LayerTable, drawn: u32, tags: []const u64) Allocator.Error!void`,
 //!   `Eval.naming(e: *Eval, table: *const LayerTable, drawn: u32, names: Names) Allocator.Error!bool`,
-//!   `Eval.texting(e: *Eval, texts: ingest.layout.PlacedSlice, strings: *const geom.StrTable) Allocator.Error!void`,
+//!   `Eval.texting(e: *Eval, texts: *const CellTexts, strings: *const geom.StrTable) Allocator.Error!bool`, `Eval.textsOf(e: *const Eval, cell: CellId) Rows`,
 //!   `Eval.top(e: *Eval) Error!u32`, `Eval.ownOf(e, cell: CellId, k: usize, mask: u16) Rows`, `Eval.flatOf(e, cell: CellId, k: usize, mask: u16) u32`,
 //!   `Eval.flatten(e: *Eval, it: Item, element: u32, blocks: *std.ArrayList(Block)) Error!void`
 
@@ -78,6 +79,8 @@ const Violation = check.report.Violation;
 const RuleSet = check.drc.RuleSet;
 const ingest = @import("ingest");
 const LayerTable = ingest.deck.LayerTable;
+const CellTexts = ingest.layout.CellTexts;
+const PlacedLabel = ingest.provenance.PlacedLabel;
 const lattice = @import("lattice.zig");
 const Lattice = lattice.Lattice;
 const residue = @import("residue.zig");
@@ -149,10 +152,10 @@ pub const Result = struct {
 };
 
 /// What a run's rules read besides rings: each cell's own selection tag
-/// (`select.tagsInto`; empty without a library) and the roots' texts
-/// (`ingest.layout.rootTextsInto`; null when the flat run places others
-/// too, `layout text_depth all`), named in `strings`.
-pub const Names = struct { tags: []const u64, texts: ?ingest.layout.PlacedSlice, strings: *const geom.StrTable };
+/// (`select.tagsInto`; empty without a library) and own texts
+/// (`ingest.layout.cellTextsInto`; null without a library), named in
+/// `strings`.
+pub const Names = struct { tags: []const u64, texts: ?*const CellTexts, strings: *const geom.StrTable };
 
 /// A residue finding's shape on a derived layer, in its frame: its
 /// figure's least vertex (`x`, then `y`), the ring's place after the
@@ -176,7 +179,8 @@ pub const Eval = struct {
     /// own rings on it, and its subtree's flat count.
     own: []Rows,
     flat: []u32,
-    /// Per cell: its subtree's box over the rule's layers; empty for none.
+    /// Per cell: its subtree's box over the rule's layers and the texts it
+    /// reads; empty for none.
     box: []Bbox,
     memo: std.AutoHashMapUnmanaged(Key, u32) = .empty,
     /// Whether the rule is pair-local (`kinds.pairLocal`): interacting
@@ -215,11 +219,13 @@ pub const Eval = struct {
     derived_keys: std.ArrayList(DerivedKey) = .empty,
     /// The rule layers that are cell selections (`selecting`).
     slots: select.Slots = .{},
-    /// The roots' texts `with_text` reads, in the roots' frame, named in
-    /// `strings`, and the points of those on its text layers (`texting`).
-    texts: ?ingest.layout.PlacedSlice = null,
+    /// Each cell's own texts the rule's `with_text` layers read, in its
+    /// frame, named in `strings`: cell `c`'s are rows `text_start[c]` to
+    /// `text_start[c + 1]`; `text_start` empty for a rule reading none
+    /// (`texting`).
+    texts: std.MultiArrayList(PlacedLabel) = .empty,
+    text_start: []const u32 = &.{},
     strings: ?*const geom.StrTable = null,
-    text_points: []const geom.Point = &.{},
 
     /// The per-cell tables for `layers` (ascending, 1 to `max_layers`).
     pub fn init(arena: Allocator, hs: *const HierStore, device: Device, one: *const RuleSet, store_layers: u32, layers: []const LayerId, halo: Dbu) Allocator.Error!Eval {
@@ -300,32 +306,43 @@ pub const Eval = struct {
             try e.selecting(table, drawn, names.tags);
         }
         for (e.derived) |l| if (table.op(l).? == .with_text) {
-            try e.texting(names.texts orelse return false, names.strings);
-            break;
+            return e.texting(names.texts orelse return false, names.strings);
         };
         return true;
     }
 
-    /// Sets the roots' texts (`ingest.layout.rootTextsInto`) for the
-    /// `with_text` layers among the derived ones (`deriving` first): the
-    /// roots' frame derives them with these, and each text on a layer one
-    /// reads isolates as a point there, so a placement whose figure holds
-    /// one (a label in a parent over a child's figure) joins the residue.
-    /// Every other frame holds none, as no text comes near its figures.
-    pub fn texting(e: *Eval, texts: ingest.layout.PlacedSlice, strings: *const geom.StrTable) Allocator.Error!void {
-        const table = e.table.?;
-        assert(e.texts == null and e.derived.len >= 1);
-        var points: std.ArrayList(geom.Point) = .empty;
-        for (texts.items(.x), texts.items(.y), texts.items(.layer)) |x, y, layer| {
-            const read = for (e.derived) |l| {
-                if (table.op(l).? == .with_text and table.operands(l)[1] == layer) break true;
-            } else false;
-            if (read) try points.append(e.arena, .{ .x = x, .y = y });
+    /// Sets the cells' own texts (`ingest.layout.cellTextsInto`) for the
+    /// `with_text` layers among the derived ones (`deriving` first): those
+    /// one of them reads are kept, and each joins its cell's box and the
+    /// box of every cell placing it. A text none of the rule's patterns
+    /// matches isolates nothing. False when a box leaves the domain.
+    pub fn texting(e: *Eval, texts: *const CellTexts, strings: *const geom.StrTable) Allocator.Error!bool {
+        const n = e.hs.cellCount();
+        assert(e.text_start.len == 0 and e.derived.len >= 1);
+        assert(texts.start.items.len == n + 1);
+        const start = try e.arena.alloc(u32, n + 1);
+        start[0] = 0;
+        for (start[1..], 0..) |*past, c| {
+            const rows = texts.of(@intCast(c));
+            for (rows[0]..rows[1]) |row| {
+                const t = texts.placed.get(row);
+                const read = for (e.derived) |l| {
+                    if (ingest.layout.selectionReads(e.table.?, l, t.layer, strings.resolve(t.name))) break true;
+                } else false;
+                if (read) try e.texts.append(e.arena, t);
+            }
+            past.* = @intCast(e.texts.len);
         }
-        assert(points.items.len <= texts.len);
-        e.texts = texts;
+        e.text_start = start;
         e.strings = strings;
-        e.text_points = points.items;
+        return e.texts.len == 0 or e.growBoxes();
+    }
+
+    /// Cell `cell`'s own rows of `texts`.
+    pub fn textsOf(e: *const Eval, cell: CellId) Rows {
+        if (e.text_start.len == 0) return .{ .start = 0, .end = 0 };
+        const c = @backingInt(cell);
+        return .{ .start = e.text_start[c], .end = e.text_start[c + 1] };
     }
 
     /// Evaluates the roots' frame (the flat layout: every root at the
@@ -340,7 +357,7 @@ pub const Eval = struct {
             if (!e.box[@backingInt(root)].isEmpty()) try items.append(e.arena, .{ .child = root, .first = .identity, .col = .{ 0, 0 }, .row = .{ 0, 0 }, .cols = 1, .rows = 1, .base = at, .mask = 0 });
             for (running[0..e.layers.len], 0..) |*r, k| r.* += e.flatOf(root, k, 0);
         }
-        return e.evaluateFrame(&blocks, &items, true);
+        return e.evaluateFrame(&blocks, &items);
     }
 
     /// The cell's own rings on rule layer `k`, placed under the
@@ -380,6 +397,27 @@ pub const Eval = struct {
 
     // ---- private ----
 
+    /// Each cell's box grown to its own texts and to its placements'
+    /// boxes, children first (`hs.topo`); false when one leaves the domain.
+    fn growBoxes(e: *Eval) bool {
+        const hs = e.hs;
+        assert(hs.topo.items.len == hs.cellCount());
+        for (hs.topo.items) |cell| {
+            const box = &e.box[@backingInt(cell)];
+            const own = e.textsOf(cell);
+            for (e.texts.items(.x)[own.start..own.end], e.texts.items(.y)[own.start..own.end]) |x, y| box.* = box.merge(.point(x, y));
+            const refs = hs.refs(cell);
+            for (refs.start..refs.end) |ref| {
+                const child = e.box[@backingInt(hs.ref_child.items[ref])];
+                if (child.isEmpty()) continue;
+                const first = hs.refPlace(@intCast(ref)).applyBox(child) orelse return false;
+                const l: Lattice = .{ .first = first, .col = hs.ref_col_step.items[ref], .row = hs.ref_row_step.items[ref], .cols = hs.ref_cols.items[ref], .rows = hs.ref_rows.items[ref] };
+                box.* = box.merge(l.box());
+            }
+        }
+        return true;
+    }
+
     /// `cell` under `orient` (no translation) and the selections `mask`,
     /// once per triple.
     fn evaluateCell(e: *Eval, cell: CellId, orient: Place, mask: u16) Error!u32 {
@@ -392,7 +430,7 @@ pub const Eval = struct {
         try e.bases.appendNTimes(e.arena, 0, e.layers.len);
         try blocks.append(e.arena, .{ .cell = cell, .place = orient, .base = base, .mask = mask });
         try e.pushRefs(cell, orient, base, mask, &items);
-        const id = try e.evaluateFrame(&blocks, &items, false);
+        const id = try e.evaluateFrame(&blocks, &items);
         try e.memo.put(e.arena, key, id);
         return id;
     }
@@ -401,8 +439,7 @@ pub const Eval = struct {
     /// `items` (placements to try): isolate, expand, repeat one level at a
     /// time, then check the residue. Results of the children it reuses are
     /// evaluated first, so this frame's rows are appended contiguously.
-    /// Only the roots' frame (`root`) holds the roots' texts.
-    fn evaluateFrame(e: *Eval, blocks: *std.ArrayList(Block), items: *std.ArrayList(Item), root: bool) Error!u32 {
+    fn evaluateFrame(e: *Eval, blocks: *std.ArrayList(Block), items: *std.ArrayList(Item)) Error!u32 {
         var insts: std.ArrayList(Inst) = .empty;
         var excluded: std.ArrayList(u32) = .empty;
         // Arrays by pitch whose border joined the residue, and what that
@@ -415,7 +452,7 @@ pub const Eval = struct {
             assert(levels <= 1024);
             var marks: std.ArrayList(std.ArrayList(u32)) = .empty;
             var plans: std.ArrayList(?stencil.Plan) = .empty;
-            try e.isolate(blocks.items, items.items, root, &marks, &plans);
+            try e.isolate(blocks.items, items.items, &marks, &plans);
             var next: std.ArrayList(Item) = .empty;
             for (items.items, marks.items, plans.items) |it, mine, plan| {
                 const count = @as(u64, it.rows) * it.cols;
@@ -442,7 +479,7 @@ pub const Eval = struct {
             }
             items.* = next;
         }
-        const found = try residue.check(e, blocks.items, root);
+        const found = try residue.check(e, blocks.items);
         // Of the pairs inside an array by pitch, the border's own stay.
         const end = if (inside.items.len == 0) found.rows.end else residue.keep(e, found.rows, stencil.Owned{ .e = e, .inside = inside.items });
         assert(found.examined >= border.alone);
@@ -503,20 +540,20 @@ pub const Eval = struct {
     /// queries, and again with every residue ring as what they may meet.
     /// Everything lives in the rule's arena: no deinit here, which a failed
     /// `finish` (it frees the store itself) would turn into a double free.
-    fn isolate(e: *Eval, blocks: []const Block, items: []const Item, root: bool, marks: *std.ArrayList(std.ArrayList(u32)), plans: *std.ArrayList(?stencil.Plan)) Error!void {
+    fn isolate(e: *Eval, blocks: []const Block, items: []const Item, marks: *std.ArrayList(std.ArrayList(u32)), plans: *std.ArrayList(?stencil.Plan)) Error!void {
         const lats = try e.arena.alloc(Lattice, items.len);
         for (items, lats) |it, *l| {
             const placed = grown(it.first.applyBox(e.box[@backingInt(it.child)]) orelse return error.FallBack, e.reach) orelse return error.FallBack;
             l.* = .{ .first = placed, .col = it.col, .row = it.row, .cols = it.cols, .rows = it.rows };
         }
-        var store = try e.fileBoxes(lats, blocks, &.{}, root);
+        var store = try e.fileBoxes(lats, blocks, &.{});
         // A derived layer merges touching figures into one, whose box may
         // reach what none of their own boxes comes near: such a group's box
         // meets the items too.
         if (e.derived.len != 0) {
             var merged: std.ArrayList(Bbox) = .empty;
             try lattice.mergedBoxesInto(e.arena, &store, @fromBackingInt(1), &merged);
-            if (merged.items.len != 0) store = try e.fileBoxes(lats, blocks, merged.items, root);
+            if (merged.items.len != 0) store = try e.fileBoxes(lats, blocks, merged.items);
         }
         var ix: geom.index.SpatialIndex = .empty;
         try ix.build(e.arena, &store, @fromBackingInt(1));
@@ -558,9 +595,9 @@ pub const Eval = struct {
     }
 
     /// The isolation boxes: on layer 0 each item's, on layer 1 each item's
-    /// again, every residue ring's, then `extra`, then in the roots' frame
-    /// (`root`) each text point, in that order.
-    fn fileBoxes(e: *Eval, lats: []const Lattice, blocks: []const Block, extra: []const Bbox, root: bool) Error!geom.GeometryStore {
+    /// again, every residue ring's, then `extra`, then each text's point of
+    /// the residue's cells, in that order.
+    fn fileBoxes(e: *Eval, lats: []const Lattice, blocks: []const Block, extra: []const Bbox) Error!geom.GeometryStore {
         var boxes: geom.GeometryStoreBuilder = .empty;
         for ([_]u16{ 0, 1 }) |layer| for (lats) |l| try pushBox(e.arena, &boxes, layer, l.box());
         for (blocks) |b| for (0..e.layers.len) |k| {
@@ -571,7 +608,13 @@ pub const Eval = struct {
             }
         };
         for (extra) |box| try pushBox(e.arena, &boxes, 1, box);
-        if (root) for (e.text_points) |p| try pushBox(e.arena, &boxes, 1, .{ .xlo = p.x, .ylo = p.y, .xhi = p.x, .yhi = p.y });
+        for (blocks) |b| {
+            const own = e.textsOf(b.cell);
+            for (own.start..own.end) |row| {
+                const at: Bbox = .point(e.texts.items(.x)[row], e.texts.items(.y)[row]);
+                try pushBox(e.arena, &boxes, 1, b.place.applyBox(at) orelse return error.FallBack);
+            }
+        }
         var store: geom.GeometryStore = .empty;
         var perm: std.ArrayList(u32) = .empty;
         try boxes.finish(e.arena, 2, &store, &perm);
