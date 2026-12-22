@@ -90,7 +90,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("nwell_label", .{ 64, 5 });
     try b.layer("nwell_pin", .{ 64, 16 });
     try b.layer("pwell_label", .{ 64, 59 });
-    try b.ignore(.{ 122, 16 });
+    try b.layer("pwell_pin", .{ 122, 16 });
     try b.layer("pwell_drawing", .{ 64, 44 });
     try b.layer("prBoundary", .{ 235, 4 });
     try @import("sky130_layers.zig").build(b);
@@ -107,7 +107,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("licon_nt", l("licon").@"and"(l("ntap")));
     try b.derived("licon_pt", l("licon").@"and"(l("ptap")));
     try b.derived("licon_po", l("licon").@"and"(l("poly_c")));
-    try b.derived("psub", l("diff").@"or"(l("tap")).group().not(l("nwell")).group().not(l("dnwell")));
+    try b.derived("psub", l("diff").@"or"(l("tap")).group().@"or"(l("pwell_pin")).group().not(l("nwell")).group().not(l("dnwell")));
     try b.derived("psub_tie", l("ptap").not(l("dnwell")));
     try b.derived("pwell_iso", l("dnwell").not(l("nwell")));
     try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")));

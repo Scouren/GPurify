@@ -99,7 +99,7 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
         if (row.from) |f| try out.print(arena, " from {s}", .{try p.quoted(f)});
         try out.append(arena, '\n');
     }
-    if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm\n", .{try p.number(nm)});
+    if (doc.netlist_scale_nm) |nm| try out.print(arena, "netlist_scale {s}nm{s}\n", .{ try p.number(nm), if (doc.netlist_scale_all) " all" else "" });
     if (doc.netlist_positional_wl) try out.appendSlice(arena, "netlist_positional_wl\n");
     if (doc.duplicate_cells) |d| try out.print(arena, "layout duplicate_cells {t}\n", .{d});
     if (doc.text_depth) |d| try out.print(arena, "layout text_depth {t}\n", .{d});

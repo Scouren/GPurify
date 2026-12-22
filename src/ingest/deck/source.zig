@@ -81,6 +81,8 @@ pub const DeckSource = struct {
     derived_supplies: std.ArrayList(DerivedSupplySource) = .empty,
     /// `netlist_scale <length>`, nm.
     netlist_scale_nm: ?f64 = null,
+    /// The word `all` after it.
+    netlist_scale_all: bool = false,
     /// `netlist_positional_wl`.
     netlist_positional_wl: bool = false,
     pex_models: tables.PexModels = .{},

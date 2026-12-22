@@ -50,6 +50,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.vias.append(a, .{ .layer = "via3_m3", .connects = .{ "met3", "met4" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via4_m4", .connects = .{ "met4", "met5" } });
     try b.doc.connectivity.labels.append(a, .{ .layer = "nwell_label", .names = "nwell" });
+    try b.doc.connectivity.labels.append(a, .{ .layer = "pwell_label", .names = "pwell_iso" });
+    try b.doc.connectivity.labels.append(a, .{ .layer = "pwell_label", .names = "psub" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "poly", .names = "poly_c" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "poly_label", .names = "poly_c" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "li", .names = "li_c" });
@@ -182,6 +184,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     _ = try b.doc.lvs.addBlackbox(a, "sky130_fd_pr__cap_vpp_*", .both);
     b.doc.boundary = "prBoundary";
     b.doc.netlist_scale_nm = 1_000.0;
+    b.doc.netlist_scale_all = true;
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
     try @import("sky130_unwritten.zig").build(b);

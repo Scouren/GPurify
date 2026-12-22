@@ -29,14 +29,14 @@ CDL's `*.CONNECT a b` and `*.EQUIV a=b` make two nets of a subcircuit one, and `
 **In the deck.** Nothing to write in the deck beyond its `device` lines for most netlists. When the netlist writes bare sizes, as PDK netlists do on their `X` cards, say what unit they are in:
 
 ```text
-netlist_scale <length>
+netlist_scale <length> [all]
 ```
 
 ```text
 netlist_scale 1um
 ```
 
-Added to [the example deck](README.md#the-example-deck). With it, `XM1 Y A VSS VSS nfet W=1 L=0.15` is 1 µm by 0.15 µm and matches `inv.gds`. Without it, a bare `W=1` is 1 m, and every size is reported as `lvs.parameter_mismatch`. See [LVS controls](../deck/lvs-controls.md).
+Added to [the example deck](README.md#the-example-deck). With it, `XM1 Y A VSS VSS nfet W=1 L=0.15` is 1 µm by 0.15 µm and matches `inv.gds`. Without it, a bare `W=1` is 1 m, and every size is reported as `lvs.parameter_mismatch`. With `all` after the length, every size on every card is scaled, suffixed or not, as `.option scale` does; a netlist that states `.option scale` itself is read by that instead. See [LVS controls](../deck/lvs-controls.md#netlist-scale).
 
 **Example violation.** The example inverter, `inv.gds`, against its reference in CDL style: a comment line, a `*.PININFO` line, one card continued on a `+` line, and a `$` comment.
 

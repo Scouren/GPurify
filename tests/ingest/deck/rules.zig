@@ -851,9 +851,15 @@ test "a netlist scale is one positive length" {
     var o = try ok("netlist_scale 1um\n");
     defer o.deinit();
     try testing.expectEqual(1000.0, o.d().devices.netlist_scale_nm.?);
+    try testing.expect(!o.d().devices.netlist_scale_all);
+    var every = try ok("netlist_scale 1um all\n");
+    defer every.deinit();
+    try testing.expectEqual(1000.0, every.d().devices.netlist_scale_nm.?);
+    try testing.expect(every.d().devices.netlist_scale_all);
     var none = try ok("");
     defer none.deinit();
     try testing.expectEqual(null, none.d().devices.netlist_scale_nm);
+    try oneError("netlist_scale 1um some\n", "some");
     try oneError("netlist_scale 1um\nnetlist_scale 1nm\n", "the netlist scale is already stated");
     try oneError("netlist_scale 0nm\n", "netlist_scale must be positive");
     try oneError("netlist_scale 1\n", "netlist_scale");
