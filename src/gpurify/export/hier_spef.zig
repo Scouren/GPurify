@@ -253,7 +253,7 @@ const Doc = struct {
 
 /// `hp`'s names into `out`: `top_pin` each flat net's pin node in the
 /// nominal context network (`.ground`: none), `top` its name, `top_name`
-/// the top cell's.
+/// the top cell's. A net no label of its own names is no port.
 pub fn planInto(arena: Allocator, hp: *const HierPex, top: net.Given, top_pin: []const NodeId, top_name: []const u8, out: *Plan) Allocator.Error!void {
     out.* = .{ .top_name = top_name };
     out.master = try arena.alloc(Names, hp.masters.len);
@@ -275,7 +275,11 @@ pub fn planInto(arena: Allocator, hp: *const HierPex, top: net.Given, top_pin: [
     }
     const net_count = top_pin.len;
     assert(top.name.len == net_count and top.generated.len == net_count);
-    out.top = .{ .net_name = top.name, .spelling = .dspf, .pin_node = top_pin };
+    const port = try arena.dupe(NodeId, top_pin);
+    for (port, top.generated) |*p, generated| if (generated) {
+        p.* = .ground;
+    };
+    out.top = .{ .net_name = top.name, .spelling = .dspf, .pin_node = port };
     out.top_generated = top.generated;
     // Instance ports by net: counted, then placed.
     out.conn_first = try arena.alloc(u32, net_count + 1);
