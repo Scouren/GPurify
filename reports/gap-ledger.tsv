@@ -155,8 +155,8 @@ P13	partial	PEX-TECH	Device region	poly over the channel counted twice; CFET
 P14	closed		Stress and well-proximity parameters on the device cards	
 P15	closed		Non-Manhattan conductors	
 P16	open	PEX-TECH	Backside metal stack, nano-TSV and buried power rail	
-P17	partial	P-3D	3D-IC	coupling of nets that are not field solved; bump geometry
-P18	partial	P-3D	Fill	sideways coupling from fill to closed-form nets
+P17	closed		3D-IC	the TSV's silicon is lossless, and pillars are not conductors of the joint region
+P18	closed		Fill	the closed form's sideways term has no fringe; a pex_field line has it
 P19	closed		Per-corner temperature	
 P20	closed		Per-corner layout bias	
 P21	closed		Per-corner SPEF and DSPF as physical corners	
