@@ -1,6 +1,15 @@
-rules 285, per cell 258 (by the flat store's derived ids 0); flat: 27 (flat kind on drawn layers 12, flat kind on a derived layer 15, local kind on a derived layer 0)
+rules 353, per cell 324 (by the flat store's derived ids 42); flat: 29 (flat kind on drawn layers 12, flat kind on a derived layer 15, local kind on a derived layer 2)
 deck level: none
 angle flat drawn ACUTE
+edge_enclosure local ids O.DF.6 (extended)
+enclosure_euclidean local ids O.PL.4 (extended)
+enclosure_euclidean local ids O.SB.9 (extended)
+enclosure_euclidean local ids S.DF.6_MV (extended)
+enclosure_euclidean local ids Y.DF.6_MV (extended)
+enclosure_euclidean local ids Y.PL.4_MV (extended)
+forbidden local derived S.CO.6_ii_LV (extended)
+forbidden local derived S.CO.6_ii_LV.v (extended)
+forbidden local ids Y.PL.1_MV (extended)
 gate_corner flat drawn PL.6
 global_density flat derived M1.4
 global_density flat derived M2.4
@@ -13,6 +22,32 @@ max_distance_to_tap flat derived DF.13_3.3V
 max_distance_to_tap flat derived DF.13_5V
 max_distance_to_tap flat derived DF.14_3.3V
 max_distance_to_tap flat derived DF.14_5V
+min_area local ids O.DF.9 (extended)
+min_area local ids O.SB.13_LV (extended)
+min_area local ids O.SB.13_MV (extended)
+min_enclosure local ids S.CO.4_MV (extended)
+min_enclosure local ids S.DF.4c_MV (extended)
+min_enclosure local ids S.DF.8_MV (extended)
+min_spacing local ids O.DF.3a (extended)
+min_spacing local ids O.PL.3a (extended)
+min_spacing local ids O.SB.2 (extended)
+min_spacing local ids Y.NW.2b_LV (extended)
+min_spacing local ids Y.NW.2b_MV (extended)
+min_spacing_diff local ids O.CO.7 (extended)
+min_spacing_diff local ids O.SB.3 (extended)
+min_spacing_diff local ids O.SB.4 (extended)
+min_spacing_diff local ids O.SB.5b_LV (extended)
+min_spacing_diff local ids S.DF.16_MV (extended)
+min_spacing_diff local ids S.DF.7_MV (extended)
+min_spacing_diff local ids S.PL.5a_MV (extended)
+min_spacing_diff local ids Y.DF.16_LV (extended)
+min_spacing_diff local ids Y.DF.16_MV (extended)
+min_width local ids O.DF.3a.corner (extended)
+min_width local ids O.PL.3a.corner (extended)
+min_width local ids O.SB.2.corner (extended)
+min_width local ids Y.NW.2b_LV.corner (extended)
+min_width local ids Y.NW.2b_MV.corner (extended)
+min_width local ids Y.PL.1_LV (extended)
 must_be_inside flat drawn ESD.9
 must_be_inside flat drawn V1.3a
 net_spacing flat derived LPW.2a_3.3V
@@ -20,7 +55,16 @@ net_spacing flat derived LPW.2a_5V
 net_spacing flat derived NW.2b_3.3V
 net_spacing flat derived NW.2b_5V
 net_spacing flat drawn DN.2b
+notch local ids O.DF.3a.notch (extended)
+notch local ids O.PL.3a.notch (extended)
+notch local ids O.SB.2.notch (extended)
+notch local ids Y.NW.2b_LV.notch (extended)
+notch local ids Y.NW.2b_MV.notch (extended)
 off_grid flat drawn OFFGRID
+overlap local ids O.SB.11 (extended)
+separation_euclidean local ids S.PL.5b_MV (extended)
+separation_euclidean local ids Y.PL.5_LV (extended)
+separation_euclidean local ids Y.PL.5_MV (extended)
 via_array_spacing flat drawn CO.2b
 via_array_spacing flat drawn V1.2b
 via_array_spacing flat drawn V2.2b

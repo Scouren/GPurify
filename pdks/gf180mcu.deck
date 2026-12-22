@@ -990,6 +990,126 @@ rule LVESD.4c forbidden(lvesd_gate.with_bbox_max(> 60um))
 rule LVESD.8b space(lvesd_dcont, lvesd_gate) >= 1um
 rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 
+# --- Shared with the sections below [KL generic_layers.rb] ---
+layer tgate = gate not res_mk
+layer nwell_n_dn = nwell.not_interacting(dnwell)
+layer all_nwell = (dnwell not lvpwell) or nwell
+
+# --- MCELL [KL mcell.rb] ---
+rule MC.1 width(mcell_feol_mk) >= 400nm
+rule MC.2 space(mcell_feol_mk) >= 400nm
+rule MC.2.notch notch(mcell_feol_mk) >= 400nm
+rule MC.2.corner width(mcell_feol_mk.interacting((mcell_feol_mk.sized(5nm) not mcell_feol_mk).with_width(< 5nm)).sized(10nm) not mcell_feol_mk) >= 5nm
+rule MC.3 area(mcell_feol_mk) >= 0.35um2
+rule MC.4 hole_area(mcell_feol_mk) >= 0.35um2
+
+# --- Dummy exclude [DRM 10.8, KL dummy_exclude.rb] ---
+rule DE.2 width(ndmy or pmndmy) >= 800nm
+# "If size greater than 15000 um2 then two sides should not be greater than
+# 80 um": a longer strip is allowed. [KL] reports every NDMY over 15000 um2.
+rule DE.3 forbidden(ndmy.with_area(> 15000um2).with_bbox_min(> 80um))
+rule DE.4 space(ndmy) >= 20um
+rule DE.4.notch notch(ndmy) >= 20um
+rule DE.4.corner width(ndmy.interacting((ndmy.sized(5nm) not ndmy).with_width(< 5nm)).sized(10nm) not ndmy) >= 5nm
+
+# --- BJT markers [KL drc_bjt.rb, lvs_bjt.rb] ---
+layer npn_mk = drc_bjt.interacting(ncomp and lvs_bjt and dnwell).interacting(pcomp and lvpwell and dnwell).interacting(ncomp and dnwell not lvs_bjt)
+# An overlap of 0: no DNWELL of an NPN, and no PCOMP on the substrate of a PNP,
+# may leave the marker. [KL]'s not_covering also reports a marker with no
+# PCOMP on the substrate at all (an NPN's), which the rule does not name.
+rule BJT.1 forbidden(dnwell.interacting(npn_mk) not npn_mk)
+rule BJT.2 forbidden(pcomp.outside(all_nwell).interacting(drc_bjt) not drc_bjt)
+rule BJT.3 space(comp.outside(drc_bjt), drc_bjt) >= 100nm
+rule LVS_BJT.1 forbidden((ncomp.interacting(lvs_bjt).inside(dnwell) or pcomp.interacting(lvs_bjt).inside(nwell)) not lvs_bjt)
+
+# --- 3.3V SRAM [KL sram_3p3.rb] ---
+layer sram_lv = sramcore.not_interacting(v5_xtor).not_interacting(dualgate)
+layer nw_sram_lv = nwell_n_dn and sram_lv
+layer co_sram_lv = contact and sram_lv
+rule S.DF.4c_LV enclosure((pcomp_out_dn and sram_lv).interacting(nw_sram_lv), nw_sram_lv) >= 400nm
+rule S.DF.16_LV space(ncomp_psub and sram_lv, nw_sram_lv) >= 400nm
+rule S.CO.3_LV enclosure(co_sram_lv.interacting(poly2 and sram_lv), poly2 and sram_lv) >= 40nm
+rule S.CO.4_LV enclosure(co_sram_lv.interacting(comp and sram_lv), comp and sram_lv) >= 30nm
+rule S.M1.1_LV width(metal1 and sram_lv) >= 220nm
+
+# S.CO.6_ii_LV: the end of a line, [KL]'s thresholds: an edge of the cut with
+# under 20 nm of Metal1 asks for 40 nm past each edge beside it.
+layer m1_sram_lv = metal1 and sram_lv
+layer sco_h20 = co_sram_lv.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 20nm, in: 0nm)
+layer sco_h40 = co_sram_lv.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
+layer sco_v20 = co_sram_lv.edges().vertical().extended(begin: 0nm, end: 0nm, out: 20nm, in: 0nm)
+layer sco_v40 = co_sram_lv.edges().vertical().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
+rule S.CO.6_ii_LV forbidden((sco_v40 not sco_v40.inside(m1_sram_lv)).interacting(sco_h20 not sco_h20.inside(m1_sram_lv)))
+rule S.CO.6_ii_LV.v forbidden((sco_h40 not sco_h40.inside(m1_sram_lv)).interacting(sco_v20 not sco_v20.inside(m1_sram_lv)))
+# --- 5V SRAM [KL sram_5p0.rb] ---
+layer sram_mv = sramcore.overlapping(v5_xtor)
+layer nw_sram_mv = nwell_n_dn and sram_mv
+layer lvp_sram_mv = lvpwell_dn and sram_mv
+layer comp_sram_mv = comp and sram_mv
+layer poly_sram_mv = poly2 and sram_mv
+rule S.DF.4c_MV enclosure((pcomp_out_dn and sram_mv).interacting(nw_sram_mv), nw_sram_mv) >= 450nm
+rule S.DF.6_MV enclosure(poly_sram_mv, comp_sram_mv, euclidean) >= 320nm
+rule S.DF.7_MV space((pcomp_in_dn and sram_mv).outside(lvp_sram_mv), lvp_sram_mv) >= 450nm
+rule S.DF.8_MV enclosure((ncomp_in_dn and sramcore).interacting(lvp_sram_mv), lvp_sram_mv) >= 450nm
+rule S.DF.16_MV space(ncomp_psub and sram_mv, nw_sram_mv) >= 450nm
+rule S.PL.5a_MV space(poly_sram_mv.not_overlapping(comp_sram_mv), comp_sram_mv) >= 120nm
+rule S.PL.5b_MV space(poly_sram_mv.overlapping(comp_sram_mv), comp_sram_mv, euclidean) >= 120nm
+rule S.CO.4_MV enclosure((contact and sram_mv).interacting(comp_sram_mv), comp_sram_mv) >= 40nm
+
+# --- YMTP [DRM 10.13, KL ymtp_mk.rb] ---
+layer ymtp_lv = ymtp_mk.not_interacting(v5_xtor).not_interacting(dualgate)
+layer ymtp_mv = ymtp_mk.overlapping(dualgate)
+layer comp_ymtp_lv = comp and ymtp_lv
+layer comp_ymtp_mv = comp and ymtp_mv
+layer poly_ymtp_lv = poly2 and ymtp_lv
+layer poly_ymtp_mv = poly2 and ymtp_mv
+rule Y.NW.2b_LV space(nwell_n_dn and ymtp_lv) >= 1um
+rule Y.NW.2b_LV.notch notch(nwell_n_dn and ymtp_lv) >= 1um
+rule Y.NW.2b_LV.corner width((nwell_n_dn and ymtp_lv).interacting(((nwell_n_dn and ymtp_lv).sized(5nm) not (nwell_n_dn and ymtp_lv)).with_width(< 5nm)).sized(10nm) not (nwell_n_dn and ymtp_lv)) >= 5nm
+rule Y.NW.2b_MV space(nwell_n_dn and ymtp_mv) >= 1um
+rule Y.NW.2b_MV.notch notch(nwell_n_dn and ymtp_mv) >= 1um
+rule Y.NW.2b_MV.corner width((nwell_n_dn and ymtp_mv).interacting(((nwell_n_dn and ymtp_mv).sized(5nm) not (nwell_n_dn and ymtp_mv)).with_width(< 5nm)).sized(10nm) not (nwell_n_dn and ymtp_mv)) >= 5nm
+rule Y.DF.6_MV enclosure(poly_ymtp_mv, comp_ymtp_mv not otp_mk, euclidean) >= 150nm
+rule Y.DF.16_LV space((ncomp and ymtp_lv).outside(all_nwell), nwell_n_dn) >= 270nm
+rule Y.DF.16_MV space((ncomp and ymtp_mv).outside(all_nwell), nwell_n_dn) >= 230nm
+rule Y.PL.1_LV width(poly_ymtp_lv.outside(plfuse)) >= 130nm
+rule Y.PL.1_MV forbidden(poly_ymtp_mv.outside(plfuse))
+rule Y.PL.2_LV width((poly_ymtp_lv.edges() and tgate.edges()).outside_part(otp_mk)) >= 130nm
+rule Y.PL.2_MV width((poly_ymtp_mv.edges() and tgate.edges()).outside_part(otp_mk)) >= 470nm
+rule Y.PL.4_MV enclosure(comp_ymtp_mv, poly_ymtp_mv, euclidean) >= 160nm
+# [KL] writes 5a (unrelated COMP, guard ring) and 5b (related COMP) alike.
+rule Y.PL.5_LV space(poly_ymtp_lv, comp_ymtp_lv, euclidean) >= 40nm
+rule Y.PL.5_MV space(poly_ymtp_mv, comp_ymtp_mv, euclidean) >= 200nm
+
+# --- OTP [DRM 10.10, KL otp_mk.rb] ---
+layer comp_otp = comp and otp_mk
+layer poly_otp = poly2 and otp_mk
+layer sab_otp = sab and otp_mk
+layer tgate_otp = tgate and otp_mk
+layer sab_otp_lv = sab_otp.not_interacting(v5_xtor).not_interacting(dualgate)
+rule O.DF.3a space(comp_otp) >= 240nm
+rule O.DF.3a.notch notch(comp_otp) >= 240nm
+rule O.DF.3a.corner width(comp_otp.interacting((comp_otp.sized(5nm) not comp_otp).with_width(< 5nm)).sized(10nm) not comp_otp) >= 5nm
+rule O.DF.6 enclosure(poly_otp.edges().inside_part(comp_otp), comp_otp) >= 220nm
+rule O.DF.9 area(comp_otp) >= 0.1444um2
+rule O.PL.2 width(poly_otp.edges() and tgate.edges()) >= 220nm
+rule O.PL.3a space((tgate or (poly2 not comp)) and otp_mk) >= 180nm
+rule O.PL.3a.notch notch((tgate or (poly2 not comp)) and otp_mk) >= 180nm
+rule O.PL.3a.corner width(((tgate or (poly2 not comp)) and otp_mk).interacting((((tgate or (poly2 not comp)) and otp_mk).sized(5nm) not ((tgate or (poly2 not comp)) and otp_mk)).with_width(< 5nm)).sized(10nm) not ((tgate or (poly2 not comp)) and otp_mk)) >= 5nm
+rule O.PL.4 enclosure(comp_otp, poly_otp, euclidean) >= 140nm
+rule O.SB.2 space(sab_otp) >= 280nm
+rule O.SB.2.notch notch(sab_otp) >= 280nm
+rule O.SB.2.corner width(sab_otp.interacting((sab_otp.sized(5nm) not sab_otp).with_width(< 5nm)).sized(10nm) not sab_otp) >= 5nm
+rule O.SB.3 space(sab.outside(comp) and otp_mk, comp.outside(sab)) >= 90nm
+rule O.SB.4 space(sab_otp, contact) >= 30nm
+rule O.SB.5b_LV space(sab_otp_lv.outside(tgate), tgate.outside(sab)) >= 100nm
+rule O.SB.9 enclosure(poly_otp, sab_otp, euclidean) >= 100nm
+rule O.SB.11 overlap(sab_otp, comp) >= 40nm
+rule O.SB.13_LV area(sab_otp_lv) >= 1.488um2
+rule O.SB.13_MV area(sab_otp and v5_xtor) >= 2um2
+rule O.CO.7 space(contact.interacting(comp_otp), tgate_otp) >= 130nm
+rule O.PL.ORT forbidden(((comp_otp not poly_otp).edges() and tgate.edges()).vertical().not_interacting(v5_xtor))
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
@@ -1039,18 +1159,6 @@ unwritten efuse.unwritten efuse_mk rules [
     "EF.01", "EF.02", "EF.03", "EF.04a", "EF.04b", "EF.04c", "EF.04d", "EF.05", "EF.06",
     "EF.07", "EF.08", "EF.09", "EF.10", "EF.11", "EF.12", "EF.13", "EF.14", "EF.15", "EF.16a",
     "EF.16b", "EF.17", "EF.18", "EF.19", "EF.20", "EF.21", "EF.22a", "EF.22b"]
-unwritten sram.unwritten sramcore rules [
-    "S.CO.3_LV", "S.CO.4_LV", "S.CO.4_MV", "S.CO.6_ii_LV", "S.DF.16_LV", "S.DF.16_MV",
-    "S.DF.4c_LV", "S.DF.4c_MV", "S.DF.6_MV", "S.DF.7_MV", "S.DF.8_MV", "S.M1.1_LV",
-    "S.PL.5a_MV", "S.PL.5b_MV"]
-unwritten ymtp.unwritten ymtp_mk rules [
-    "Y.DF.16_LV", "Y.DF.16_MV", "Y.DF.6_MV", "Y.NW.2b_LV", "Y.NW.2b_MV", "Y.PL.1_LV",
-    "Y.PL.1_MV", "Y.PL.2_LV", "Y.PL.2_MV", "Y.PL.4_MV", "Y.PL.5a_LV", "Y.PL.5a_MV",
-    "Y.PL.5b_LV", "Y.PL.5b_MV"]
-unwritten mcell.unwritten mcell_feol_mk rules ["MC.1", "MC.2", "MC.3", "MC.4"]
-unwritten otp.unwritten otp_mk rules [
-    "O.CO.7", "O.DF.3a", "O.DF.6", "O.DF.9", "O.PL.2", "O.PL.3a", "O.PL.4", "O.PL.ORT",
-    "O.SB.11", "O.SB.13_LV", "O.SB.13_MV", "O.SB.2", "O.SB.3", "O.SB.4", "O.SB.5b_LV", "O.SB.9"]
 unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
     "MDN.1", "MDN.10a", "MDN.10b", "MDN.10c", "MDN.10d", "MDN.10ei", "MDN.10eii", "MDN.10f",
     "MDN.11", "MDN.12", "MDN.13a", "MDN.13b", "MDN.13c", "MDN.13d", "MDN.14", "MDN.15a",
@@ -1061,10 +1169,8 @@ unwritten ldmos.unwritten [ldmos_xtor, mvsd, mvpsd] rules [
     "MDP.3aii", "MDP.3b", "MDP.3c", "MDP.3d", "MDP.4", "MDP.4a", "MDP.4b", "MDP.5", "MDP.5a",
     "MDP.6", "MDP.6a", "MDP.7", "MDP.8", "MDP.9a", "MDP.9b", "MDP.9c", "MDP.9d", "MDP.9ei",
     "MDP.9eii", "MDP.9f"]
-unwritten bjt.unwritten [drc_bjt, lvs_bjt] rules ["BJT.1", "BJT.2", "BJT.3", "LVS_BJT.1"]
 unwritten guard_ring.unwritten guard_ring_mk rules ["GR.1", "GR.11", "GR.2", "GR.3", "GR.4", "GR.6"]
-unwritten slot.unwritten [
-    metal1_slot, metal2_slot, metal3_slot, metal4_slot, metal5_slot, metaltop_slot] rules [
+unwritten slot.unwritten [ metal1_slot, metal2_slot, metal3_slot, metal4_slot, metal5_slot, metaltop_slot] rules [
     "MSLOT1.0", "MSLOT1.1", "MSLOT1.2", "MSLOT1.3", "MSLOT1.4", "MSLOT1.5", "MSLOT1.7",
     "MSLOT1.8", "MSLOT1.9", "MSLOT2.0", "MSLOT2.1", "MSLOT2.2", "MSLOT2.3", "MSLOT2.4",
     "MSLOT2.5", "MSLOT2.7", "MSLOT2.8", "MSLOT2.9", "MSLOT3.0", "MSLOT3.1", "MSLOT3.2",
@@ -1072,8 +1178,7 @@ unwritten slot.unwritten [
     "MSLOT4.1", "MSLOT4.2", "MSLOT4.3", "MSLOT4.4", "MSLOT4.5", "MSLOT4.7", "MSLOT4.8",
     "MSLOT4.9", "MSLOT5.0", "MSLOT5.1", "MSLOT5.2", "MSLOT5.3", "MSLOT5.4", "MSLOT5.5",
     "MSLOT5.7", "MSLOT5.8", "MSLOT5.9", "MSLOT6.0", "MSLOT6.1", "MSLOT6.2", "MSLOT6.3",
-    "MSLOT6.4", "MSLOT6.5", "MSLOT6.7", "MSLOT6.8", "MSLOT6.9"]
-unwritten exclude.unwritten [ndmy, pmndmy] rules ["DE.2", "DE.3", "DE.4"]
+    "MSLOT6.4", "MSLOT6.5", "MSLOT6.8", "MSLOT6.9"]
 unwritten dummy_comp.unwritten comp_dummy rules [
     "DCF.11a", "DCF.12", "DCF.1a", "DCF.1b", "DCF.2b", "DCF.4", "DCF.5", "DCF.6a", "DCF.6b",
     "DCF.6c", "DCF.6d", "DCF.8a"]

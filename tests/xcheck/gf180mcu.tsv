@@ -281,9 +281,9 @@ DF.11	DF.11	DF.11	differs	The deck reads each straight butting edge (an L-shaped
 -	ANT.16_iii_ANT.15_V3_MIMB	ANT.16_iii_ANT.15_V3_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
 -	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
 -	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	BJT.1	BJT.1	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
--	BJT.2	BJT.2	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
--	BJT.3	BJT.3	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
+BJT.1	BJT.1	BJT.1	agrees	
+BJT.2	BJT.2	BJT.2	agrees	
+BJT.3	BJT.3	BJT.3	agrees	
 CO.5a	CO.5a	CO.5a	agrees	
 CO.5b	CO.5b	CO.5b	agrees	
 CO.6a	CO.6a	CO.6a	differs	GPurify holds a contact on Metal1 narrower than 0.34 um to 0.06 um on both ends of one axis (enclosure opposite, below 0.34 um); the foundry reads only an end of line, an edge shorter than 0.34 um between two edges at least 0.24 um long. The contact at the narrow L-shaped Metal1 corner of gf180mcu_fd_sc_mcu7t5v0__oai33_2 (0.05 and 0.055 um on its short sides) is flagged by GPurify only.
@@ -303,9 +303,9 @@ CO.6a	CO.6a	CO.6a	differs	GPurify holds a contact on Metal1 narrower than 0.34 u
 -	DCF.6c	DCF.6c	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
 -	DCF.6d	DCF.6d	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
 -	DCF.8a	DCF.8a	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DE.2	DE.2	ours_missing	DE.* left out (deck note)
--	DE.3	DE.3	ours_missing	DE.* left out (deck note)
--	DE.4	DE.4	ours_missing	DE.* left out (deck note)
+DE.2	DE.2	DE.2	agrees	
+DE.3	DE.3	DE.3	agrees	
+DE.4 DE.4.notch DE.4.corner	DE.4	DE.4	agrees	
 -	DF.12	DF.12	ours_missing	COMP outside both implants, but under the schottky marker: the rule is not written
 -	DF.3b	DF.3b	ours_missing	butted COMP space: needs edge checks
 -	DF.3c_MV	DF.3c_MV	ours_missing	the deck states DF.3c at 3.3 V only
@@ -391,11 +391,11 @@ LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	The fd_pv Singular fail (two shapes meetin
 LRES.6	LRES.6	LRES.6	agrees	
 -	LRES.9a	LRES.9a	ours_missing	RES_MK marking rules: left out
 -	LRES.9b	LRES.9b	ours_missing	RES_MK marking rules: left out
--	LVS_BJT.1	LVS_BJT.1	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
--	MC.1	MC.1	ours_missing	mcell rules: left out
--	MC.2	MC.2	ours_missing	mcell rules: left out
--	MC.3	MC.3	ours_missing	mcell rules: left out
--	MC.4	MC.4	ours_missing	mcell rules: left out
+LVS_BJT.1	LVS_BJT.1	LVS_BJT.1	agrees	
+MC.1	MC.1	MC.1	agrees	
+MC.2 MC.2.notch MC.2.corner	MC.2	MC.2	agrees	
+MC.3	MC.3	MC.3	agrees	
+MC.4	MC.4	MC.4	agrees	
 -	MDN.1	MDN.1	ours_missing	LDMOS section: left out
 -	MDN.10a	MDN.10a	ours_missing	LDMOS section: left out
 -	MDN.10b	MDN.10b	ours_missing	LDMOS section: left out
@@ -550,22 +550,22 @@ NP.3e	NP.3e	NP.3e	agrees
 NP.6	NP.6	NP.6	agrees	
 NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
 NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
--	O.CO.7	O.CO.7	ours_missing	OTP section: left out
--	O.DF.3a	O.DF.3a	ours_missing	OTP section: left out
--	O.DF.6	O.DF.6	ours_missing	OTP section: left out
--	O.DF.9	O.DF.9	ours_missing	OTP section: left out
--	O.PL.2	O.PL.2	ours_missing	OTP section: left out
--	O.PL.3a	O.PL.3a	ours_missing	OTP section: left out
--	O.PL.4	O.PL.4	ours_missing	OTP section: left out
--	O.PL.ORT	O.PL.ORT	ours_missing	OTP section: left out
--	O.SB.11	O.SB.11	ours_missing	OTP section: left out
--	O.SB.13_LV	O.SB.13_LV	ours_missing	OTP section: left out
--	O.SB.13_MV	O.SB.13_MV	ours_missing	OTP section: left out
--	O.SB.2	O.SB.2	ours_missing	OTP section: left out
--	O.SB.3	O.SB.3	ours_missing	OTP section: left out
--	O.SB.4	O.SB.4	ours_missing	OTP section: left out
--	O.SB.5b_LV	O.SB.5b_LV	ours_missing	OTP section: left out
--	O.SB.9	O.SB.9	ours_missing	OTP section: left out
+O.CO.7	O.CO.7	O.CO.7	agrees	
+O.DF.3a O.DF.3a.notch O.DF.3a.corner	O.DF.3a	O.DF.3a	agrees	
+O.DF.6	O.DF.6	O.DF.6	agrees	
+O.DF.9	O.DF.9	O.DF.9	agrees	
+O.PL.2	O.PL.2	O.PL.2	agrees	
+O.PL.3a O.PL.3a.notch O.PL.3a.corner	O.PL.3a	O.PL.3a	agrees	
+O.PL.4	O.PL.4	O.PL.4	agrees	
+O.PL.ORT	O.PL.ORT	O.PL.ORT	agrees	
+O.SB.11	O.SB.11	O.SB.11	agrees	
+O.SB.13_LV	O.SB.13_LV	O.SB.13_LV	agrees	
+O.SB.13_MV	O.SB.13_MV	O.SB.13_MV	agrees	
+O.SB.2 O.SB.2.notch O.SB.2.corner	O.SB.2	O.SB.2	agrees	
+O.SB.3	O.SB.3	O.SB.3	agrees	
+O.SB.4	O.SB.4	O.SB.4	agrees	
+O.SB.5b_LV	O.SB.5b_LV	O.SB.5b_LV	agrees	
+O.SB.9	O.SB.9	O.SB.9	agrees	
 -	PL.5b_LV	PL.5b_LV	ours_missing	field poly to its related COMP: the deck holds poly with no gate only (PL.5a)
 -	PL.5b_MV	PL.5b_MV	ours_missing	field poly to its related COMP: the deck holds poly with no gate only (PL.5a)
 PL.6	PL.6	PL.6	differs	GPurify's bend reads a turn of Poly2 inside COMP (a concave corner); the foundry flags every Poly2 corner inside COMP, so a straight Poly2 ending inside COMP is flagged there only (GPurify leaves it to PL.4's endcap).
@@ -591,20 +591,20 @@ PP.6	PP.6	PP.6	agrees
 PRES.6	PRES.6	PRES.6	agrees	
 -	PRES.9a	PRES.9a	ours_missing	RES_MK marking rules: left out
 -	PRES.9b	PRES.9b	ours_missing	RES_MK marking rules: left out
--	S.CO.3_LV	S.CO.3_LV	ours_missing	SRAM section: left out
--	S.CO.4_LV	S.CO.4_LV	ours_missing	SRAM section: left out
--	S.CO.4_MV	S.CO.4_MV	ours_missing	SRAM section: left out
--	S.CO.6_ii_LV	S.CO.6_ii_LV	ours_missing	SRAM section: left out
--	S.DF.16_LV	S.DF.16_LV	ours_missing	SRAM section: left out
--	S.DF.16_MV	S.DF.16_MV	ours_missing	SRAM section: left out
--	S.DF.4c_LV	S.DF.4c_LV	ours_missing	SRAM section: left out
--	S.DF.4c_MV	S.DF.4c_MV	ours_missing	SRAM section: left out
--	S.DF.6_MV	S.DF.6_MV	ours_missing	SRAM section: left out
--	S.DF.7_MV	S.DF.7_MV	ours_missing	SRAM section: left out
--	S.DF.8_MV	S.DF.8_MV	ours_missing	SRAM section: left out
--	S.M1.1_LV	S.M1.1_LV	ours_missing	SRAM section: left out
--	S.PL.5a_MV	S.PL.5a_MV	ours_missing	SRAM section: left out
--	S.PL.5b_MV	S.PL.5b_MV	ours_missing	SRAM section: left out
+S.CO.3_LV	S.CO.3_LV	S.CO.3_LV	agrees	
+S.CO.4_LV	S.CO.4_LV	S.CO.4_LV	agrees	
+S.CO.4_MV	S.CO.4_MV	S.CO.4_MV	agrees	
+S.CO.6_ii_LV S.CO.6_ii_LV.v	S.CO.6_ii_LV	S.CO.6_ii_LV	agrees	
+S.DF.16_LV	S.DF.16_LV	S.DF.16_LV	agrees	
+S.DF.16_MV	S.DF.16_MV	S.DF.16_MV	agrees	
+S.DF.4c_LV	S.DF.4c_LV	S.DF.4c_LV	agrees	
+S.DF.4c_MV	S.DF.4c_MV	S.DF.4c_MV	agrees	
+S.DF.6_MV	S.DF.6_MV	S.DF.6_MV	agrees	
+S.DF.7_MV	S.DF.7_MV	S.DF.7_MV	agrees	
+S.DF.8_MV	S.DF.8_MV	S.DF.8_MV	agrees	
+S.M1.1_LV	S.M1.1_LV	S.M1.1_LV	agrees	
+S.PL.5a_MV	S.PL.5a_MV	S.PL.5a_MV	agrees	
+S.PL.5b_MV	S.PL.5b_MV	S.PL.5b_MV	agrees	
 -	SB.14a	SB.14a	ours_missing	left out (deck note)
 -	SB.14b	SB.14b	ours_missing	left out (deck note)
 -	SB.15a	SB.15a	ours_missing	left out (deck note)
@@ -630,20 +630,18 @@ V5.3c	V5.3c	V5.3c	agrees
 -	V5.3d	V5.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
 V5.4b	V5.4b	V5.4b	agrees	
 -	V5.4c	V5.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
--	Y.DF.16_LV	Y.DF.16_LV	ours_missing	YMTP section: left out
--	Y.DF.16_MV	Y.DF.16_MV	ours_missing	YMTP section: left out
--	Y.DF.6_MV	Y.DF.6_MV	ours_missing	YMTP section: left out
--	Y.NW.2b_LV	Y.NW.2b_LV	ours_missing	YMTP section: left out
--	Y.NW.2b_MV	Y.NW.2b_MV	ours_missing	YMTP section: left out
--	Y.PL.1_LV	Y.PL.1_LV	ours_missing	YMTP section: left out
--	Y.PL.1_MV	Y.PL.1_MV	ours_missing	YMTP section: left out
--	Y.PL.2_LV	Y.PL.2_LV	ours_missing	YMTP section: left out
--	Y.PL.2_MV	Y.PL.2_MV	ours_missing	YMTP section: left out
--	Y.PL.4_MV	Y.PL.4_MV	ours_missing	YMTP section: left out
--	Y.PL.5a_LV	Y.PL.5a_LV	ours_missing	YMTP section: left out
--	Y.PL.5a_MV	Y.PL.5a_MV	ours_missing	YMTP section: left out
--	Y.PL.5b_LV	Y.PL.5b_LV	ours_missing	YMTP section: left out
--	Y.PL.5b_MV	Y.PL.5b_MV	ours_missing	YMTP section: left out
+Y.DF.16_LV	Y.DF.16_LV	Y.DF.16_LV	agrees	
+Y.DF.16_MV	Y.DF.16_MV	Y.DF.16_MV	agrees	
+Y.DF.6_MV	Y.DF.6_MV	Y.DF.6_MV	agrees	
+Y.NW.2b_LV Y.NW.2b_LV.notch Y.NW.2b_LV.corner	Y.NW.2b_LV	Y.NW.2b_LV	agrees	
+Y.NW.2b_MV Y.NW.2b_MV.notch Y.NW.2b_MV.corner	Y.NW.2b_MV	Y.NW.2b_MV	agrees	
+Y.PL.1_LV	Y.PL.1_LV	Y.PL.1_LV	agrees	
+Y.PL.1_MV	Y.PL.1_MV	Y.PL.1_MV	agrees	
+Y.PL.2_LV	Y.PL.2_LV	Y.PL.2_LV	agrees	
+Y.PL.2_MV	Y.PL.2_MV	Y.PL.2_MV	agrees	
+Y.PL.4_MV	Y.PL.4_MV	Y.PL.4_MV	agrees	
+Y.PL.5_LV	Y.PL.5a_LV Y.PL.5b_LV	Y.PL.5a_LV Y.PL.5b_LV	agrees	
+Y.PL.5_MV	Y.PL.5a_MV Y.PL.5b_MV	Y.PL.5a_MV Y.PL.5b_MV	agrees	
 LU.1	LU.1	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 LU.2	LU.2	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 LU.3	LU.3	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
