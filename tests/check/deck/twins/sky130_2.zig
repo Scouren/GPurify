@@ -91,6 +91,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rbody_nd_hv", .model = "sky130_fd_pr__res_generic_nd__hv", .terminals = &.{ "nsd", "nsd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rbody_pd_hv", .model = "sky130_fd_pr__res_generic_pd__hv", .terminals = &.{ "psd", "psd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "li_res", .model = "sky130_fd_pr__res_generic_l1", .terminals = &.{ "li_c", "li_c" } });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "poly_short_body", .model = "short", .terminals = &.{ "poly_c", "poly_c" } });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "li_short_body", .model = "short", .terminals = &.{ "li_c", "li_c" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pw2nd_05v5", .model = "sky130_fd_pr__diode_pw2nd_05v5", .terminals = &.{ "psub", "nsd" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pw2nd_05v5_lvt", .model = "sky130_fd_pr__diode_pw2nd_05v5_lvt", .terminals = &.{ "psub", "nsd" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pw2nd_05v5_nvt", .model = "sky130_fd_pr__diode_pw2nd_05v5_nvt", .terminals = &.{ "psub", "nsd" } });
@@ -182,4 +184,5 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     b.doc.netlist_scale_nm = 1_000.0;
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try @import("sky130_unwritten.zig").build(b);
 }

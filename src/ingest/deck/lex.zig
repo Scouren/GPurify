@@ -13,7 +13,7 @@ const Diagnostic = @import("diagnostic.zig").Diagnostic;
 
 pub const Tok = enum(u8) {
     ident,
-    /// The word after `rule` or `waive`, `{name}` interpolation left in;
+    /// The word after `rule`, `waive` or `unwritten`, `{name}` interpolation left in;
     /// each blank-separated word between a `recipe` line's braces.
     rule_id,
     /// A number and its unit; the unit starts at `Token.unit_at`.
@@ -83,7 +83,7 @@ pub fn lex(arena: Allocator, source: []const u8, errors: *std.ArrayList(Diagnost
                 while (at < source.len and isIdent(source[at])) at += 1;
                 try push(arena, &out, .ident, start, at);
                 const word = source[start..at];
-                if (std.mem.eql(u8, word, "rule") or std.mem.eql(u8, word, "waive")) {
+                if (std.mem.eql(u8, word, "rule") or std.mem.eql(u8, word, "waive") or std.mem.eql(u8, word, "unwritten")) {
                     // The id: everything up to the next blank.
                     while (at < source.len and (source[at] == ' ' or source[at] == '\t')) at += 1;
                     const id = at;

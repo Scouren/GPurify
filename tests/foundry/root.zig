@@ -25,19 +25,30 @@
 //! ledger of measured values, `tests/xcheck/pex_bench.tsv` (values.zig);
 //! the default suite holds every such ledger to its contract.
 //!
+//! The PDKs' standard cells run through the decks as shipped (cells.zig):
+//! a pinned sample here, every cell in decks.zig.
+//!
 //! Contents: tests only.
 
 const std = @import("std");
 const testing = std.testing;
 const paths = @import("paths");
+const geom = @import("geom");
+const ingest = @import("ingest");
 const ledger = @import("ledger.zig");
 const klayout = @import("klayout.zig");
 const values = @import("values.zig");
+const cells = @import("cells.zig");
+const record = @import("record.zig");
 const gpa = testing.allocator;
 const io = testing.io;
 
 /// The decks whose ledgers this harness reads.
 const decks = [_][]const u8{ "gf180mcu", "ihp_sg13g2", "sky130" };
+
+/// What an `unwritten` line of a shipped deck may name of its foundry's
+/// ledger: a check GPurify lacks.
+const Names = std.StringArrayHashMapUnmanaged(ledger.Status);
 
 /// The ledgers of measured values (values.zig) and the comparisons that
 /// hold them, which define both statuses in their headers.
@@ -59,6 +70,7 @@ const value_ledgers = [_][]const u8{
 
 test {
     _ = @import("pins.zig");
+    _ = cells;
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
@@ -84,6 +96,36 @@ test "foundry ledger: every deck rule has exactly one row and the header defines
     }
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
+}
+
+test "foundry ledger: a deck's unwritten lines name no check the deck has" {
+    // Oracle: the ledgers: a check on a row with a rule of ours is written,
+    // so no `unwritten` line of that deck may still name it, and every
+    // foundry check id an `unwritten` line names is on an ours_missing row
+    // or on none (a rule of the manual the foundry's deck has no check for).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var problems: ledger.Problems = .empty;
+    var missing: usize = 0;
+    for (decks) |deck| {
+        const deck_text = try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/pdks/{s}.deck", .{ paths.root, deck }), a, .unlimited);
+        const path = try std.fmt.allocPrint(a, "tests/xcheck/{s}.tsv", .{deck});
+        const rows = try ledger.read(a, path, try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/{s}", .{ paths.root, path }), a, .unlimited), &problems);
+        var known: Names = .empty;
+        for (rows.items(.checks), rows.items(.status)) |checks, status| for (checks) |c| try known.put(a, c, status);
+        var strings: geom.StrTable = .empty;
+        var diag: ingest.deck.Diag = .{};
+        const parsed = try ingest.deck.parseDeck(a, a, deck_text, try .init(1000), &strings, &diag);
+        try testing.expect(parsed.unwritten.len != 0);
+        for (parsed.unwritten) |line| for (line.names) |name| {
+            const status = known.get(name) orelse continue;
+            if (status == .ours_missing) missing += 1 else try problems.append(a, try std.fmt.allocPrint(a, "{s}: unwritten {s} names {s}, which is {t}", .{ deck, strings.resolve(line.id), name, status }));
+        };
+    }
+    for (problems.items) |p| std.debug.print("{s}\n", .{p});
+    try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
+    try testing.expect(missing > 200);
 }
 
 test "foundry ledger: a ledger row whose sides contradict its status is a named problem" {
@@ -216,4 +258,40 @@ test "value ledgers: a measured value its row does not hold fails by name" {
         "p E new: no ledger row",
         "t.tsv:7 p D gone: nothing measured it",
     }), problems.items);
+}
+
+test "pinned PDK cells: the decks as shipped run every sample, and what is not clean is on record" {
+    // Oracle: the PDKs' own files (tests/fixtures/pdk_cells/sources.tsv):
+    // signed-off cells, so DRC flags only what a cell cannot satisfy alone
+    // (a tap, a density) and each netlist is the layout's. What GPurify
+    // reports beyond that is a line of expected.tsv, whose header gives
+    // each one's cause; a run that a layer stops fails the test.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const root = try std.fmt.allocPrint(a, "{s}/tests/fixtures/pdk_cells", .{paths.root});
+    const sources = try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/sources.tsv", .{root}), a, .unlimited);
+    var problems: ledger.Problems = .empty;
+    var lines: std.ArrayList([]const u8) = .empty;
+    var listed: usize = 0;
+    for (decks) |deck| {
+        var sample: std.ArrayList(cells.Cell) = .empty;
+        var rows = std.mem.tokenizeScalar(u8, sources, '\n');
+        while (rows.next()) |row| {
+            const file = row[0 .. std.mem.indexOfScalar(u8, row, '\t') orelse continue];
+            if (row[0] == '#' or !std.mem.eql(u8, std.fs.path.dirname(file).?, deck)) continue;
+            listed += 1;
+            if (!std.mem.endsWith(u8, file, ".gds")) continue;
+            const stem = try std.fmt.allocPrint(a, "{s}/{s}", .{ root, file[0 .. file.len - ".gds".len] });
+            const netlist = for ([_][]const u8{ "spice", "cdl" }) |ext| {
+                if (std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}.{s}", .{ stem, ext }), a, .unlimited)) |text| break text else |_| {}
+            } else return error.TestMissingFile;
+            try sample.append(a, .{ .name = std.fs.path.basename(stem), .layout = try std.fmt.allocPrint(a, "{s}.gds", .{stem}), .netlist = netlist });
+        }
+        try cells.linesInto(gpa, a, deck, sample.items, &lines);
+    }
+    try testing.expectEqual(34, listed);
+    try record.heldInto(a, "tests/fixtures/pdk_cells/expected.tsv", "finding", lines.items, &problems);
+    for (problems.items) |p| std.debug.print("{s}\n", .{p});
+    try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
 }

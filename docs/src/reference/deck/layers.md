@@ -21,9 +21,18 @@ layer met1_label = gds(10, 5)
 Declare each GDS layer and datatype once. To use one layer under a second name, derive it
 (`layer metal1 = met1.sized(0nm)`) rather than declaring the pair twice.
 
-A shape or text on a GDS layer the deck neither declares nor ignores refuses the layout, and
-GPurify names the layer and datatype. A layer nobody wrote rules for cannot slip past every check
-this way.
+A shape or text on a GDS layer the deck neither declares nor ignores refuses the layout. A layer
+nobody wrote rules for cannot slip past every check this way. The error names every such layer at
+once, how much is on it, a cell that draws it, and the lines that would accept it:
+
+```text
+error: layout chip.gds draws on 2 GDS layers the deck neither declares nor ignores
+  gds(9, 1): 3 shapes and 0 texts, in cell LEAF and 1 more
+  gds(63, 63): 1 shapes and 0 texts, in cell LEAF
+No rule of the deck reads them. Declare each layer that carries a rule or a device; to drop one that carries neither, add to the deck:
+  ignore gds(9, 1)
+  ignore gds(63, 63)
+```
 
 ## Ignored GDS layers
 
@@ -37,6 +46,37 @@ reads is in the layout. A pair is ignored once, and a pair cannot be both ignore
 ```text
 ignore gds(81, 4)
 ```
+
+## Layers with rules the deck lacks
+
+```text
+unwritten <id> <layer> rules ["<name>", ...]
+unwritten <id> [<layer>, ...] devices ["<name>", ...]
+```
+
+A deck often declares a layer before it holds every rule that belongs to it: a fuse marker whose
+rules nobody wrote yet, or a bipolar marker no `device` line recognises. `unwritten` says so. When
+a layout draws one of the layers, the run reports the line as `refused` and names what it left
+out, so the report does not read as clean:
+
+```text
+unwritten efuse.unwritten efuse_mk rules ["EF.01", "EF.02"]
+unwritten efuse.unrecognised efuse_mk devices ["efuse"]
+```
+
+```text
+rules:
+  efuse.unwritten: refused (the layout draws efuse_mk, and the deck checks none of EF.01, EF.02), examined 0 shapes, found 0 violations
+```
+
+A `rules` line is reported by a DRC run. A `devices` line is reported once, by the first of ERC,
+LVS and PEX the run selects. A layout that draws none of the layers gets no row. The id is shared
+with no rule and no other line, the layers are drawn ones, and the names are free text, usually
+the foundry's rule ids or model names.
+
+A refused line fails the run, as a refused rule does. To accept the region as it is, leave the
+line out with `--skip-rule <id>`: the report then says `not selected`. A `--recipe` and
+`--early-rules` hold rules alone, so they leave every line out.
 
 ## The die boundary
 

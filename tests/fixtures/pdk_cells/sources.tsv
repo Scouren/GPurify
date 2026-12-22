@@ -1,0 +1,41 @@
+# Where each layout and netlist here comes from, by the repositories and commits
+# tests/foundry/pdks.tsv pins. Each repository's LICENSE at that commit is the
+# Apache License 2.0 (LICENSE-Apache-2.0 here); the sky130 files are
+# Copyright 2020 The SkyWater PDK Authors, the gf180mcu ones Copyright 2022
+# GlobalFoundries PDK Authors, the ihp_sg13g2 ones Copyright 2023 IHP PDK
+# Authors, as their netlists' headers say. `change` says what was changed.
+# file	repository	commit	path	licence	change
+sky130/sky130_fd_sc_hd__inv_1.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/inv/sky130_fd_sc_hd__inv_1.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__inv_1.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/inv/sky130_fd_sc_hd__inv_1.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__nand2_1.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/nand2/sky130_fd_sc_hd__nand2_1.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__nand2_1.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/nand2/sky130_fd_sc_hd__nand2_1.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__conb_1.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/conb/sky130_fd_sc_hd__conb_1.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__conb_1.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/conb/sky130_fd_sc_hd__conb_1.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__dfxtp_1.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/dfxtp/sky130_fd_sc_hd__dfxtp_1.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__dfxtp_1.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/dfxtp/sky130_fd_sc_hd__dfxtp_1.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__diode_2.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/diode/sky130_fd_sc_hd__diode_2.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__diode_2.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/diode/sky130_fd_sc_hd__diode_2.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__probe_p_8.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/probe_p/sky130_fd_sc_hd__probe_p_8.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__probe_p_8.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/probe_p/sky130_fd_sc_hd__probe_p_8.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__tapvpwrvgnd_1.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/tapvpwrvgnd/sky130_fd_sc_hd__tapvpwrvgnd_1.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__tapvpwrvgnd_1.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/tapvpwrvgnd/sky130_fd_sc_hd__tapvpwrvgnd_1.spice	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__a21bo_2.gds	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/a21bo/sky130_fd_sc_hd__a21bo_2.gds	Apache-2.0	as is
+sky130/sky130_fd_sc_hd__a21bo_2.spice	sky130_fd_sc_hd	ac7fb61f06e6470b94e8afdf7c25268f62fbd7b1	cells/a21bo/sky130_fd_sc_hd__a21bo_2.spice	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__inv_1.gds	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/inv/gf180mcu_fd_sc_mcu7t5v0__inv_1.gds	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__inv_1.cdl	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/inv/gf180mcu_fd_sc_mcu7t5v0__inv_1.cdl	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__nand2_1.gds	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/nand2/gf180mcu_fd_sc_mcu7t5v0__nand2_1.gds	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__nand2_1.cdl	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/nand2/gf180mcu_fd_sc_mcu7t5v0__nand2_1.cdl	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__antenna.gds	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/antenna/gf180mcu_fd_sc_mcu7t5v0__antenna.gds	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__antenna.cdl	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/antenna/gf180mcu_fd_sc_mcu7t5v0__antenna.cdl	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__filltie.gds	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/filltie/gf180mcu_fd_sc_mcu7t5v0__filltie.gds	Apache-2.0	as is
+gf180mcu/gf180mcu_fd_sc_mcu7t5v0__filltie.cdl	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	cells/filltie/gf180mcu_fd_sc_mcu7t5v0__filltie.cdl	Apache-2.0	as is
+ihp_sg13g2/sg13g2_inv_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
+ihp_sg13g2/sg13g2_inv_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
+ihp_sg13g2/sg13g2_nand2_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
+ihp_sg13g2/sg13g2_nand2_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
+ihp_sg13g2/sg13g2_dlhq_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
+ihp_sg13g2/sg13g2_dlhq_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
+ihp_sg13g2/sg13g2_antennanp.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
+ihp_sg13g2/sg13g2_antennanp.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
+ihp_sg13g2/sg13g2_fill_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
+ihp_sg13g2/sg13g2_fill_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
