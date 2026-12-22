@@ -118,6 +118,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_45.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_any.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_pad.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_holes.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/lvtn_magic.zig");
     _ = @import("check/drc/drc_kinds/root.zig");

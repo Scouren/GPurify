@@ -122,6 +122,7 @@ pub const Printer = struct {
             .rectangles => |x| p.call(r, if (x.keep) (if (x.square) "squares" else "rectangles") else (if (x.square) "non_squares" else "non_rectangles"), ""),
             .oriented => |vertical| p.call(r, if (vertical) "vertical" else "horizontal", ""),
             .with_bbox => |b| p.call(r, if (b.longer) "with_bbox_max" else "with_bbox_min", try p.bounds(r.name, b.lo, b.hi, .length)),
+            .with_holes => |b| p.call(r, "with_holes", try p.bounds(r.name, b.lo, b.hi, .count)),
             .with_rect => |w| p.call(r, if (w.keep) "with_rect" else "without_rect", try std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try p.dbu(w.w), try p.dbu(w.h) })),
             .extents => p.call(r, "extents", ""),
             .extent => "extent()",
@@ -191,11 +192,15 @@ pub const Printer = struct {
     }
 
     /// Inclusive bounds as comparisons; an absent side is the `i128` extreme.
-    fn bounds(p: *const Printer, layer: []const u8, lo: i128, hi: i128, kind: enum { length, area }) PrintError![]const u8 {
+    fn bounds(p: *const Printer, layer: []const u8, lo: i128, hi: i128, kind: enum { length, area, count }) PrintError![]const u8 {
         var parts: std.ArrayList([]const u8) = .empty;
         for ([2]i128{ lo, hi }, [2]i128{ std.math.minInt(i128), std.math.maxInt(i128) }, [2][]const u8{ ">=", "<=" }) |v, absent, cmp| {
             if (v == absent) continue;
-            const text = if (kind == .length) try p.length(v) else try p.area(v);
+            const text = switch (kind) {
+                .length => try p.length(v),
+                .area => try p.area(v),
+                .count => try std.fmt.allocPrint(p.arena, "{d}", .{v}),
+            };
             try parts.append(p.arena, try std.fmt.allocPrint(p.arena, "{s} {s}", .{ cmp, text }));
         }
         if (parts.items.len == 0) return p.unprintable("layer {s}: a range open on both sides", .{layer});

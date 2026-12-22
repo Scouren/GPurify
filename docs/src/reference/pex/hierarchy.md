@@ -110,7 +110,7 @@ The largest array takes a third of the flat run's time and a sixth of its memory
 is a sixteenth of the flat one. The gain is the array's: its cells touch nothing, so every net is
 internal. The run still loads and traces the flat layout.
 
-**Tested by** `tests/gpurify/hier_pex.zig`:
+**Tested by** `tests/gpurify/hier_pex/root.zig`:
 
 - The hierarchical netlist, flattened by a reference flattener written in the test, gives the flat
   run's elements per pair of nodes to 1e-9 relative, at the nominal stack, at two corners, under `pex_select` and under `extraction cc`; so does the run's own flat network.
@@ -129,6 +129,13 @@ internal. The run still loads and traces the flat layout.
 - A top wire planted within the reach of one instance's nets sends those nets to the context at
   every instance.
 - 1 and 4 threads write the same bytes; a deck line from the list above runs flat and says why.
+
+`tests/gpurify/hier_pex/placements.zig`, on two placements the parent draws over differently:
+
+- A derived shape with the same box and corner count but a wider or a shallower notch at one
+  placement is extracted in context, and the network is the flat run's.
+- A transistor with another width or another model at one placement refuses the hierarchical
+  netlist, naming both placements.
 
 **In the deck.** Nothing changes in the deck.
 

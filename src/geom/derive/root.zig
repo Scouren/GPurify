@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (size.zig)
-//! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withRectInto`, `rectanglesInto` (measure.zig)
+//! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withHolesInto`, `withRectInto`, `rectanglesInto` (measure.zig)
 //! - `interactingInto`, `insideInto`, `insideFlags`, `outsideInto`, `overlappingInto`, `overlappingFlags`,
 //!   `coveringInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
@@ -31,6 +31,7 @@ pub const withAreaInto = measure.withAreaInto;
 pub const withWidthInto = measure.withWidthInto;
 pub const withBboxInto = measure.withBboxInto;
 pub const Side = measure.Side;
+pub const withHolesInto = measure.withHolesInto;
 pub const withRectInto = measure.withRectInto;
 pub const rectanglesInto = measure.rectanglesInto;
 

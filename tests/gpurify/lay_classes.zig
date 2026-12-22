@@ -1,5 +1,5 @@
-//! Anisotropic sizing, covering and overlapping, shape classes, feature
-//! length and room for a rectangle, as exhaustive fixtures. Ported from
+//! Anisotropic sizing, covering and overlapping, shape classes, hole
+//! counts, feature length and room for a rectangle, as exhaustive fixtures. Ported from
 //! tests/exhaustive/drc_overlay.rs (`sized_xy`, `covering_overlapping`,
 //! `shape_class`, `feature_length`, `enclose_rect`).
 //!
@@ -23,6 +23,7 @@ pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)
     try sizedXyInto(arena, out);
     try c.everyPlacementInto(arena, &.{try coveringOverlapping(arena)}, out);
     try c.everyPlacementInto(arena, &.{try shapeClass(arena)}, out);
+    try c.everyPlacementInto(arena, &.{try holeCount(arena)}, out);
     try c.everyPlacementInto(arena, &.{try featureLength(arena)}, out);
     try c.everyPlacementInto(arena, &.{try encloseRect(arena)}, out);
 }
@@ -112,6 +113,39 @@ fn shapeClass(arena: Allocator) !Fixture {
         .{ "a.non_rectangles()", try c.areas(arena, &.{ 50_000, 20_000, 80_000 }) },
         .{ "a.squares()", try c.areas(arena, &.{ 10_000, 10_000 }) },
         .{ "a.non_squares()", try c.areas(arena, &.{ 20_000, 20_000, 15_000, 50_000, 20_000, 80_000 }) },
+    }, layout);
+}
+
+/// Shapes by their number of holes (DRC-121, `KLayout`'s `with_holes`), each
+/// bound taken on both its sides, 0 among them; each shape reported with its
+/// area.
+///
+/// Oracle: hand-derived areas of shapes whose holes are fixed by
+/// construction. No hole: a square (10000) and a ring cut open by a slit one
+/// unit wide (79900). One: a ring drawn as one polygon whose outline runs in
+/// to the hole and back out along one line, the usual GDSII form (80000); a
+/// ring of four bars (75000); a ring closed only at a corner, which space
+/// does not pass (70000); a ring (560000) with a second ring in its hole
+/// (85000), each its own shape, and an island in that one's hole (400, no
+/// hole). Two: a plate with two holes (130000) and one whose two holes meet
+/// at a corner, a hole pinched to a point (140000). Counting the holes of
+/// drawn rows calls the one-polygon ring and the four bars hole-free.
+fn holeCount(arena: Allocator) !Fixture {
+    var layout = try boxes(arena, "a", &.{
+        .{ 0, 0, 100, 100 },       .{ 1000, 0, 1300, 100 },   .{ 1000, 200, 1300, 300 }, .{ 1200, 100, 1300, 200 }, .{ 1000, 100, 1100, 149 }, .{ 1000, 150, 1100, 200 },
+        .{ 5000, 0, 5300, 100 },   .{ 5000, 100, 5100, 300 }, .{ 5100, 200, 5200, 300 }, .{ 5200, 100, 5300, 200 }, .{ 6440, 440, 6460, 460 }, .{ 8000, 0, 8500, 100 },
+        .{ 8000, 200, 8500, 300 }, .{ 8000, 100, 8100, 200 }, .{ 8200, 100, 8300, 200 }, .{ 8400, 100, 8500, 200 }, .{ 9000, 0, 9400, 100 },   .{ 9000, 100, 9100, 200 },
+        .{ 9200, 100, 9400, 200 }, .{ 9000, 200, 9200, 300 }, .{ 9300, 200, 9400, 300 }, .{ 9000, 300, 9400, 400 },
+    });
+    try layout.polygon(arena, "a", try c.holed(arena, .{ 2000, 0, 2300, 300 }, .{ 2100, 100, 2200, 200 }));
+    try c.ring(arena, &layout, "a", .{ 3000, 0, 3300, 300 }, .{ 3100, 50, 3200, 200 });
+    try c.ring(arena, &layout, "a", .{ 6000, 0, 6900, 900 }, .{ 6200, 200, 6700, 700 });
+    try c.ring(arena, &layout, "a", .{ 6300, 300, 6600, 600 }, .{ 6425, 400, 6475, 500 });
+    return derived(arena, "derived/hole_count", &.{"DRC-121"}, &.{"a"}, &.{
+        .{ "a.with_holes(== 0)", try c.areas(arena, &.{ 10_000, 79_900, 400 }) },
+        .{ "a.with_holes(>= 1)", try c.areas(arena, &.{ 80_000, 75_000, 70_000, 560_000, 85_000, 130_000, 140_000 }) },
+        .{ "a.with_holes(> 0, <= 1)", try c.areas(arena, &.{ 80_000, 75_000, 70_000, 560_000, 85_000 }) },
+        .{ "a.with_holes(>= 2, < 3)", try c.areas(arena, &.{ 130_000, 140_000 }) },
     }, layout);
 }
 
