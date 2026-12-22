@@ -37,6 +37,7 @@ pub fn reach(k: Kind) Reach {
         .min_edge_length,
         .min_spacing,
         .min_spacing_diff,
+        .net_spacing,
         .min_area,
         .min_enclosed_area,
         .min_enclosure,
@@ -106,7 +107,6 @@ pub fn reach(k: Kind) Reach {
         .anchored_patterning,
         .sadp,
         .sadp_line_end,
-        .net_spacing,
         .spacing_table,
         .count,
         .aspect_ratio,
@@ -152,5 +152,5 @@ test "the any-angle kinds include the families D02 names first" {
     }
     var counts: [4]u32 = @splat(0);
     for (std.enums.values(Kind)) |k| counts[@backingInt(reach(k))] += 1;
-    try std.testing.expectEqualSlices(u32, &.{ 60, 13, 3, 25 }, &counts);
+    try std.testing.expectEqualSlices(u32, &.{ 59, 13, 3, 26 }, &counts);
 }

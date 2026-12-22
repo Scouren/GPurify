@@ -25,6 +25,7 @@ const cases = [_]Case{
     .{ .kind = .min_edge_length, .rule = "edge_length(met1) >= 5nm" },
     .{ .kind = .min_spacing, .rule = "space(met1) >= 5nm" },
     .{ .kind = .min_spacing_diff, .rule = "space(met1, met2) >= 5nm" },
+    .{ .kind = .net_spacing, .rule = "space(met1; nets: different) >= 5nm" },
     .{ .kind = .min_area, .rule = "area(met1) >= 5nm2" },
     .{ .kind = .min_enclosed_area, .rule = "hole_area(met1) >= 5nm2" },
     .{ .kind = .min_enclosure, .rule = "enclosure(met1, met2) >= 5nm" },
@@ -85,7 +86,7 @@ const octilinear = [_]Ring{
 
 fn outcomeOf(case: Case, layout: []const Ring) !Outcome {
     var text: [512]u8 = undefined;
-    const rules = try std.fmt.bufPrint(&text, "layer e = met1.edges()\nrule r {s}", .{case.rule});
+    const rules = try std.fmt.bufPrint(&text, "layer e = met1.edges()\nconnect conductors [met1]\nrule r {s}", .{case.rule});
     var found = try oct.runOn(rules, layout);
     defer found.deinit();
     return found.outcome("r");
