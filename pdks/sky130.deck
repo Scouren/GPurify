@@ -752,17 +752,24 @@ layer via4_ring = via4.with_holes(>= 1)
 layer via4_box = via4.with_holes(== 0)
 
 # Device markers [S5] (Magic's device extraction), models [S7]
-layer ngate = nfet not areaid_ed
-layer pgate = pfet not areaid_ed
+# areaid.ed makes an ESD transistor of a 5 V gate alone: the 1.8 V gates under
+# it are the plain ones [sky130_klayout_pdk tech/sky130/lvs/sky130.lvs:1161-1229
+# take it off no 1.8 V gate; sky130A.tech: `nfet`, `pfet` read no ESDID].
+# `ngate` and `pgate` leave out what neither tool reads as one of these rows:
+# both implants, tap, the poly resistor and diode markers, the SRAM cell; so do
+# the rows under them hvtr (pfet_01v8_mvt) and lvtn under hvi (nfet_05v0_nvt).
+# `gate_other` names every gate left.
+layer ngate = nfet not psdm not tap not rpm not areaid_diode not areaid_ce
+layer pgate = pfet not nsdm not tap not rpm not areaid_diode not areaid_ce
 layer nfet_01v8 = (ngate not hvi) not lvtn
 layer nfet_01v8_lvt = (ngate and lvtn) not hvi
-layer nfet_g5v0d10v5 = ngate and hvi
-layer esd_nfet_g5v0d10v5 = (nfet and hvi) and areaid_ed
-layer pfet_01v8 = ((pgate not hvi) not lvtn) not hvtp
-layer pfet_01v8_lvt = (pgate and lvtn) not hvi
-layer pfet_01v8_hvt = (pgate and hvtp) not hvi
-layer pfet_g5v0d10v5 = pgate and hvi
-layer esd_pfet_g5v0d10v5 = (pfet and hvi) and areaid_ed
+layer nfet_g5v0d10v5 = ((ngate and hvi) not lvtn) not areaid_ed
+layer esd_nfet_g5v0d10v5 = ((ngate and hvi) not lvtn) and areaid_ed
+layer pfet_01v8 = (((pgate not hvi) not lvtn) not hvtp) not hvtr
+layer pfet_01v8_lvt = (((pgate and lvtn) not hvi) not hvtp) not hvtr
+layer pfet_01v8_hvt = (((pgate and hvtp) not hvi) not lvtn) not hvtr
+layer pfet_g5v0d10v5 = (pgate and hvi) not areaid_ed
+layer esd_pfet_g5v0d10v5 = (pgate and hvi) and areaid_ed
 layer rbody_po = (poly_res not rpm) not urpm
 layer rbody_high_po = poly_res and rpm
 layer rbody_xhigh_po = poly_res and urpm
@@ -1633,4 +1640,13 @@ unwritten special.unrecognised [
     inductor, areaid_photo, areaid_rfdiode, poly_model, r1c, met3_fuse, met4_fuse, met5_fuse] devices [
     "inductors", "the photodiode", "RF diodes", "devices named by poly.model", "ReRAM cells",
     "metal fuses"]
+# Every gate and every poly over tap no device row reads, under whatever
+# marker. Declared after the last rule: a derived layer above a rule's would
+# cost its cell-by-cell run the flat layout's shape numbers.
+layer gate_n_other = gate not nfet_01v8 not nfet_01v8_lvt not nfet_g5v0d10v5 not esd_nfet_g5v0d10v5
+layer gate_other = gate_n_other not pfet_01v8 not pfet_01v8_lvt not pfet_01v8_hvt not pfet_g5v0d10v5 not esd_pfet_g5v0d10v5
+layer tap_gate_other = (poly and tap) not cap_var_lvt not cap_var_hvt not cap_var_5v
+unwritten gate.unrecognised [gate_other, tap_gate_other] devices [
+    "sky130_fd_pr__pfet_01v8_mvt", "sky130_fd_pr__nfet_05v0_nvt", "sky130_fd_pr__special_*",
+    "a gate with both implants, with none, or under a tap, resistor or diode marker"]
 unwritten prune.unrecognised prune devices ["the devices lvs_prune leaves out"]

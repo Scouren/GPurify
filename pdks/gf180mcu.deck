@@ -322,33 +322,8 @@ layer metal4_fill = metal4 or metal4_dummy
 layer metal5_fill = metal5 or metal5_dummy
 layer metaltop_fill = metaltop or metaltop_dummy
 
-# Device markers, mutually exclusive [KL gf180mcu.lvs; model names DRM 69 / SPEC LV 03, 06, 07]
-layer ng = (ngate not sab not esd_mk).not_interacting(mos_cap_mk)
-layer pg = (pgate not sab not esd_mk).not_interacting(mos_cap_mk)
-layer nfet_03v3_g = ng not dualgate
-layer pfet_03v3_g = pg not dualgate
-# V5_XTOR over DUALGATE makes a 5 V transistor, a device of its own
-# [KL rule_decks/general_derivations.lvs:45-63; open_pdks gf180mcu_setup.tcl:140-144].
-layer nfet_06v0_g = ng and dualgate not nat not ldmos_xtor not v5_xtor
-layer pfet_06v0_g = pg and dualgate not ldmos_xtor not v5_xtor
-layer nfet_05v0_g = ng and dualgate and v5_xtor not nat not ldmos_xtor
-layer pfet_05v0_g = pg and dualgate and v5_xtor not ldmos_xtor
-layer nfet_06v0_nvt_g = ng and dualgate and nat
-layer nfet_03v3_dss_g = (ngate and esd_mk not dualgate).interacting(sab)
-layer pfet_03v3_dss_g = (pgate and esd_mk not dualgate).interacting(sab)
-layer nfet_06v0_dss_g = (ngate and esd_mk and dualgate).interacting(sab)
-layer pfet_06v0_dss_g = (pgate and esd_mk and dualgate).interacting(sab)
-layer cap_nmos_03v3_b_g = (ngate not dualgate).interacting(mos_cap_mk).inside(nwell)
-layer cap_pmos_03v3_b_g = (pgate not dualgate).interacting(mos_cap_mk).outside(nwell)
-layer cap_nmos_06v0_b_g = (ngate and dualgate).interacting(mos_cap_mk).inside(nwell)
-layer cap_pmos_06v0_b_g = (pgate and dualgate).interacting(mos_cap_mk).outside(nwell)
-# The inversion-mode MOS capacitors (no `_b`): an NMOS gate outside the Nwell,
-# a PMOS gate inside it, joined on Poly2 and the S/D COMP (tA, tB) [KL
-# rule_decks/moscap_derivations.lvs, moscap_extraction.lvs]
-layer cap_nmos_03v3_g = (ngate not dualgate).interacting(mos_cap_mk).outside(nwell)
-layer cap_pmos_03v3_g = (pgate not dualgate).interacting(mos_cap_mk).inside(nwell)
-layer cap_nmos_06v0_g = (ngate and dualgate).interacting(mos_cap_mk).outside(nwell)
-layer cap_pmos_06v0_g = (pgate and dualgate).interacting(mos_cap_mk).inside(nwell)
+# Resistor and diode markers [KL gf180mcu.lvs]; the transistors' and the gate
+# capacitors' are after the last rule.
 layer npolyf_u_r = poly2 and nplus and sab and res_mk
 layer ppolyf_u_r = (poly2 and pplus and sab and res_mk).not_interacting(resistor)
 layer npolyf_s_r = (poly2 and nplus and res_mk).not_interacting(sab)
@@ -727,9 +702,8 @@ connect label metaltop_label names metaltop_con
 lvs tolerance default relative 2%
 
 # --- Devices [KL gf180mcu.lvs; model names DRM 69, SPEC LV 03/06/07] ---
-# An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
-# its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
-# sits on binds.
+# The transistors' and the gate capacitors' rows are after the last rule, with
+# their markers.
 # `subckt`: a simulator calls the model by an X card. A row says it when the
 # PDK's library has the model as a subcircuit that takes the sizes our card
 # writes: a size a subcircuit does not declare is dropped without a word and
@@ -738,38 +712,6 @@ lvs tolerance default relative 2%
 # [gf180mcu_fd_pr models/ngspice/sm141064.spice]: all but the capacitors, which
 # take `c_width` and `c_length`; the resistors, `r_width` and `r_length`; and the
 # COMP diodes, which are `.model`s.
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub] subckt
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con] subckt
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con] subckt
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell] subckt
-# The 5 V devices (V5_XTOR) are simulated with the 6 V models [DRM 69] and
-# named by their own.
-device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, psub] subckt
-device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, lvpwell_con] subckt
-device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, nwell_con] subckt
-device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, dnwell] subckt
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub] subckt
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con] subckt
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con] subckt
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell] subckt
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub] subckt
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con] subckt
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub] subckt
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con] subckt
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con] subckt
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell] subckt
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub] subckt
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con] subckt
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con] subckt
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell] subckt
-device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
-device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
-device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
-device capacitor cap_pmos_06v0_b_g model "cap_pmos_06v0_b" terminals [poly2_con, ptap]
-device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
-device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
-device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
-device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
 device resistor npolyf_u_r model "npolyf_u" terminals [poly2_con, poly2_con]
 device resistor ppolyf_u_r model "ppolyf_u" terminals [poly2_con, poly2_con]
 device resistor npolyf_s_r model "npolyf_s" terminals [poly2_con, poly2_con]
@@ -1028,6 +970,83 @@ device diode diode_nd2ps_06v0_d model "diode_nd2ps_06v0" terminals [lvpwell_con,
 device diode diode_pd2nw_03v3_d model "diode_pd2nw_03v3" terminals [sd, nwell_con]
 device diode diode_pd2nw_06v0_d model "diode_pd2nw_06v0" terminals [sd, nwell_con]
 
+# Declared after the last rule, as `gate_other`: a derived layer above a rule's
+# would cost its cell-by-cell run the flat layout's shape numbers.
+# The gates' device markers, mutually exclusive [KL gf180mcu.lvs; model names DRM 69 / SPEC LV 03, 06, 07].
+# `ngate_mk` and `pgate_mk` leave out the markers under which the foundry reads no
+# plain transistor, and a gate with both implants; the rows, V5_XTOR without
+# DUALGATE [KL rule_decks/mos_derivations.lvs, general_derivations.lvs:45-63].
+# `gate_other` names every gate left.
+layer ngate_mk = ngate not pplus not resistor not esd not fusewindow_d not res_mk not lvs_source not plfuse not diode_mk
+layer pgate_mk = pgate not nplus not resistor not esd not fusewindow_d not res_mk not lvs_source not plfuse not diode_mk not lvpwell not nat
+layer ng = (ngate_mk not sab not esd_mk).not_interacting(mos_cap_mk)
+layer pg = (pgate_mk not sab not esd_mk).not_interacting(mos_cap_mk)
+layer nfet_03v3_g = ng not dualgate not v5_xtor not nat
+layer pfet_03v3_g = pg not dualgate not v5_xtor
+# V5_XTOR over DUALGATE makes a 5 V transistor, a device of its own
+# [KL rule_decks/general_derivations.lvs:45-63; open_pdks gf180mcu_setup.tcl:140-144].
+layer nfet_06v0_g = ng and dualgate not nat not ldmos_xtor not v5_xtor
+layer pfet_06v0_g = pg and dualgate not ldmos_xtor not v5_xtor
+layer nfet_05v0_g = ng and dualgate and v5_xtor not nat not ldmos_xtor
+layer pfet_05v0_g = pg and dualgate and v5_xtor not ldmos_xtor
+layer nfet_06v0_nvt_g = ng and dualgate and nat not v5_xtor
+# The 5 V drain-ballasted transistors have no model [DRM 69]: named, not read as 6 V.
+layer nfet_03v3_dss_g = (ngate and esd_mk not dualgate not v5_xtor).interacting(sab)
+layer pfet_03v3_dss_g = (pgate and esd_mk not dualgate not v5_xtor).interacting(sab)
+layer nfet_06v0_dss_g = (ngate and esd_mk and dualgate not v5_xtor).interacting(sab)
+layer pfet_06v0_dss_g = (pgate and esd_mk and dualgate not v5_xtor).interacting(sab)
+layer cap_nmos_03v3_b_g = (ngate not dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_pmos_03v3_b_g = (pgate not dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_nmos_06v0_b_g = (ngate and dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_pmos_06v0_b_g = (pgate and dualgate).interacting(mos_cap_mk).outside(nwell)
+# The inversion-mode MOS capacitors (no `_b`): an NMOS gate outside the Nwell,
+# a PMOS gate inside it, joined on Poly2 and the S/D COMP (tA, tB) [KL
+# rule_decks/moscap_derivations.lvs, moscap_extraction.lvs]
+layer cap_nmos_03v3_g = (ngate not dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_03v3_g = (pgate not dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_nmos_06v0_g = (ngate and dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_06v0_g = (pgate and dualgate).interacting(mos_cap_mk).inside(nwell)
+# An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
+# its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
+# sits on binds.
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell] subckt
+# The 5 V devices (V5_XTOR) are simulated with the 6 V models [DRM 69] and
+# named by their own.
+device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, dnwell] subckt
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell] subckt
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell] subckt
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell] subckt
+device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
+device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
+device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
+device capacitor cap_pmos_06v0_b_g model "cap_pmos_06v0_b" terminals [poly2_con, ptap]
+device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
+device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
+# Every gate no device row reads, under whatever marker.
+layer gate_plain_other = gate not nfet_03v3_g not pfet_03v3_g not nfet_05v0_g not pfet_05v0_g not nfet_06v0_g not pfet_06v0_g not nfet_06v0_nvt_g
+layer gate_mos_other = gate_plain_other not nfet_03v3_dss_g not pfet_03v3_dss_g not nfet_06v0_dss_g not pfet_06v0_dss_g
+layer gate_cap_other = gate_mos_other not cap_nmos_03v3_b_g not cap_pmos_03v3_b_g not cap_nmos_06v0_b_g not cap_pmos_06v0_b_g
+layer gate_other = gate_cap_other not cap_nmos_03v3_g not cap_pmos_03v3_g not cap_nmos_06v0_g not cap_pmos_06v0_g
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
@@ -1125,6 +1144,8 @@ unwritten dummy_metal.unwritten [
 unwritten lvs_io.unwritten lvs_io rules ["ESD.10"]
 unwritten fuse.unwritten [polyfuse, fusewindow_d] rules ["the fuse and fuse-window rules"]
 unwritten memory.unwritten [mtpmark, neo_ee_mk] rules ["the MTP and EEPROM rules"]
+unwritten gate.unrecognised gate_other devices [
+    "nfet_05v0_dss", "pfet_05v0_dss", "a gate with V5_XTOR and no DUALGATE, with both implants or none, or under a resistor, ESD, SAB, fuse or diode marker"]
 unwritten memory.unrecognised [
     efuse_mk, otp_mk, mtpmark, ymtp_mk, neo_ee_mk, mcell_feol_mk, polyfuse] devices [
     "efuse", "the OTP, MTP, EEPROM and memory cells", "the poly fuse"]

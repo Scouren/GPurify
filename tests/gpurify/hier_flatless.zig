@@ -221,7 +221,7 @@ fn synthLocal(a: Allocator, s: *const synth.Synth) !struct { flatless: bool, exp
 /// reader refused the layout.
 fn keepsRead(why: Why) bool {
     return switch (why) {
-        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .all_level_text, .hierarchy_refused => false,
+        .flat_mode, .other_checks, .layout_output, .short_labels, .def_layout, .custom_rule, .measure_rule, .waiver, .black_box, .all_level_text, .hierarchy_refused, .unwritten_part => false,
         .erc_rule, .erc_inputs => false,
         .conducting_channel, .root_label, .flat_kind, .derived_layer, .derived_ids, .slanted_layer, .erc_cells => true,
     };
@@ -354,6 +354,8 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         .{ .setup = .{ .checks = .{ .drc = true, .erc = true }, .erc_mode = .hierarchical, .power = "# none\n" }, .why = .erc_inputs },
         // A global layer is one net across every cell: no cell is closed.
         .{ .extra = "connect conductors [a]\nconnect global v\n", .setup = erc_hier, .why = .erc_cells },
+        // A line of devices on a part of a layer, which ERC reports.
+        .{ .extra = "layer a_part = a not b\nunwritten x.devices a_part devices [\"x\"]\n", .setup = erc_hier, .why = .unwritten_part },
         // A heat map or a layer dump (`--heatmap`, `--dump-layers`): the
         // die and the layers come from the flat layout, the flat run's.
         .{ .setup = .{ .reads_layout = true }, .why = .layout_output },
