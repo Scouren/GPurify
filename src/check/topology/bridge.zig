@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Bridged = struct { net: NetId, layer: LayerId }`
-//! - `pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void`
+//! - `pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, joins: []const [2]u32, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void`
 //! - `pub fn holds(bridged: []const Bridged, net: NetId) bool`
 //! - `pub fn without(arena: Allocator, connectivity: *const Connectivity, out_of: []const bool) Allocator.Error!Connectivity`
 
@@ -17,24 +17,23 @@ const assert = std.debug.assert;
 const testing = std.testing;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
-const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const Connectivity = @import("ingest").deck.Connectivity;
-const net_ = @import("net.zig");
-const NetId = net_.NetId;
-const NetTable = net_.NetTable;
+const NetId = @import("net.zig").NetId;
+const soft = @import("soft.zig");
 
 /// A net in pieces without the unstated layers, and the lowest of those
 /// layers it has a shape on.
 pub const Bridged = struct { net: NetId, layer: LayerId };
 
-/// The nets of `store` under `connectivity`, `poly_net` each polygon's
-/// (`NetId.none` on none) of `net_count`, that only
-/// `connectivity.unstated` layers hold together, ascending, into `out`
-/// (cleared). A net drawn on such a layer alone has no piece and is none.
-/// Nets joined through a `connect global` layer count as joined: that layer
-/// is one ideal node. `out` grows by `gpa`, everything else by `scratch`.
-pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void {
+/// The nets of `store` under `connectivity`, `joins` its joins but the soft
+/// vias' (`NetTable.hardJoins`), `poly_net` each polygon's net
+/// (`NetId.none` on none) of `net_count`, that only `connectivity.unstated`
+/// layers hold together, ascending, into `out` (cleared). A net drawn on
+/// such a layer alone has no piece and is none. Nets joined through a
+/// `connect global` layer count as joined: that layer is one ideal node.
+/// `out` grows by `gpa`, everything else by `scratch`.
+pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, joins: []const [2]u32, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void {
     assert(poly_net.len == store.polyCount());
     out.clearRetainingCapacity();
     if (connectivity.unstated.len == 0) return;
@@ -44,10 +43,9 @@ pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometrySto
     const unstated = try arena.alloc(bool, store.layerCount());
     @memset(unstated, false);
     for (connectivity.unstated) |l| unstated[@backingInt(l)] = true;
-    const hard = try without(arena, connectivity, unstated);
-    var pieces: NetTable = .{};
+    var pieces: std.ArrayList(u32) = .empty;
     defer pieces.deinit(scratch);
-    try net_.extractNetsInto(scratch, scratch, store, &hard, &pieces);
+    try piecesInto(scratch, store, &try without(arena, connectivity, unstated), unstated, joins, &pieces);
 
     const none = @backingInt(NetId.none);
     const layer_of = try arena.alloc(?LayerId, net_count);
@@ -56,17 +54,13 @@ pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometrySto
     @memset(piece_of, none);
     const broken = try arena.alloc(bool, net_count);
     @memset(broken, false);
-    for (0..store.polyCount()) |row| {
-        const poly: PolyId = @fromBackingInt(@as(u32, @intCast(row)));
-        const net = poly_net[row];
+    for (poly_net, pieces.items, 0..) |net, piece, row| {
         if (net == none) continue;
-        const layer = store.polyLayer(poly);
+        const layer = store.polyLayer(@fromBackingInt(@as(u32, @intCast(row))));
         if (unstated[@backingInt(layer)]) {
             if (layer_of[net] == null) layer_of[net] = layer;
             continue;
         }
-        const piece = @backingInt(pieces.netOf(poly));
-        assert(piece != none); // `hard` keeps every other conductor
         if (piece_of[net] == none) piece_of[net] = piece;
         broken[net] = broken[net] or piece_of[net] != piece;
     }
@@ -94,6 +88,25 @@ pub fn without(arena: Allocator, connectivity: *const Connectivity, out_of: []co
 }
 
 // ---- private ----
+
+/// Each row's component without the layers `out_of` marks, into `out`: a cut
+/// joins two conductors, so the joins `hard` lacks are those that end on
+/// one. A soft via's winner depends on the pieces, so those are asked again.
+fn piecesInto(gpa: Allocator, store: *const GeometryStore, hard: *const Connectivity, out_of: []const bool, joins: []const [2]u32, out: *std.ArrayList(u32)) Allocator.Error!void {
+    var left: std.ArrayList([2]u32) = .empty;
+    defer left.deinit(gpa);
+    for (joins) |j| {
+        for (j) |row| {
+            if (out_of[@backingInt(store.polyLayer(@fromBackingInt(row)))]) break;
+        } else try left.append(gpa, j);
+    }
+    try geom.connectivity.componentsInto(gpa, store.polyCount(), left.items, out);
+    if (hard.soft_cut.len == 0) return;
+    var conflicts: std.ArrayList(soft.SoftConflict) = .empty;
+    defer conflicts.deinit(gpa);
+    _ = try soft.softEdgesAppend(gpa, store, hard, out.items, &left, &conflicts);
+    try geom.connectivity.componentsInto(gpa, store.polyCount(), left.items, out);
+}
 
 fn kept(arena: Allocator, out_of: []const bool, layers: []const LayerId) Allocator.Error![]const LayerId {
     var list: std.ArrayList(LayerId) = .empty;

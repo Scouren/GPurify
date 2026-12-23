@@ -11,7 +11,8 @@
 //! - `pub const NetId = enum(u32) { none = maxInt(u32), _ }`
 //! - `pub const NetTable = struct`, `deinit`, `netCount(t: *const NetTable) u32`,
 //!   `isGlobalOnly(t: *const NetTable, net: NetId) bool`, `netOf(t: *const NetTable, poly: PolyId) NetId`,
-//!   `netColumn(t: *const NetTable) []const u32`, `polysOf(t: *const NetTable, net: NetId) []const PolyId`,
+//!   `netColumn(t: *const NetTable) []const u32`, `hardJoins(t: *const NetTable) []const [2]u32`,
+//!   `polysOf(t: *const NetTable, net: NetId) []const PolyId`,
 //!   `sameNet(t: *const NetTable, a: PolyId, b: PolyId) bool`,
 //!   `pathInto(t: *const NetTable, gpa: Allocator, from: PolyId, to: PolyId, out: *std.ArrayList(PolyId)) Allocator.Error!bool`
 //! - `pub fn extractNetsInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void`
@@ -54,8 +55,9 @@ pub const NetTable = struct {
     net_start: std.ArrayList(u32) = .empty,
     polys: std.ArrayList(PolyId) = .empty,
     /// Every join the last extraction made, `(a, b)` store rows: kept for
-    /// `pathInto`.
+    /// `pathInto`. Those `soft_from` on are the soft vias'.
     edges: std.ArrayList([2]u32) = .empty,
+    soft_from: u32 = 0,
     /// Hole rows bound to their outers, over every layer of the store.
     holes: Holes = .{},
     /// Per net: every shape is on a global layer (the substrate alone).
@@ -105,6 +107,11 @@ pub const NetTable = struct {
     pub fn sameNet(t: *const NetTable, a: PolyId, b: PolyId) bool {
         const na = t.netOf(a);
         return na != .none and na == t.netOf(b);
+    }
+
+    /// The joins of both directions: every one but the soft vias'.
+    pub fn hardJoins(t: *const NetTable) []const [2]u32 {
+        return t.edges.items[0..t.soft_from];
     }
 
     /// The fewest polygons joining `from` to `to` through the extraction's
@@ -294,6 +301,7 @@ fn trace(gpa: Allocator, store: *const GeometryStore, connectivity: *const Conne
     }
     try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &labels);
     // One way: each lower piece joins the net that wins it, then again.
+    out.soft_from = @intCast(out.edges.items.len);
     if (connectivity.soft_cut.len > 0) {
         out.soft_pieces = try soft.softEdgesAppend(gpa, store, connectivity, labels.items, &out.edges, &out.soft_conflicts);
         try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &labels);
