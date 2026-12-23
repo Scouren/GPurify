@@ -408,7 +408,8 @@ already left out on both sides, and a named port that reaches no device inside i
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are
 reported rather than matched by structure. Without it, names only break ties between nets nothing
-else tells apart.
+else tells apart. A net on no device has its name alone: an unused port of the reference pairs
+with the layout net on no device labelled with its name, and with no other.
 
 **`lvs same_nets`** pairs the layout net labelled with the first name with the reference net of
 the second, which need not be a port, as KLayout's `same_nets!` does. The two pair with each other
