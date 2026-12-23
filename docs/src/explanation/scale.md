@@ -448,8 +448,8 @@ That moves Ant.h per cell and Ant.i and Gat.f off the flat layout's numbers.
 | ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 365 (87%) | 366 (88%) | 114 | 0 | 21 | 31 | 0 |
 | sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 249 (94%) | 249 (94%) | 88 | 0 | 7 | 9 | 0 |
 
-sky130 has since grown to 345 rules: 321 (93%) run cell by cell, none by flat numbers, and 24 run
-flat (7 flat kinds on drawn layers, 14 on a derived layer, and three local kinds on a derived layer
+sky130 has since grown to 375 rules: 344 (92%) run cell by cell, none by flat numbers, and 31 run
+flat (7 flat kinds on drawn layers, 16 on a derived layer, and 8 local kinds on a derived layer
 not computed per cell: by an edge's length, by boxes on edges and by cell placements). The table and the
 counts below are from before.
 

@@ -93,7 +93,8 @@ violations: 1
 The slot of a U-shaped wire is 100 nm wide against 140 nm. The point is the middle of the slot.
 
 **Status and limits.** Implemented. Pair every `space` rule with a `notch` rule of the same limit to
-cover the foundry's spacing in full. Two shapes that touch only at a corner are one shape, so the
+cover the gaps inside a shape. Not measured: two corners of one shape across a gap with no facing
+edges, which KLayout's `space` reports. Two shapes that touch only at a corner are one shape, so the
 gap between their other parts is a notch.
 
 **Sources.** SkyWater SKY130 rule x.6; IHP SG13G2 rule M1.b; LEF/DEF 5.8 `NOTCHLENGTH` and

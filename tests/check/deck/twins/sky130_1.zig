@@ -241,6 +241,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("nwell.2a.notch", row(.notch, .{ .layer = l("nwell") }, .{ .limit = 1270 }));
     try b.rule("nwell.5", row(.min_enclosure, .{ .inner = l("dnwell"), .outer = l("nwell_filled") }, .{ .limit = 400 }));
     try b.rule("nwell.6", row(.min_enclosure, .{ .inner = l("nwell_hole"), .outer = l("dnwell") }, .{ .limit = 1030 }));
+    try b.rule("nwell.7", row(.net_spacing, .{ .layer = l("nwell").@"and"(l("dnwell")), .other = l("nwell").outside(l("dnwell")) }, .{ .same_net = false, .limit = 4500 }));
+    try b.rule("nwell.7.dnwell", row(.min_spacing_diff, .{ .a = l("dnwell").notInteracting(l("nwell")), .b = l("nwell") }, .{ .limit = 4500 }));
     try b.derived("pwde_hv", l("pwde").@"and"(l("v20").@"or"(l("vhvi"))));
     try b.rule("pwde.1", row(.min_width, .{ .layer = l("pwde") }, .{ .limit = 840 }));
     try b.rule("pwde.2", row(.min_spacing, .{ .layer = l("pwde_hv") }, .{ .limit = 1270 }));
@@ -277,6 +279,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("ncm.6", row(.min_spacing_diff, .{ .a = l("ncm"), .b = l("nfet") }, .{ .limit = 200 }));
     try b.rule("ncm.7", row(.min_area, .{ .layer = l("ncm") }, .{ .limit = 265000 }));
     try b.rule("ncm.8", row(.min_enclosed_area, .{ .layer = l("ncm") }, .{ .limit = 265000 }));
+    try b.rule("ncm.X.3", row(.forbidden, .{ .layer = l("ncm").overlapping(l("areaid_ce")).@"and"(l("ndiff").not(l("areaid_ce")).group()) }, .{}));
     try b.rule("difftap.1", row(.min_width, .{ .layer = l("diff_peri") }, .{ .limit = 150 }));
     try b.rule("difftap.1.core", row(.min_width, .{ .layer = l("diff_core") }, .{ .limit = 140 }));
     try b.rule("difftap.1.tap", row(.min_width, .{ .layer = l("tap") }, .{ .limit = 150 }));
@@ -298,6 +301,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("MR_poly.LEN.2", row(.forbidden, .{ .layer = l("poly_rs").interacting(l("rpm").@"or"(l("urpm"))).withBboxMax(&.{.{ .below = 660 }}) }, .{}));
     try b.rule("poly.4", row(.min_spacing_diff, .{ .a = l("poly_field"), .b = l("diff") }, .{ .limit = 75 }));
     try b.rule("poly.5", row(.min_spacing_diff, .{ .a = l("poly_off_tap"), .b = l("tap") }, .{ .limit = 55 }));
+    try b.rule("poly.4.gate", row(.forbidden, .{ .layer = l("poly").interacting(l("diff")).gapsTo(l("diff"), 75) }, .{}));
+    try b.rule("poly.5.varactor", row(.forbidden, .{ .layer = l("poly").interacting(l("tap")).gapsTo(l("tap"), 55) }, .{}));
     try b.rule("poly.7", row(.min_extension, .{ .layer = l("diff"), .reference = l("poly") }, .{ .limit = 250 }));
     try b.rule("poly.8", row(.min_extension, .{ .layer = l("poly"), .reference = l("diff") }, .{ .limit = 130 }));
     try b.rule("poly.9", row(.min_spacing_diff, .{ .a = l("poly_res"), .b = l("poly_plain") }, .{ .limit = 480 }));
@@ -361,6 +366,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("psd.5b", row(.min_enclosure, .{ .inner = l("ptap_body"), .outer = l("psdm") }, .{ .limit = 125 }));
     try b.rule("nsd.7", row(.min_spacing_diff, .{ .a = l("nsdm"), .b = l("p_lone") }, .{ .limit = 130 }));
     try b.rule("psd.7", row(.min_spacing_diff, .{ .a = l("psdm"), .b = l("n_lone") }, .{ .limit = 130 }));
+    try b.rule("nsd.7.butted", row(.forbidden, .{ .layer = l("pdifftap").interacting(l("ndifftap")).gapsTo(l("nsdm"), 130) }, .{}));
+    try b.rule("psd.7.butted", row(.forbidden, .{ .layer = l("ndifftap").interacting(l("pdifftap")).gapsTo(l("psdm"), 130) }, .{}));
     try b.rule("nsd.10a", row(.min_area, .{ .layer = l("nsdm") }, .{ .limit = 265000 }));
     try b.rule("psd.10b", row(.min_area, .{ .layer = l("psdm") }, .{ .limit = 255000 }));
     try b.rule("nsd.11", row(.min_enclosed_area, .{ .layer = l("nsdm") }, .{ .limit = 265000 }));
@@ -492,6 +499,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("cap2m.5", row(.min_spacing_diff, .{ .a = l("via4").outside(l("cap2m")), .b = l("cap2m") }, .{ .limit = 200 }));
     try b.rule("cap2m.11", row(.min_spacing_diff, .{ .a = l("cap2m_m4_free"), .b = l("cap2m") }, .{ .limit = 500 }));
     try b.rule("pad.2", row(.min_spacing, .{ .layer = l("pad") }, .{ .limit = 1270 }));
+    try b.derived("pad_huge", l("pad").withWidth(&.{.{ .above = 100000 }}));
+    try b.rule("pad.3", row(.forbidden, .{ .layer = l("pad_huge").not(l("met5")).group().withArea(&.{.{ .above = 30000000000 }}) }, .{}));
     try b.rule("nsm.1", row(.min_width, .{ .layer = l("nsm") }, .{ .limit = 3000 }));
     try b.rule("nsm.2", row(.min_spacing, .{ .layer = l("nsm") }, .{ .limit = 4000 }));
 }

@@ -34,6 +34,8 @@ ar.via3.1	not_run	sky130_fd_sc_hd	-	-
 ar.via4.1	not_run	sky130_fd_sc_hd	-	-
 esd.pad	not_run	sky130_fd_sc_hd	-	-
 floating_gate	not_run	sky130_fd_sc_hd	-	-
+hvnwell.10	not_run	sky130_fd_sc_hd	-	-
+hvnwell.11	not_run	sky130_fd_sc_hd	-	-
 ir_drop	not_run	sky130_fd_sc_hd	-	-
 m1.density	not_run	sky130_fd_sc_hd	-	-
 m2.density	not_run	sky130_fd_sc_hd	-	-

@@ -801,7 +801,7 @@ test "drc on the shipped sky130 deck passes a 1 um met1 square and fails a 100 n
     try testing.expectEqualStrings("", square[2]);
     try testing.expectEqual(0, square[0]);
     try testing.expect(std.mem.indexOf(u8, square[1], "violations: 0\nsummary:\n  drc: ran\n  erc: not selected\n") != null);
-    try testing.expect(std.mem.endsWith(u8, square[1], "  0 rules skipped\n  345 rules clean\n  0 violations: 0 errors, 0 warnings\n"));
+    try testing.expect(std.mem.endsWith(u8, square[1], "  0 rules skipped\n  375 rules clean\n  0 violations: 0 errors, 0 warnings\n"));
 
     const strip = try runIn(arena, tmp.dir, &.{ "drc", "strip.gds", "--deck", "sky130", "--threads", "2" });
     try testing.expectEqual(1, strip[0]);

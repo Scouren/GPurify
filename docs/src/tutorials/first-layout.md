@@ -178,11 +178,11 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  345 rules clean
+  375 rules clean
   0 violations: 0 errors, 0 warnings
 ```
 
-All 345 design rules ran, none was skipped and none found an error. The exit code 0 says the same.
+All 375 design rules ran, none was skipped and none found an error. The exit code 0 says the same.
 
 ## What you did
 
