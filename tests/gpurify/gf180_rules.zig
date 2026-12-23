@@ -4,7 +4,9 @@
 //! (tests/fixtures/gf180mcu_rules.tsv).
 //!
 //! The structures stand in rows on one layout, further apart than any rule
-//! reaches, so one run answers for every rule.
+//! reaches, so one run answers for every rule. The run takes the first
+//! structure of each check and verdict, less the LDMOS checks' passing ones,
+//! which cost more than all the rest; `-Dslow-tests` takes the whole table.
 //!
 //! Contents:
 //! - `pub fn writeSheet(a: Allocator, cases: *std.ArrayList(Case), bytes: *std.ArrayList(u8), marks: bool) !void`:
@@ -19,6 +21,7 @@ const geom = @import("geom");
 const ingest = @import("ingest");
 const testgen = @import("testgen");
 const gpurify = @import("gpurify");
+const paths = @import("paths");
 const gpa = testing.allocator;
 const io = testing.io;
 
@@ -45,7 +48,7 @@ const margin = 500;
 
 const Poly = @typeInfo(@FieldType(testgen.gds.Structure, "polys")).pointer.child;
 
-/// The table's structures as one GDSII layout; under `marks`, each inside
+/// The table's structures as one GDSII layout; under `marks`, all, each inside
 /// its verdict box (2/222 pass, 3/222 fail) with its check's name (11/222),
 /// as the foundry's unit layouts mark theirs.
 pub fn writeSheet(a: Allocator, cases: *std.ArrayList(Case), bytes: *std.ArrayList(u8), marks: bool) !void {
@@ -53,7 +56,7 @@ pub fn writeSheet(a: Allocator, cases: *std.ArrayList(Case), bytes: *std.ArrayLi
     var diag: ingest.deck.Diag = .{};
     const d = try ingest.deck.parseDeck(a, a, gpurify.pdks.gf180mcu, try .init(1000), &strings, &diag);
     var polys: std.ArrayList(Poly) = .empty;
-    try readInto(a, &d.layers, &strings, cases, &polys);
+    try readInto(a, &d.layers, &strings, cases, &polys, marks or paths.slow_tests);
     const Box = @typeInfo(@FieldType(testgen.gds.Structure, "rects")).pointer.child;
     const Text = @typeInfo(@FieldType(testgen.gds.Structure, "texts")).pointer.child;
     const boxes = try a.alloc(Box, cases.items.len);
@@ -68,8 +71,10 @@ pub fn writeSheet(a: Allocator, cases: *std.ArrayList(Case), bytes: *std.ArrayLi
 
 // ---- private ----
 
-/// Reads the table and places every structure: the cases, the shapes.
-fn readInto(a: Allocator, layers: *const ingest.deck.LayerTable, strings: *const geom.StrTable, cases: *std.ArrayList(Case), polys: *std.ArrayList(Poly)) !void {
+/// Reads the table and places its structures, under `every` all, else those
+/// the header says: the cases, the shapes.
+fn readInto(a: Allocator, layers: *const ingest.deck.LayerTable, strings: *const geom.StrTable, cases: *std.ArrayList(Case), polys: *std.ArrayList(Poly), every: bool) !void {
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
     var lines = std.mem.splitScalar(u8, table, '\n');
     var x: i32 = 0;
     var y: i32 = 0;
@@ -78,6 +83,9 @@ fn readInto(a: Allocator, layers: *const ingest.deck.LayerTable, strings: *const
     while (lines.next()) |text| {
         line += 1;
         if (text.len == 0 or text[0] == '#') continue;
+        const shapes_at = std.mem.findScalarLast(u8, text, '\t').?;
+        if ((try seen.getOrPut(a, text[0..shapes_at])).found_existing and !every) continue;
+        if (!every and std.mem.startsWith(u8, text, "MD") and std.mem.endsWith(u8, text[0..shapes_at], "\tpass")) continue;
         var fields = std.mem.splitScalar(u8, text, '\t');
         const check = fields.next().?;
         const ours = fields.next().?;
@@ -136,7 +144,7 @@ test "each gf180mcu rule flags the foundry's failing structure and passes the pa
     var cases: std.ArrayList(Case) = .empty;
     var bytes: std.ArrayList(u8) = .empty;
     try writeSheet(a, &cases, &bytes, false);
-    try testing.expect(cases.items.len >= 1160);
+    try testing.expect(cases.items.len >= @as(usize, if (paths.slow_tests) 1160 else 650));
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "top.gds", .data = bytes.items });
