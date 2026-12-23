@@ -58,6 +58,7 @@ const Violations = report.Violations;
 const Measurement = report.Measurement;
 const RuleRun = report.RuleRun;
 const marker = @import("../../marker.zig");
+const meet = @import("../../topology/meet.zig");
 const net_mod = @import("../../topology/net.zig");
 const NetId = net_mod.NetId;
 const NetTable = net_mod.NetTable;
@@ -276,7 +277,7 @@ fn lessItem(_: void, a: Item, b: Item) bool {
 /// Two shapes' exact gap: 0 when they share a point (only across layers:
 /// a via missing), else their nearest edges.
 fn measure(gpa: Allocator, design: Design, shapes: [2]PolyId, pieces: [2]u32, across: bool) Allocator.Error!?Link {
-    if (across and try net_mod.polysIntersect(gpa, design.store, &design.nets.holes, shapes[0], shapes[1])) {
+    if (across and try meet.polysIntersect(gpa, design.store, &design.nets.holes, shapes[0], shapes[1])) {
         return .{ .pieces = pieces, .shapes = shapes, .d2 = 0, .edges = null };
     }
     var rings: [2]std.ArrayList(Ring) = .{ .empty, .empty };
