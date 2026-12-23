@@ -263,7 +263,8 @@
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...
 //! - `proximity` (proximity/root.zig): `Validated`, `Scratch`, `prepare*`, `crossPairs`, `judgedPairs`, net spacing, `wholeAt`, ...;
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
-//! - `topology`: `bridge` (`Bridged`, `bridgedInto`), `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
+//! - `topology`: `bridge` (`Bridged`, `bridgedInto`), `meet` (`polysIntersect`, `retainIntersectingInto`),
+//!   `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
 //!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`),
 //!   `lde` (`Measured`, `Row`, `measureInto`, `wpe`), `props` (`applyInto`, `NamedTable`: device property programs, L11);
@@ -306,6 +307,7 @@ pub const deck = struct {
 
 /// Electrical structure from geometry: nets, devices, ports, tap reach.
 pub const topology = struct {
+    pub const meet = @import("topology/meet.zig");
     pub const net = @import("topology/net.zig");
     pub const device = @import("topology/device.zig");
     pub const card = @import("topology/card.zig");
@@ -370,6 +372,7 @@ test {
     _ = proximity;
     _ = proximity.distance;
     _ = proximity.inside;
+    _ = topology.meet;
     _ = topology.net;
     _ = topology.device;
     _ = topology.card;

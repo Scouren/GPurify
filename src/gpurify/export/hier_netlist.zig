@@ -32,6 +32,7 @@ const net = @import("network.zig");
 const Names = net.Names;
 const Spelling = net.Spelling;
 const Plan = @import("hier_spef.zig").Plan;
+const card = @import("check").topology.card;
 const subckt = @import("subckt.zig");
 const float = @import("geom").float;
 const HierPex = @import("../hier_pex/root.zig").HierPex;
@@ -56,10 +57,10 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
         try w.writeAll(" m: a bench's .option scale must say the same\n");
     }
     // A master's card is one card, however many instances call it.
-    var tied: subckt.Tied = .{};
+    var tied: card.Tied = .{};
     defer tied.cards.deinit(gpa);
-    for (cards.master) |devices| for (devices) |d| try tied.add(gpa, &cards.flat, d);
-    for (cards.top) |d| try tied.add(gpa, &cards.flat, d);
+    for (cards.master) |devices| for (devices) |d| try subckt.countTied(&tied, gpa, &cards.flat, d);
+    for (cards.top) |d| try subckt.countTied(&tied, gpa, &cards.flat, d);
     try tied.write(w);
     for (hp.masters, plan.master, cards.master) |*m, names_, devices| {
         var names = names_;
@@ -140,7 +141,7 @@ fn terminalsOf(cards: *const Cards, d: u32) []const cards_.Terminal {
 
 /// How many nodes flat device `d`'s card has.
 fn nodesOf(cards: *const Cards, d: u32) usize {
-    return subckt.cardNodes(cards.flat.device_kind.items[d], terminalsOf(cards, d).len);
+    return card.cardNodes(cards.flat.device_kind.items[d], terminalsOf(cards, d).len);
 }
 
 /// Flat terminal `row`'s node in the top's network, or its net's name
