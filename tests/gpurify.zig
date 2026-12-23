@@ -101,6 +101,7 @@ test {
     _ = @import("foundry/root.zig");
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
+    _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gf180_hv_esd.zig");
     _ = @import("gpurify/flow.zig");
     _ = @import("gpurify/metamorphic.zig");
