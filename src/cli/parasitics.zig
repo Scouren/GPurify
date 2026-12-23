@@ -162,7 +162,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
 // ---- private ----
 
 /// How many transistors' cards tie their bulk to the source because the
-/// deck recognises them without one (export/subckt.zig `Tied`): the
+/// deck recognises them without one (check's topology/card.zig `Tied`): the
 /// netlist names their models.
 fn warnTied(ran: Ran, err: *Writer) Writer.Error!void {
     const devices = &ran.extracted.devices;
