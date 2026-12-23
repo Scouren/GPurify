@@ -141,8 +141,8 @@ pub fn lvsMatches(gpa: Allocator, drawn: *const Circuit, reference: []const u8, 
     defer tags.deinit(gpa);
     try ingest.layout.flattenInto(gpa, &lib, &dk.layers, &strings, .reject, .all, &store, &provenance, &tags, &gds_diag);
     try ingest.layout.deriveLayersInto(gpa, &store, &dk.layers, &provenance, &strings, tags.items);
-    var unplaced: ingest.provenance.PlacedLabel = undefined;
-    try ingest.resolveLabels(gpa, &provenance, &store, &dk.connectivity, &unplaced);
+    try ingest.resolveLabels(gpa, &provenance, &store, &dk.connectivity);
+    try std.testing.expectEqual(0, provenance.unplaced.items.len);
     var net_diag: ingest.netlist.Diagnostic = .{};
     var read = if (spectre) try ingest.netlist.readSpectre(gpa, reference, &strings, &dk.devices, &net_diag) else try ingest.netlist.readSpice(gpa, reference, &strings, &dk.devices, &net_diag);
     defer read.deinit(gpa);

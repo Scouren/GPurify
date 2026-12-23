@@ -149,7 +149,7 @@ pub fn topLabelsInto(arena: Allocator, lib: *const Library, top: CellId, layers:
     const texts = lib.texts.slice();
     for (cell.text_start..cell.text_end) |t| {
         const layer = layers.ofStream(texts.items(.layer)[t], texts.items(.texttype)[t]) orelse continue;
-        try out.append(arena, .{ .x = texts.items(.x)[t], .y = texts.items(.y)[t], .layer = layer, .name = texts.items(.string)[t] });
+        try out.append(arena, .{ .x = texts.items(.x)[t], .y = texts.items(.y)[t], .layer = layer, .name = texts.items(.string)[t], .cell = cell.name });
     }
 }
 

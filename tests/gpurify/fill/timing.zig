@@ -71,6 +71,17 @@ test "fill reports the coupling it adds to a critical net, a parallel plate per 
     try testing.expectApproxEqRel(5.0 * floating_ff, filled.coupling[0].added_ff, 1e-12);
 }
 
+test "a critical net whose only label lies on no shape is refused, naming the label" {
+    // Oracle: docs/src/reference/deck/fill-and-enhance.md (Timing-aware
+    // fill): the wire may be the clock, and no label says so; a stray text
+    // no `critical` pattern matches stops nothing.
+    for ([_]struct { []const u8, bool }{ .{ "CLK", true }, .{ "DATA", false } }) |case| {
+        var w: Work = try .init(try deck(testing.allocator, false, "critical_keep 1um"), &.{ die, clk }, &.{.{ "m1lbl", case[0], 50_000, 50_000 }});
+        defer w.deinit();
+        if (case[1]) try testing.expectError(error.UnplacedNet, w.fill(.{})) else try testing.expectEqual(20, (try w.fill(.{}))[0][0].squares.len);
+    }
+}
+
 test "grounded fill adds its whole lateral coupling to a critical net" {
     // Oracle: hand-worked parallel plates. `pex_fill fill1 grounded` ties
     // each square to ground, so the clock gains each facing square's

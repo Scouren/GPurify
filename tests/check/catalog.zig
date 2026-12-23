@@ -194,6 +194,8 @@ fn zigItemExists(item: []const u8) bool {
     inline for (.{ "checkLayout", "checkParamRanges", "checkNetSeedConflicts", "checkDeviceCounts", "checkSupplies", "checkMustJoin", "checkSoftConflicts", "recordUnpairedInstances", "isolateShorts", "isolateOpens" }) |f| {
         if (eql(item, "lvs." ++ f)) return @hasDecl(check.lvs, f);
     }
+    // Found while the layout is read, recorded by the run.
+    if (eql(item, "ingest.resolveLabels")) return @hasDecl(@import("ingest"), "resolveLabels");
     return false;
 }
 

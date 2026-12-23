@@ -664,7 +664,8 @@ layer ntap_body = tap.interacting(nsdm).not_interacting(diff)
 layer ptap_body = tap.interacting(psdm).not_interacting(diff)
 layer p_lone = pdifftap.not_interacting(ndifftap)
 layer n_lone = ndifftap.not_interacting(pdifftap)
-layer hv_nwell = nwell.interacting(hvi)
+# An n-well that ends where hvi begins is no HV n-well: nwell.9 says "overlapping hvi" [S1].
+layer hv_nwell = nwell.overlapping(hvi)
 layer hdiff = diff.inside(hvi).not_interacting(diff_rs)
 layer hndiff = ndiff.inside(hvi)
 layer hpdiff = pdiff.inside(hvi)
@@ -1054,8 +1055,9 @@ rule m1.4a enclosure(mcon_m1_4a, met1) >= 5nm
 rule m1.5 enclosure(mcon, met1, adjacent) >= 60nm
 rule via.1a size(via_box) == 150nm x 150nm
 rule via.2 space(via) >= 170nm
-rule via.4a enclosure(via, met1) >= 55nm
-rule via.5a enclosure(via, met1, adjacent) >= 85nm
+# "0.150 um Via must be enclosed by Met1": not the seal ring's cut, 0.2um wide.
+rule via.4a enclosure(via_box, met1) >= 55nm
+rule via.5a enclosure(via_box, met1, adjacent) >= 85nm
 rule m2.4 enclosure(via_peri, met2) >= 55nm
 rule m2.4.core enclosure(via_core, met2) >= 45nm  # [S14] m2.4_b
 rule m2.5 enclosure(via_peri, met2, adjacent) >= 85nm
@@ -1144,9 +1146,21 @@ rule ldntm.1 width(ldntm_core) >= 700nm
 rule ldntm.2 space(ldntm_core) >= 700nm
 rule ldntm.2.notch notch(ldntm_core) >= 700nm
 
-# --- Grid and angles [S1] x.1b, x.3a ---
+# --- Grid and angles [S1] x.1b, x.2, x.3a ---
 rule x.1b off_grid(; pitch: 5nm)
 rule x.3a angle(; allowed: [0deg, 45deg, 90deg, 135deg])
+# Right angles alone, but in the seal ring (x.3). [S14] allows li 45 degrees
+# too, and a cut's shape is held by its size. `areaid_ed` holds the "ESD flare
+# gates" and npn the "gated_npn" that poly's line exempts; x.2c frees diff and
+# tap in the 20V marker.
+layer square_diff = (diff not areaid_seal) not v20
+layer square_tap = ((tap not areaid_seal) not v20) not areaid_extendedDrain
+layer square_poly = ((poly not areaid_seal) not areaid_ed) not npn
+layer square_capm = capm not areaid_seal
+rule x.2 angle(square_diff; allowed: [0deg, 90deg])
+rule x.2.tap angle(square_tap; allowed: [0deg, 90deg])
+rule x.2.poly angle(square_poly; allowed: [0deg, 90deg])
+rule x.2.capm angle(square_capm; allowed: [0deg, 90deg])
 
 # --- Antenna [S4] Table Ig ---
 # With a diode, EGAR = EA/A_gate - K x (AntennaDiode_area in um2) - diode_bonus,
@@ -1442,6 +1456,8 @@ rule nsd.9 forbidden(difftap not (nsdm or psdm))
 rule rpm.8 forbidden((poly and rpm).interacting(poly not rpm))
 rule varac.7 forbidden(nwell.interacting(var_channel) and pdiff)
 rule nwell.9 inside(hv_nwell, hvi)
+# "HVnwell must be enclosed by hv marker": hvi, or the marker of a higher voltage.
+rule MR_nwell.CON.1 inside(nwell.overlapping(v20 or vhvi), (hvi or v20) or vhvi)  # [S14]
 # On one net the two wells may be as close as nwell.2a.
 rule hvnwell.8 space(hv_nwell, nwell; nets: different) >= 2um
 # "Min space between nwell tagged with vhvi:dg and deep nwell, nwell, or n+diff
@@ -1449,7 +1465,7 @@ rule hvnwell.8 space(hv_nwell, nwell; nets: different) >= 2um
 # dnwell is no conductor here: one that holds an n-well is on that well's net,
 # and the well at its edge is measured in its place; one with none is on no net
 # but its own.
-layer nwell_vhvi = nwell.interacting(vhvi)
+layer nwell_vhvi = nwell.overlapping(vhvi)
 rule vhvi.1 width(vhvi) >= 20nm
 rule vhvi.2 forbidden(vhvi and areaid_ce)
 rule vhvi.8 space(nwell_vhvi, nwell; nets: different) >= 11.24um
@@ -1565,6 +1581,10 @@ rule x.26 forbidden(placements("advSeal_6um*").not_interacting(diff))
 # checked on a switch, nfet_in_dnwell). Cell-name scoped rules not written:
 # li.3a (above), licon.11c/11d and x.15b (flow-specific), difftap.2a (no number for sky130), poly.2's
 # sr_bltd_eq exemption (it defers to the core rule poly.c2, absent here).
+# Not written yet, each a line of [S1] this deck has no rule for: x.2a (analog
+# diff and tap as rectangles), x.17 (labels off their layer), x.19, x.21, x.23b,
+# x.23c, dnwell.5, dnwell.7, ncm.X.3, ncm.4, licon.19, nsm.3, nsm.3a, nsm.3b, pad.3,
+# hvnwell.10, hvnwell.11, difftap.14a, rfdiode.*. tunm.3-8 are moot: tunm is prohibited [S14].
 # N/A in [S1]'s SKY130 column: x.27 (a seal ring asks for a part number block,
 #   itself only "RR", recommended) and x.28 (the seal ring marker's width).
 # N/A in [S1] and absent from [S3]: capm.2b/6/8/10/12 as [S1] numbers them

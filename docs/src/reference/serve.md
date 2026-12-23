@@ -124,8 +124,8 @@ because a windowed run records marker shapes, so its first check reuses
 nothing. ERC, net tracing, and the rules that do not go by region run whole on
 every check.
 
-A run that refuses (for example, a label that lands on no shape) answers
-E4807 with the run's own message. A cold run of the same bytes refuses the
+A run that refuses (for example, a transistor's channel drawn over a live
+conductor) answers E4807 with the run's own message. A cold run of the same bytes refuses the
 same way.
 
 ### results

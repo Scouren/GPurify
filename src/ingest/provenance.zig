@@ -7,7 +7,7 @@
 //! `label_bind.zig`).
 //!
 //! Contents:
-//! - `pub const PlacedLabel`, `pub const Label`, `pub const BlackBox`, `pub const BoxPin`
+//! - `pub const PlacedLabel`, `pub const no_cell: StrId`, `pub const Label`, `pub const BlackBox`, `pub const BoxPin`
 //! - `pub const Provenance`, `Provenance.deinit(p: *Provenance, gpa: Allocator) void`,
 //!   `Provenance.label(p: *Provenance, gpa: Allocator, poly: PolyId, name: StrId) Allocator.Error!void`,
 //!   `Provenance.labels(p: *const Provenance) []const Label`,
@@ -39,7 +39,13 @@ pub const PlacedLabel = struct {
     layer: LayerId,
     /// The text, interned: a net name when the layer is a label layer.
     name: StrId,
+    /// The name of the cell that draws the `TEXT`; `no_cell` for a point no
+    /// cell draws (a temporary label, a LEF port's probe).
+    cell: StrId = no_cell,
 };
+
+/// The cell of a label no cell draws.
+pub const no_cell: StrId = @fromBackingInt(std.math.maxInt(u32));
 
 /// A polygon and the net name a label gives it.
 pub const Label = struct { poly: PolyId, name: StrId };
@@ -71,6 +77,10 @@ pub const Provenance = struct {
     attached: std.ArrayList(Label) = .empty,
     /// Every `TEXT` as placed, in arrival order, bound or not.
     placed: std.MultiArrayList(PlacedLabel) = .empty,
+    /// The labels and black-box pins on a label layer that label resolution
+    /// found no shape for: labels in arrival order, then pins by box. None
+    /// names a net.
+    unplaced: std.ArrayList(PlacedLabel) = .empty,
     /// The texts selections read (`with_text`, `texts_outside`), as placed
     /// and as written: no text policy rewrites them, and none names a net.
     selection_texts: std.MultiArrayList(PlacedLabel) = .empty,
@@ -105,6 +115,7 @@ pub const Provenance = struct {
         p.labelled.deinit(gpa);
         p.attached.deinit(gpa);
         p.placed.deinit(gpa);
+        p.unplaced.deinit(gpa);
         p.selection_texts.deinit(gpa);
         p.box_cell.deinit(gpa);
         p.box_extent.deinit(gpa);

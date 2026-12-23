@@ -13,6 +13,8 @@
 //! - `pub const DirEdge = [2][2]i64`, `pub fn edgeSet(l: *const ValidatedLayer, map: anytype, mirror: bool) !std.ArrayList(DirEdge)`
 //! - `pub fn run(kind: Kind, a: *const ValidatedLayer, b: *const ValidatedLayer) !ValidatedLayer`, `pub const Kind = enum { @"or", @"and", not }`
 //! - `pub const oct_side`, `pub fn randomOctShape(arena: std.mem.Allocator, rng: *Rng) ![]const [2]i64`
+//! - `pub fn ringsOf(arena: std.mem.Allocator, l: *const ValidatedLayer) !Rings`,
+//!   `pub fn sameRings(why: *Why, name: []const u8, got: *const ValidatedLayer, want: *const Rings) !void`
 //! - `pub fn dropOne(comptime T: type, arena: std.mem.Allocator, items: []const T, keep_nonempty: bool) ![]const []const T`
 
 const std = @import("std");
@@ -24,6 +26,8 @@ const GeometryStore = geom.GeometryStore;
 const ValidatedLayer = geom.ValidatedLayer;
 const shapes = @import("testgen").shapes;
 const Rng = @import("testgen").Rng;
+const Why = @import("testgen").prop.Why;
+const Rings = geom.boolean.Rings;
 
 pub const gpa = testing.allocator;
 
@@ -186,6 +190,43 @@ pub fn randomOctShape(arena: std.mem.Allocator, rng: *Rng) ![]const [2]i64 {
         },
     }
     return pts.items;
+}
+
+/// Every ring of a layer in its order, as the engine hands them to a
+/// sweep, on `arena`.
+pub fn ringsOf(arena: std.mem.Allocator, l: *const ValidatedLayer) !Rings {
+    var out: Rings = .{};
+    try out.reset(arena);
+    for (0..l.len()) |i| {
+        const p = l.get(@intCast(i));
+        for (0..p.ringCount()) |k| {
+            const r = p.ring(@intCast(k));
+            try out.xs.appendSlice(arena, r.xs);
+            try out.ys.appendSlice(arena, r.ys);
+            try out.closeRing(arena);
+        }
+    }
+    return out;
+}
+
+/// Fails unless a boolean's result holds exactly the rings `want`, each at
+/// its place and from its first vertex. A ring's row in a result is its
+/// place in the sweep's output.
+pub fn sameRings(why: *Why, name: []const u8, got: *const ValidatedLayer, want: *const Rings) !void {
+    var seen: usize = 0;
+    for (0..got.len()) |i| {
+        const p = got.get(@intCast(i));
+        for (0..p.ringCount()) |k| {
+            const r = p.ring(@intCast(k));
+            const row = @backingInt(p.row(@intCast(k)));
+            if (row >= want.count()) return why.fail("{s}: {d} rings wanted, ring {d} found", .{ name, want.count(), row });
+            const lo, const hi = want.range(row);
+            if (!std.mem.eql(i64, r.xs, want.xs.items[lo..hi]) or !std.mem.eql(i64, r.ys, want.ys.items[lo..hi]))
+                return why.fail("{s}: ring {d} is {any} {any}, wanted {any} {any}", .{ name, row, r.xs, r.ys, want.xs.items[lo..hi], want.ys.items[lo..hi] });
+            seen += 1;
+        }
+    }
+    if (seen != want.count()) return why.fail("{s}: {d} rings, wanted {d}", .{ name, seen, want.count() });
 }
 
 /// Every candidate with one element dropped, empty candidates left out when

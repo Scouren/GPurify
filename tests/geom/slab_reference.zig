@@ -1,21 +1,34 @@
-//! The boolean sweep for rectilinear operands. In: two flat ring tables,
-//! every edge horizontal or vertical. Out: the rings of `op(a, b)`, outers
-//! counter-clockwise and holes clockwise, in the connected corner model
-//! (`boolean.unionInto`). Between two consecutive axis x the occupied set is
-//! a constant list of y-intervals (nonzero winding); the operation combines
-//! the lists slab by slab, and a trace walks the boundary back into rings.
-//! Ported from crates/geom/src/boolean.rs (the slab half).
+//! The boolean sweep the engine used before `rectilinear.zig`, kept as its
+//! reference: for each distinct x the whole list of occupied y-intervals of
+//! both operands is rebuilt, combined, and its boundary traced. In: two flat
+//! ring tables, every edge horizontal or vertical. Out: the rings of
+//! `op(a, b)`, whose order, first vertices and corner model the engine keeps.
+//! Cost: `O(s * k)` for `s` slabs and `k` intervals crossing a slab, so the
+//! layouts it is run on stay small.
 //!
 //! Contents:
+//! - `pub const Op = enum { unite, intersect, subtract }`
 //! - `pub fn combineInto(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out: *Rings) Allocator.Error!void`
 
 const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
-const flat = @import("../flat_rings.zig");
-const Rings = flat.Rings;
-const Op = flat.Op;
+const Rings = @import("geom").boolean.Rings;
+
+pub const Op = enum {
+    unite,
+    intersect,
+    subtract,
+
+    fn apply(op: Op, in_a: bool, in_b: bool) bool {
+        return switch (op) {
+            .unite => in_a or in_b,
+            .intersect => in_a and in_b,
+            .subtract => in_a and !in_b,
+        };
+    }
+};
 
 /// One vertical edge: the y-range it spans and the winding it adds to every
 /// cut to its right (downward `+1`, upward `-1`).

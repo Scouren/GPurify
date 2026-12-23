@@ -87,15 +87,14 @@ pub const Circuit = struct {
 };
 
 /// A cell's extraction refused by the flat extraction (`Extracted`'s
-/// errors, labels on no shape), or a coordinate off the domain
-/// (`Overflow`: the caller compares flat).
-pub const Error = extracted_.Error || ingest.LabelError || error{Overflow};
+/// errors), or a coordinate off the domain (`Overflow`: the caller
+/// compares flat).
+pub const Error = extracted_.Error || error{Overflow};
 
 /// Which cell failed, and the flat extraction's own detail.
 pub const Diagnostic = struct {
     cell: CellId = .none,
     extract: extracted_.Diagnostic = .none,
-    label: PlacedLabel = undefined,
 };
 
 /// Extracts `cell` into `circuits[cell]`, its children already extracted;
@@ -133,7 +132,7 @@ pub fn extractCell(arena: Allocator, w: *Work, rules: *const Rules, deck: *const
 
     for (labels) |l| try out.provenance.placeLabel(arena, l);
     try ingest.layout.deriveLayersInto(arena, &out.store, &deck.layers, &out.provenance, strings, &.{});
-    try ingest.resolveLabels(arena, &out.provenance, &out.store, &deck.connectivity, &diag.label);
+    try ingest.resolveLabels(arena, &out.provenance, &out.store, &deck.connectivity);
     out.extracted = try extracted_.extractLayout(arena, &out.store, deck, &out.provenance, &diag.extract);
 
     const nets = &out.extracted.nets;

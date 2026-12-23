@@ -255,11 +255,11 @@ pub fn build(arena: Allocator, f: *const Fixture, out: *Built) !void {
         try out.provenance.placeLabel(gpa, .{ .x = t.x, .y = t.y, .layer = id, .name = try strings.intern(gpa, t.text) });
     }
     try ingest.layout.deriveLayersInto(gpa, &out.store, &parsed.layers, &out.provenance, strings, &.{});
-    var unplaced: ingest.provenance.PlacedLabel = undefined;
-    ingest.resolveLabels(gpa, &out.provenance, &out.store, &parsed.connectivity, &unplaced) catch |e| {
-        std.debug.print("{s}: labels: {t}\n", .{ f.name, e });
-        return e;
-    };
+    try ingest.resolveLabels(gpa, &out.provenance, &out.store, &parsed.connectivity);
+    if (out.provenance.unplaced.items.len > 0) {
+        std.debug.print("{s}: a label on no shape\n", .{f.name});
+        return error.Unplaced;
+    }
     var intent_diag: ingest.intent.Diagnostic = .{};
     out.intent = if (f.intent) |text| (switch (f.intent_format) {
         .json => ingest.intent.parseIntent(arena, gpa, text, strings, &intent_diag),

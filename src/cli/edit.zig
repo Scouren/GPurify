@@ -32,6 +32,8 @@ pub fn write(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, inpu
                     fail(err, "fill {s}: layer {s}: {t}", .{ diag.fill, diag.layer, e });
                 } else if (e == error.NoGroundNet) {
                     fail(err, "fill {s} ground \"{s}\": no net of that name has a shape on {s} for its cuts to land on", .{ diag.fill, diag.net, diag.layer });
+                } else if (e == error.UnplacedNet) {
+                    fail(err, "fill {s}: the label {s} lies on no shape, so the net it names cannot be told from the others", .{ diag.fill, diag.net });
                 } else if (e == error.EcoOasis) {
                     fail(err, "{s}: --eco reads a GDSII layout: an OASIS record leans on the ones before it, so none can be taken out with the rest unchanged", .{inputs.layout});
                 } else if (e == error.SharedFillLayer) {

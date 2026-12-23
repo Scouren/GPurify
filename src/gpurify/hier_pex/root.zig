@@ -325,7 +325,7 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     if (unstated.bare.len != 0) return try std.fmt.allocPrint(run_arena, "a net is drawn on layer {s} alone, whose sheet resistance is unstated", .{pex_corners.layerName(loaded, unstated.bare[0].layer)});
     const hs = try layoutCells(scratch, loaded, lib) orelse return "the layout's hierarchy could not be read cell by cell, or it has several top cells";
     var named: std.ArrayList(u32) = .empty;
-    if (try checks_pex.namedNets(scratch, run_arena, loaded, extracted, names, &named) != null) return refused;
+    if (try pex_select.namedNets(scratch, run_arena, loaded, extracted, names, &named) != null) return refused;
     const layers = try readLayers(scratch, conn);
     var o: owners.Owners = .{};
     owners.ownersInto(scratch, hs, &loaded.store, layers, &o) catch |err| return switch (err) {

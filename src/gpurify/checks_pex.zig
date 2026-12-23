@@ -22,7 +22,6 @@
 //!
 //! Contents:
 //! - `pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, random_walk: ?f64, loops: run_.LoopOptions, out: *Outputs) Allocator.Error!StageStatus`
-//! - `pub fn namedNets(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, out: *std.ArrayList(u32)) Allocator.Error!?[]const u8`
 //! - `pub fn fieldOverlay(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *const Loaded, extracted: *const Extracted, shapes: FieldShapes, stack: *const ProcessStack, random_walk: ?f64, net: *ParasiticNetwork, why: *[]const u8) Allocator.Error!?void`,
 //!   `pub const FieldShapes = struct { store, poly_net, nets, selected }`, `pub const soft_via`
 //! - `pub fn reciprocityRefusal(arena: Allocator, accuracy: Accuracy) Allocator.Error!?[]const u8`
@@ -391,7 +390,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     if (loaded.deck.deck.connectivity.soft_cut.len > 0) return .{ .refused = soft_via };
     // The names are the user's input, refused before any extraction.
     var selected: std.ArrayList(u32) = .empty;
-    if (try namedNets(scratch, run_arena, loaded, extracted, names, &selected)) |why| return .{ .refused = why };
+    if (try pex_select.namedNets(scratch, run_arena, loaded, extracted, names, &selected)) |why| return .{ .refused = why };
     const unique = selected.items;
 
     var nets: extract.NetPolys = .empty;
@@ -473,28 +472,6 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     if (try pex_select.selectOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     if (try pex_reduce.reduceOutputs(scratch, run_arena, loaded, extracted, out)) |refused| return .{ .refused = refused };
     return .ran;
-}
-
-/// The nets `names` label, the `--quasistatic` nets, ascending and each
-/// once (a net named twice is one conductor: solved twice, it is a
-/// singular system that never converges), appended to `out` in
-/// `scratch`; null when done. A name on no net, or on several (an open),
-/// returns the refusal, in `run_arena`, before any extraction.
-pub fn namedNets(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, names: []const []const u8, out: *std.ArrayList(u32)) Allocator.Error!?[]const u8 {
-    assert(out.items.len == 0);
-    for (names) |name| {
-        // `get`, never `intern`: a name the run never saw is not a net.
-        const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
-        switch (pieces.len) {
-            1 => try out.append(scratch, @backingInt(pieces[0])),
-            0 => return try std.fmt.allocPrint(run_arena, "no extracted net is named {s}, so it cannot be field solved", .{name}),
-            else => return try std.fmt.allocPrint(run_arena, "{s} labels {d} disconnected nets, an open, so no one net of that name can be field solved", .{ name, pieces.len }),
-        }
-    }
-    std.mem.sort(u32, out.items, {}, std.sort.asc(u32));
-    out.shrinkRetainingCapacity(dedup(out.items).len);
-    assert(std.sort.isSorted(u32, out.items, {}, std.sort.asc(u32)));
-    return null;
 }
 
 /// `net`, the closed forms over `store`'s nets (`nets`, on `poly_net`)
@@ -620,16 +597,6 @@ fn withFill(scratch: Allocator, selected: []const u32, in_field: []const extract
     std.mem.sort(u32, out, {}, std.sort.asc(u32));
     for (1..out.len) |i| std.debug.assert(out[i - 1] < out[i]);
     return out;
-}
-
-fn dedup(sorted: []u32) []u32 {
-    if (sorted.len == 0) return sorted;
-    var n: usize = 1;
-    for (sorted[1..]) |v| if (v != sorted[n - 1]) {
-        sorted[n] = v;
-        n += 1;
-    };
-    return sorted[0..n];
 }
 
 /// A layer as the deck names it; its id past the deck's table.
