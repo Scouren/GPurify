@@ -648,20 +648,20 @@ gpurify pex fillpex.gds --deck fillpex.deck --format spice > fillpex.sp
 
 ```text
 .subckt fillpex a b
-C1 a 0 0.928347f
+C1 a 0 0.917805f
 R1 a a#1 2.500000
-C2 a b 0.160941f
-C3 b 0 0.928347f
+C2 a b 0.175484f
+C3 b 0 0.917805f
 R2 b b#1 2.500000
 .ends fillpex
 ```
 
-Each square faces each bar over 1 µm across 0.5 µm, which is 63.35 aF, and has 131 aF (the middle
-one 120 aF) of its own to ground; neighbouring squares couple by 19.2 aF. They hide 3 of the bars'
-10 µm from each other, which leaves 113.5 aF of direct coupling. Floating, the three squares add
-47.5 aF to it, and 95.1 aF to each bar's 833.2 aF to ground. With `grounded`, each bar's ground
-capacitance is instead 0.833219 fF + 3 × 63.35 aF = 1.023269 fF, and the coupling is the direct
-0.113480 fF.
+Each square faces each bar over 1 µm across 0.5 µm, which is 63.35 aF, and has 129 aF (the middle
+one 117 aF) of its own to ground; neighbouring squares couple by 21.5 aF. They hide 3 of the bars'
+10 µm from each other, which leaves 127.7 aF of direct coupling. Floating, the three squares add
+47.8 aF to it, and 94.4 aF to each bar's 823.4 aF to ground. With `grounded`, each bar's ground
+capacitance is instead 0.823391 fF + 3 × 63.35 aF = 1.013441 fF, and the coupling is the direct
+0.127665 fF.
 
 **Options.**
 

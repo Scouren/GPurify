@@ -124,7 +124,7 @@ def side(lines, at, l, i, step, w, run, rows, add):
         parts.append((x, end, q, under, over))
         x, q = end, q + step
     s = x if other is not None else FAR
-    counts = min(1.0, 2 * (1 - s / reach)) if other is not None else 1.0
+    counts = min(1.0, 10 * (1 - s / reach)) if other is not None else 1.0
     if other is None:
         parts.append((x, FAR, None, None, None))
     for x0, x1, q, under, over in parts:

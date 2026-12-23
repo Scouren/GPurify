@@ -14,7 +14,7 @@
 //! Contents:
 //! - `pub const Selection = struct`
 //! - `pub const open_reach_um: f64`
-//! - `pub fn isolateShorts(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: Selection, markers: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn isolateShorts(gpa: Allocator, scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: Selection, markers: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn isolateOpens(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: Selection, markers: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
@@ -54,15 +54,16 @@ pub const Selection = struct {
 /// working number, a few routing pitches on any node.
 pub const open_reach_um: f64 = 10;
 
-/// The short isolation's rows and runs (module doc).
-pub fn isolateShorts(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: Selection, markers: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+/// The short isolation's rows and runs (module doc), in `scratch`; what it
+/// works in is `gpa`'s and freed.
+pub fn isolateShorts(gpa: Allocator, scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: Selection, markers: bool, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
     const labels = try std.mem.concat(scratch, Label, &.{ loaded.provenance.labels(), loaded.short_labels });
     var options: lvs.shorts.Options = .{ .supplies_first = selection.supplies_first, .markers = markers };
     const resolved = try resolveInto(scratch, loaded, labels, selection, &options);
     if (!resolved) return refuse(scratch, &loaded.strings, &.{ .short_routes, .short_articulation, .short_bridge, .short_cut, .short_route, .short_uncuttable, .short_deferred }, out, runs);
     const deck = &loaded.deck.deck;
     const layout: lvs.shorts.Layout = .{ .connectivity = &deck.connectivity, .labels = labels, .supplies = deck.lvs.supply };
-    try lvs.isolateShorts(scratch, design(loaded, extracted), layout, &loaded.strings, options, out, runs);
+    try lvs.isolateShorts(gpa, scratch, design(loaded, extracted), layout, &loaded.strings, options, out, runs);
 }
 
 /// The open isolation's rows and runs (module doc); the selection's nets

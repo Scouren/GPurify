@@ -237,7 +237,8 @@ ground, so every net keeps its total. A field-solved net's inductance stays wher
 resistance does.
 
 `coupling_halo` is how far apart two shapes still couple, in thicknesses of the layer: with
-`coupling_halo 10`, met1 shapes 360 nm thick couple up to 3.6 µm apart. It is positive, and every
+`coupling_halo 10`, met1 shapes 360 nm thick couple up to 3.6 µm apart, less over the last tenth
+of that. What they couple past it is ground capacitance. It is positive, and every
 type but `r` needs it: without it PEX is refused, since no lateral reach is everyone's. Every
 shipped deck states `coupling_halo 10`.
 

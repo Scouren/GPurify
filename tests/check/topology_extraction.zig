@@ -150,15 +150,86 @@ test "a net only an unstated layer joins is bridged wherever its last shape lies
         defer nets.deinit(gpa);
         try topology.extractNetsInto(gpa, gpa, &store, &connectivity, &nets);
         try testing.expectEqual(1, nets.netCount());
-        const poly_net = try gpa.alloc(u32, store.polyCount());
-        defer gpa.free(poly_net);
-        for (poly_net, 0..) |*net, row| net.* = @backingInt(nets.netOf(@fromBackingInt(@intCast(row))));
         var bridged: std.ArrayList(topology.bridge.Bridged) = .empty;
         defer bridged.deinit(gpa);
-        try topology.bridge.bridgedInto(gpa, gpa, &store, &connectivity, poly_net, nets.netCount(), &bridged);
+        try topology.bridge.bridgedInto(gpa, gpa, &store, &connectivity, nets.hardJoins(), nets.netColumn(), nets.netCount(), &bridged);
         const want = [_]topology.bridge.Bridged{.{ .net = @fromBackingInt(0), .layer = lid(well) }};
         try testing.expectEqualSlices(topology.bridge.Bridged, want[0..@intFromBool(!(strapped[0] and strapped[1]))], bridged.items);
     }
+}
+
+test "bridged nets are those a trace without the unstated layers leaves in pieces" {
+    // Oracle: the definition, by a second extraction. Random shapes on two
+    // unstated layers, two others and a global one, with two-way and soft
+    // cuts between them, traced again with the unstated layers taken out.
+    const layers = [_]geom.LayerId{ lid(0), lid(1), lid(2), lid(3) };
+    const connectivity: Connectivity = .{
+        .conductors = &layers,
+        .global = &.{lid(4)},
+        .via_cut = &.{ lid(5), lid(6), lid(6) },
+        .via_connects = &.{ .{ lid(0), lid(2) }, .{ lid(2), lid(1) }, .{ lid(3), lid(2) } },
+        .soft_cut = &.{ lid(7), lid(8), lid(8) },
+        .soft_connects = &.{ .{ lid(2), lid(3) }, .{ lid(3), lid(0) }, .{ lid(3), lid(4) } },
+        .intra_layer_touch = true,
+        .unstated = &.{ lid(0), lid(1) },
+    };
+    var met: usize = 0;
+    var softly: usize = 0;
+    for (0..600) |seed| {
+        errdefer std.debug.print("seed {d}\n", .{seed});
+        var prng: std.Random.DefaultPrng = .init(seed);
+        const random = prng.random();
+        var lb = LayoutBuilder.init(9);
+        defer lb.deinit(gpa);
+        for (0..60 + 40 * (seed % 3)) |_| {
+            const x = random.intRangeAtMost(i64, 0, 60) * 10;
+            const y = random.intRangeAtMost(i64, 0, 60) * 10;
+            _ = try lb.rect(gpa, random.uintLessThan(u16, 9), x, y, x + random.intRangeAtMost(i64, 1, 12) * 10, y + random.intRangeAtMost(i64, 1, 12) * 10);
+        }
+        var store: geom.GeometryStore = .empty;
+        defer store.deinit(gpa);
+        var ids: Ids = .{};
+        defer ids.deinit(gpa);
+        try lb.finish(gpa, &store, &ids);
+        var nets: NetTable = .{};
+        defer nets.deinit(gpa);
+        try topology.extractNetsInto(gpa, gpa, &store, &connectivity, &nets);
+        var got: std.ArrayList(topology.bridge.Bridged) = .empty;
+        defer got.deinit(gpa);
+        try topology.bridge.bridgedInto(gpa, gpa, &store, &connectivity, nets.hardJoins(), nets.netColumn(), nets.netCount(), &got);
+
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const out_of = [_]bool{ true, true, false, false, false, false, false, false, false };
+        var pieces: NetTable = .{};
+        defer pieces.deinit(gpa);
+        try topology.extractNetsInto(gpa, gpa, &store, &try topology.bridge.without(arena.allocator(), &connectivity, &out_of), &pieces);
+        var want: std.ArrayList(topology.bridge.Bridged) = .empty;
+        defer want.deinit(gpa);
+        for (0..nets.netCount()) |n| {
+            const net: topology.NetId = @fromBackingInt(@intCast(n));
+            var lowest: ?geom.LayerId = null;
+            var first: ?topology.NetId = null;
+            var broken = false;
+            for (nets.polysOf(net)) |poly| {
+                const layer = store.polyLayer(poly);
+                if (out_of[@backingInt(layer)]) {
+                    if (lowest == null or @backingInt(layer) < @backingInt(lowest.?)) lowest = layer;
+                    continue;
+                }
+                const piece = pieces.netOf(poly);
+                try testing.expect(piece != .none);
+                broken = broken or piece != (first orelse piece);
+                first = first orelse piece;
+            }
+            if (broken) try want.append(gpa, .{ .net = net, .layer = lowest.? });
+        }
+        try testing.expectEqualSlices(topology.bridge.Bridged, want.items, got.items);
+        met += want.items.len;
+        softly += nets.edges.items.len - nets.hardJoins().len;
+    }
+    // The cases the comparison is for did come up.
+    try testing.expect(met >= 100 and softly >= 100);
 }
 
 test "net ids ascend with the smallest polygon on each net" {

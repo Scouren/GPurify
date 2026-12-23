@@ -33,12 +33,12 @@ const clk: Rect = .{ "met1", 0, 0, 1_000, 10_000 };
 /// Two sidewalls that face each other along `run` across `gap`, µm, fF:
 /// the PEX page's form for wires 0.1 um thick, 1 um over a plane, k 3.9,
 /// written out again. The net's wire counts as wide as the `reach`, and a
-/// gap past half of that fades out to none at it. ε₀ = 8.8541878128 aF/um
+/// gap over nine tenths of that fades out to none at it. ε₀ = 8.8541878128 aF/um
 /// (CODATA 2018).
 fn facingFf(run: f64, gap: f64, wide: f64, reach: f64) f64 {
     var sum: f64 = 0;
     for ([_]f64{ wide, reach }) |w| sum += 0.1 / gap * @exp(-0.0546 * gap) + 1.3 * w / (w + 5.33 * gap) + 0.868 * std.math.pow(f64, w / (w + gap), 0.235) * @exp(-0.644 * gap);
-    return 8.8541878128 * 3.9 * run * @min(1.0, 2.0 - 2.0 * gap / reach) * sum / 2.0 / 1000.0;
+    return 8.8541878128 * 3.9 * run * @min(1.0, 10.0 - 10.0 * gap / reach) * sum / 2.0 / 1000.0;
 }
 
 /// A 10 um die with a labelled met1 stack (100 nm thick, k 3.9, a

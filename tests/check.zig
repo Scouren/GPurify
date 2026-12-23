@@ -15,6 +15,7 @@ test {
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
     _ = @import("check/topology_measure.zig");
+    _ = @import("check/sorted_rects.zig");
     _ = @import("check/topology_props.zig");
     _ = @import("check/topology_passives.zig");
     _ = @import("check/topology_finfet.zig");
