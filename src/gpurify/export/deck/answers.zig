@@ -178,6 +178,7 @@ fn perLayerLists(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, string
         try writeString(w, strings.resolve(d.rule));
         try w.writeAll(",\"window_nm\":");
         if (d.window) |win| try w.print("[{d},{d}]", .{ win[0], win[1] }) else try w.writeAll("null");
+        try w.print(",\"edge\":\"{t}\"", .{d.edge});
         try w.writeAll(",\"limit\":");
         try number(w, d.limit);
         try w.print(",\"sense\":\"{t}\"}}", .{d.sense});

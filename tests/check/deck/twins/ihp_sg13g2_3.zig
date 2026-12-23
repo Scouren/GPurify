@@ -134,7 +134,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("LBE.e.dfPad", row(.min_spacing_diff, .{ .a = l("lbe"), .b = l("dfpad") }, .{ .limit = 50000 }));
     try b.rule("LBE.e.Passiv", row(.min_spacing_diff, .{ .a = l("lbe"), .b = l("passiv") }, .{ .limit = 50000 }));
     try b.rule("LBE.f", row(.min_spacing_diff, .{ .a = l("lbe"), .b = l("activ") }, .{ .limit = 30000 }));
-    try b.rule("LBE.i", row(.global_density, .{ .layer = l("lbe"), .boundary = l("prboundary") }, .{ .limit = 0.20, .maximum = true }));
+    try b.rule("LBE.i", row(.global_density, .{ .layer = l("lbe"), .boundary = l("chip") }, .{ .limit = 0.20, .maximum = true }));
     try b.rule("OffGrid", row(.off_grid, .{}, .{ .pitch = 5 }));
     try b.rule("Angle", row(.min_interior_angle, .{}, .{ .limit = 87 }));
     try b.rule("Angle.Activ", row(.angle, .{ .layer = l("activ") }, .{ .angle = &.{ 0, 45, 90, 135 } }));
@@ -273,12 +273,13 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Ant.i", row(.forbidden, .{ .layer = l("pact").not(l("gatpoly")).group().@"and"(l("recog_diode")).group().not(l("recog_esd")).group().not(l("nwell").@"or"(l("pwell_block")).group()) }, .{}));
     try b.rule("Gat.f", row(.forbidden, .{ .layer = l("gate").not(l("svaricap")).group().nonRectangles() }, .{}));
     const a = b.arena;
-    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "nwell", "pwell_own", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" });
+    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "nwell", "nbl", "pwell_own", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" });
     b.doc.connectivity.intra_layer_touch = true;
     try b.doc.connectivity.global.append(a, "psub");
     try b.doc.connectivity.vias.append(a, .{ .layer = "psub_tie", .connects = .{ "ptap", "psub" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "pwell_tie", .connects = .{ "ptap", "pwell_own" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "nwell_tie", .connects = .{ "ntap", "nwell" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "nbl_tie", .connects = .{ "nbl", "nwell" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "nsd_c", "metal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "psd_c", "metal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "ntap", "metal1" } });
@@ -297,12 +298,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.labels.append(a, .{ .layer = "metal5_label", .names = "metal5" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "topmetal1_label", .names = "topmetal1" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "topmetal2_label", .names = "topmetal2" });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_lv", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_lv", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_hv", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_hv", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pgate_lv", .model = "sg13_lv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pgate_hv", .model = "sg13_hv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rsil_body", .model = "rsil", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rppd_body", .model = "rppd", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rhigh_body", .model = "rhigh", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
@@ -321,6 +316,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "ntap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "ptap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.connectivity.unstated.append(a, "nwell");
+    try b.doc.connectivity.unstated.append(a, "nbl");
     try b.doc.pex.append(a, .{ .layer = "pwell_own", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 3000.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "pwell_tie", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "gatpoly_c", .row = .{ .thickness_nm = 160.0, .height_nm = 400.0, .sheet_res_ohm_sq = 7.0, .area_cap_af_um2 = 87.43, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
@@ -367,5 +363,17 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "w" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "l" });
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try b.derived("mos_off", l("activ_mask").@"or"(l("nsd")).group().@"or"(l("nsd_block")).group().@"or"(l("substrate")));
+    try b.derived("nmos_lv_g", l("ngate_lv").not(l("mos_off")).group().not(l("nwell")));
+    try b.derived("nmos_hv_g", l("ngate_hv").not(l("mos_off")).group().not(l("nwell")));
+    try b.derived("pmos_lv_g", l("pgate_lv").not(l("mos_off")));
+    try b.derived("pmos_hv_g", l("pgate_hv").not(l("mos_off")));
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_lv_g", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_lv_g", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_hv_g", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_hv_g", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pmos_lv_g", .model = "sg13_lv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pmos_hv_g", .model = "sg13_hv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
+    try b.derived("gate_other", l("gate").not(l("nmos_lv_g")).not(l("nmos_hv_g")).not(l("pmos_lv_g")).not(l("pmos_hv_g")).not(l("nmoscl_2")).not(l("nmoscl_4")));
     try @import("ihp_sg13g2_unwritten.zig").build(b);
 }

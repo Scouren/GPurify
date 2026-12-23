@@ -8,10 +8,10 @@
 //! - `pub const Value = union(enum) { length, area, count, number }`
 //! - `pub const Subckt = struct`, `deinit`, `clear`, `deviceCount`, `terminalsOf`, `referenceOf`, `paramsOf`
 //! - `pub const Terminal = struct { net, device, position }`
-//! - `pub const Tied = struct`, `add(t: *Tied, arena: Allocator, s: *const Subckt, device: usize) Allocator.Error!void`, `write(t: *const Tied, w: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub fn countTied(t: *Tied, gpa: Allocator, s: *const Subckt, device: usize) Allocator.Error!void`
 //! - `pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(Terminal)) Allocator.Error!void`
 //! - `pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal`
-//! - `pub fn cardNodes(kind: DeviceKind, terminals: usize) usize`
+//! - `pub const cardNodes` (check's topology/card.zig)
 //! - `pub fn writeCard(w: *std.Io.Writer, network: *const ParasiticNetwork, s: *const Subckt, device: usize, names: Names, diag: *Diagnostic) Error!void`
 //! - `pub fn writeParams(w: *std.Io.Writer, s: *const Subckt, device: usize) std.Io.Writer.Error!void`
 //! - `pub fn writePin(w: *std.Io.Writer, kind: DeviceKind, position: u32) std.Io.Writer.Error!void`
@@ -29,8 +29,13 @@ const header = @import("header.zig");
 const Header = header.Header;
 const Error = header.Error;
 const Diagnostic = header.Diagnostic;
+const card = @import("check").topology.card;
+const Tied = card.Tied;
 const net = @import("network.zig");
 const Names = net.Names;
+
+/// How many nodes a device's card has, for the callers that count them.
+pub const cardNodes = card.cardNodes;
 
 /// A device parameter: a length in database units, an area in their square
 /// (both written divided by the scale, as `.option scale` reads them back),
@@ -124,32 +129,11 @@ pub const Subckt = struct {
 /// device `device`'s card.
 pub const Terminal = struct { net: u32, device: u32, position: u32 };
 
-/// The cards of one netlist whose bulk `cardNodes` ties to the source, by
-/// model: an assumption the simulated threshold follows, so the netlist
-/// states it.
-pub const Tied = struct {
-    cards: std.StringArrayHashMapUnmanaged(u32) = .empty,
-
-    /// Counts `device`'s card if it is one.
-    pub fn add(t: *Tied, arena: Allocator, s: *const Subckt, device: usize) Allocator.Error!void {
-        const terminals = s.terminalsOf(device).nets.len;
-        if (cardNodes(s.device_kind.items[device], terminals) == terminals) return;
-        const count = try t.cards.getOrPutValue(arena, s.device_model.items[device], 0);
-        assert(count.value_ptr.* < s.deviceCount());
-        count.value_ptr.* += 1;
-    }
-
-    /// The netlist's comment line; nothing when no card is tied.
-    pub fn write(t: *const Tied, w: *Writer) Writer.Error!void {
-        if (t.cards.count() == 0) return;
-        try w.writeAll("* bulk not in the deck's device line: tied to the source on");
-        for (t.cards.keys(), t.cards.values(), 0..) |model, n, k| {
-            assert(n > 0);
-            try w.print("{s} {d} card{s} of {s}", .{ if (k == 0) "" else ",", n, if (n == 1) "" else "s", model });
-        }
-        try w.writeByte('\n');
-    }
-};
+/// Counts `device`'s card in `t` if its bulk is tied to the source.
+pub fn countTied(t: *Tied, gpa: Allocator, s: *const Subckt, device: usize) Allocator.Error!void {
+    assert(device < s.deviceCount());
+    try t.add(gpa, s.device_kind.items[device], s.terminalsOf(device).nets.len, s.device_model.items[device]);
+}
 
 /// Every terminal of `s` on a node into `out` (cleared), by net, then
 /// device, then card position.
@@ -169,13 +153,6 @@ pub fn terminalsByNetInto(gpa: Allocator, s: *const Subckt, out: *std.ArrayList(
 pub fn terminalsOn(sorted: []const Terminal, id: u32) []const Terminal {
     const range = std.sort.equalRange(Terminal, sorted, id, orderNet);
     return sorted[range[0]..range[1]];
-}
-
-/// The nodes on the card of a device with `terminals`: one each, and a
-/// fourth for a MOS the deck recognises without a bulk, its last
-/// terminal's, the source's, once more.
-pub fn cardNodes(kind: DeviceKind, terminals: usize) usize {
-    return if (kind == .mos and terminals == 3) 4 else terminals;
 }
 
 /// `device`'s card and a newline: its name, each terminal's node as

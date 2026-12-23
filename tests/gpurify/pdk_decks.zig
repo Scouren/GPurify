@@ -115,7 +115,7 @@ test "every current-carrying layer has a sheet resistance" {
     // exception is asap7's middle of line, which no public source gives a
     // resistance: those layers, and no others, carry current unsourced. A
     // layer a deck states `unstated`, and a cut into one, is no part of any
-    // resistance: ihp_sg13g2's n-well alone.
+    // resistance: ihp_sg13g2's n-well and nBuLay alone.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -124,7 +124,7 @@ test "every current-carrying layer has a sheet resistance" {
         const conn = d.deck.connectivity;
         var unstated: std.ArrayList([]const u8) = .empty;
         for (conn.unstated) |layer| try unstated.append(a, d.name(layer));
-        const no_value: []const []const u8 = if (std.mem.eql(u8, shipped.name, "ihp_sg13g2")) &.{"nwell"} else &.{};
+        const no_value: []const []const u8 = if (std.mem.eql(u8, shipped.name, "ihp_sg13g2")) &.{ "nwell", "nbl" } else &.{};
         try testing.expectEqualDeep(no_value, @as([]const []const u8, unstated.items));
         var carrying: std.ArrayList(LayerId) = .empty;
         for (conn.conductors) |layer| if (!isIn(conn.unstated, layer)) try carrying.append(a, layer);

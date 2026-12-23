@@ -26,7 +26,7 @@
 //!
 //! Contents:
 //! - `pub const RuleRow = struct`, `RuleRow.warned(r: RuleRow) RuleRow`
-//! - `pub const Corner = enum(u32)`, `pub const DfmCheck = enum(u32)`
+//! - `pub const WindowEdge = enum(u32)`, `pub const Corner = enum(u32)`, `pub const DfmCheck = enum(u32)`
 //! - `pub const specs`, `pub const Kind = std.meta.FieldEnum(@TypeOf(specs))`
 //! - `pub inline fn row(comptime kind: Kind, comptime layers: Spec(kind).Layers, comptime params: Spec(kind).Params) RuleRow`
 
@@ -61,6 +61,9 @@ pub const RuleRow = struct {
     }
 };
 
+/// Where a density sweep's end windows lie, by the index the engine reads.
+pub const WindowEdge = enum(u32) { over, inside };
+
 /// LEF `MINSTEP`'s corner forms, by the index the engine reads.
 pub const Corner = enum(u32) { outside, inside, step };
 
@@ -85,7 +88,7 @@ pub const specs = .{
     .min_area = spec(struct { layer: Expr }, struct { limit: DbuArea, except_min_width: ?Dbu = null, except_edge_length: ?Dbu = null, except_edge_length_max: ?Dbu = null, except_min_size: []const Dbu = &.{}, except_min_size_long: []const Dbu = &.{}, rect_width: ?Dbu = null, except_rectangle: ?bool = null, mask: ?u32 = null, except_step: ?Dbu = null, except_step_second: ?Dbu = null, trim_layer: ?[]const u8 = null }),
     .min_enclosed_area = spec(struct { layer: Expr }, struct { limit: DbuArea }),
     .cheesing = spec(struct { layer: Expr }, struct { max_unslotted: DbuArea }),
-    .density = spec(struct { layer: Expr, boundary: ?Expr = null }, struct { window: Dbu, step: Dbu, limit: f64, maximum: bool }),
+    .density = spec(struct { layer: Expr, boundary: ?Expr = null }, struct { window: Dbu, step: Dbu, limit: f64, maximum: bool, edge: ?WindowEdge = null }),
     .global_density = spec(struct { layer: Expr, boundary: ?Expr = null }, struct { limit: f64, maximum: bool }),
     .critical_area = spec(struct { layer: Expr }, struct { radius: Dbu, limit: DbuArea }),
     .mean_critical_area = spec(struct { layer: Expr }, struct { radii: []const Dbu, weights: []const f64, limit: DbuArea }),

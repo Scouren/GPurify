@@ -80,6 +80,8 @@ layer diode_other = diode_mk.not_interacting(antenna_diode)
 unwritten diode.unrecognised diode_other devices ["schottky"]
 ```
 
+Only the flat layout holds a derived layer's shapes, so ERC under such a line runs flat.
+
 A refused line fails the run, as a refused rule does. To accept the region as it is, leave the
 line out with `--skip-rule <id>`: the report then says `not selected`. A `--recipe` and
 `--early-rules` hold rules alone, so they leave every line out.

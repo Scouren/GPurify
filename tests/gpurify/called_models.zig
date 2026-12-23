@@ -224,6 +224,28 @@ test "a netlist, flat or hierarchical, counts the cards tied to the source, and 
     }
 }
 
+test "the ESD sub-network says which clamps' bulk it ties to the source" {
+    // Oracle: by hand: the deck's one `device` line, a diode, then a MOS of
+    // three terminals, a gate over its channel, and two clamps. The
+    // simulator's bench is held to the same words below.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const strips = try esd.strips(a, &.{ 2000, 9000 });
+    const diode = try esd.netlistOf(a, &try esd.ercOf(a, esd.deck, strips, true));
+    try testing.expectEqual(null, std.mem.find(u8, diode, "* bulk not in"));
+    const gated = try std.mem.replaceOwned(u8, a, esd.deck, "connect conductors [pad, met1]", "layer gate = gds(5, 0)\nconnect conductors [pad, met1, gate]");
+    const mos = try std.mem.replaceOwned(u8, a, gated, "device diode mkd model \"down\" terminals [met1, pad]", "device mos mkd model \"down\" terminals [gate, met1, pad]\npex gate thickness 100nm height 300nm sheet 1ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um");
+    // A channel's marker abuts its source and drain and overlaps neither.
+    var channels = try esd.strips(a, &.{});
+    for ([_]i64{ 2000, 9000 }) |x| for ([_][]const u8{ "mkd", "gate" }) |layer| try channels.rect(a, layer, x - 100, -2000, x + 100, 0);
+    const text = try esd.netlistOf(a, &try esd.ercOf(a, mos, channels, true));
+    errdefer std.debug.print("{s}\n", .{text});
+    try testing.expectEqualStrings("2 cards of down", try std.mem.join(a, " ", try hier.wordsOf(a, text, tied)));
+    const card = try hier.wordsOf(a, text, "M0 ");
+    try testing.expectEqualStrings(card[2], card[3]);
+}
+
 test "the hierarchical netlist calls each device's model as the flat one does" {
     // Oracle: metamorphic, as above, on real cells: the shipped sky130
     // deck over four placements of a NAND2 20 um apart, whose four
@@ -279,6 +301,7 @@ test "the ESD sub-network and the simulator's bench call a subckt model" {
     try testing.expectEqualStrings("rs", body[2]);
     try testing.expect(std.mem.find(u8, bench, " area=") != null);
     try testing.expectEqualStrings("nfet", (try hier.wordsOf(a, bench, "XM0 "))[4]);
+    try testing.expectEqualStrings("1 card of nfet", try std.mem.join(a, " ", try hier.wordsOf(a, bench, tied)));
     try testing.expectEqual(null, std.mem.find(u8, bench, "\nR"));
     try testing.expectEqual(null, std.mem.find(u8, bench, "\nM"));
 }

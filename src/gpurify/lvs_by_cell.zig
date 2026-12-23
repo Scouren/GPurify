@@ -54,6 +54,7 @@ pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out:
     if (inputs.short_labels != null) return "temporary short labels bind to the flat layout's shapes";
     if (deckReason(deck, inputs.every_cell_a_box)) |why| return why;
     if (hier_lvs.controlsFlatReason(&deck.lvs)) |why| return why;
+    if (ingest.deck.unwritten.onDerived(deck.unwritten, &deck.layers)) return "an `unwritten .. devices` line names a derived layer, which only the flat layout holds";
     var hs: geom.hier.HierStore = .empty;
     var diag: ingest.gds.Diagnostic = .{};
     ingest.layout.hierarchyInto(arena, lib, &deck.layers, .reject, &hs, &diag) catch |err| switch (err) {

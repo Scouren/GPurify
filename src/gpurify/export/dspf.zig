@@ -38,6 +38,7 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const StrTable = geom.StrTable;
+const card = @import("check").topology.card;
 const PortTable = @import("check").topology.PortTable;
 const network_mod = @import("extract").network;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
@@ -106,9 +107,9 @@ fn writeNamed(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, net_
     try w.print("*|VENDOR \"gpurify\"\n*|PROGRAM \"gpurify\"\n*|VERSION \"{s}\"\n* deck {s}\n", .{ head.tool_version, head.deck_path });
     if (s) |c| if (c.referenceOf(head)) |path| try w.print("* reference {s}\n", .{path});
     try header.writeState(w, "*", head);
-    var tied: subckt.Tied = .{};
+    var tied: card.Tied = .{};
     defer tied.cards.deinit(gpa);
-    if (s) |c| for (0..c.deviceCount()) |d| try tied.add(gpa, c, d);
+    if (s) |c| for (0..c.deviceCount()) |d| try subckt.countTied(&tied, gpa, c, d);
     try tied.write(w);
     try w.writeAll("*|DIVIDER /\n*|DELIMITER :\n*|GROUND_NET 0\n\n");
 

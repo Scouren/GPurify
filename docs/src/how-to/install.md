@@ -79,8 +79,9 @@ github:OpenFAT/GPurify -- drc chip.gds --deck sky130` runs it once.
 ## GPU support
 
 A default build compiles the GPU kernels for CUDA and HIP. For CUDA it targets the GPU of the
-machine you build on. To build for another NVIDIA card, name its architecture with
-`-Dcuda-arch`, for example `-Dcuda-arch=sm_89`. For AMD, `-Dhip-arch` names the target and
+machine you build on. On a machine with no NVIDIA card it warns and leaves CUDA out, and that
+binary runs on the CPU wherever it goes. To build there, or for another NVIDIA card, name the
+architecture with `-Dcuda-arch`, for example `-Dcuda-arch=sm_89`. For AMD, `-Dhip-arch` names the target and
 defaults to `gfx1100`. [Run on the GPU](run-on-the-gpu.md) covers the rest.
 
 ## Related

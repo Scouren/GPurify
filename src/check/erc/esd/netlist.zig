@@ -182,6 +182,7 @@ fn writeSubckt(gpa: Allocator, w: *Writer, design: Design, stress: *const Stress
     try w.print(".subckt esd{d} {s} {s}", .{ k, node_name[entry], try nameOf(arena, naming, sink, &taken, refusal) });
     for (off_path.items) |n| try w.print(" {s}", .{try nameOf(arena, naming, n, &taken, refusal)});
     try w.writeByte('\n');
+    var tied: card.Tied = .{};
     var r: u32 = 0;
     for (0..first_device) |e| {
         const a = node_name[g.edge_from.items[e]];
@@ -201,7 +202,9 @@ fn writeSubckt(gpa: Allocator, w: *Writer, design: Design, stress: *const Stress
             name.* = if (attachNode(stress, first_device, d, n)) |node| node_name[node] else try nameOf(arena, naming, n, &taken, refusal);
         }
         try card.writeCard(w, devices.kind.items[@backingInt(d)], naming.recognition.calls(devices.model.items[@backingInt(d)]), @backingInt(d), terms.roles, term_name[0..terms.nets.len], naming.strings.resolve(devices.model.items[@backingInt(d)]), devices.paramsOf(d), naming.dbu_per_unit, .all);
+        try tied.add(arena, devices.kind.items[@backingInt(d)], terms.nets.len, naming.strings.resolve(devices.model.items[@backingInt(d)]));
     }
+    try tied.write(w);
     try w.print(".ends esd{d}\n", .{k});
 }
 

@@ -8,6 +8,7 @@ a test goes red first are in [AGENTS.md](AGENTS.md). Commands run inside
 |---|---|---|---|
 | edit | while you work | `zig build test-<module> -Dgpu=false`, with `-Dtest-filter=<text>` | seconds to 3 min |
 | default | before a merge, by hand | `zig build test -Dgpu=false` (Debug) | 15 min on 4 idle cores |
+| device | before a merge, by hand; also in `test.yml` | `zig build -Dcuda-arch=sm_75`: both backends' kernels compile. Without the option a machine with no NVIDIA card leaves CUDA out | 1 min |
 | merge gate | `test.yml`, every pull request | `zig build test -Doptimize=ReleaseSafe -Dslow-tests=false` | 15 min of tests; the job stops at 60 |
 | slow | `nightly.yml` | `zig build test -Doptimize=ReleaseSafe -Dslow-tests=true` | 6 h with the fuzzing and the thread-count check |
 | comparisons | `nightly.yml` | `zig build test -Dcomparison-tests=true` in `nix develop .#comparison` | 4 h |

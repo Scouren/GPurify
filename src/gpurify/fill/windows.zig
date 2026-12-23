@@ -21,7 +21,6 @@
 //! - `pub fn rulesInto(scratch: Allocator, loaded: *const Loaded, density: LayerId, covered: []const Bbox, out: *std.ArrayList(Windows)) Allocator.Error!Bbox`
 //! - `pub fn targetsInto(w: *Windows, scratch: Allocator, t: Targets) Allocator.Error!void`
 //! - `pub fn balanceInto(level: []const f64, cols: usize, gap: f64, out: []f64) void`
-//! - `pub fn hit(lo: i64, hi: i64, origin: i64, side: i64, stride: i64, n: i64) [2]i64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -30,23 +29,19 @@ const geom = @import("geom");
 const Bbox = geom.Bbox;
 const LayerId = geom.LayerId;
 const GeometryStore = geom.GeometryStore;
-const LimitSense = @import("check").report.LimitSense;
+const check = @import("check");
+const Axis = check.drc.density.Axis;
+const LimitSense = check.report.LimitSense;
 const Loaded = @import("../load.zig").Loaded;
 
-/// One density rule's windows over a die: a `side_x` by `side_y` window
-/// every `stride`, `cols` by `ways` of them (a whole-die rule is one window,
-/// the die), each window's covered area, the rule's limit and each
+/// One density rule's windows over a die, `x` by `y` of them as the check
+/// sweeps them (a whole-die rule is one window, the die), each window's covered area, the rule's limit and each
 /// window's target (`targetsInto`).
 pub const Windows = struct {
-    x0: i64,
-    y0: i64,
-    side_x: i64,
-    side_y: i64,
-    stride: i64,
-    cols: i64,
-    ways: i64,
-    /// A window's area: `side²` for a swept window, which may hang past the
-    /// die and counts the outside as empty (as `density` measures it).
+    x: Axis,
+    y: Axis,
+    /// A window's area, the part a swept one hangs past the die included and
+    /// empty (as `density` measures it).
     whole: f64,
     limit: f64,
     sense: LimitSense,
@@ -76,8 +71,7 @@ pub const Windows = struct {
 
     /// Window `s`'s box, which may hang past the die.
     pub fn windowOf(w: *const Windows, s: usize) Bbox {
-        const at: i64 = @intCast(s);
-        return w.window(@mod(at, w.cols), @divFloor(at, w.cols));
+        return w.window(@intCast(s % w.x.n), @intCast(s / w.x.n));
     }
 
     /// The density of each window `b` overlaps, no more than its target,
@@ -144,23 +138,26 @@ pub const Windows = struct {
     }
 
     /// The windows `b` overlaps with positive area: rows, then columns.
-    fn under(w: *const Windows, b: Bbox) [2][2]i64 {
-        return .{ hit(b.ylo, b.yhi, w.y0, w.side_y, w.stride, w.ways), hit(b.xlo, b.xhi, w.x0, w.side_x, w.stride, w.cols) };
+    fn under(w: *const Windows, b: Bbox) [2][2]u32 {
+        return .{ w.y.hit(b.ylo, b.yhi), w.x.hit(b.xlo, b.xhi) };
     }
 
-    fn window(w: *const Windows, ix: i64, iy: i64) Bbox {
-        const x = w.x0 + ix * w.stride;
-        const y = w.y0 + iy * w.stride;
-        return .{ .xlo = x, .ylo = y, .xhi = x + w.side_x, .yhi = y + w.side_y };
+    fn window(w: *const Windows, ix: u32, iy: u32) Bbox {
+        const x = w.x.at(ix);
+        const y = w.y.at(iy);
+        return .{ .xlo = x, .ylo = y, .xhi = x + w.x.side, .yhi = y + w.y.side };
     }
 
-    fn slot(w: *const Windows, ix: i64, iy: i64) usize {
-        return @intCast(iy * w.cols + ix);
+    fn slot(w: *const Windows, ix: u32, iy: u32) usize {
+        return @as(usize, iy) * w.x.n + ix;
     }
 };
 
 /// A `fill` line's density targets (`FillSpec`): null states none.
 pub const Targets = struct { cover: ?f64 = null, balance: ?f64 = null, cmp: ?f64 = null };
+
+/// A rule's window sweep.
+const Sweep = struct { side: i64, step: i64, edge: check.drc.rows.WindowEdge };
 
 /// Every density rule on `density`, its windows over its own die and
 /// their area of `covered`, into `out`; the die all of them share (the
@@ -172,11 +169,11 @@ pub fn rulesInto(scratch: Allocator, loaded: *const Loaded, density: LayerId, co
     const drawn_extent = extentOf(store, 0, drawn);
     var die = Bbox.empty;
     for (deck.drc.order.items) |slot| {
-        const boundary: ?LayerId, const swept: ?[2]i64, const limit: f64, const sense: LimitSense = switch (slot.kind) {
+        const boundary: ?LayerId, const swept: ?Sweep, const limit: f64, const sense: LimitSense = switch (slot.kind) {
             .density => blk: {
                 const r = deck.drc.table(.density).get(slot.row);
                 if (r.layer != density) continue;
-                break :blk .{ r.boundary, .{ r.window, r.step }, r.limit, r.sense };
+                break :blk .{ r.boundary, .{ .side = r.window, .step = r.step, .edge = r.edge }, r.limit, r.sense };
             },
             .global_density => blk: {
                 const r = deck.drc.table(.global_density).get(slot.row);
@@ -188,10 +185,10 @@ pub fn rulesInto(scratch: Allocator, loaded: *const Loaded, density: LayerId, co
         const own = if (boundary) |b| extentOf(store, @backingInt(b), @backingInt(b) + 1) else drawn_extent;
         if (own.isEmpty()) continue;
         die = if (die.isEmpty()) own else (die.intersection(own) orelse Bbox.empty);
-        const w = own.xhi - own.xlo;
-        const h = own.yhi - own.ylo;
-        var windows: Windows = if (swept) |s| .{ .x0 = own.xlo, .y0 = own.ylo, .side_x = s[0], .side_y = s[0], .stride = s[1], .cols = positions(w, s[0], s[1]), .ways = positions(h, s[0], s[1]), .whole = @floatFromInt(@as(i128, s[0]) * s[0]), .limit = limit, .sense = sense, .covered = &.{} } else .{ .x0 = own.xlo, .y0 = own.ylo, .side_x = w, .side_y = h, .stride = @max(w, h, 1), .cols = 1, .ways = 1, .whole = @floatFromInt(@as(i128, w) * h), .limit = limit, .sense = sense, .covered = &.{} };
-        windows.covered = try scratch.alloc(i128, @intCast(windows.cols * windows.ways));
+        const x = try axisOf(swept, own.xlo, own.xhi);
+        const y = try axisOf(swept, own.ylo, own.yhi);
+        var windows: Windows = .{ .x = x, .y = y, .whole = @floatFromInt(@as(i128, x.side) * y.side), .limit = limit, .sense = sense, .covered = &.{} };
+        windows.covered = try scratch.alloc(i128, @as(usize, x.n) * y.n);
         @memset(windows.covered, 0);
         for (covered) |r| if (r.intersection(own)) |inside| windows.add(inside);
         try out.append(scratch, windows);
@@ -203,8 +200,9 @@ pub fn rulesInto(scratch: Allocator, loaded: *const Loaded, density: LayerId, co
 /// doc), into `w.target` (in `scratch`).
 pub fn targetsInto(w: *Windows, scratch: Allocator, t: Targets) Allocator.Error!void {
     const n = w.covered.len;
-    assert(n == @as(usize, @intCast(w.cols * w.ways)));
+    assert(n == @as(usize, w.x.n) * w.y.n);
     w.target = try scratch.alloc(f64, n);
+    if (n == 0) return; // a die no window fits inside
     const level = try scratch.alloc(f64, n);
     const own: f64 = if (w.sense == .minimum) w.limit else 0;
     for (w.target, level, w.covered) |*target, *l, c| {
@@ -213,7 +211,7 @@ pub fn targetsInto(w: *Windows, scratch: Allocator, t: Targets) Allocator.Error!
     }
     if (t.balance) |g| {
         const spread = try scratch.alloc(f64, n);
-        balanceInto(level, @intCast(w.cols), g, spread);
+        balanceInto(level, w.x.n, g, spread);
         for (w.target, spread) |*target, s| target.* = @max(target.*, s);
     }
     if (t.cmp) |c| {
@@ -245,15 +243,18 @@ pub fn balanceInto(level: []const f64, cols: usize, gap: f64, out: []f64) void {
     }
 }
 
-/// The indices `i` in `0..n` whose span `origin + i·stride .. + side`
-/// overlaps `lo..hi` with positive length, as `[first, end)`.
-pub fn hit(lo: i64, hi: i64, origin: i64, side: i64, stride: i64, n: i64) [2]i64 {
-    const first = std.math.clamp(@divFloor(lo - origin - side, stride) + 1, 0, n);
-    const last = @min(@divFloor(hi - origin - 1, stride), n - 1);
-    return .{ first, @max(last + 1, first) };
+// ---- private ----
+
+/// The one window `lo..hi`.
+fn whole(lo: i64, hi: i64) Axis {
+    return .{ .lo = lo, .last = lo, .side = hi - lo, .stride = @max(hi - lo, 1), .n = 1 };
 }
 
-// ---- private ----
+fn axisOf(swept: ?Sweep, lo: i64, hi: i64) Allocator.Error!Axis {
+    const s = swept orelse return whole(lo, hi);
+    // More windows than `u32` are more than memory holds.
+    return Axis.over(lo, hi, s.side, s.step, s.edge) orelse error.OutOfMemory;
+}
 
 fn overlap(a: Bbox, b: Bbox) i128 {
     const w = @max(@min(a.xhi, b.xhi) - @max(a.xlo, b.xlo), 0);
@@ -267,10 +268,6 @@ fn extentOf(store: *const GeometryStore, first: usize, end: usize) Bbox {
         out = out.merge(b);
     };
     return out;
-}
-
-fn positions(span: i64, side: i64, step: i64) i64 {
-    return @divTrunc(@max(span - side, 0) + step - 1, step) + 1;
 }
 
 // ---- tests ----

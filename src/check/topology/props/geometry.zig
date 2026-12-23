@@ -25,6 +25,7 @@ const props = deck.props;
 const Load = props.Load;
 const Place = props.Place;
 const Holes = @import("../../rects.zig").Holes;
+const meet = @import("../meet.zig");
 const net = @import("../net.zig");
 const measuring = @import("../measure/root.zig");
 const region = @import("../measure/region.zig");
@@ -83,7 +84,7 @@ pub const Places = struct {
         const u = &c.under.items[c.under.items.len - 1];
         if (index.isEmpty()) return;
         try geom.index.crossLayerPairsInto(gpa, c.store, marker_layer, &index, 0, &c.pairs);
-        try net.retainIntersectingInto(gpa, c.store, c.holes, c.pairs.items, &c.exact);
+        try meet.retainIntersectingInto(gpa, c.store, c.holes, c.pairs.items, &c.exact);
         try u.marker.ensureTotalCapacity(gpa, c.exact.items.len);
         try u.poly.ensureTotalCapacity(gpa, c.exact.items.len);
         for (c.exact.items) |pair| {
@@ -191,7 +192,7 @@ fn shapes(c: *Places, gpa: Allocator, rows: []const PolyId) Allocator.Error!u32 
     try c.group.resize(gpa, rows.len);
     for (c.group.items, 0..) |*g, i| g.* = @intCast(i);
     for (0..rows.len) |i| for (0..i) |j| {
-        if (!try net.polysIntersect(gpa, c.store, c.holes, rows[i], rows[j])) continue;
+        if (!try meet.polysIntersect(gpa, c.store, c.holes, rows[i], rows[j])) continue;
         const a = root(c.group.items, @intCast(i));
         const b = root(c.group.items, @intCast(j));
         c.group.items[@max(a, b)] = @min(a, b);

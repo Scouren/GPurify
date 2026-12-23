@@ -5,7 +5,7 @@
 //! In: a `GeometryStore` and the deck's `Connectivity`. Out: a `NetTable`,
 //! nets ranked by their least polygon. Ported from
 //! crates/check/src/topology/{net,mod}.rs (`Holes` and `in_material` moved to
-//! rects.zig).
+//! rects.zig, whether two shapes meet to meet.zig).
 //!
 //! Contents:
 //! - `pub const NetId = enum(u32) { none = maxInt(u32), _ }`
@@ -18,8 +18,6 @@
 //! - `pub fn intraLayerEdgesInto(gpa: Allocator, store: *const GeometryStore, layer: LayerId, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 //! - `pub fn viaEdgesInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, connects: [2]LayerId, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 //! - `pub fn viaCutsInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, connects: [2]LayerId, out: *std.ArrayList([3]u32)) Allocator.Error!void`
-//! - `pub fn polysIntersect(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, a: PolyId, b: PolyId) Allocator.Error!bool`
-//! - `pub fn retainIntersectingInto(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, pairs: []const Pair, out: *std.ArrayList(Pair)) Allocator.Error!void`
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -35,6 +33,7 @@ const Pair = geom.index.Pair;
 const ops = geom.ops;
 const Connectivity = @import("ingest").deck.Connectivity;
 const rects = @import("../rects.zig");
+const meet = @import("meet.zig");
 const soft = @import("soft.zig");
 const SoftConflict = soft.SoftConflict;
 const Holes = rects.Holes;
@@ -186,10 +185,6 @@ pub const NetTable = struct {
 
 const no_parent: u32 = std.math.maxInt(u32);
 
-/// Edge pairs the direct scan may examine before the sweep pays for itself
-/// (a rounded tuning constant, not measured).
-const direct_pair_budget: usize = 1 << 10;
-
 /// The edge builders' working storage, dead between calls.
 const EdgeScratch = struct {
     index: SpatialIndex = .empty,
@@ -325,35 +320,6 @@ pub fn viaCutsInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, co
     try landingsAppend(gpa, store, &holes, cut, connects, &scratch, out);
 }
 
-/// Whether two store rows share at least one point, holes excluded: the
-/// exact re-test behind every box prune. A hole row is never a polygon of
-/// its own here.
-pub fn polysIntersect(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, a: PolyId, b: PolyId) Allocator.Error!bool {
-    if (holes.isHole(a) or holes.isHole(b)) return false;
-    const ra = store.polyVerts(a);
-    const rb = store.polyVerts(b);
-    if (ra.xs.len == 0 or rb.xs.len == 0) return false;
-    // A hole's edge is the polygon's boundary too.
-    for (0..holes.holesOf(a).len + 1) |i| {
-        const ring_a = store.polyVerts(if (i == 0) a else holes.holesOf(a)[i - 1]);
-        for (0..holes.holesOf(b).len + 1) |j| {
-            const ring_b = store.polyVerts(if (j == 0) b else holes.holesOf(b)[j - 1]);
-            if (try ringsMeet(gpa, ring_a, ring_b)) return true;
-        }
-    }
-    // Boundaries that do not meet are nested or disjoint: one vertex decides,
-    // off every boundary, so inclusive containment is strict here.
-    return rects.inMaterial(store, holes, b, .{ .x = ra.xs[0], .y = ra.ys[0] }) or
-        rects.inMaterial(store, holes, a, .{ .x = rb.xs[0], .y = rb.ys[0] });
-}
-
-/// The pairs whose polygons really intersect, in input order, into `out`
-/// (cleared and refilled).
-pub fn retainIntersectingInto(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, pairs: []const Pair, out: *std.ArrayList(Pair)) Allocator.Error!void {
-    out.clearRetainingCapacity();
-    for (pairs) |p| if (try polysIntersect(gpa, store, holes, p.a, p.b)) try out.append(gpa, p);
-}
-
 // ---- private ----
 
 fn onNet(t: *const NetTable, e: [2]u32, net: NetId) bool {
@@ -406,7 +372,7 @@ fn intraLayerEdgesAppend(gpa: Allocator, store: *const GeometryStore, holes: *co
     try scratch.index.build(gpa, store, layer);
     // Distance zero counts touching: shapes sharing only an edge are one.
     try geom.index.candidatePairsInto(gpa, store, &scratch.index, 0, &scratch.pairs);
-    try retainIntersectingInto(gpa, store, holes, scratch.pairs.items, &scratch.touching);
+    try meet.retainIntersectingInto(gpa, store, holes, scratch.pairs.items, &scratch.touching);
     for (scratch.touching.items) |p| try out.append(gpa, .{ @backingInt(p.a), @backingInt(p.b) });
 }
 
@@ -470,94 +436,10 @@ fn landingsAppend(gpa: Allocator, store: *const GeometryStore, holes: *const Hol
 fn cutsLandingOn(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, cut: LayerId, layer: LayerId, scratch: *EdgeScratch, out: *std.ArrayList(Pair)) Allocator.Error!void {
     try scratch.index.build(gpa, store, layer);
     try geom.index.crossLayerPairsInto(gpa, store, cut, &scratch.index, 0, &scratch.pairs);
-    try retainIntersectingInto(gpa, store, holes, scratch.pairs.items, out);
-}
-
-/// Whether any edge of one ring meets any edge of the other, touching
-/// included.
-fn ringsMeet(gpa: Allocator, a: geom.Ring, b: geom.Ring) Allocator.Error!bool {
-    if (a.xs.len *| b.xs.len <= direct_pair_budget) return ringsMeetDirect(a, b);
-    return ringsMeetSweep(gpa, a, b);
-}
-
-/// `ringsMeet` by exhaustive pair scan; the reference implementation.
-fn ringsMeetDirect(a: geom.Ring, b: geom.Ring) bool {
-    for (0..a.xs.len) |i| {
-        const e = ops.ringEdge(a.xs, a.ys, i);
-        for (0..b.xs.len) |j| if (ops.segmentsIntersect(e, ops.ringEdge(b.xs, b.ys, j))) return true;
-    }
-    return false;
-}
-
-/// `ringsMeet` by plane sweep over edges ascending by left x: an entering
-/// edge is tested against the other ring's live edges, then joins its own.
-fn ringsMeetSweep(gpa: Allocator, a: geom.Ring, b: geom.Ring) Allocator.Error!bool {
-    const rings = [2]geom.Ring{ a, b };
-    var order: [2][]u32 = undefined;
-    var span: [2][][2]Dbu = undefined;
-    var live: [2]std.ArrayList(u32) = .{ .empty, .empty };
-    defer for (&live) |*l| l.deinit(gpa);
-    var made: usize = 0;
-    defer for (0..made) |k| {
-        gpa.free(order[k]);
-        gpa.free(span[k]);
-    };
-    for (rings, 0..) |r, k| {
-        span[k] = try gpa.alloc([2]Dbu, r.xs.len);
-        order[k] = gpa.alloc(u32, r.xs.len) catch |err| {
-            gpa.free(span[k]);
-            return err;
-        };
-        made += 1;
-        for (span[k], order[k], 0..) |*s, *o, i| {
-            const nx = r.xs[if (i + 1 == r.xs.len) 0 else i + 1];
-            s.* = .{ @min(r.xs[i], nx), @max(r.xs[i], nx) };
-            o.* = @intCast(i);
-        }
-        std.mem.sortUnstable(u32, order[k], span[k], struct {
-            fn less(sp: [][2]Dbu, x: u32, y: u32) bool {
-                return sp[x][0] < sp[y][0] or (sp[x][0] == sp[y][0] and sp[x][1] < sp[y][1]);
-            }
-        }.less);
-    }
-    var next = [2]usize{ 0, 0 };
-    while (next[0] < order[0].len or next[1] < order[1].len) {
-        // `maxInt(i64)` is outside the domain, so a spent side never wins.
-        var key: [2]i64 = undefined;
-        for (&key, 0..) |*kk, k| kk.* = if (next[k] < order[k].len) span[k][order[k][next[k]]][0] else std.math.maxInt(i64);
-        const sweep_x = @min(key[0], key[1]);
-        for (&live, 0..) |*l, k| {
-            var kept: usize = 0;
-            for (l.items) |e| {
-                if (span[k][e][1] < sweep_x) continue;
-                l.items[kept] = e;
-                kept += 1;
-            }
-            l.shrinkRetainingCapacity(kept);
-        }
-        const side: usize = if (key[0] <= key[1]) 0 else 1;
-        const other = 1 - side;
-        const edge = order[side][next[side]];
-        next[side] += 1;
-        const e = ops.ringEdge(rings[side].xs, rings[side].ys, edge);
-        for (live[other].items) |j| if (ops.segmentsIntersect(e, ops.ringEdge(rings[other].xs, rings[other].ys, j))) return true;
-        try live[side].append(gpa, edge);
-    }
-    return false;
+    try meet.retainIntersectingInto(gpa, store, holes, scratch.pairs.items, out);
 }
 
 // ---- tests ----
-
-/// A star of `n` vertices centred on `(cx, cy)`, alternating two radii so
-/// edge x-extents overlap heavily.
-fn star(n: usize, cx: i64, cy: i64, near: f64, far: f64, xs: []i64, ys: []i64) void {
-    for (0..n) |i| {
-        const radius = if (i % 2 == 0) far else near;
-        const theta = std.math.tau * @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(n));
-        xs[i] = cx + @as(i64, @intFromFloat(@cos(theta) * radius));
-        ys[i] = cy + @as(i64, @intFromFloat(@sin(theta) * radius));
-    }
-}
 
 test "a stated assignment builds the reverse index it implies" {
     // Oracle: construct-from-answer. Polygons 1 and 4 are on net 0 and 0 and
@@ -584,32 +466,4 @@ test "a stated assignment builds the reverse index it implies" {
     try rebuildIndex(gpa, &.{ .none, .none }, 0, &net_start, &polys);
     try std.testing.expectEqualSlices(u32, &.{0}, net_start.items);
     try std.testing.expectEqual(@as(usize, 0), polys.items.len);
-}
-
-test "the sweep and the exhaustive scan agree on every ring pair" {
-    // Oracle: differential against `ringsMeetDirect`, the exhaustive scan,
-    // on star pairs either side of the pair budget, meeting and apart; and
-    // the law that meeting is symmetric.
-    comptime assert(8 * 8 <= direct_pair_budget and 64 * 64 > direct_pair_budget);
-    const gpa = std.testing.allocator;
-    var ax: [129]i64 = undefined;
-    var ay: [129]i64 = undefined;
-    var bx: [129]i64 = undefined;
-    var by: [129]i64 = undefined;
-    var saw_meeting = false;
-    var saw_apart = false;
-    for ([_]usize{ 3, 8, 33, 64, 129 }) |n| {
-        star(n, 0, 0, 400, 1000, &ax, &ay);
-        for ([_]usize{ 3, 8, 33, 64, 129 }) |m| for ([_]i64{ 0, 300, 900, 1600, 4000 }) |offset| {
-            star(m, offset, 0, 80, 200, &bx, &by);
-            const a: geom.Ring = .{ .xs = ax[0..n], .ys = ay[0..n] };
-            const b: geom.Ring = .{ .xs = bx[0..m], .ys = by[0..m] };
-            const direct = ringsMeetDirect(a, b);
-            try std.testing.expectEqual(direct, try ringsMeetSweep(gpa, a, b));
-            try std.testing.expectEqual(direct, try ringsMeetSweep(gpa, b, a));
-            saw_meeting = saw_meeting or direct;
-            saw_apart = saw_apart or !direct;
-        };
-    }
-    try std.testing.expect(saw_meeting and saw_apart);
 }

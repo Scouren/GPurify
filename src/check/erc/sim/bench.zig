@@ -240,7 +240,7 @@ pub fn planInto(gpa: Allocator, design: Design, intent: *const IntentMap, states
     try out.probe_start.append(gpa, 0);
     var circuit: Writer.Allocating = .init(gpa);
     defer circuit.deinit();
-    writeCircuit(&circuit.writer, design, setup) catch return error.OutOfMemory;
+    writeCircuit(gpa, &circuit.writer, design, setup) catch return error.OutOfMemory;
     const b: Builder = .{ .gpa = gpa, .design = design, .setup = setup, .circuit = circuit.written(), .out = out };
     for (0..states.len + 1) |s| {
         const state: ?*const StateMap = if (s == 0) null else &states[s - 1];
@@ -322,9 +322,12 @@ fn writeBench(w: *Writer, setup: Setup, rule: StrId, on: On, shunt: f64, circuit
     try w.writeAll("\n.endc\n.end\n");
 }
 
-/// Every device's card on nodes `n<net id>`.
-fn writeCircuit(w: *Writer, design: Design, setup: Setup) Writer.Error!void {
+/// Every device's card on nodes `n<net id>`, then which cards' bulk is an
+/// assumption (`card.Tied`).
+fn writeCircuit(gpa: Allocator, w: *Writer, design: Design, setup: Setup) (Allocator.Error || Writer.Error)!void {
     const devices = design.devices;
+    var tied: card.Tied = .{};
+    defer tied.cards.deinit(gpa);
     var names: [card.max_terminals][16]u8 = undefined;
     var nodes: [card.max_terminals][]const u8 = undefined;
     for (0..devices.len()) |d| {
@@ -335,7 +338,9 @@ fn writeCircuit(w: *Writer, design: Design, setup: Setup) Writer.Error!void {
         // A subcircuit takes every size its parameters name.
         const called = setup.recognition.calls(devices.model.items[d]);
         try card.writeCard(w, devices.kind.items[d], called, @intCast(d), terms.roles, nodes[0..terms.nets.len], setup.strings.resolve(devices.model.items[d]), devices.paramsOf(id), setup.dbu_per_unit, if (called) .all else .primitive);
+        try tied.add(gpa, devices.kind.items[d], terms.nets.len, setup.strings.resolve(devices.model.items[d]));
     }
+    try tied.write(w);
 }
 
 /// The number on `name`'s `name = value` line, or null.

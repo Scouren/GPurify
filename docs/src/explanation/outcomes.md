@@ -44,34 +44,34 @@ A run passes, and GPurify exits 0, when all of these hold:
 Anything else exits 1. A layout that drew nothing wrong still fails when a rule could not look at
 it.
 
-Here is a DRC run of the IHP SG13G2 deck on a layout that holds one Metal1 square and nothing
-else:
+Here is an ERC run of two rules of the SKY130 deck on a layout that holds one Metal1 square and
+nothing else:
 
 ```sh
-gpurify drc m1_ihp_sg13g2.gds --deck ihp_sg13g2
+gpurify erc m1_sky130.gds --deck sky130 --rule ir_drop --rule multiple_drivers
 ```
 
 ```text
 rules:
 ...
-  M1.j: skipped, the layer it names holds no geometry, examined 0 shapes, found 0 violations
-  M1.k: skipped, the layer it names holds no geometry, examined 0 shapes, found 0 violations
+  ir_drop: skipped, no design intent was supplied, examined 0 shapes, found 0 violations
+  multiple_drivers: skipped, no design intent was supplied, examined 0 shapes, found 0 violations
 ...
 violations: 0
 summary:
-  drc: ran
-  erc: not selected
+  drc: not selected
+  erc: ran
   lvs: not selected
   pex: not selected
-  30 rules skipped
-  386 rules clean
+  2 rules skipped
+  35 rules not selected
+  0 rules clean
   0 violations: 0 errors, 0 warnings
 ```
 
-There are no violations, and the exit code is 1. `M1.j` and `M1.k` are the Metal1 density rules.
-They measure density inside the die boundary, the `prboundary` layer, and this layout draws none,
-so there is no window to measure. A tool that counted only violations would call this layout
-clean. GPurify reports that 30 rules did not look at it.
+There are no violations, and the exit code is 1. Both rules need to know which nets are supplies and
+which pins drive, and no [design intent](../reference/design-intent.md) says so. A tool that counted
+only violations would call this layout clean. GPurify reports that two rules did not look at it.
 
 So read a report from the bottom up: first the check statuses, then `rules skipped`, and only then
 the violations.
@@ -80,9 +80,10 @@ the violations.
 
 A rule that ran has sometimes examined nothing. `examined 0 shapes` beside `ran` means the rule found
 nothing of its kind in the layout: a deep n-well rule on a layout with no deep n-well, or a spacing
-rule whose shapes are all far apart. That is a correct result, and it passes. It is also the place
-to look when a layer is mapped wrongly: a rule that should have examined hundreds of shapes and
-examined 0 points at a layer the layout draws on a different GDS number than the deck expects.
+rule whose shapes are all far apart, or a windowed density on a die smaller than the window. That is
+a correct result, and it passes. It is also the place to look when a layer is mapped wrongly: a rule
+that should have examined hundreds of shapes and examined 0 points at a layer the layout draws on a
+different GDS number than the deck expects.
 
 GPurify refuses a layout that draws on a GDS layer the deck neither declares nor ignores, so a
 misnumbered layer is caught when the layout is loaded rather than read as empty.

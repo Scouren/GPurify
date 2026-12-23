@@ -26,7 +26,13 @@ fn corpus(rng: *testgen.Rng, rects: *std.ArrayList(Bbox), cols: u32, windows: u3
         try rects.append(gpa, .{ .xlo = x, .ylo = y, .xhi = x + 1 + rng.range(0, 900), .yhi = y + 1 + rng.range(0, 29) });
     }
     const ways = @max(1, std.math.divCeil(u32, windows, cols) catch unreachable);
-    return .{ .x0 = -600, .y0 = -10, .side = 700, .stride = 300, .cols = cols, .ways = ways };
+    // Each axis's end window lies 100 short of its stride, as one moved
+    // back to end inside a die does.
+    return .{ .x = axis(-600, cols), .y = axis(-10, ways) };
+}
+
+fn axis(lo: i64, n: u32) density.Axis {
+    return .{ .lo = lo, .last = lo + @as(i64, @max(n, 1) - 1) * 300 - @as(i64, if (n > 1) 100 else 0), .side = 700, .stride = 300, .n = n };
 }
 
 test "threaded window areas equal one thread's" {
@@ -58,7 +64,7 @@ test "the GPU density-window kernel gives the CPU's bits (-Dgpu-tests)" {
     defer rects.deinit(gpa);
     for ([_]u32{ 0, 1, 255, 256, 3 * 256 + 1 }) |n| {
         var g = try corpus(&rng, &rects, 1, n);
-        g.ways = n;
+        g.y.n = n;
         var bins: density.Bins = .{};
         defer bins.deinit(gpa);
         try bins.fill(gpa, g, rects.items);

@@ -8,6 +8,7 @@
 //! - `pub const Unwritten = struct`, `pub const What = enum(u8) { rules, devices }`
 //! - `pub const UnwrittenSource = struct`
 //! - `pub fn lower(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error![]const Unwritten`
+//! - `pub fn onDerived(rows: []const Unwritten, layers: *const LayerTable) bool`
 //! - `pub fn drawnBase(layers: *const LayerTable, layer: LayerId) ?LayerId`
 
 const std = @import("std");
@@ -55,6 +56,13 @@ pub fn lower(c: Ctx, doc: *const DeckSource, layers: *const LayerTable) Error![]
         o.* = .{ .id = try c.strings.intern(c.gpa, u.id), .layers = ids, .what = u.what, .names = u.names };
     }
     return out;
+}
+
+/// Whether a row names a derived layer: a run that reports it reads the
+/// flat layout, the only one that holds a derived layer's shapes.
+pub fn onDerived(rows: []const Unwritten, layers: *const LayerTable) bool {
+    for (rows) |r| for (r.layers) |l| if (@backingInt(l) >= layers.derived_start) return true;
+    return false;
 }
 
 /// The drawn layer whose shapes hold every shape of `layer`: itself when

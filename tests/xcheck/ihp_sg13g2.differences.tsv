@@ -16,8 +16,6 @@ CntB.g1	foundry	misses	contbar	fail	CntB.g/CntB.g1/CntB.g2	0 -74863 27455 -59993
 CntB.g1	foundry	misses	small	fail	CntB.g1	162196 -2999 169394 3899
 LBE.b2	foundry	flags	lbe	pass	LBE.b2	-1550015 -952255 2202 -666228
 MIM.g	gpurify	misses	mim	fail	Mim.g	0 -253655 104550 -178602
-NBL.e	gpurify	flags	nbulay	pass	NBL.e	-44370 -60078 0 -45025
-NBL.f	gpurify	flags	nbulay	pass	NBL.f	-44370 -69470 0 -60078
 Rsil.c	foundry	misses	devices	fail	Rsil.c	227401 -3999 236799 9399
 Sdiod.a	foundry	misses	devices	fail	Sdiod.a	71201 14001 85599 28799
 Seal.m	foundry	flags	sealring	pass	Seal.l/Seal.m	-255060 -1177818 -236 -772655

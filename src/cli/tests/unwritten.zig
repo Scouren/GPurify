@@ -132,7 +132,13 @@ test "an unwritten line of devices on a part of a marker refuses the run only fo
     const known = try runIn(arena, tmp.dir, &.{ "erc", "known.gds", "--deck", "t.deck" });
     try testing.expect(std.mem.find(u8, known[1], "fuse.devices") == null);
     const other = try runIn(arena, tmp.dir, &.{ "erc", "other.gds", "--deck", "t.deck" });
-    try has(other[1], "  fuse.devices: refused (the layout draws fuse_other, and the deck recognises none of efuse)");
+    const refused = "  fuse.devices: refused (the layout draws fuse_other, and the deck recognises none of efuse)";
+    try has(other[1], refused);
+    // Asked cell by cell, the run is flat, says why, and answers the same.
+    const cells = try runIn(arena, tmp.dir, &.{ "erc", "known.gds", "--deck", "t.deck", "--hierarchy", "hierarchical" });
+    try testing.expect(std.mem.find(u8, cells[1], "fuse.devices") == null);
+    try has(cells[2], "names a derived layer, which only the flat layout holds");
+    try has((try runIn(arena, tmp.dir, &.{ "erc", "other.gds", "--deck", "t.deck", "--hierarchy", "hierarchical" }))[1], refused);
 }
 
 test "a drawn layer of an unwritten line refuses the run by the names it lists, and an empty one adds nothing" {
