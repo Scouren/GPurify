@@ -85,10 +85,16 @@ along y. The density of a window \\( w \\) is
 \\[ d_w = \frac{A(L \cap w \cap \text{die})}{W^2} \\]
 
 where \\( A(L \cap w \cap \text{die}) \\) is the area of the merged layer inside both the window and
-the die, and \\( W^2 \\) is the whole window's area. The last window along an axis can hang past the
-die; the part outside counts as empty, so it still divides by \\( W^2 \\). A die smaller than one
-window gets one window. The die is found as for `global_density`. Each failing window is reported
-at its centre.
+the die, and \\( W^2 \\) is the whole window's area. `edge` says where the last window along an axis
+goes when the step does not land on the die's edge:
+
+- `edge: over`, the default, leaves it at \\( x_0 + (n_x - 1)S \\), past the edge. The part outside the
+  die counts as empty and is still divided by. A die smaller than one window reads almost empty.
+- `edge: inside` moves it back to end at the die's edge, at \\( x_0 + L_x - W \\), so no window holds
+  space outside the die. A die shorter than \\( W \\) along either axis has no window to judge: the
+  rule runs, examines 0 windows and finds nothing, and `global_density` alone holds such a die.
+
+The die is found as for `global_density`. Each failing window is reported at its centre.
 
 In the example, the die is 1600 µm square, \\( W = 800 \\) µm and \\( S = 400 \\) µm, so
 \\( n_x = n_y = \lceil 800 / 400 \rceil + 1 = 3 \\) and there are 9 windows. Metal1 covers the die
@@ -96,14 +102,15 @@ except its upper-right quadrant, which holds one 200 µm × 200 µm block. The w
 (800 µm, 800 µm) to (1600 µm, 1600 µm) has \\( d = 200^2 / 800^2 = 0.0625 \\), under the 25%
 minimum. Had the die been 1500 µm wide, the windows would still start at 0, 400 and 800 µm, and the
 last column would hang 100 µm past the die: fully covered, it would read \\( 700/800 = 0.875 \\).
+With `edge: inside` they would start at 0, 400 and 700 µm, and the last would read 1.
 
 ![Nine overlapping 800 µm windows stepped 400 µm over a 1600 µm die; the upper-right window, holding one 200 µm block, fails](../../diagrams/drc-071.svg)
 
 **In the deck.**
 
 ```text
-rule <id> density(<layer>[, <boundary>]; window: <length>, step: <length>) >= <fraction>
-rule <id> density(<layer>[, <boundary>]; window: <length>, step: <length>) <= <fraction>
+rule <id> density(<layer>[, <boundary>]; window: <length>, step: <length>[, edge: over | inside]) >= <fraction>
+rule <id> density(<layer>[, <boundary>]; window: <length>, step: <length>[, edge: over | inside]) <= <fraction>
 ```
 
 ```text
@@ -132,13 +139,14 @@ rule, `examined` counts windows.
 |---|---|---|
 | `window` | length | The side of the square window. |
 | `step` | length | How far each window starts from the one before it, along x and along y. |
+| `edge` | `over` or `inside` | The last window along each axis: hanging over the die's far edge, or moved back to end at it. Default `over`. With `inside`, a die shorter than the window along either axis is left to the global limits, so state a `global_density` rule too. |
 
-**Status and limits.** Implemented. Windows are square; for a rectangular window, or one clipped to
-the die rather than padded with empty space, use `density_cmp` (see
+**Status and limits.** Implemented. Windows are square; for a rectangular window use `density_cmp` (see
 [DRC-113](dfm.md#drc-113-litho-and-cmp-hotspots)). A layer with an edge that is not horizontal or
 vertical is refused.
 
-**Sources.** IHP SG13G2 layout rules MFil.h and AFil.g2, 800 µm window stepped 400 µm
+**Sources.** IHP SG13G2 layout rules MFil.h and AFil.g2, 800 µm window stepped 400 µm, the end
+windows inside the chip
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); SkyWater SKY130 m1.pd.2a and m1.pd.2b
 ([SKY130 periphery rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html));
 GlobalFoundries GF180MCU density test structures; LEF/DEF 5.8 Language Reference,

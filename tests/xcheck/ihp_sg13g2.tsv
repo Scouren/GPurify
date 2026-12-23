@@ -115,10 +115,10 @@ AFil.a1	AFil.a1	AFil.a1	agrees
 AFil.b	AFil.b	AFil.b	agrees	
 AFil.c1	AFil.c1	AFil.c1	agrees	
 AFil.e	AFil.e	AFil.e	agrees	
-AFil.g	AFil.g	AFil.g	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-AFil.g1	AFil.g1	AFil.g1	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-AFil.g2	AFil.g2	AFil.g2	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-AFil.g3	AFil.g3	AFil.g3	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+AFil.g	AFil.g	AFil.g	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+AFil.g1	AFil.g1	AFil.g1	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+AFil.g2	AFil.g2	AFil.g2	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.6, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
+AFil.g3	AFil.g3	AFil.g3	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.6, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 TGO.a	TGO.a	TGO.a	agrees	
 TGO.b	TGO.b	TGO.b	agrees	
 TGO.c	TGO.c	TGO.c	agrees	
@@ -136,7 +136,7 @@ GFil.a	GFil.a	GFil.a	agrees
 GFil.b	GFil.b	GFil.b	agrees	
 GFil.c	GFil.c	GFil.c	agrees	
 GFil.f	GFil.f	GFil.f	agrees	
-GFil.g	GFil.g	GFil.g	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+GFil.g	GFil.g	GFil.g	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 GFil.j	GFil.j	GFil.j	agrees	
 pSD.a	pSD.a	pSD.a	agrees	
 pSD.b pSD.b.notch	pSD.b	pSD.b	agrees	
@@ -173,71 +173,71 @@ M1.a	M1.a	M1.a	agrees
 M1.b M1.b.notch	M1.b	M1.b	agrees	
 M1.c1	M1.c1	M1.c1	agrees	
 M1.d	M1.d	M1.d	agrees	
-M1.j	M1.j	M1.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M1.k	M1.k	M1.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M1.j	M1.j	M1.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+M1.k	M1.k	M1.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 M2.a	M2.a	M2.a	agrees	
 M2.b M2.b.notch	M2.b	M2.b	agrees	
 M2.c	M2.c	M2.c	agrees	
 M2.c1	M2.c1	M2.c1	agrees	
 M2.d	M2.d	M2.d	agrees	
-M2.j	M2.j	M2.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M2.k	M2.k	M2.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M2.j	M2.j	M2.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+M2.k	M2.k	M2.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 M3.a	M3.a	M3.a	agrees	
 M3.b M3.b.notch	M3.b	M3.b	agrees	
 M3.c	M3.c	M3.c	agrees	
 M3.c1	M3.c1	M3.c1	agrees	
 M3.d	M3.d	M3.d	agrees	
-M3.j	M3.j	M3.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M3.k	M3.k	M3.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M3.j	M3.j	M3.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+M3.k	M3.k	M3.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 M4.a	M4.a	M4.a	agrees	
 M4.b M4.b.notch	M4.b	M4.b	agrees	
 M4.c	M4.c	M4.c	agrees	
 M4.c1	M4.c1	M4.c1	agrees	
 M4.d	M4.d	M4.d	agrees	
-M4.j	M4.j	M4.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M4.k	M4.k	M4.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M4.j	M4.j	M4.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+M4.k	M4.k	M4.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 M5.a	M5.a	M5.a	agrees	
 M5.b M5.b.notch	M5.b	M5.b	agrees	
 M5.c	M5.c	M5.c	agrees	
 M5.c1	M5.c1	M5.c1	agrees	
 M5.d	M5.d	M5.d	agrees	
-M5.j	M5.j	M5.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M5.k	M5.k	M5.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M5.j	M5.j	M5.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+M5.k	M5.k	M5.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 M1Fil.a1	M1Fil.a1 MFil.a1	M1Fil.a1	agrees	
 M1Fil.a2	M1Fil.a2 MFil.a2	M1Fil.a2	agrees	
 M1Fil.b	M1Fil.b MFil.b	M1Fil.b	agrees	
 M1Fil.c	M1Fil.c MFil.c	M1Fil.c	agrees	
 M1Fil.d	M1Fil.d MFil.d	M1Fil.d	agrees	
-M1Fil.h	M1Fil.h MFil.h	M1Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M1Fil.k	M1Fil.k MFil.k	M1Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M1Fil.h	M1Fil.h MFil.h	M1Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
+M1Fil.k	M1Fil.k MFil.k	M1Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 M2Fil.a1	M2Fil.a1 MFil.a1	M2Fil.a1	agrees	
 M2Fil.a2	M2Fil.a2 MFil.a2	M2Fil.a2	agrees	
 M2Fil.b	M2Fil.b MFil.b	M2Fil.b	agrees	
 M2Fil.c	M2Fil.c MFil.c	M2Fil.c	agrees	
 M2Fil.d	M2Fil.d MFil.d	M2Fil.d	agrees	
-M2Fil.h	M2Fil.h MFil.h	M2Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M2Fil.k	M2Fil.k MFil.k	M2Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M2Fil.h	M2Fil.h MFil.h	M2Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
+M2Fil.k	M2Fil.k MFil.k	M2Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 M3Fil.a1	M3Fil.a1 MFil.a1	M3Fil.a1	agrees	
 M3Fil.a2	M3Fil.a2 MFil.a2	M3Fil.a2	agrees	
 M3Fil.b	M3Fil.b MFil.b	M3Fil.b	agrees	
 M3Fil.c	M3Fil.c MFil.c	M3Fil.c	agrees	
 M3Fil.d	M3Fil.d MFil.d	M3Fil.d	agrees	
-M3Fil.h	M3Fil.h MFil.h	M3Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M3Fil.k	M3Fil.k MFil.k	M3Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M3Fil.h	M3Fil.h MFil.h	M3Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
+M3Fil.k	M3Fil.k MFil.k	M3Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 M4Fil.a1	M4Fil.a1 MFil.a1	M4Fil.a1	agrees	
 M4Fil.a2	M4Fil.a2 MFil.a2	M4Fil.a2	agrees	
 M4Fil.b	M4Fil.b MFil.b	M4Fil.b	agrees	
 M4Fil.c	M4Fil.c MFil.c	M4Fil.c	agrees	
 M4Fil.d	M4Fil.d MFil.d	M4Fil.d	agrees	
-M4Fil.h	M4Fil.h MFil.h	M4Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M4Fil.k	M4Fil.k MFil.k	M4Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M4Fil.h	M4Fil.h MFil.h	M4Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
+M4Fil.k	M4Fil.k MFil.k	M4Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 M5Fil.a1	M5Fil.a1 MFil.a1	M5Fil.a1	agrees	
 M5Fil.a2	M5Fil.a2 MFil.a2	M5Fil.a2	agrees	
 M5Fil.b	M5Fil.b MFil.b	M5Fil.b	agrees	
 M5Fil.c	M5Fil.c MFil.c	M5Fil.c	agrees	
 M5Fil.d	M5Fil.d MFil.d	M5Fil.d	agrees	
-M5Fil.h	M5Fil.h MFil.h	M5Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-M5Fil.k	M5Fil.k MFil.k	M5Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+M5Fil.h	M5Fil.h MFil.h	M5Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
+M5Fil.k	M5Fil.k MFil.k	M5Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 V1.a	V1.a	V1.a	agrees	
 V1.b	V1.b	V1.b	agrees	
 V1.b1	V1.b1	V1.b1	agrees	Read as [LR] §5.19 note 1 (PDF p. 39) and the foundry deck: 0.29 um in one direction.
@@ -264,16 +264,16 @@ TV1.c	TV1.c	TV1.c	agrees
 TV1.d	TV1.d	TV1.d	agrees	
 TM1.a	TM1.a	TM1.a	agrees	
 TM1.b TM1.b.notch	TM1.b	TM1.b	agrees	
-TM1.c	TM1.c	TM1.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-TM1.d	TM1.d	TM1.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+TM1.c	TM1.c	TM1.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+TM1.d	TM1.d	TM1.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 TV2.a	TV2.a	TV2.a	agrees	
 TV2.b	TV2.b	TV2.b	agrees	
 TV2.c	TV2.c	TV2.c	agrees	
 TV2.d	TV2.d	TV2.d	agrees	
 TM2.a	TM2.a	TM2.a	agrees	
 TM2.b TM2.b.notch	TM2.b	TM2.b	agrees	
-TM2.c	TM2.c	TM2.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-TM2.d	TM2.d	TM2.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+TM2.c	TM2.c	TM2.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
+TM2.d	TM2.d	TM2.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 TM1Fil.a	TM1Fil.a	TM1Fil.a	agrees	
 TM1Fil.a1	TM1Fil.a1	TM1Fil.a1	agrees	
 TM1Fil.b	TM1Fil.b	TM1Fil.b	agrees	
@@ -366,7 +366,7 @@ LBE.c LBE.c.notch	LBE.c	LBE.c	agrees
 LBE.e.dfPad	LBE.e.dfPad	LBE.e.dfPad	agrees	
 LBE.e.Passiv	LBE.e.Passiv	LBE.e.Passiv	agrees	
 LBE.f	LBE.f	LBE.f	agrees	
-LBE.i	LBE.i	LBE.i	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
+LBE.i	LBE.i	LBE.i	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 Ant.a	Ant.a	Ant.a	not_comparable	an ERC rule: the cross-check runs GPurify's DRC only
 Ant.c	Ant.c	Ant.c	not_comparable	an ERC rule: the cross-check runs GPurify's DRC only
 Ant.b_Metal1	Ant.b_Metal1	Ant.b_Metal1	not_comparable	an ERC rule: the cross-check runs GPurify's DRC only

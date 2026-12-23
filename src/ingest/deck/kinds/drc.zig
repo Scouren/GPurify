@@ -15,6 +15,7 @@ const limit = params.limit;
 const area = params.area;
 const area_except = params.area_except;
 const density = params.density;
+const density_edge = params.density_edge;
 const density_limit = params.density_limit;
 const count = params.count;
 const dfm_checks = params.dfm_checks;
@@ -123,9 +124,10 @@ pub const rows = [_]Kind{
     drc("hole_area", .ge, "min_enclosed_area", &.{0}, area, &.{}),
     drc("cheesing", .le, "cheesing", &.{0}, p("", "max_unslotted", .area), &.{}),
     // Windows tile the die: a second layer names the die boundary
-    // (`density(met1, prBoundary; ..)`), else the whole layout's extent.
-    over(drc("density", .ge, "density", &.{0}, density_limit, density), .{ .fixed = &.{.{ "maximum", false }}, .more = true }),
-    over(drc("density", .le, "density", &.{0}, density_limit, density), .{ .fixed = &.{.{ "maximum", true }}, .more = true }),
+    // (`density(met1, prBoundary; ..)`), else the whole layout's extent; the
+    // end windows hang `over` its far edge (the default) or end `inside` it.
+    over(drc("density", .ge, "density", &.{0}, density_limit, density_edge), .{ .fixed = &.{.{ "maximum", false }}, .more = true }),
+    over(drc("density", .le, "density", &.{0}, density_limit, density_edge), .{ .fixed = &.{.{ "maximum", true }}, .more = true }),
     over(drc("global_density", .ge, "global_density", &.{0}, density_limit, &.{}), .{ .fixed = &.{.{ "maximum", false }}, .more = true }),
     over(drc("global_density", .le, "global_density", &.{0}, density_limit, &.{}), .{ .fixed = &.{.{ "maximum", true }}, .more = true }),
     // Coverage of a layer inside each shape of a region layer (sky130 vpp.5a

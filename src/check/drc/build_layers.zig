@@ -32,7 +32,8 @@ pub fn density(c: Ctx) Error!Rule {
     const l = try r.bounded();
     const window = try r.length("window");
     const step = try r.length("step");
-    return .{ .density = .{ .layer = l.layer, .boundary = l.other, .window = window, .step = step, .limit = try r.ratio("limit"), .sense = try r.sense() } };
+    const edge: rows.WindowEdge = if (r.stated("edge")) @fromBackingInt(@as(u8, @intCast(try r.count("edge", 1)))) else .over;
+    return .{ .density = .{ .layer = l.layer, .boundary = l.other, .window = window, .step = step, .limit = try r.ratio("limit"), .sense = try r.sense(), .edge = edge } };
 }
 
 pub fn globalDensity(c: Ctx) Error!Rule {

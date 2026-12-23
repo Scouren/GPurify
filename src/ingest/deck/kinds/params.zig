@@ -5,7 +5,7 @@
 //!
 //! Contents:
 //! - the shared parameters: `width_table`, `same_mask`, `parallel_same_mask`, `oxide`, `limit`,
-//!   `area`, `area_except`, `density`, `density_limit`, `count`, `dfm_checks`, `defect`, `step_corners`,
+//!   `area`, `area_except`, `density`, `density_edge`, `density_limit`, `count`, `dfm_checks`, `defect`, `step_corners`,
 //!   `esd_values`, `channels`, `voltage_space`, `em_narrow`, `em_density`, `em_ac`, `esd_path`,
 //!   `wire_width`, `wire_below`, `wire`, `except_extra`, `except_extra_below`, `only_extra`,
 //!   `only_extra_below`, `length`, `length_below`, `short`, `short_below`, `qualified`,
@@ -52,6 +52,8 @@ pub const area_except: []const Param = &.{
     omitted("trim_layer", "trim_layer", .layer),
 };
 pub const density: []const Param = &.{ p("window", "window", .length), p("step", "step", .length) };
+/// `density`'s own: where the end windows lie at the die's far edge.
+pub const density_edge: []const Param = density ++ &[_]Param{omitted("edge", "edge", .{ .word = &.{ "over", "inside" } })};
 pub const density_limit: ?Param = p("", "limit", .fraction);
 pub const count: ?Param = p("", "limit", .count);
 /// The checks a DFM score reads, in the order of the engine's index.

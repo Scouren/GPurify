@@ -29,8 +29,8 @@ area - ge min_area { 0 } more=false limit=limit
 area - ge min_area { 0 } more=false limit=limit except_min_width:except_min_width except_edge_length:except_edge_length except_edge_length_max:except_edge_length_max except_min_size:except_min_size rect_width:rect_width except_rectangle:except_rectangle mask:mask except_step:except_step trim_layer:trim_layer
 hole_area - ge min_enclosed_area { 0 } more=false limit=limit
 cheesing - le cheesing { 0 } more=false limit=max_unslotted
-density - ge density { 0 } more=true limit=limit window:window step:step =maximum:false
-density - le density { 0 } more=true limit=limit window:window step:step =maximum:true
+density - ge density { 0 } more=true limit=limit window:window step:step edge:edge =maximum:false
+density - le density { 0 } more=true limit=limit window:window step:step edge:edge =maximum:true
 global_density - ge global_density { 0 } more=true limit=limit =maximum:false
 global_density - le global_density { 0 } more=true limit=limit =maximum:true
 region_density - ge region_density { 0, 1 } more=false limit=limit =maximum:false

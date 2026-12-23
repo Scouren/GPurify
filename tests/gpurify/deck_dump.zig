@@ -68,6 +68,7 @@ fn listAnswers(arena: Allocator, cd: *const CompiledDeck, strings: *const geom.S
         const g = got.object;
         try testing.expectEqualStrings(strings.resolve(want.rule), g.get("rule").?.string);
         try expectInts(g.get("window_nm").?, if (want.window) |win| @as(?[]const i64, &win) else null);
+        try testing.expectEqualStrings(@tagName(want.edge), g.get("edge").?.string);
         try expectFloat(g.get("limit").?, want.limit);
         try testing.expectEqualStrings(@tagName(want.sense), g.get("sense").?.string);
     }

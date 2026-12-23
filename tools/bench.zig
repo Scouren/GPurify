@@ -271,7 +271,7 @@ const Bench = struct {
                 const y: i64 = @intCast(k / per * 2000);
                 r.* = .{ .xlo = x, .ylo = y, .xhi = x + 1000, .yhi = y + 1000 };
             }
-            const grid = density.Grid.over(.{ .xlo = 0, .ylo = 0, .xhi = side, .yhi = side }, 20_000, 10_000).?;
+            const grid = density.Grid.over(.{ .xlo = 0, .ylo = 0, .xhi = side, .yhi = side }, 20_000, 10_000, .over).?;
             var bins: density.Bins = .{};
             defer bins.deinit(b.gpa);
             try bins.fill(b.gpa, grid, rects);

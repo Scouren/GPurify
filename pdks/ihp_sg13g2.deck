@@ -701,11 +701,17 @@ rule AFil.i  space(activ_filler.edges(), pwell_block.edges()) >= 1.5um
 # alone passes ([DRC] 5_6_activfiller.drc AFil.j, and the unit cell's PASS).
 rule AFil.j.nSDblock  enclosure(afil_in_pwb.interacting(nsd_block), nsd_block) >= 250nm
 rule AFil.j.SalBlock  enclosure(afil_in_pwb.interacting(salblock), salblock) >= 250nm
-rule AFil.g  global_density(activ_den, prboundary) >= 35%
-rule AFil.g1 global_density(activ_den, prboundary) <= 55%
-# Window 800 um, step half a window ([DRC] density.drc), tiled over prBoundary.
-rule AFil.g2 density(activ_den, prboundary; window: 800um, step: 400um) >= 25%
-rule AFil.g3 density(activ_den, prboundary; window: 800um, step: 400um) <= 65%
+# The die a density is taken over, as [DRC] density.drc: prBoundary, else
+# EdgeSeal.boundary, else the box of everything drawn. A cell checked alone is
+# then a die of its own; `--skip-rule M1.j` and so on leave its densities out.
+layer no_prbound = extent().not_interacting(prboundary)
+layer chip = (prboundary or (edgeseal_bound and no_prbound)) or no_prbound.not_interacting(edgeseal_bound)
+rule AFil.g  global_density(activ_den, chip) >= 35%
+rule AFil.g1 global_density(activ_den, chip) <= 55%
+# Window 800 um, step half a window, the end windows moved back to end at the
+# die's edge ([DRC] density.drc, with_density_backup).
+rule AFil.g2 density(activ_den, chip; window: 800um, step: 400um, edge: inside) >= 25%
+rule AFil.g3 density(activ_den, chip; window: 800um, step: 400um, edge: inside) <= 65%
 
 # 5.7 ThickGateOx
 rule TGO.a enclosure(activ_tgo, thickgateox) >= 270nm
@@ -758,7 +764,7 @@ rule GFil.d.SalBlock space(gatpoly_filler, salblock) >= 1.1um
 rule GFil.e.NWell    space(gatpoly_filler, nwell) >= 1.1um
 rule GFil.e.nBuLay   space(gatpoly_filler, nbl) >= 1.1um
 rule GFil.f space(gatpoly_filler, trans) >= 1.1um
-rule GFil.g global_density(gatpoly_den, prboundary) >= 15%
+rule GFil.g global_density(gatpoly_den, chip) >= 15%
 rule GFil.j extension(gatpoly_filler, activ_filler) >= 180nm
 # GFil.i "Max. GatPoly:nofill area is 400 um x 400 um": a no-fill region whose
 # bounding box is longer than 400 um on a side, as [DRC] 5_9_gatpolyfiller.drc
@@ -860,8 +866,8 @@ rule M1.b  space(metal1) >= 180nm
 rule M1.b.notch notch(metal1) >= 180nm
 rule M1.c1 enclosure(cont, metal1, opposite) >= 50nm
 rule M1.d  area(metal1) >= 0.09um2
-rule M1.j  global_density(metal1_den, prboundary) >= 35%
-rule M1.k  global_density(metal1_den, prboundary) <= 60%
+rule M1.j  global_density(metal1_den, chip) >= 35%
+rule M1.k  global_density(metal1_den, chip) <= 60%
 
 # 45-degree metal: M(n).g holds the width between two bent edges longer than
 # 0.5 um; M(n).i holds the space from any bent edge, by how far the free space
@@ -891,8 +897,8 @@ for (n, m, below, den) in thin_metals {
     rule M{n}.c enclosure(below, m) >= 5nm
     rule M{n}.c1 enclosure(below, m, opposite) >= 50nm
     rule M{n}.d area(m) >= 0.144um2
-    rule M{n}.j global_density(den, prboundary) >= 35%
-    rule M{n}.k global_density(den, prboundary) <= 60%
+    rule M{n}.j global_density(den, chip) >= 35%
+    rule M{n}.k global_density(den, chip) <= 60%
 }
 
 # 5.18 Metal(n=1-5):filler
@@ -903,8 +909,8 @@ for (n, m, fill, den) in fillers {
     rule M{n}Fil.b space(fill) >= 420nm
     rule M{n}Fil.c space(fill, m) >= 420nm
     rule M{n}Fil.d space(fill, trans) >= 1um
-    rule M{n}Fil.h density(den, prboundary; window: 800um, step: 400um) >= 25%
-    rule M{n}Fil.k density(den, prboundary; window: 800um, step: 400um) <= 75%
+    rule M{n}Fil.h density(den, chip; window: 800um, step: 400um, edge: inside) >= 25%
+    rule M{n}Fil.k density(den, chip; window: 800um, step: 400um, edge: inside) <= 75%
 }
 
 # 5.19 Via1 and 5.20 Via(n=2-4): Metal(n) below encloses Via(n).
@@ -951,8 +957,8 @@ rule TV1.d enclosure(topvia1_chip, topmetal1) >= 420nm
 rule TM1.a width(topmetal1) >= 1.64um
 rule TM1.b space(topmetal1) >= 1.64um
 rule TM1.b.notch notch(topmetal1) >= 1.64um
-rule TM1.c global_density(topmetal1_den, prboundary) >= 25%
-rule TM1.d global_density(topmetal1_den, prboundary) <= 70%
+rule TM1.c global_density(topmetal1_den, chip) >= 25%
+rule TM1.d global_density(topmetal1_den, chip) <= 70%
 
 # 5.24 TopVia2
 rule TV2.a size(topvia2_chip) == 900nm x 900nm
@@ -964,8 +970,8 @@ rule TV2.d enclosure(topvia2_chip, topmetal2) >= 500nm
 rule TM2.a width(topmetal2) >= 2um
 rule TM2.b space(topmetal2) >= 2um
 rule TM2.b.notch notch(topmetal2) >= 2um
-rule TM2.c global_density(topmetal2_den, prboundary) >= 25%
-rule TM2.d global_density(topmetal2_den, prboundary) <= 70%
+rule TM2.c global_density(topmetal2_den, chip) >= 25%
+rule TM2.d global_density(topmetal2_den, chip) <= 70%
 # TM2.bR: 5 um beside a line wider than 5 um over more than 50 um, not inside
 # IND ([LR] §6.12).
 layer topmetal2_noind = topmetal2 not ind
@@ -1246,7 +1252,7 @@ rule LBE.h  forbidden(lbe.interacting(lbe.holes()))
 rule LBE.e.dfPad  space(lbe, dfpad) >= 50um
 rule LBE.e.Passiv space(lbe, passiv) >= 50um
 rule LBE.f  space(lbe, activ) >= 30um
-rule LBE.i  global_density(lbe, prboundary) <= 20%
+rule LBE.i  global_density(lbe, chip) <= 20%
 
 # 3.1 Grid and angles: "Shapes with acute angles <87 degree are not allowed on
 # any layer", and two lists of layers held to right angles and to 45-degree steps.

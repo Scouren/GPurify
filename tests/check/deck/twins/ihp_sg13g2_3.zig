@@ -134,7 +134,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("LBE.e.dfPad", row(.min_spacing_diff, .{ .a = l("lbe"), .b = l("dfpad") }, .{ .limit = 50000 }));
     try b.rule("LBE.e.Passiv", row(.min_spacing_diff, .{ .a = l("lbe"), .b = l("passiv") }, .{ .limit = 50000 }));
     try b.rule("LBE.f", row(.min_spacing_diff, .{ .a = l("lbe"), .b = l("activ") }, .{ .limit = 30000 }));
-    try b.rule("LBE.i", row(.global_density, .{ .layer = l("lbe"), .boundary = l("prboundary") }, .{ .limit = 0.20, .maximum = true }));
+    try b.rule("LBE.i", row(.global_density, .{ .layer = l("lbe"), .boundary = l("chip") }, .{ .limit = 0.20, .maximum = true }));
     try b.rule("OffGrid", row(.off_grid, .{}, .{ .pitch = 5 }));
     try b.rule("Angle", row(.min_interior_angle, .{}, .{ .limit = 87 }));
     try b.rule("Angle.Activ", row(.angle, .{ .layer = l("activ") }, .{ .angle = &.{ 0, 45, 90, 135 } }));

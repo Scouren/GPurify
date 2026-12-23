@@ -141,6 +141,9 @@ ngspice MOS mismatch models.
 - LVS joins n-wells through drawn nBuLay, as the silicon does; IHP's LVS deck does not, so a pair
   it keeps apart is one net here. To compare as IHP's does, take a copy of the deck and write
   `layer nbl_tie = (nbl not nbulay) and nwell`.
+- Densities are taken over prBoundary, else EdgeSeal.boundary, else the box of everything drawn, as
+  IHP's density deck takes them. A cell checked alone is then a die of its own and breaks the minimum
+  densities; leave them out with `--skip-rule`, one per rule (`--skip-rule M1.j`).
 - `well_bias`: no rule yet, and no check of IHP's decks asks for one.
 - The number of gate fingers `ng` of a transistor, which the kit's netlists state: LVS compares the
   whole width.
@@ -148,8 +151,7 @@ ngspice MOS mismatch models.
   `SVaricap`, the Schottky diode, the npn13G2 bipolar transistors and the metal
   resistors have no recogniser. A pad protected only by an unrecognised device is reported
   unclamped.
-- Recommended rules (an `R` suffix), seal-ring and pad-option rules, `Slt.i`, `GFil.i` and the
-  TSV option.
+- The seal ring's density rules and the TSV option.
 
 ## asap7
 

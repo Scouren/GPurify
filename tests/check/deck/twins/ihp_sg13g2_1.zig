@@ -15,6 +15,9 @@ const DeckBuilder = check.deck.DeckBuilder;
 const row = check.deck.rules.row;
 const l = check.deck.expr.layer;
 
+/// The deck language's `extent()`.
+const extent: check.deck.expr.Expr = .{ .node = .{ .op = .{ .op = .extent, .operands = &.{}, .chain = false } } };
+
 /// The deck's first statements.
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
     @setEvalBranchQuota(1_000_000);
@@ -294,10 +297,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("AFil.i", row(.edge_spacing, .{ .a = l("activ_filler").edges(), .b = l("pwell_block").edges() }, .{ .limit = 1500 }));
     try b.rule("AFil.j.nSDblock", row(.min_enclosure, .{ .inner = l("afil_in_pwb").interacting(l("nsd_block")), .outer = l("nsd_block") }, .{ .limit = 250 }));
     try b.rule("AFil.j.SalBlock", row(.min_enclosure, .{ .inner = l("afil_in_pwb").interacting(l("salblock")), .outer = l("salblock") }, .{ .limit = 250 }));
-    try b.rule("AFil.g", row(.global_density, .{ .layer = l("activ_den"), .boundary = l("prboundary") }, .{ .limit = 0.35, .maximum = false }));
-    try b.rule("AFil.g1", row(.global_density, .{ .layer = l("activ_den"), .boundary = l("prboundary") }, .{ .limit = 0.55, .maximum = true }));
-    try b.rule("AFil.g2", row(.density, .{ .layer = l("activ_den"), .boundary = l("prboundary") }, .{ .window = 800000, .step = 400000, .limit = 0.25, .maximum = false }));
-    try b.rule("AFil.g3", row(.density, .{ .layer = l("activ_den"), .boundary = l("prboundary") }, .{ .window = 800000, .step = 400000, .limit = 0.65, .maximum = true }));
+    try b.derived("no_prbound", extent.notInteracting(l("prboundary")));
+    try b.derived("chip", l("prboundary").@"or"(l("edgeseal_bound").@"and"(l("no_prbound")).group()).group().@"or"(l("no_prbound").notInteracting(l("edgeseal_bound"))));
+    try b.rule("AFil.g", row(.global_density, .{ .layer = l("activ_den"), .boundary = l("chip") }, .{ .limit = 0.35, .maximum = false }));
+    try b.rule("AFil.g1", row(.global_density, .{ .layer = l("activ_den"), .boundary = l("chip") }, .{ .limit = 0.55, .maximum = true }));
+    try b.rule("AFil.g2", row(.density, .{ .layer = l("activ_den"), .boundary = l("chip") }, .{ .window = 800000, .step = 400000, .limit = 0.25, .maximum = false, .edge = .inside }));
+    try b.rule("AFil.g3", row(.density, .{ .layer = l("activ_den"), .boundary = l("chip") }, .{ .window = 800000, .step = 400000, .limit = 0.65, .maximum = true, .edge = .inside }));
     try b.rule("TGO.a", row(.min_enclosure, .{ .inner = l("activ_tgo"), .outer = l("thickgateox") }, .{ .limit = 270 }));
     try b.rule("TGO.b", row(.min_spacing_diff, .{ .a = l("thickgateox"), .b = l("activ_no_tgo") }, .{ .limit = 270 }));
     try b.rule("TGO.c", row(.min_enclosure, .{ .inner = l("gate_tgo"), .outer = l("thickgateox") }, .{ .limit = 340 }));
@@ -333,7 +338,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("GFil.e.NWell", row(.min_spacing_diff, .{ .a = l("gatpoly_filler"), .b = l("nwell") }, .{ .limit = 1100 }));
     try b.rule("GFil.e.nBuLay", row(.min_spacing_diff, .{ .a = l("gatpoly_filler"), .b = l("nbl") }, .{ .limit = 1100 }));
     try b.rule("GFil.f", row(.min_spacing_diff, .{ .a = l("gatpoly_filler"), .b = l("trans") }, .{ .limit = 1100 }));
-    try b.rule("GFil.g", row(.global_density, .{ .layer = l("gatpoly_den"), .boundary = l("prboundary") }, .{ .limit = 0.15, .maximum = false }));
+    try b.rule("GFil.g", row(.global_density, .{ .layer = l("gatpoly_den"), .boundary = l("chip") }, .{ .limit = 0.15, .maximum = false }));
     try b.rule("GFil.j", row(.min_extension, .{ .layer = l("gatpoly_filler"), .reference = l("activ_filler") }, .{ .limit = 180 }));
     try b.rule("GFil.i", row(.forbidden, .{ .layer = l("gatpoly_nofill").withBboxMax(&.{.{ .above = 400_000 }}) }, .{}));
     try b.rule("pSD.a", row(.min_width, .{ .layer = l("psd") }, .{ .limit = 310 }));
@@ -409,8 +414,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("M1.b.notch", row(.notch, .{ .layer = l("metal1") }, .{ .limit = 180 }));
     try b.rule("M1.c1", row(.asymmetric_enclosure, .{ .inner = l("cont"), .outer = l("metal1") }, .{ .min_one_side = 50 }));
     try b.rule("M1.d", row(.min_area, .{ .layer = l("metal1") }, .{ .limit = 90000 }));
-    try b.rule("M1.j", row(.global_density, .{ .layer = l("metal1_den"), .boundary = l("prboundary") }, .{ .limit = 0.35, .maximum = false }));
-    try b.rule("M1.k", row(.global_density, .{ .layer = l("metal1_den"), .boundary = l("prboundary") }, .{ .limit = 0.60, .maximum = true }));
+    try b.rule("M1.j", row(.global_density, .{ .layer = l("metal1_den"), .boundary = l("chip") }, .{ .limit = 0.35, .maximum = false }));
+    try b.rule("M1.k", row(.global_density, .{ .layer = l("metal1_den"), .boundary = l("chip") }, .{ .limit = 0.60, .maximum = true }));
     try b.derived("metal1_bent", l("metal1").edges().not(l("metal1").edges().horizontal()).group().not(l("metal1").edges().vertical()));
     try b.derived("metal2_bent", l("metal2").edges().not(l("metal2").edges().horizontal()).group().not(l("metal2").edges().vertical()));
     try b.derived("metal3_bent", l("metal3").edges().not(l("metal3").edges().horizontal()).group().not(l("metal3").edges().vertical()));
@@ -437,37 +442,37 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("M2.c", row(.min_enclosure, .{ .inner = l("via1"), .outer = l("metal2") }, .{ .limit = 5 }));
     try b.rule("M2.c1", row(.asymmetric_enclosure, .{ .inner = l("via1"), .outer = l("metal2") }, .{ .min_one_side = 50 }));
     try b.rule("M2.d", row(.min_area, .{ .layer = l("metal2") }, .{ .limit = 144000 }));
-    try b.rule("M2.j", row(.global_density, .{ .layer = l("metal2_den"), .boundary = l("prboundary") }, .{ .limit = 0.35, .maximum = false }));
-    try b.rule("M2.k", row(.global_density, .{ .layer = l("metal2_den"), .boundary = l("prboundary") }, .{ .limit = 0.60, .maximum = true }));
+    try b.rule("M2.j", row(.global_density, .{ .layer = l("metal2_den"), .boundary = l("chip") }, .{ .limit = 0.35, .maximum = false }));
+    try b.rule("M2.k", row(.global_density, .{ .layer = l("metal2_den"), .boundary = l("chip") }, .{ .limit = 0.60, .maximum = true }));
     try b.rule("M3.a", row(.min_width, .{ .layer = l("metal3") }, .{ .limit = 200 }));
     try b.rule("M3.b", row(.min_spacing, .{ .layer = l("metal3") }, .{ .limit = 210 }));
     try b.rule("M3.b.notch", row(.notch, .{ .layer = l("metal3") }, .{ .limit = 210 }));
     try b.rule("M3.c", row(.min_enclosure, .{ .inner = l("via2"), .outer = l("metal3") }, .{ .limit = 5 }));
     try b.rule("M3.c1", row(.asymmetric_enclosure, .{ .inner = l("via2"), .outer = l("metal3") }, .{ .min_one_side = 50 }));
     try b.rule("M3.d", row(.min_area, .{ .layer = l("metal3") }, .{ .limit = 144000 }));
-    try b.rule("M3.j", row(.global_density, .{ .layer = l("metal3_den"), .boundary = l("prboundary") }, .{ .limit = 0.35, .maximum = false }));
-    try b.rule("M3.k", row(.global_density, .{ .layer = l("metal3_den"), .boundary = l("prboundary") }, .{ .limit = 0.60, .maximum = true }));
+    try b.rule("M3.j", row(.global_density, .{ .layer = l("metal3_den"), .boundary = l("chip") }, .{ .limit = 0.35, .maximum = false }));
+    try b.rule("M3.k", row(.global_density, .{ .layer = l("metal3_den"), .boundary = l("chip") }, .{ .limit = 0.60, .maximum = true }));
     try b.rule("M4.a", row(.min_width, .{ .layer = l("metal4") }, .{ .limit = 200 }));
     try b.rule("M4.b", row(.min_spacing, .{ .layer = l("metal4") }, .{ .limit = 210 }));
     try b.rule("M4.b.notch", row(.notch, .{ .layer = l("metal4") }, .{ .limit = 210 }));
     try b.rule("M4.c", row(.min_enclosure, .{ .inner = l("via3"), .outer = l("metal4") }, .{ .limit = 5 }));
     try b.rule("M4.c1", row(.asymmetric_enclosure, .{ .inner = l("via3"), .outer = l("metal4") }, .{ .min_one_side = 50 }));
     try b.rule("M4.d", row(.min_area, .{ .layer = l("metal4") }, .{ .limit = 144000 }));
-    try b.rule("M4.j", row(.global_density, .{ .layer = l("metal4_den"), .boundary = l("prboundary") }, .{ .limit = 0.35, .maximum = false }));
-    try b.rule("M4.k", row(.global_density, .{ .layer = l("metal4_den"), .boundary = l("prboundary") }, .{ .limit = 0.60, .maximum = true }));
+    try b.rule("M4.j", row(.global_density, .{ .layer = l("metal4_den"), .boundary = l("chip") }, .{ .limit = 0.35, .maximum = false }));
+    try b.rule("M4.k", row(.global_density, .{ .layer = l("metal4_den"), .boundary = l("chip") }, .{ .limit = 0.60, .maximum = true }));
     try b.rule("M5.a", row(.min_width, .{ .layer = l("metal5") }, .{ .limit = 200 }));
     try b.rule("M5.b", row(.min_spacing, .{ .layer = l("metal5") }, .{ .limit = 210 }));
     try b.rule("M5.b.notch", row(.notch, .{ .layer = l("metal5") }, .{ .limit = 210 }));
     try b.rule("M5.c", row(.min_enclosure, .{ .inner = l("via4"), .outer = l("metal5") }, .{ .limit = 5 }));
     try b.rule("M5.c1", row(.asymmetric_enclosure, .{ .inner = l("via4"), .outer = l("metal5") }, .{ .min_one_side = 50 }));
     try b.rule("M5.d", row(.min_area, .{ .layer = l("metal5") }, .{ .limit = 144000 }));
-    try b.rule("M5.j", row(.global_density, .{ .layer = l("metal5_den"), .boundary = l("prboundary") }, .{ .limit = 0.35, .maximum = false }));
-    try b.rule("M5.k", row(.global_density, .{ .layer = l("metal5_den"), .boundary = l("prboundary") }, .{ .limit = 0.60, .maximum = true }));
+    try b.rule("M5.j", row(.global_density, .{ .layer = l("metal5_den"), .boundary = l("chip") }, .{ .limit = 0.35, .maximum = false }));
+    try b.rule("M5.k", row(.global_density, .{ .layer = l("metal5_den"), .boundary = l("chip") }, .{ .limit = 0.60, .maximum = true }));
     try b.rule("M1Fil.a1", row(.min_width, .{ .layer = l("metal1_filler") }, .{ .limit = 1000 }));
     try b.rule("M1Fil.a2", row(.max_width, .{ .layer = l("metal1_filler") }, .{ .limit = 5000 }));
     try b.rule("M1Fil.b", row(.min_spacing, .{ .layer = l("metal1_filler") }, .{ .limit = 420 }));
     try b.rule("M1Fil.c", row(.min_spacing_diff, .{ .a = l("metal1_filler"), .b = l("metal1") }, .{ .limit = 420 }));
     try b.rule("M1Fil.d", row(.min_spacing_diff, .{ .a = l("metal1_filler"), .b = l("trans") }, .{ .limit = 1000 }));
-    try b.rule("M1Fil.h", row(.density, .{ .layer = l("metal1_den"), .boundary = l("prboundary") }, .{ .window = 800000, .step = 400000, .limit = 0.25, .maximum = false }));
-    try b.rule("M1Fil.k", row(.density, .{ .layer = l("metal1_den"), .boundary = l("prboundary") }, .{ .window = 800000, .step = 400000, .limit = 0.75, .maximum = true }));
+    try b.rule("M1Fil.h", row(.density, .{ .layer = l("metal1_den"), .boundary = l("chip") }, .{ .window = 800000, .step = 400000, .limit = 0.25, .maximum = false, .edge = .inside }));
+    try b.rule("M1Fil.k", row(.density, .{ .layer = l("metal1_den"), .boundary = l("chip") }, .{ .window = 800000, .step = 400000, .limit = 0.75, .maximum = true, .edge = .inside }));
 }
