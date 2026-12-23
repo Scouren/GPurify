@@ -19,7 +19,6 @@
 //!   `clearUncomputed(s: *GeometryStore, layer: LayerId) void`,
 //!   `isUncomputed(s: *const GeometryStore, layer: LayerId) bool`,
 //!   `skip(s: *GeometryStore, gpa: Allocator, layer: LayerId) Allocator.Error!void`, `isSkipped(s: *const GeometryStore, layer: LayerId) bool`,
-//!   `skipAs(s: *GeometryStore, gpa: Allocator, from: *const GeometryStore) Allocator.Error!void`,
 //!   `edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg`,
 //!   `appendEdges(s: *GeometryStore, gpa: Allocator, layer: LayerId, edges: []const Seg) Allocator.Error!void`,
 //!   `appendLayer(s: *GeometryStore, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu, vert_start: []const u32, vert_len: []const u32) Allocator.Error!void`,
@@ -27,7 +26,8 @@
 //! - `pub const GeometryStoreBuilder = struct`, `GeometryStoreBuilder.empty`, `deinit`,
 //!   `ensureUnusedCapacity(b: *GeometryStoreBuilder, gpa: Allocator, polys: usize, verts: usize) Allocator.Error!void`,
 //!   `push(b: *GeometryStoreBuilder, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu) Allocator.Error!u32`,
-//!   `finish(b: *const GeometryStoreBuilder, gpa: Allocator, layer_count: u16, store: *GeometryStore, permutation: *std.ArrayList(u32)) Allocator.Error!void`
+//!   `finish(b: *const GeometryStoreBuilder, gpa: Allocator, layer_count: u16, store: *GeometryStore, permutation: *std.ArrayList(u32)) Allocator.Error!void`,
+//!   `finishAs(b: *const GeometryStoreBuilder, gpa: Allocator, from: *const GeometryStore, store: *GeometryStore, permutation: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -169,11 +169,6 @@ pub const GeometryStore = struct {
         assert(s.polysOnLayer(layer).len() == 0 and s.edgesOnLayer(layer).len == 0);
         if (s.skipped.items.len == 0) try s.skipped.appendNTimes(gpa, false, s.layerCount());
         s.skipped.items[@backingInt(layer)] = true;
-    }
-
-    /// Leaves out of `s`, a copy of `from`, every layer `from` left out.
-    pub fn skipAs(s: *GeometryStore, gpa: Allocator, from: *const GeometryStore) Allocator.Error!void {
-        for (from.skipped.items, 0..) |out, l| if (out) try s.skip(gpa, @fromBackingInt(@as(u16, @intCast(l))));
     }
 
     pub fn isSkipped(s: *const GeometryStore, layer: LayerId) bool {
@@ -361,6 +356,14 @@ pub const GeometryStoreBuilder = struct {
             store.verts_y.appendSliceAssumeCapacity(ys);
         }
         assert(starts[layer_count] == rows);
+    }
+
+    /// `finish` for a store made out of `from`'s shapes: with its layers,
+    /// and without those the load left out of it, so a reader of one stops
+    /// on the copy as it would on `from`.
+    pub fn finishAs(b: *const GeometryStoreBuilder, gpa: Allocator, from: *const GeometryStore, store: *GeometryStore, permutation: *std.ArrayList(u32)) Allocator.Error!void {
+        try b.finish(gpa, @intCast(from.layerCount()), store, permutation);
+        for (from.skipped.items, 0..) |out, l| if (out) try store.skip(gpa, @fromBackingInt(@as(u16, @intCast(l))));
     }
 };
 

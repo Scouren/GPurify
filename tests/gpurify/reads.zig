@@ -70,11 +70,17 @@ const cases = [_]Case{
 
 /// `deck` over two crossing bars, loaded for a run of `options`.
 fn loadFor(a: Allocator, dir: std.Io.Dir, options: gpurify.RunOptions, rules: []const []const u8) !gpurify.Loaded {
+    return loadBeside(a, dir, options, rules, .{ .layout = "t.gds", .deck = "t.deck" });
+}
+
+/// `loadFor` with the files beside the layout that `beside` names.
+fn loadBeside(a: Allocator, dir: std.Io.Dir, options: gpurify.RunOptions, rules: []const []const u8, beside: gpurify.Inputs) !gpurify.Loaded {
     var bytes: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = &.{ .{ 1, 0, .{ 0, 0, 1000, 100 } }, .{ 2, 0, .{ 400, -400, 500, 500 } } } }}, &bytes);
     try dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
     try dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
-    var inputs: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck", .request = gpurify.requestOf(options) };
+    var inputs = beside;
+    inputs.request = gpurify.requestOf(options);
     if (inputs.request.?.select) |*sel| sel.rules = rules else std.debug.assert(rules.len == 0);
     var diag: gpurify.LoadDiagnostic = .{};
     return gpurify.load(gpa, a, io, dir, inputs, &.{}, &diag);
@@ -145,4 +151,44 @@ test "a run that may read any layer has every one derived" {
         const loaded = try loadFor(state.allocator(), tmp.dir, options, &.{});
         for (names) |name| try testing.expect(!loaded.store.isSkipped(loaded.deck.deck.layers.id(&loaded.strings, name).?));
     }
+}
+
+test "a file beside the layout names no layer, so the run leaves out what it does without it" {
+    // Oracle: metamorphic: the same load without the file. Every input that
+    // may be a file's path is a row, taken from `Inputs` itself, so one
+    // added there does not compile here until its text is written, and
+    // whether that text can name a layer the deck does not read is the
+    // question to answer then (reads.zig walks the deck alone). A temporary
+    // label names a conductor, `by_net` here: every run reads those.
+    const texts = .{
+        .intent = "{\"domains\":{\"core\":{\"voltage_mv\":1800}},\"supplies\":[{\"net\":\"by_nothing\",\"domain\":\"core\",\"role\":\"power\"}]}",
+        .currents = "instance terminal avg em_avg rms peak\nby_nothing d 1e-6 1e-6 1e-6 1e-6\n",
+        .power = "instance power\nby_nothing 1e-3\n",
+        .vcd = "$timescale 1ns $end\n$enddefinitions $end\n",
+        .windows = "instance start end\nby_nothing 0 1e-9\n",
+        .short_labels = "by_nothing by_net 0.1 0.05\n",
+    };
+    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true } };
+    comptime var files = 0;
+    inline for (@typeInfo(gpurify.Inputs).@"struct".field_names) |field| {
+        if (@FieldType(gpurify.Inputs, field) != ?[]const u8) continue;
+        files += 1;
+        errdefer std.debug.print("{s}\n", .{field});
+        var state: std.heap.ArenaAllocator = .init(gpa);
+        defer state.deinit();
+        const a = state.allocator();
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        try tmp.dir.writeFile(io, .{ .sub_path = "beside", .data = @field(texts, field) });
+        var beside: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck" };
+        const without = try loadBeside(a, tmp.dir, options, &.{}, beside);
+        @field(beside, field) = "beside";
+        const with = try loadBeside(a, tmp.dir, options, &.{}, beside);
+        for (names) |name| {
+            const layer = with.deck.deck.layers.id(&with.strings, name).?;
+            try testing.expectEqual(without.store.isSkipped(layer), with.store.isSkipped(layer));
+        }
+        try testing.expect(with.store.isSkipped(with.deck.deck.layers.id(&with.strings, "by_nothing").?));
+    }
+    comptime std.debug.assert(files == @typeInfo(@TypeOf(texts)).@"struct".field_names.len);
 }
