@@ -29,7 +29,8 @@ pub const Both = struct {
     design: gen.Design,
     loaded: gpurify.Loaded,
     flat: gpurify.Extracted,
-    hs: hier.HierStore,
+    /// In the caller's arena: `ext.work` keeps this pointer.
+    hs: *hier.HierStore,
     ext: hier_lvs.Extraction,
 };
 
@@ -55,12 +56,13 @@ pub fn loadParts(arena: Allocator, bytes: []const u8, spice: []const u8, extra: 
     b.loaded = try gpurify.loadBytes(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck", .reference = &.{"t.spice"} }, bytes, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
     b.flat = try gpurify.extract(gpa, arena, &b.loaded, &ediag);
-    b.hs = .empty;
+    b.hs = try arena.create(hier.HierStore);
+    b.hs.* = .empty;
     var gdiag: ingest.gds.Diagnostic = .{};
-    try ingest.layout.hierarchyInto(arena, &b.loaded.library.?, &b.loaded.deck.deck.layers, .reject, &b.hs, &gdiag);
+    try ingest.layout.hierarchyInto(arena, &b.loaded.library.?, &b.loaded.deck.deck.layers, .reject, b.hs, &gdiag);
     try testing.expectEqual(1, b.hs.roots.items.len);
     var hdiag: hier_lvs.Diagnostic = .{};
-    try hier_lvs.extractInto(arena, &b.hs, &b.loaded.library.?, b.hs.roots.items[0], &b.loaded.deck.deck, &b.loaded.strings, &b.ext, &hdiag);
+    try hier_lvs.extractInto(arena, b.hs, &b.loaded.library.?, b.hs.roots.items[0], &b.loaded.deck.deck, &b.loaded.strings, &b.ext, &hdiag);
     return b;
 }
 
