@@ -107,7 +107,7 @@ rules:
   M1.W: ran, examined 2 shapes, found 0 violations
   V1.EN: ran, examined 1 shapes, found 1 violations
 violations: 1
-  V1.EN error layer via1 at (1875 nm, 12 nm) measured 25 nm against limit 30 nm on shape 3 and shape 0
+  V1.EN error layer via1 at (1875 nm, 12 nm) measured 25 nm against limit 30 nm on via1 shape 0 and met1 shape 0
 waived: 1
   M1.W error layer met1 at (1000 nm, 550 nm) measured 100 nm against limit 140 nm on shape 1
 ...

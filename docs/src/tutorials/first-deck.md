@@ -113,7 +113,7 @@ rules:
   M2.W: ran, examined 1 shapes, found 0 violations
 violations: 2
   M1.W error layer met1 at (1000 nm, 550 nm) measured 100 nm against limit 140 nm on shape 1
-  V1.EN error layer via1 at (1875 nm, 12 nm) measured 25 nm against limit 30 nm on shape 3 and shape 0
+  V1.EN error layer via1 at (1875 nm, 12 nm) measured 25 nm against limit 30 nm on via1 shape 0 and met1 shape 0
 summary:
   drc: ran
   erc: not selected
@@ -229,17 +229,32 @@ gpurify erc two_metal.gds --deck two_metal.deck
 rules:
   lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 2 violations
-violations: 3
-  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
-  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 0 and shape 2
-  lvs.short_path error layer met2 at (1750 nm, -200 nm) measured 2 against limit 2 on shape 2 and shape 1
-...
+  lvs.short_routes: ran, examined 1 shapes, found 1 violations
+  lvs.short_articulation: ran, examined 1 shapes, found 3 violations
+  lvs.short_bridge: ran, examined 1 shapes, found 4 violations
+  lvs.short_cut: ran, examined 1 shapes, found 0 violations
+  lvs.short_route: ran, examined 1 shapes, found 0 violations
+  lvs.short_uncuttable: ran, examined 1 shapes, found 0 violations
+  lvs.short_deferred: ran, examined 1 shapes, found 0 violations
+violations: 11
+  lvs.net_seed_conflict error layer met1 at (2000 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1 labels A and B
+  lvs.short_path error layer met1 at (2000 nm, 0 nm) measured 1 against limit 2 on met1 shape 0 and met2 shape 0 labels A and B
+  lvs.short_path error layer met2 at (2000 nm, -200 nm) measured 2 against limit 2 on met2 shape 0 and met1 shape 1 labels A and B
+  lvs.short_routes error layer met1 at (2000 nm, 0 nm) measured 1 against limit 16 on shape 0 and shape 1 labels A and B
+  lvs.short_articulation error layer met2 at (2000 nm, -200 nm) measured 1 against limit 1 on shape 0 labels A and B
+  lvs.short_articulation error layer via1 at (1950 nm, 30 nm) measured 1 against limit 1 on shape 0 labels A and B
+  lvs.short_articulation error layer via1 at (1950 nm, 495 nm) measured 1 against limit 1 on shape 1 labels A and B
+  lvs.short_bridge error layer met1 at (2000 nm, 0 nm) measured 1 against limit 1 on met1 shape 0 and via1 shape 0 labels A and B
+  lvs.short_bridge error layer met2 at (2000 nm, -200 nm) measured 1 against limit 1 on met2 shape 0 and via1 shape 1 labels A and B
+  lvs.short_bridge error layer via1 at (1950 nm, 30 nm) measured 1 against limit 1 on via1 shape 0 and met2 shape 0 labels A and B
+  lvs.short_bridge error layer via1 at (1950 nm, 495 nm) measured 1 against limit 1 on via1 shape 1 and met1 shape 1 labels A and B
 ```
 
 `lvs.net_seed_conflict` says one net carries two names, `A` and `B`, where one is allowed. The two
-`lvs.short_path` lines trace the short one step at a time: from wire A (shape 0) to the met2 strap
-(shape 2), then from the strap to wire B (shape 1). Remove the line you added to get the clean
-layout back.
+`lvs.short_path` lines trace the short one step at a time: from wire A (`met1 shape 0`) to the met2
+strap (`met2 shape 0`), then from the strap to wire B (`met1 shape 1`). The other lines name the
+strap and the two cuts, each of which opens the short when it is taken away (see
+[LVS-005](../reference/lvs/extraction.md#lvs-005-short-isolation-and-localisation)). Remove the line you added to get the clean layout back.
 
 ## What you have now
 

@@ -22,8 +22,8 @@ A waiver excuses one rule's violations at the places you mark. When you finish, 
      licon.15: ran, examined 2 shapes, found 2 violations
    ...
    violations: 4
-     licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 153
-     licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 154
+     licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 0
+     licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 1
    ...
    ```
 
@@ -69,11 +69,11 @@ A waiver excuses one rule's violations at the places you mark. When you finish, 
      licon.15: ran, examined 2 shapes, found 1 violations
    ...
    violations: 3
-     licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 155
-     licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 93
-     licon.18 error layer poly_licon at (2750 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 94
+     licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 1
+     licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 0
+     licon.18 error layer poly_licon at (2750 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 1
    waived: 1
-     licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 154
+     licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 0
    summary:
      drc: ran
    ...
@@ -92,8 +92,8 @@ A waiver excuses one rule's violations at the places you mark. When you finish, 
 
    ```text
    waived: 2
-     licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 154
-     licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 93
+     licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 0
+     licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 0
    ```
 
 In the JSON report, waived violations are under the `waived` key, in the same form as `violations`.

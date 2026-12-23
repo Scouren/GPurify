@@ -187,11 +187,11 @@ rules:
   lvs.short_path: ran, examined 1 shapes, found 2 violations
 violations: 3
   lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
-  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 0 and shape 3
-  lvs.short_path error layer met2 at (1750 nm, -200 nm) measured 2 against limit 2 on shape 3 and shape 1
+  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on met1 shape 0 and met2 shape 0
+  lvs.short_path error layer met2 at (1750 nm, -200 nm) measured 2 against limit 2 on met2 shape 0 and met1 shape 1
 ...
 ```
 
-The net holds 2 names where 1 is allowed. The short path runs from wire A (shape 0) to the met2
-strap (shape 3) and from the strap to wire B (shape 1). The [LVS checks](../lvs/README.md) page
+The net holds 2 names where 1 is allowed. The short path runs from wire A (`met1 shape 0`) to the
+met2 strap (`met2 shape 0`) and from the strap to wire B (`met1 shape 1`). The [LVS checks](../lvs/README.md) page
 describes each of these reports.

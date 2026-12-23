@@ -6,7 +6,8 @@
 //! Keys in this order: `header` (`tool_version`, `deck_path`,
 //! `layout_path`, `timestamp` or `null`); `violations`, one object per row
 //! (`rule`, `layer`, `layer_name`, `severity`, `at`, `measured`, `limit`,
-//! `shapes`, `labels`, a short's two label names, where the row has them,
+//! `shapes`, each shape's `layer` by name and its `number` within that
+//! layer from 0, or `null`, `labels`, a short's two label names, where the row has them,
 //! `place`, where a short's row sits among its rows (`{"route", "routes",
 //! "step", "steps"}` for a route's step, `{"cut_shape", "cut_size"}` for a
 //! shape of its cut), where the row has one,
@@ -42,7 +43,6 @@ const std = @import("std");
 const Writer = std.Io.Writer;
 const geom = @import("geom");
 const Grid = geom.Grid;
-const PolyId = geom.PolyId;
 const StrTable = geom.StrTable;
 const LayerTable = @import("ingest").deck.LayerTable;
 const report = @import("check").report;
@@ -81,7 +81,9 @@ pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const 
 /// `layers` (the run's deck's table) gives it, a hidden inner layer's
 /// included (`x#1`, `<rule id>@k`), and `null` on `report.no_layer` (an
 /// LVS or system finding). A run with no one deck (a system) passes an
-/// empty table. A `shapes` entry is `null` for `report.no_shape`.
+/// empty table. A `shapes` entry is `{"layer": <name>, "number": <n>}`, the
+/// shape's number within its layer (text.zig's `shapeOf`), or `null` for
+/// `report.no_shape`.
 /// `run_domains[i]` is `runs[i]`'s stage (`Outputs.run_domain`);
 /// `refusals` says why a refused rule was refused, where the run can
 /// (`Outputs.refusals`); `summary` is the run's. Asserts that every row's
@@ -258,9 +260,9 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         try w.writeAll(",\"limit\":");
         try writeMeasurement(w, grid, r.limit);
         try w.writeAll(",\"shapes\":[");
-        try writeShape(w, r.shape_a);
+        try writeShape(w, strings, text_.shapeOf(v, r.shape_a));
         try w.writeByte(',');
-        try writeShape(w, r.shape_b);
+        try writeShape(w, strings, text_.shapeOf(v, r.shape_b));
         try w.writeByte(']');
         if (v.labelsOf(row)) |names| {
             try w.writeAll(",\"labels\":[");
@@ -320,8 +322,10 @@ fn writeProperties(w: *Writer, strings: *const StrTable, grid: Grid, v: *const V
     if (!first) try w.writeByte('}');
 }
 
-/// A shape id, or `null` for `report.no_shape`.
-fn writeShape(w: *Writer, shape: PolyId) Writer.Error!void {
-    if (shape == report.no_shape) return w.writeAll("null");
-    try w.print("{d}", .{@backingInt(shape)});
+/// `shape`'s layer and its number there, or `null` for no shape.
+fn writeShape(w: *Writer, strings: *const StrTable, shape: ?report.LayerShape) Writer.Error!void {
+    const s = shape orelse return w.writeAll("null");
+    try w.writeAll("{\"layer\":");
+    try writeString(w, strings.resolve(s.layer));
+    try w.print(",\"number\":{d}}}", .{s.number});
 }

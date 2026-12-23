@@ -269,8 +269,8 @@ What this shows and what it does not:
   ([Which shipped rules still need the flat layout](#which-shipped-rules-still-need-the-flat-layout)).
   Any one of them makes the run flatten, and the run then has the flat limits above. The run says
   which rule made it flatten.
-- **The bound without the flat layout is 2³² − 1 shapes,** the shape numbers being 32 bits. The
-  10⁹ layout is under it.
+- **The bound without the flat layout is 2³² − 1 shapes,** counted over all layers, since
+  shapes are counted in 32 bits. The 10⁹ layout is under it.
 
 ### Interacting arrays
 

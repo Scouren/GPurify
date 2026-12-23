@@ -59,9 +59,8 @@ leaves out the flat layout and its net tracing altogether, unless something else
 PEX, a flat DRC or a DRC rule that is not per cell, a top-cell label on a label layer, design intent,
 currents, a power table or switching activity, a DEF layout, the reasons
 [DRC-123](../drc/infrastructure.md#drc-123-hierarchical-processing) lists. Shape numbers then come
-from the hierarchy: a layer's first number is the count of shapes the top cell places on lower
-layers, and a placement's shapes follow its cell's own shapes in the order the flat run walks them,
-the numbering hierarchical DRC uses. MOS channels are checked against their source and drain
+from the hierarchy: a placement's shapes follow its cell's own shapes in the order the flat run
+walks them, the numbering hierarchical DRC uses. MOS channels are checked against their source and drain
 conductors cell by cell, as the flat extraction checks them. When the cells cannot give the flat
 answer without the flat layout (placements that overlap, which the extraction merges into their
 parent, have no numbers of their own), the layout is flattened after all and the run says why:

@@ -161,7 +161,7 @@ const Pex = struct {
         var tsv_refusal: extract.tsv.Refusal = .{};
         extract.tsv.addInto(scratch, &net, p.store, poly_net, vias, tsvs.items, grid, &tsv_refusal) catch |err| {
             why.* = switch (err) {
-                error.Overlap => try std.fmt.allocPrint(p.run_arena, "pex_tsv: the depletion edges of TSV cuts PolyId({d}) and PolyId({d}) meet, where no pair model holds", .{ @backingInt(tsv_refusal.a), @backingInt(tsv_refusal.b) }),
+                error.Overlap => try substrate.overlapText(p.run_arena, loaded, p.store, tsv_refusal),
                 error.OutOfMemory => return error.OutOfMemory,
             };
             return null;

@@ -150,7 +150,7 @@ test "the text report lists each route step by step and each cut shape in place,
     while (lines.next()) |line| {
         const at = std.mem.indexOf(u8, line, " nm) ") orelse continue;
         const rest = line[at + 5 ..];
-        const end = std.mem.indexOf(u8, rest, " on shape").?;
+        const end = std.mem.indexOf(u8, rest, " on ").?;
         if (std.mem.startsWith(u8, line, "  lvs.short_route ")) try places.append(arena, rest[0..end]);
         if (std.mem.startsWith(u8, line, "  lvs.short_cut ")) try cuts.append(arena, rest[0..end]);
     }
