@@ -1495,7 +1495,7 @@ rule psd.5a.butted enclosure(diff.interacting(tap).interacting(psdm).edges() not
 rule nsd.5b.butted enclosure(tap.interacting(diff).interacting(nsdm).edges() not diff.edges(), nsdm) >= 125nm
 rule psd.5b.butted enclosure(tap.interacting(diff).interacting(psdm).edges() not diff.edges(), psdm) >= 125nm
 rule nsd.6 forbidden(butt.outside_part(nsdm or psdm))
-rule licon.5b space(licon.inside(tap).edges(), butt) >= 60nm
+rule licon.5b space(licon and tap, diff) >= 60nm
 rule poly.6 space(gate, tap.interacting(diff)) >= 300nm
 rule hvntm.6b forbidden((ptap.edges() and diff.edges()).inside_part(hvntm))
 
