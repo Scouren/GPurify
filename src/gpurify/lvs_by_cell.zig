@@ -12,7 +12,7 @@
 //!
 //! Contents:
 //! - `pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out: *Loaded) Allocator.Error!?[]const u8`
-//! - `pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn compareAlone(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, options: CompareOptions, how: lvs_result.How, out: *Outputs) Allocator.Error!?StageStatus`
 
 const std = @import("std");
@@ -74,7 +74,7 @@ pub fn hierarchyInto(arena: Allocator, lib: *const Library, inputs: Inputs, out:
 /// on a layout with nothing extracted) is a refused rule run, then
 /// `compareCells`. The stage is refused, naming those checks, or why the
 /// comparison would be flat, which reads the flat layout load left out.
-pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
+pub fn compareAlone(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
     assert(loaded.hierarchy != null);
     assert(loaded.reference != null);
     assert(extracted.devices.len() == 0);
@@ -82,7 +82,7 @@ pub fn compareAlone(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
     try checks_lvs.layoutGraph(scratch, loaded, extracted, &layout);
     var violations: check.report.Violations = .{};
     var runs: std.ArrayList(check.report.RuleRun) = .empty;
-    try checks_lvs.checkLayout(scratch, loaded, extracted, &layout, selection, markers, &violations, &runs);
+    try checks_lvs.checkLayout(scratch, gpa, loaded, extracted, &layout, selection, markers, &violations, &runs);
     assert(violations.len() == 0);
     var names: std.ArrayList(u8) = .empty;
     for (runs.items, 0..) |*r, k| {

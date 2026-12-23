@@ -215,7 +215,7 @@ fn certify(rects: []const Rect, adj: []const Set, vdd: Set, vss: Set, steps: *st
     var runs: std.ArrayList(RuleRun) = .empty;
     defer runs.deinit(gpa);
     const design: lvs.Design = .{ .store = &store, .nets = &nets, .devices = &devices };
-    try lvs.isolateShorts(gpa, design, .{ .connectivity = &connectivity, .labels = labels.items, .supplies = &.{} }, &strings, .{}, &out, &runs);
+    try lvs.isolateShorts(gpa, gpa, design, .{ .connectivity = &connectivity, .labels = labels.items, .supplies = &.{} }, &strings, .{}, &out, &runs);
     // Read in the order the report lists them.
     try out.sortCanonical(gpa);
     const p = polys[0..rects.len];

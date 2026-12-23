@@ -252,7 +252,7 @@
 //! | `lvs.short_cut` | `lvs.isolateShorts` | a shape of the fewest whose removal separates the labels, vias preferred | DRC-086, LVS-005 |
 //! | `lvs.short_route` | `lvs.isolateShorts` | a step of one of the routes of a short | DRC-086, LVS-005 |
 //! | `lvs.short_uncuttable` | `lvs.isolateShorts` | a step of a route of a short no allowed cut breaks | DRC-086, LVS-005 |
-//! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed | DRC-086, LVS-005 |
+//! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed, and why | DRC-086, LVS-005 |
 //! | `lvs.open_piece` | `lvs.isolateOpens` | one piece of a label drawn on several nets | LVS-005 |
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |

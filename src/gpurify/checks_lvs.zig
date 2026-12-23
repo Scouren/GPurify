@@ -12,8 +12,8 @@
 //! places a simulator's terminal currents through (catalog ERC-E14).
 //!
 //! Contents:
-//! - `pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
-//! - `pub fn checkLayout(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout: *const lvs.Graph, selection: shorts.Selection, markers: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun)) Allocator.Error!void`
+//! - `pub fn runLvs(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus`
+//! - `pub fn checkLayout(scratch: Allocator, gpa: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout: *const lvs.Graph, selection: shorts.Selection, markers: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun)) Allocator.Error!void`
 //! - `pub fn layoutGraph(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *lvs.Graph) Allocator.Error!void`
 //! - `pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, mode: lvs_result.Mode, layout: *lvs.Graph, ref_graph: *lvs.Graph, traced: *lvs.Traced, box_owner: *[]const u32) Allocator.Error!?[]const u8`
 //! - `pub fn paramNames(strings: *const StrTable) ParamNames`
@@ -56,19 +56,19 @@ const Drawn = struct {
 /// Runs the layout checks and the comparison, in `how.mode`, into `out`;
 /// with `how.report`, also fills `out.lvs_report` from a comparison that
 /// concluded (lvs_result/root.zig).
-pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runLvs(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, selection: shorts.Selection, markers: bool, how: lvs_result.How, out: *Outputs) Allocator.Error!StageStatus {
     const reference = if (loaded.reference) |*r| r else return .{ .skipped = "no reference netlist was supplied, so no comparison was made" };
     const strings = &loaded.strings;
     const deck = &loaded.deck.deck;
     // Loaded by cell, the comparison alone (`Inputs.lvs_by_cell`).
-    if (loaded.hierarchy != null) return lvs_by_cell.compareAlone(scratch, run_arena, loaded, extracted, options, selection, markers, how, out);
+    if (loaded.hierarchy != null) return lvs_by_cell.compareAlone(scratch, gpa, run_arena, loaded, extracted, options, selection, markers, how, out);
 
     // The layout graph, then the layout checks.
     var layout: lvs.Graph = .{};
     try layoutGraph(scratch, loaded, extracted, &layout);
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
-    try checkLayout(scratch, loaded, extracted, &layout, selection, markers, &violations, &runs);
+    try checkLayout(scratch, gpa, loaded, extracted, &layout, selection, markers, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     // A supply error under `lvs abort_on_supply_error` stops before the
     // comparison (catalog LVS-021).
@@ -139,14 +139,14 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
 /// net-seed conflicts, topology, supplies, must-join, shorts and opens,
 /// parameter ranges and device counts, each as the deck and its defaults
 /// enable it.
-pub fn checkLayout(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout: *const lvs.Graph, selection: shorts.Selection, markers: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun)) Allocator.Error!void {
+pub fn checkLayout(scratch: Allocator, gpa: Allocator, loaded: *const Loaded, extracted: *const Extracted, layout: *const lvs.Graph, selection: shorts.Selection, markers: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun)) Allocator.Error!void {
     const strings = &loaded.strings;
     const deck = &loaded.deck.deck;
     const design: lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
     try lvs.checkLayout(scratch, layout, design, &extracted.ports, strings, &deck.lvs, violations, runs);
     try must_join.checkMustJoin(scratch, loaded, extracted, violations, runs);
     if (deck.connectivity.soft_cut.len > 0) try lvs.checkSoftConflicts(scratch, design, strings, &deck.lvs, violations, runs);
-    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, violations, runs);
+    try shorts.isolateShorts(gpa, scratch, loaded, extracted, selection, markers, violations, runs);
     try shorts.isolateOpens(scratch, loaded, extracted, selection, markers, violations, runs);
     try lvs.checkParamRanges(scratch, design, deck.lvs.range, strings, violations, runs);
     try lvs.checkDeviceCounts(scratch, design, deck.lvs.count, strings, violations, runs);
