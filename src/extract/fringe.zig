@@ -17,6 +17,9 @@
 //! share of the fringe that lands in it, and the coupling is the cells'
 //! mean. Past half the reach a neighbour counts less, a side alone more
 //! (`wire_fringe.nearness`), so no value jumps as one leaves the reach.
+//! Inside a recognised capacitor the fringe from one of its plates to the
+//! other is the device's and couples nothing (capacitors.zig); the ground
+//! loses it all the same.
 //! 45 degree shapes neither take fringe nor share theirs. No end or corner
 //! is priced, so short pieces read low.
 //!
@@ -159,7 +162,7 @@ pub const Pricer = struct {
     }
 
     /// The rectangles of the other layers over or under `run` of `strip`,
-    /// into `shapes`, cut to it.
+    /// into `shapes`, cut to it, then the recognised capacitors' pieces there.
     fn gather(p: *Pricer, strip: Strip, run: [2]Dbu) Allocator.Error!void {
         const span = [2]Dbu{ @min(strip.edge, strip.far), @max(strip.edge, strip.far) };
         const box: Bbox = if (strip.axis == 0) .{ .xlo = span[0], .xhi = span[1], .ylo = run[0], .yhi = run[1] } else .{ .xlo = run[0], .xhi = run[1], .ylo = span[0], .yhi = span[1] };
@@ -175,20 +178,39 @@ pub const Pricer = struct {
             try index.rowsInAppend(p.gpa, &p.rects.store, ix, box, &p.rows);
             for (p.rows.items) |r| {
                 if (p.rects.isAbsent(r) or p.rects.slant.items[r] != stack_mod.none) continue;
-                const b = p.rects.store.polyBbox(@fromBackingInt(r));
-                const x = [2]Dbu{ @max(b.xlo, box.xlo), @min(b.xhi, box.xhi) };
-                const y = [2]Dbu{ @max(b.ylo, box.ylo), @min(b.yhi, box.yhi) };
-                if (x[0] >= x[1] or y[0] >= y[1]) continue;
-                const across = if (strip.axis == 0) x else y;
-                try p.shapes.append(p.gpa, .{
-                    .row = r,
-                    .level = @intCast(l),
-                    .over = level.bottom > top,
-                    .out = if (strip.up) .{ across[0] - strip.edge, across[1] - strip.edge } else .{ strip.edge - across[1], strip.edge - across[0] },
-                    .run = if (strip.axis == 0) y else x,
-                });
+                try p.cutTo(strip, box, p.rects.store.polyBbox(@fromBackingInt(r)), .{ .row = r, .level = @intCast(l), .over = level.bottom > top, .out = undefined, .run = undefined });
             }
         }
+        const own = p.rects.own orelse return;
+        if (p.shapes.items.len == 0) return; // no plate over or under it
+        p.rows.clearRetainingCapacity();
+        try own.rowsInAppend(p.gpa, box, &p.rows);
+        for (p.rows.items) |r| {
+            const t = own.trapOf(r);
+            if (t.slopes().isFlat()) try p.cutTo(strip, box, t.box(), .{ .row = r, .level = Shape.own, .over = false, .out = undefined, .run = undefined });
+        }
+    }
+
+    /// Appends `shape`, whose rectangle is `b`, cut to `box` of `strip`;
+    /// nothing where they share no area.
+    fn cutTo(p: *Pricer, strip: Strip, box: Bbox, b: Bbox, shape: Shape) Allocator.Error!void {
+        const x = [2]Dbu{ @max(b.xlo, box.xlo), @min(b.xhi, box.xhi) };
+        const y = [2]Dbu{ @max(b.ylo, box.ylo), @min(b.yhi, box.yhi) };
+        if (x[0] >= x[1] or y[0] >= y[1]) return;
+        const across = if (strip.axis == 0) x else y;
+        var s = shape;
+        s.out = if (strip.up) .{ across[0] - strip.edge, across[1] - strip.edge } else .{ strip.edge - across[1], strip.edge - across[0] };
+        s.run = if (strip.axis == 0) y else x;
+        try p.shapes.append(p.gpa, s);
+    }
+
+    /// Whether the cell from `x0` to `x1` lies in a capacitor whose plates
+    /// rows `a` and `b` are.
+    fn isOwn(p: *const Pricer, x0: Dbu, x1: Dbu, a: u32, b: u32) bool {
+        for (p.on.items) |s| {
+            if (s.level == Shape.own and s.out[0] <= x0 and s.out[1] >= x1 and p.rects.isOwn(s.row, a, b)) return true;
+        }
+        return false;
     }
 
     /// Prices a slab `length` µm of run long, over which `on` does not
@@ -212,9 +234,9 @@ pub const Pricer = struct {
                 const below = length * section.k * section.lands(d[0], near[1] != null, from, to);
                 const low = if (near[0]) |s| (if (p.levels.items[s.level].priced) s.row else null) else null;
                 if (low) |r| {
-                    if (!p.rects.sameNet(rows[i], r)) try shares.add(p.gpa, p.rects, .{ rows[i], r }, below / 1000.0);
+                    if (!p.rects.sameNet(rows[i], r) and !p.isOwn(x0, x1, rows[i], r)) try shares.add(p.gpa, p.rects, .{ rows[i], r }, below / 1000.0);
                 } else ground[i] += below;
-                if (near[1]) |s| if (!p.rects.sameNet(rows[i], s.row)) {
+                if (near[1]) |s| if (!p.rects.sameNet(rows[i], s.row) and !p.isOwn(x0, x1, rows[i], s.row)) {
                     const above = length * section.k * section.lands(d[1], true, from, to);
                     try shares.add(p.gpa, p.rects, .{ rows[i], s.row }, above / 1000.0);
                 };
@@ -243,7 +265,7 @@ pub const Pricer = struct {
         assert(x0 < x1);
         var found: [2]?Shape = .{ null, null };
         for (p.on.items) |s| {
-            if (s.out[0] > x0 or s.out[1] < x1) continue;
+            if (s.level == Shape.own or s.out[0] > x0 or s.out[1] < x1) continue;
             const level = p.levels.items[s.level];
             const i: usize = @intFromBool(s.over);
             const best = found[i] orelse {
@@ -259,8 +281,17 @@ pub const Pricer = struct {
 };
 
 /// A rectangle under or over a strip: how far from the wall it spans, the
-/// stretch of the run, its level, and whether that is over the strip.
-const Shape = struct { row: u32, level: u32, over: bool, out: [2]Dbu, run: [2]Dbu };
+/// stretch of the run, its level, and whether that is over the strip; or, on
+/// level `own`, a recognised capacitor's piece, `row` its number.
+const Shape = struct {
+    row: u32,
+    level: u32,
+    over: bool,
+    out: [2]Dbu,
+    run: [2]Dbu,
+
+    const own = std.math.maxInt(u32);
+};
 
 /// A strip's cross-section in µm and `ε₀εr` in aF/µm; `ratio` is the
 /// deck's fringe over `wire.alone` at the deck's height.

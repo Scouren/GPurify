@@ -9,6 +9,7 @@
 //!   `build(rs: *RectStore, gpa: Allocator, store: *const GeometryStore, cut_layers: []const LayerId, regions: *const Regions, node_of: []const NodeId) Allocator.Error!void`,
 //!   `touches(rs: *const RectStore, row: PolyId, box: Bbox) bool`, `holds(rs: *const RectStore, row: PolyId, x: Dbu, y: Dbu) bool`,
 //!   `isAbsent(rs: *const RectStore, row: u32) bool`, `sameNet(rs: *const RectStore, a: u32, b: u32) bool`,
+//!   `isOwn(rs: *const RectStore, piece: u32, a: u32, b: u32) bool`,
 //!   `couple(rs: *const RectStore, gpa: Allocator, rows: [2]u32, ff: f64, out: *ParasiticNetwork) Allocator.Error!void`
 
 const std = @import("std");
@@ -22,6 +23,7 @@ const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const none = @import("stack.zig").none;
 const Regions = @import("conductor.zig").Regions;
+const Own = @import("capacitors.zig").Own;
 const trapezoid = @import("trapezoid.zig");
 const Slopes = trapezoid.Slopes;
 const Trap = trapezoid.Trap;
@@ -56,6 +58,9 @@ pub const RectStore = struct {
     region_colour: []const u8 = &.{},
     /// Nets whose rows neither couple nor hide, ascending (borrowed).
     absent: []const u32 = &.{},
+    /// Where a recognised capacitor's plates do not couple (borrowed), set
+    /// by the caller after `build`; null: nowhere.
+    own: ?*const Own = null,
 
     pub const empty: RectStore = .{};
 
@@ -181,6 +186,14 @@ pub const RectStore = struct {
     pub fn sameNet(rs: *const RectStore, a: u32, b: u32) bool {
         const net = rs.net.items;
         return net[a] == net[b] or net[a] == none or net[b] == none;
+    }
+
+    /// Whether the coupling of two rows inside `piece` of `own` is its
+    /// capacitor's: each is on the layer and the net of one of its plates.
+    pub fn isOwn(rs: *const RectStore, piece: u32, a: u32, b: u32) bool {
+        const own = rs.own orelse return false;
+        const layers = [2]LayerId{ rs.store.polyLayer(@fromBackingInt(a)), rs.store.polyLayer(@fromBackingInt(b)) };
+        return own.holds(piece, layers, .{ rs.net.items[a], rs.net.items[b] });
     }
 
     /// Appends the coupling of `ff` between two rows' nodes, lower net

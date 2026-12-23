@@ -14,6 +14,10 @@
 //! priced here. The metal between hides by its drawn shape: field that
 //! passes a narrow wire on both sides is not counted (docs, PEX-003).
 //!
+//! Inside a recognised capacitor its two plates' area is the device's, not
+//! theirs (capacitors.zig): each of its pieces is swept once more, as a
+//! window, and what its plates face there is taken off again.
+//!
 //! The plan view is halved until few rectangles share a window, and swept
 //! there, so the time grows with the rectangles and the area drawn, not
 //! with the pairs above one another. Every abscissa is a multiple of ½ and
@@ -87,6 +91,9 @@ const Sweep = struct {
     hidden: std.ArrayList(f64) = .empty,
     /// Per level, whether the shape on it stands above one now.
     above: std.ArrayList(bool) = .empty,
+    /// The capacitor piece in hand, and its trapezoid: the sweep is inside
+    /// it, and takes away what its plates face. Null: it adds.
+    inside: ?struct { piece: u32, t: Trap } = null,
 
     const none = std.math.maxInt(u32);
     /// Halvings: 2 axes of at most 2^42 units.
@@ -116,6 +123,36 @@ const Sweep = struct {
         try s.on.appendNTimes(s.gpa, none, s.levels.items.len);
         try s.above.appendNTimes(s.gpa, false, s.levels.items.len);
         return window;
+    }
+
+    /// Takes off what the plates of every recognised capacitor face inside
+    /// it, exactly: the areas are the same sums cut otherwise.
+    fn takeOwn(s: *Sweep) Allocator.Error!void {
+        const own = s.rects.own orelse return;
+        if (own.len() == 0 or s.found.count() == 0) return;
+        var indexes: std.ArrayList(geom.index.SpatialIndex) = .empty;
+        defer {
+            for (indexes.items) |*ix| ix.deinit(s.gpa);
+            indexes.deinit(s.gpa);
+        }
+        for (s.levels.items) |level| {
+            try indexes.append(s.gpa, .empty);
+            try indexes.items[indexes.items.len - 1].build(s.gpa, &s.rects.store, level.layer);
+        }
+        for (0..own.len()) |piece| {
+            const t = own.trapOf(@intCast(piece));
+            s.inside = .{ .piece = @intCast(piece), .t = t };
+            s.stack.clearRetainingCapacity();
+            for (indexes.items) |*ix| try geom.index.rowsInAppend(s.gpa, &s.rects.store, ix, t.box(), &s.stack);
+            var kept: usize = 0;
+            for (s.stack.items) |row| if (!s.rects.isAbsent(row)) {
+                s.stack.items[kept] = row;
+                kept += 1;
+            };
+            s.stack.shrinkRetainingCapacity(kept);
+            try s.halve(.{ 0, kept }, t.box(), 0);
+        }
+        s.inside = null;
     }
 
     fn most(s: *const Sweep) usize {
@@ -169,6 +206,7 @@ const Sweep = struct {
             try s.shapes.append(s.gpa, .{ .row = row, .level = s.level_of.items[@backingInt(s.rects.store.polyLayer(id))], .t = t, .sloped = !slopes.isFlat() });
             for ([2]Dbu{ t.xlo, t.xhi }) |x| if (x > window.xlo and x < window.xhi) try s.cuts.append(s.gpa, @floatFromInt(x));
         }
+        if (s.inside) |in| sloped = sloped or !in.t.slopes().isFlat();
         if (sloped) try s.crossings(window);
         if (s.area.items.len < rows.len * rows.len) try s.area.appendNTimes(s.gpa, 0.0, rows.len * rows.len - s.area.items.len);
         std.mem.sortUnstable(f64, s.cuts.items, {}, std.sort.asc(f64));
@@ -182,6 +220,10 @@ const Sweep = struct {
             const lower = s.shapes.items[p[0]].row;
             const upper = s.shapes.items[p[1]].row;
             const key = [2]u32{ s.rects.region.items[lower], s.rects.region.items[upper] };
+            if (s.inside) |in| {
+                if (s.rects.isOwn(in.piece, lower, upper)) s.found.getPtr(key).?.area -= cell.*;
+                continue;
+            }
             const slot = try s.found.getOrPut(s.gpa, key);
             if (!slot.found_existing) slot.value_ptr.* = .{ .regions = key, .rows = .{ lower, upper }, .area = 0.0 };
             slot.value_ptr.area += cell.*;
@@ -191,13 +233,17 @@ const Sweep = struct {
     /// Adds the abscissae where a 45 degree side crosses another shape's
     /// side or the window's edge: a whole unit or a half.
     fn crossings(s: *Sweep, window: Bbox) Allocator.Error!void {
-        for (s.shapes.items) |a| {
-            if (!a.sloped) continue;
-            for ([2][2]f64{ side(a.t, .bottom), side(a.t, .top) }) |line| {
-                if (line[1] == 0.0) continue;
-                for (s.shapes.items) |b| for ([2][2]f64{ side(b.t, .bottom), side(b.t, .top) }) |other| try s.meetAt(window, line, other);
-                for ([2]Dbu{ window.ylo, window.yhi }) |y| try s.meetAt(window, line, .{ @floatFromInt(y), 0.0 });
-            }
+        for (s.shapes.items) |a| if (a.sloped) try s.crossed(window, a.t);
+        if (s.inside) |in| try s.crossed(window, in.t);
+    }
+
+    /// Adds where the 45 degree sides of `t` meet the shapes' and the window's.
+    fn crossed(s: *Sweep, window: Bbox, t: Trap) Allocator.Error!void {
+        for ([2][2]f64{ side(t, .bottom), side(t, .top) }) |line| {
+            if (line[1] == 0.0) continue;
+            for (s.shapes.items) |b| for ([2][2]f64{ side(b.t, .bottom), side(b.t, .top) }) |other| try s.meetAt(window, line, other);
+            if (s.inside) |in| for ([2][2]f64{ side(in.t, .bottom), side(in.t, .top) }) |other| try s.meetAt(window, line, other);
+            for ([2]Dbu{ window.ylo, window.yhi }) |y| try s.meetAt(window, line, .{ @floatFromInt(y), 0.0 });
         }
     }
 
@@ -212,8 +258,13 @@ const Sweep = struct {
     /// and no two cross: each interval is as wide on average as in the middle.
     fn slab(s: *Sweep, window: Bbox, x0: f64, x1: f64) Allocator.Error!void {
         const x = (x0 + x1) / 2.0;
-        const lo: f64 = @floatFromInt(window.ylo);
-        const hi: f64 = @floatFromInt(window.yhi);
+        var lo: f64 = @floatFromInt(window.ylo);
+        var hi: f64 = @floatFromInt(window.yhi);
+        if (s.inside) |in| {
+            const sides = [2][2]f64{ side(in.t, .bottom), side(in.t, .top) };
+            lo = @max(lo, sides[0][0] + sides[0][1] * x);
+            hi = @min(hi, sides[1][0] + sides[1][1] * x);
+        }
         s.ends.clearRetainingCapacity();
         for (s.shapes.items, 0..) |shape, i| {
             if (x < @as(f64, @floatFromInt(shape.t.xlo)) or x > @as(f64, @floatFromInt(shape.t.xhi))) continue;
@@ -253,7 +304,7 @@ const Sweep = struct {
                 if (high.bottom > roof) break;
                 if (high.top > low.top) roof = high.bottom;
                 if (!(high.bottom > low.top) or !(low.k > 0.0) or !low.priced or !high.priced) continue;
-                if (!above.*) {
+                if (!above.* and s.inside == null) {
                     above.* = true;
                     s.hidden.items[s.rects.region.items[s.shapes.items[b].row]] += area;
                 }
@@ -270,7 +321,9 @@ const Sweep = struct {
 /// the other, `ε₀εr·A/d`: `εr` the dielectric above the lower, `d` the gap,
 /// `A` where the plan views overlap and no other conductor is in the gap.
 /// Over the area a region stands above another, of its own net too, its
-/// plate faces that and not the ground, and its ground C loses it. A layer
+/// plate faces that and not the ground, and its ground C loses it. The area
+/// two plates of a recognised capacitor face over inside it is left out of
+/// `A`. A layer
 /// the pattern tables price is left to them.
 pub fn overlapsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, shares: *Shares) Allocator.Error!void {
     var sweep: Sweep = .{ .gpa = gpa, .rects = rects };
@@ -278,12 +331,13 @@ pub fn overlapsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, s
     try sweep.hidden.appendNTimes(gpa, 0.0, shares.taken.len);
     const window = try sweep.start(problem) orelse return;
     try sweep.halve(.{ 0, sweep.stack.items.len }, window, 0);
+    try sweep.takeOwn();
     var it = sweep.found.valueIterator();
     while (it.next()) |f| {
         const low = sweep.levelOf(f.rows[0]);
         const high = sweep.levelOf(f.rows[1]);
         const gap_nm = high.bottom - low.top;
-        assert(gap_nm > 0.0 and f.area > 0.0);
+        assert(gap_nm > 0.0 and f.area >= 0.0);
         const per_um2 = closed_form.epsilon0_af_per_um * low.k / (gap_nm / closed_form.nm_per_um);
         try shares.add(gpa, rects, f.rows, closed_form.groundCapacitanceOf(per_um2, 0.0, f.area, 0.0, problem.grid));
     }

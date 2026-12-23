@@ -26,8 +26,9 @@ across cells does. Then:
 1. Each net gets a *home*. A net's home is the instance that draws all of its shapes, provided
    no shape of another net from outside that instance comes within the *reach* of any of them,
    rectangle by rectangle;
-   otherwise it is the top. A labelled net whose label is unique, a field-solved net and every net
-   within the reach of a field-solved one stay at the top.
+   otherwise it is the top. A labelled net whose label is unique, a net on a plate of a
+   recognised capacitor, a field-solved net and every net within the reach of a field-solved one
+   stay at the top.
 2. Each master's shapes are split into *classes*: shapes that are one net at every instance. A
    class is *internal* when, at every instance, it is a whole net whose home is that instance.
 3. Each master is extracted once, from one instance's shapes. Its network keeps every element

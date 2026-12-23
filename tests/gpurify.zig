@@ -20,6 +20,7 @@ test {
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");
     _ = @import("gpurify/pex_unstated.zig");
+    _ = @import("gpurify/pex_capacitors.zig");
     _ = @import("gpurify/pex_patterns.zig");
     _ = @import("gpurify/pex_scale.zig");
     _ = @import("gpurify/pex_effects.zig");
