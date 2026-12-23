@@ -396,6 +396,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "cap_pmos_03v3_g", .model = "cap_pmos_03v3", .terminals = &.{ "poly2_con", "sd" } });
     try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "cap_nmos_06v0_g", .model = "cap_nmos_06v0", .terminals = &.{ "poly2_con", "sd" } });
     try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "cap_pmos_06v0_g", .model = "cap_pmos_06v0", .terminals = &.{ "poly2_con", "sd" } });
+    try b.derived("mim_cap", l("fusetop").interacting(l("cap_mk")).interacting(l("mim_l_mk")).not(l("efuse_mk")).not(l("plfuse")));
+    try b.derived("mim_other", l("fusetop").not(l("mim_cap")));
+    try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "mim_cap", .model = "cap_mim_2f0fF", .terminals = &.{ "fusetop", "metal5" }, .value = .{ .area_cap_af_um2 = 1990.0, .fringe_cap_af_um = 238.3 }, .measure = .plate });
     try b.derived("gate_plain_other", l("gate").not(l("nfet_03v3_g")).not(l("pfet_03v3_g")).not(l("nfet_05v0_g")).not(l("pfet_05v0_g")).not(l("nfet_06v0_g")).not(l("pfet_06v0_g")).not(l("nfet_06v0_nvt_g")));
     try b.derived("gate_mos_other", l("gate_plain_other").not(l("nfet_03v3_dss_g")).not(l("pfet_03v3_dss_g")).not(l("nfet_06v0_dss_g")).not(l("pfet_06v0_dss_g")));
     try b.derived("gate_cap_other", l("gate_mos_other").not(l("cap_nmos_03v3_b_g")).not(l("cap_pmos_03v3_b_g")).not(l("cap_nmos_06v0_b_g")).not(l("cap_pmos_06v0_b_g")));

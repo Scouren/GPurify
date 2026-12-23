@@ -233,6 +233,7 @@ layer metal3_con = metal3 not metal3_res
 layer metaltop_con = metaltop not metal6_res
 # A Via5 landing on the MIM top plate joins FuseTop to MetalTop, not Metal5.
 layer via5_nomim = via5 not fusetop
+layer via5_mim = via5 and fusetop
 
 # COMP classes for the DF rules [KL]
 layer ntap_dn = ncomp.outside(lvpwell).inside(dnwell)
@@ -652,12 +653,20 @@ for (id, dg, v) in ant_vias {
         diode_reduce: none, diode_max_ratio: none, exempt: none)
 }
 
+# ANT.14, [KL] ANT.16_iii_ANT.14_MT_MIMB: the MIM plate as MetalTop is etched. The
+# foundry also joins the plate to Metal5 through the cut that lands on the plate,
+# so there a diode on the bottom plate counts for the top one; here only the
+# plate's own net does.
+rule ANT.14 antenna_electrical(fusetop, metaltop_con; max_ratio: 400, sidewall: 990nm, cut_factor: 1,
+        diode: ant_comp, diode_credit: 0, diode_bonus: 0, area_minus_diode: 0, gate_plus_diode: 15,
+        diode_reduce: none, diode_max_ratio: none, exempt: none)
+
 # --- Electromigration at 85 C, unidirectional (DC) limits [DRM 54, tables 14.3 and 14.4] ---
 # A cut row's max_density is not read (a cut carries per-cut current); it
 # restates the wire limit because the parameter is required.
 rule EM.14.3_Mn em_current_density(metal1_con, metal2_con, metal3_con, metal4, metal5; max_density: 2.09mA/um, max_current_per_cut: 0.58mA, narrow: none)
 rule EM.14.3_MT em_current_density(metaltop_con; max_density: 3.77mA/um, max_current_per_cut: 0.58mA, narrow: none)
-rule EM.14.4_Vn em_current_density(via1, via2, via3, via4, via5_nomim; max_density: 2.09mA/um, max_current_per_cut: 0.58mA, narrow: none)
+rule EM.14.4_Vn em_current_density(via1, via2, via3, via4, via5_nomim, via5_mim; max_density: 2.09mA/um, max_current_per_cut: 0.58mA, narrow: none)
 rule EM.14.4_CO em_current_density(contact; max_density: 2.09mA/um, max_current_per_cut: 0.43mA, narrow: none)
 
 # Presets (report E42), each a recipe a run selects with --recipe: the grid
@@ -691,7 +700,7 @@ rule DS.3v3 drain_source(; models: lv, max: 3.3V)
 rule DS.6v0 drain_source(; models: hv, max: 6V)
 
 # --- Connectivity [KL gf180mcu.lvs connect statements] ---
-connect conductors [sd, ntap, ptap, dntap, pwtap, nwell_con, dnwell, lvpwell_con, poly2_con, metal1_con, metal2_con, metal3_con, metal4, metal5, metaltop_con]
+connect conductors [sd, ntap, ptap, dntap, pwtap, nwell_con, dnwell, lvpwell_con, poly2_con, metal1_con, metal2_con, metal3_con, metal4, metal5, fusetop, metaltop_con]
 connect touch_within_layer
 connect via contact [sd, metal1_con]
 connect via contact [ntap, metal1_con]
@@ -710,6 +719,7 @@ connect via via2 [metal2_con, metal3_con]
 connect via via3 [metal3_con, metal4]
 connect via via4 [metal4, metal5]
 connect via via5_nomim [metal5, metaltop_con]
+connect via via5_mim [fusetop, metaltop_con]
 connect label comp_label names sd
 connect label poly2_label names poly2_con
 connect label metal1_label names metal1_con
@@ -815,6 +825,14 @@ pex metal4 thickness 550nm height 4680nm sheet 0.09ohm dielectric 4 area_cap 7.6
 pex via4 thickness 600nm height 5230nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex metal5 thickness 550nm height 5830nm sheet 0.09ohm dielectric 4 area_cap 6.075aF/um2 fringe_cap 25.8aF/um
 pex via5_nomim thickness 900nm height 6380nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+# FuseTop, the MIM's top plate: 0.295 um [SPEC 3] at 0.18 ohm/sq [SPEC 5], 42 nm
+# above Metal5 as [SPEC]'s drawing of the 1.5 fF/um2 capacitor shows it. The
+# height matters outside the device alone (to the MetalTop over it): inside, the
+# plates' capacitance is the device's. No area_cap: Metal5 encloses the plate
+# (MIMTM.3) and lies under all of it. No fringe_cap: its edge's field to Metal5 is
+# in the model, whose C has a term per perimeter (c_capsw, at the device).
+pex fusetop thickness 295nm height 6422nm sheet 0.18ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
+pex via5_mim thickness 563nm height 6717nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex metaltop_con thickness 1002.5nm height 7280nm sheet 0.04ohm dielectric 4 area_cap 4.8793aF/um2 fringe_cap 25.8aF/um
 # Not a foundry number: lateral coupling is looked for within ten times each
 # conductor's thickness, the reach GPurify used before decks stated one.
@@ -1880,6 +1898,20 @@ device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
 device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
 device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
 device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
+# The MIM capacitor [KL mimcap_derivations.lvs]: FuseTop under both markers, top
+# plate first. The layout does not show its dielectric, so the deck says which
+# one the process has; 2 fF/um2 is the foundry's own default. Per plate, with the
+# C per area and per edge length of its model (gf180mcu_fd_pr models/ngspice/sm141064_mim.spice, typical
+# c_cox and c_capsw), one of
+#   ("cap_mim_1f0fF", 0.987fF/um2, 0.33fF/um)
+#   ("cap_mim_1f5fF", 1.47fF/um2, 0.379fF/um)
+#   ("cap_mim_2f0fF", 1.99fF/um2, 0.2383fF/um)
+let mim_option = [("cap_mim_2f0fF", 1.99fF/um2, 0.2383fF/um)]
+layer mim_cap = fusetop.interacting(cap_mk).interacting(mim_l_mk) not efuse_mk not plfuse
+layer mim_other = fusetop not mim_cap
+for (mim_model, mim_area, mim_edge) in mim_option {
+    device capacitor mim_cap model mim_model terminals [fusetop, metal5] area_cap mim_area fringe_cap mim_edge measure plate
+}
 # Every gate no device row reads, under whatever marker.
 layer gate_plain_other = gate not nfet_03v3_g not pfet_03v3_g not nfet_05v0_g not pfet_05v0_g not nfet_06v0_g not pfet_06v0_g not nfet_06v0_nvt_g
 layer gate_mos_other = gate_plain_other not nfet_03v3_dss_g not pfet_03v3_dss_g not nfet_06v0_dss_g not pfet_06v0_dss_g
@@ -1887,18 +1919,14 @@ layer gate_cap_other = gate_mos_other not cap_nmos_03v3_b_g not cap_pmos_03v3_b_
 layer gate_other = gate_cap_other not cap_nmos_03v3_g not cap_pmos_03v3_g not cap_nmos_06v0_g not cap_pmos_06v0_g
 
 # --- Rules not written yet ---
-# ANT.14, the MetalTop ratio to the MIM area: the victim is FuseTop, which this
-#   deck does not make a conductor yet; [SPEC 5] and [SPEC 3] state what one
-#   needs, 0.18 ohm/sq and 0.295 um. ANT.15 at Via5
-#   never exceeds 1 (the cuts on a plate lie inside it), and in this stack no
-#   lower metal or via touches the plate.
+# ANT.15, the Via5 ratio to the MIM area, never exceeds 1 (the cuts on a plate
+#   lie inside it), and in this stack no lower metal or via touches the plate.
 # MSLOT6.7 has no via above MetalTop to measure.
 # MT30.* is the 30 kA top metal only.
 # Devices not recognised: the well and Schottky diodes (nwp/dnwpw/dnwps/sc_diode), the
 #   nwell and pwell resistors and the vertical BJTs have no recogniser yet
 #   (the inversion-mode MOS capacitors do: [KL] moscap_extraction.lvs joins
-#   them on Poly2 and the S/D COMP); MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
-#   does not show; LDMOS source and drain are asymmetric layers.
+#   them on Poly2 and the S/D COMP); LDMOS source and drain are asymmetric layers.
 # well_bias has no row yet: every MOS row has its bulk now, and no foundry check asks for it.
 # No number in the open manual: absolute maximum device voltages (the
 #   voltage rows use the nominal 3.3 V and 6 V), electromigration Blech
@@ -1923,6 +1951,6 @@ unwritten diode.unrecognised [
 unwritten bjt.unrecognised [drc_bjt, lvs_bjt] devices ["npn_*", "pnp_*"]
 unwritten ldmos.unrecognised [ldmos_xtor, mvsd, mvpsd, lvs_drain] devices ["nfet_10v0_asym", "pfet_10v0_asym"]
 unwritten passive.unrecognised [
-    metal4_res, metal5_res, hvpolyrs, fhres, cap_mk, mim_l_mk, ind_mk] devices [
-    "rm4", "rm5", "the high-voltage and high-sheet poly resistors", "cap_mim_*", "the inductors"]
+    metal4_res, metal5_res, hvpolyrs, fhres, mim_other, ind_mk] devices [
+    "rm4", "rm5", "the high-voltage and high-sheet poly resistors", "a FuseTop plate without both CAP_MK and MIM_L_MK", "the inductors"]
 unwritten rf.unrecognised lvs_rf devices ["the RF transistors"]

@@ -244,6 +244,20 @@ test "let and for expand with interpolated ids" {
     try expectStrings(&.{"limit=1000dbu"}, got[7].params);
 }
 
+test "a device row takes its model and its values from a loop's names" {
+    // Oracle: reuse.md's rule, a bound name stands for its value, against the
+    // same row written out; a name bound to no string is still refused.
+    const row = "device capacitor poly model {s} terminals [met2, met1] area_cap {s} fringe_cap {s}\n";
+    var o = try ok("let option = [(\"plates\", 2fF/um2, 0.25fF/um)]\nfor (name, area, edge) in option {\n" ++ std.fmt.comptimePrint(row, .{ "name", "area", "edge" }) ++ "}\n");
+    defer o.deinit();
+    const dev = o.d().devices;
+    try testing.expectEqual(1, dev.kind.len);
+    try testing.expectEqualStrings("plates", o.strings.resolve(dev.model[0]));
+    try testing.expectEqual(2000.0, dev.value[0].area_cap_af_um2.?);
+    try testing.expectEqual(250.0, dev.value[0].fringe_cap_af_um.?);
+    try oneError("let name = 2um\n" ++ std.fmt.comptimePrint(row, .{ "name", "2fF/um2", "0fF/um" }), "expected a model name in quotes, found `name`");
+}
+
 test "derived layers fold one operator and nest the rest" {
     // Oracle: hand count. `gate = poly and diff` is one operator, one row;
     // `x = gate or li not met1` is two, folded left to right, so `x` plus one

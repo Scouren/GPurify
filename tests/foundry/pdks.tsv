@@ -8,7 +8,7 @@
 # sky130hd are read and run from the checkout, and nothing of them is copied.
 # Its first path is a link to the second.
 # name	repository	commit	paths
-gf180mcu_fd_pv	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv	b390a163ab86205006038a4a7eff73b17d54b814	/klayout/drc/ !/klayout/drc/testing/unit/*.lyrdb /klayout/lvs/gf180mcu.lvs /klayout/lvs/rule_decks/
+gf180mcu_fd_pv	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv	b390a163ab86205006038a4a7eff73b17d54b814	/klayout/drc/ !/klayout/drc/testing/unit/*.lyrdb /klayout/lvs/gf180mcu.lvs /klayout/lvs/rule_decks/ /klayout/lvs/testing/unit/mimcap_devices/layout/cap_mim_*_B_6LM_* /klayout/lvs/testing/unit/mimcap_devices/netlist/cap_mim_*_B_6LM_*
 gf180mcu_fd_sc_mcu7t5v0	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	/LICENSE /cells/*/*.gds /cells/*/*.cdl
 sky130_klayout_pdk	https://github.com/fossi-foundation/sky130_klayout_pdk	4ea0975391feacbdac697bf07029d8908d292613	/LICENSE /tech/sky130/drc/sky130A_mr.drc /tech/sky130/sky130.lyp /tech/sky130/sky130.lyt /tech/sky130/sky130.map /tech/sky130/lvs/sky130.lvs
 open_pdks	https://github.com/RTimothyEdwards/open_pdks	0ec4fa67eade28cd0a4352c04df981840809427b	/sky130/klayout/test_violators.gds

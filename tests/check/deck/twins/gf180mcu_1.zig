@@ -126,6 +126,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("metal3_con", l("metal3").not(l("metal3_res")));
     try b.derived("metaltop_con", l("metaltop").not(l("metal6_res")));
     try b.derived("via5_nomim", l("via5").not(l("fusetop")));
+    try b.derived("via5_mim", l("via5").@"and"(l("fusetop")));
     try b.derived("ntap_dn", l("ncomp").outside(l("lvpwell")).inside(l("dnwell")));
     try b.derived("pcomp_out_dn", l("pcomp").outside(l("dnwell")));
     try b.derived("pcomp_nw", l("pcomp_out_dn").interacting(l("nwell")));
