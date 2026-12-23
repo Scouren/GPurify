@@ -161,6 +161,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (try retain.dropIgnoredDevices(gpa, &w.declared, controls, values, &w.kept)) compose(&w.ref_rows, w.kept.items);
     if (try filter.filterDevices(gpa, &w.declared, controls, false, &w.kept)) compose(&w.ref_rows, w.kept.items);
     prepare.sortStressPair(&w.declared, names.stress);
+    prepare.sortPlateSides(&w.declared, .{ names.width, names.length });
     try prepare.protectLabelled(gpa, layout, &w.declared);
     w.measured = try layout.clone(gpa);
     try identityInto(gpa, layout.netCount(), &w.measured.net_origin);
@@ -170,6 +171,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (try filter.filterDevices(gpa, &w.measured, controls, true, &w.kept)) compose(&w.layout_rows, w.kept.items);
     // The layout's traced names are the reference's from here on (L28).
     try trace.renameTraced(gpa, &w.measured, controls);
+    prepare.sortPlateSides(&w.measured, .{ names.width, names.length });
     try prepare.keepDeclaredParams(gpa, read_as, &w.measured, controls.subtypes == .loose);
     try retain.dropIgnoredParams(gpa, &w.measured, controls);
     try retain.dropIgnoredParams(gpa, &w.declared, controls);
