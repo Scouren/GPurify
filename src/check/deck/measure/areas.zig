@@ -62,12 +62,12 @@ pub fn windows(c: *const Ctx, m: Measure, needed: Needed, rows: *Rows) Error!Gat
     if (die.isEmpty()) return .skipped;
     if (m.window >= @import("root.zig").max_within) return .refused;
     if (!try area.mergeWithin(c, layer, die)) return .refused;
-    const grid = Grid.over(die, m.window, m.step) orelse return .refused;
+    const grid = Grid.over(die, m.window, m.step, .over) orelse return .refused;
     var covered: std.ArrayList(i64) = .empty;
     defer covered.deinit(gpa);
     try density_kernel.windowAreasInto(gpa, c.s.p.device, grid, c.s.rects.items, &covered);
     assert(covered.items.len == grid.count());
-    const whole = area.toF64(geom.mulWide(grid.side, grid.side));
+    const whole = area.toF64(geom.mulWide(grid.x.side, grid.y.side));
     const at_density = measure.column(.windows, "density").?;
     const at_area = measure.column(.windows, "area").?;
     for (covered.items, 0..) |a, w| {

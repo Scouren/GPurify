@@ -27,6 +27,7 @@ const Pair = geom.index.Pair;
 const ingest = @import("ingest");
 const Deck = ingest.deck.Deck;
 const NetPicks = ingest.layout.NetPicks;
+const meet = @import("meet.zig");
 const net_mod = @import("net.zig");
 const NetId = net_mod.NetId;
 const NetTable = net_mod.NetTable;
@@ -150,7 +151,7 @@ fn touchingInto(gpa: Allocator, store: *const GeometryStore, deck: *const Deck, 
     const c = &deck.connectivity;
     for ([_][]const LayerId{ c.conductors, c.global }) |list| for (list) |layer| {
         try geom.index.crossLayerPairsInto(gpa, store, layer, &out.index, 0, &out.pairs);
-        try net_mod.retainIntersectingInto(gpa, store, &nets.holes, out.pairs.items, &out.touching);
+        try meet.retainIntersectingInto(gpa, store, &nets.holes, out.pairs.items, &out.touching);
         for (out.touching.items) |p| {
             const n = nets.netOf(p.a);
             if (n != .none) out.kept.items[@backingInt(n)] = true;

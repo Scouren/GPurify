@@ -113,7 +113,7 @@ E16	closed		Finger-count, total-finger-width and ballast rules
 E17	open	3D-REST	Package, 2.5D and 3D ESD with resistance, current, clamp size and CDM level	
 E18	open	3D-REST	System-level	system simulation beyond path existence
 E19	partial	ERC-REST	Latch-up	the ESDA checks the package left out
-E20	open	DECKS-*	Shipped-deck repairs	sky130 is done: no foundry check without a rule and one that differs (m1.6, on the manual's own number)
+E20	open	DECKS-*	Shipped-deck repairs	no sky130 or ihp_sg13g2 foundry check is without a rule and 8 of gf180mcu's are; the rows that differ (F28) are being sorted
 E21	closed		Multiple pads or bumps feeding one supply net	
 E22	closed		Dynamic IR with phased loads, vector-driven activity	FSDB is a closed format
 E23	partial	ERC-EM	Package, bump and wire inductance	via and mutual inductance; larger package models
@@ -234,9 +234,9 @@ F24	open	ENH	Enhancement
 F25	open	ENH	Filler and decap insertion	
 F26	open	SOC	SoC integration	
 F27	open	SOC	Inter-die DRC beyond bump alignment	
-F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 85 foundry checks differ (58 gf180mcu, 26 ihp_sg13g2, 1 sky130) and 335 have no rule
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 212 rows differ on some structure (91 gf180mcu, 102 ihp_sg13g2, 19 sky130), tests/xcheck/*.cross.tsv, and 8 gf180mcu checks have no rule
 F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
-F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 335 foundry checks without a rule (332 gf180mcu, 3 ihp_sg13g2, none sky130)
+F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 8 foundry checks without a rule, all gf180mcu, each with its reason
 F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
 F32	open	TRIAGE	Importer for a licensed tool's results, so a user can difference a private signoff run ...	
 F33	external		A silicon tape-out reference and independent validation	a tape-out record

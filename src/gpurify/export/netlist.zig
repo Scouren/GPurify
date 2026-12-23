@@ -32,6 +32,7 @@ const Error = header.Error;
 const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
 const Names = net.Names;
+const card = @import("check").topology.card;
 const subckt = @import("subckt.zig");
 const Subckt = subckt.Subckt;
 
@@ -61,9 +62,9 @@ pub fn writeSpice(w: *Writer, gpa: Allocator, network: *const ParasiticNetwork, 
     try w.writeAll("* sizes in units of ");
     try float.debug(w, s.unit_nm / 1e9);
     try w.writeAll(" m: a bench's .option scale must say the same\n");
-    var tied: subckt.Tied = .{};
+    var tied: card.Tied = .{};
     defer tied.cards.deinit(gpa);
-    for (0..s.deviceCount()) |d| try tied.add(gpa, s, d);
+    for (0..s.deviceCount()) |d| try subckt.countTied(&tied, gpa, s, d);
     try tied.write(w);
     try w.print(".subckt {s}", .{s.name});
     for (s.pin_net.items) |pin| {

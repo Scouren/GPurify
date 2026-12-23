@@ -34,7 +34,6 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
-const hit = @import("windows.zig").hit;
 const grow = @import("near.zig").grow;
 const max_workers = @import("../schedule.zig").max_workers;
 
@@ -246,6 +245,14 @@ pub fn block(t: *Tiling, keeps: []const Keep, buckets: *const Buckets, threads: 
 }
 
 // ---- private ----
+
+/// The indices `i` in `0..n` whose span `origin + i·stride .. + side`
+/// overlaps `lo..hi` with positive length, as `[first, end)`.
+fn hit(lo: i64, hi: i64, origin: i64, side: i64, stride: i64, n: i64) [2]i64 {
+    const first = std.math.clamp(@divFloor(lo - origin - side, stride) + 1, 0, n);
+    const last = @min(@divFloor(hi - origin - 1, stride), n - 1);
+    return .{ first, @max(last + 1, first) };
+}
 
 /// The tiles (rows, then columns, each `[first, end)`) whose sites `g`
 /// can overlap under any row's shift; null when none.

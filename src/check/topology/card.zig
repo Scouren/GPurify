@@ -8,10 +8,13 @@
 //! Contents:
 //! - `pub fn cardRank(role: TerminalRole) u8`, `pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8`
 //! - `pub fn namePrefix(kind: DeviceKind, called: bool, terminals: usize) []const u8`
+//! - `pub fn cardNodes(kind: DeviceKind, terminals: usize) usize`
+//! - `pub const Tied = struct`, `add(t: *Tied, gpa: Allocator, kind: DeviceKind, terminals: usize, model: []const u8) Allocator.Error!void`, `write(t: *const Tied, w: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub const max_terminals: usize`, `pub const Sizes = enum { all, primitive }`
 //! - `pub fn writeCard(w: *std.Io.Writer, kind: DeviceKind, called: bool, index: u32, roles: []const TerminalRole, nodes: []const []const u8, model: []const u8, params: Params, dbu_per_unit: f64, sizes: Sizes) std.Io.Writer.Error!void`
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const Writer = std.Io.Writer;
 const float = @import("geom").float;
@@ -30,6 +33,40 @@ pub const max_terminals: usize = 16;
 /// card without `nf=1`, every model's default, which ngspice's levels 1
 /// to 3 refuse), every other family's in full.
 pub const Sizes = enum { all, primitive };
+
+/// The cards of one netlist whose bulk `cardNodes` ties to the source, by
+/// model: an assumption the simulated threshold follows, so the netlist
+/// states it.
+pub const Tied = struct {
+    cards: std.StringArrayHashMapUnmanaged(u32) = .empty,
+
+    /// Counts the card of a device of `kind` with `terminals` if it is
+    /// one. `model` outlives `t`.
+    pub fn add(t: *Tied, gpa: Allocator, kind: DeviceKind, terminals: usize, model: []const u8) Allocator.Error!void {
+        if (cardNodes(kind, terminals) == terminals) return;
+        const count = try t.cards.getOrPutValue(gpa, model, 0);
+        assert(count.value_ptr.* < std.math.maxInt(u32));
+        count.value_ptr.* += 1;
+    }
+
+    /// The netlist's comment line; nothing when no card is tied.
+    pub fn write(t: *const Tied, w: *Writer) Writer.Error!void {
+        if (t.cards.count() == 0) return;
+        try w.writeAll("* bulk not in the deck's device line: tied to the source on");
+        for (t.cards.keys(), t.cards.values(), 0..) |model, n, k| {
+            assert(n > 0);
+            try w.print("{s} {d} card{s} of {s}", .{ if (k == 0) "" else ",", n, if (n == 1) "" else "s", model });
+        }
+        try w.writeByte('\n');
+    }
+};
+
+/// How many nodes the card of a device with `terminals` has: one each, and
+/// a fourth for a MOS the deck recognises without a bulk, which repeats
+/// the source's.
+pub fn cardNodes(kind: DeviceKind, terminals: usize) usize {
+    return if (kind == .mos and terminals == 3) 4 else terminals;
+}
 
 /// Where a terminal of `role` stands on its family's SPICE card: `d g s
 /// b`, `c b e`, a pin at its position.
@@ -109,7 +146,7 @@ pub fn writeCard(w: *Writer, kind: DeviceKind, called: bool, index: u32, roles: 
         try w.print(" {s}", .{nodes[i]});
         if (roles[i] == .source) source = nodes[i];
     }
-    if (kind == .mos and roles.len == 3) if (source) |s| try w.print(" {s}", .{s});
+    if (cardNodes(kind, roles.len) > roles.len) if (source) |s| try w.print(" {s}", .{s});
     try w.print(" {s}", .{model});
     for (params.names, params.measures) |param, measure| {
         const name = cardName(kind, param) orelse continue;

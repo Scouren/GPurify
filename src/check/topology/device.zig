@@ -36,6 +36,7 @@ const DeviceRecognition = deck.DeviceRecognition;
 const DeviceValue = deck.DeviceValue;
 const DeviceGeometry = deck.DeviceGeometry;
 const Holes = @import("../rects.zig").Holes;
+const meet = @import("meet.zig");
 const net = @import("net.zig");
 const NetId = net.NetId;
 const measuring = @import("measure/root.zig");
@@ -340,7 +341,7 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
         const emitter_layer = how == .emitters and std.mem.indexOfScalar(usize, w.positions.items, 1) != null;
         try geom.index.crossLayerPairsInto(gpa, store, recognition.marker[row], &ti.index, 0, &w.pairs);
         // Box-only hits must not bind: a spurious low-id pair would win.
-        try net.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
+        try meet.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
         const pieced: []const PolyId = if (ti.pieced) |p| p.items else &.{};
         // `exact` ascends by `(marker, terminal)`: one run per marker.
         var from: usize = 0;
@@ -400,7 +401,7 @@ fn terminalIndex(gpa: Allocator, store: *const GeometryStore, nets: *const NetTa
     if (measured and ti.pieced == null) {
         // A piece is not the terminal (testing-plan F16).
         try geom.index.candidatePairsInto(gpa, store, &ti.index, 0, &w.pairs);
-        try net.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
+        try meet.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
         var touched: std.ArrayList(PolyId) = .empty;
         errdefer touched.deinit(gpa);
         for (w.exact.items) |p| try touched.appendSlice(gpa, &.{ p.a, p.b });
@@ -426,7 +427,7 @@ fn groupShapes(gpa: Allocator, store: *const GeometryStore, nets: *const NetTabl
     try w.group.resize(gpa, run.len);
     for (w.group.items, 0..) |*g, i| g.* = i;
     for (0..run.len) |i| for (0..i) |j| {
-        if (!try net.polysIntersect(gpa, store, &nets.holes, run[i].b, run[j].b)) continue;
+        if (!try meet.polysIntersect(gpa, store, &nets.holes, run[i].b, run[j].b)) continue;
         const a = root(w.group.items, i);
         const b = root(w.group.items, j);
         w.group.items[@max(a, b)] = @min(a, b);
@@ -484,7 +485,7 @@ fn countFins(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable,
     @memset(w.fin_count.items, 0);
     const ti = try terminalIndex(gpa, store, nets, fin, false, w);
     try geom.index.crossLayerPairsInto(gpa, store, marker_layer, &ti.index, 0, &w.pairs);
-    try net.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
+    try meet.retainIntersectingInto(gpa, store, &nets.holes, w.pairs.items, &w.exact);
     // `exact` ascends by `(marker, fin)`: one run per marker.
     var from: usize = 0;
     while (from < w.exact.items.len) {

@@ -454,9 +454,12 @@ layer pact_nw   = pact and nwell
 layer pact_pw   = (pact not nwell) not pwell_block
 layer nact_pw   = (nact not nwell) not pwell_block
 layer nact_out  = nact not nwell
-# nBuLay = (((NWell >= 3.0 um) sized by 1.0 um/side) OR nBuLay:drawing) AND NOT nBuLay:block
-layer nbl_pre   = (nwell.sized(-1500nm).sized(1500nm)).sized(1000nm) or nbulay
+# nBuLay = (((NWell >= 3.0 um) sized by 1.0 um/side) OR nBuLay:drawing) AND NOT nBuLay:block:
+# the sizing is inwards ([LR] 5.3, "generated automatically within NWell"), as
+# [DRC] ihp-sg13g2.drc draws it, from a well 2.995 um wide and not under `res`.
+layer nbl_pre   = (nwell.sized(-1495nm).sized(495nm) not res) or nbulay
 layer nbl       = nbl_pre not nbulay_block
+layer nbl_tie   = nbl and nwell
 
 # MOS gates ([LVS] general_derivations / mos_derivations).
 layer mos_exc   = ((((recog_esd or recog_diode) or pwell_block) or trans) or salblock) or extblock
@@ -541,8 +544,16 @@ layer pact_pw_hv = (pact_pw and thickgateox) not pact_pw_hv_dig
 layer nact_pw_lv = nact_pw not thickgateox
 layer nact_pw_hv = nact_pw and thickgateox
 layer nwell_unrel_pwb = nwell.not_interacting(pwell_block)
-layer nact_unrel_nbl = nact.not_interacting(nbl)
-layer pact_unrel_nbl = pact.not_interacting(nbl)
+layer nact_out_nbl = nact.outside(nbl)
+layer ptap_out_nbl = (pact.outside(svaricap) not nwell).outside(nbl)
+layer pwb_nwell = pwell_block.interacting(nwell)
+layer nwell_b1 = nwell.interacting(nwell.gaps(< 1.8um) not pwell_block)
+layer nbl_c_gap = nbl.gaps(< 3.2um)
+layer nbl_c = nbl.interacting(nbl_c_gap.interacting((nbl_c_gap not nwell) not pwell_block))
+layer nbl_d_all = nbl.gaps(nwell, < 2.2um)
+layer nbl_d_gap = nbl_d_all.interacting((nbl_d_all not nwell) not pwell_block)
+layer nbl_d = nbl.interacting(nbl_d_gap)
+layer nwell_d = nwell.interacting(nbl_d_gap)
 layer nbl_unrel_nblb = nbl_pre.not_interacting(nbulay_block)
 layer afil_in_pwb = activ_filler.inside(pwell_block)
 layer activ_tgo = activ.interacting(thickgateox)
@@ -610,6 +621,11 @@ layer topmetal1_unrel_mim = topmetal1.not_interacting(mim)
 rule NW.a  width(nwell) >= 620nm
 rule NW.b  space(nwell) >= 620nm
 rule NW.b.notch notch(nwell) >= 620nm
+# Between wells on two nets, where p-well is left between them: PWell:block
+# over the whole gap leaves none ([DRC] 5_1_nwell.drc, `.and(pwell)`). The
+# p-well between a block that meets one well and any well is held the same.
+rule NW.b1 space(nwell_b1; nets: different) >= 1.8um
+rule NW.b1.block forbidden((pwb_nwell.gaps(nwell, < 1.8um) not nwell) not pwell_block)
 rule NW.c  enclosure(pact_nw_lv, nwell) >= 310nm
 # [LR] §6.7 lifts NW.c1, NW.e1 and PWB.f1 in schottky_nbl1; [DRC] also lifts
 # NW.c1, NW.e1, NW.f1 and NBL.f in SVaricap and NW.e1 in scr1, whose N+Activ
@@ -641,8 +657,14 @@ rule PWB.f1 space(pwell_block.outside(schottky_nbl1), pact_pw_hv) >= 620nm
 rule NBL.a width(nbl) >= 1um
 rule NBL.b space(nbl) >= 1.5um
 rule NBL.b.notch notch(nbl) >= 1.5um
-rule NBL.e space(nbl, nact_unrel_nbl) >= 1um
-rule NBL.f space(nbl, pact_unrel_nbl.outside(svaricap)) >= 500nm
+# As NW.b1, with 5_3_nbulay.drc.
+rule NBL.c space(nbl_c; nets: different) >= 3.2um
+rule NBL.c.block forbidden((pwell_block.interacting(nbl).gaps(nbl, < 3.2um) not nwell) not pwell_block)
+rule NBL.d space(nbl_d, nwell_d; nets: different) >= 2.2um
+rule NBL.d.block forbidden((pwb_nwell.gaps(nbl, < 2.2um) not nwell) not pwell_block)
+# [DRC] reads "unrelated" as another net, of N+Activ and of the p-well's ties.
+rule NBL.e space(nbl, nsd_c and nact_out_nbl; nets: different) >= 1um
+rule NBL.f space(nbl, ptap and ptap_out_nbl; nets: different) >= 500nm
 
 # 5.4 nBuLay:block
 rule NBLB.a width(nbulay_block) >= 1.5um
@@ -679,11 +701,17 @@ rule AFil.i  space(activ_filler.edges(), pwell_block.edges()) >= 1.5um
 # alone passes ([DRC] 5_6_activfiller.drc AFil.j, and the unit cell's PASS).
 rule AFil.j.nSDblock  enclosure(afil_in_pwb.interacting(nsd_block), nsd_block) >= 250nm
 rule AFil.j.SalBlock  enclosure(afil_in_pwb.interacting(salblock), salblock) >= 250nm
-rule AFil.g  global_density(activ_den, prboundary) >= 35%
-rule AFil.g1 global_density(activ_den, prboundary) <= 55%
-# Window 800 um, step half a window ([DRC] density.drc), tiled over prBoundary.
-rule AFil.g2 density(activ_den, prboundary; window: 800um, step: 400um) >= 25%
-rule AFil.g3 density(activ_den, prboundary; window: 800um, step: 400um) <= 65%
+# The die a density is taken over, as [DRC] density.drc: prBoundary, else
+# EdgeSeal.boundary, else the box of everything drawn. A cell checked alone is
+# then a die of its own; `--skip-rule M1.j` and so on leave its densities out.
+layer no_prbound = extent().not_interacting(prboundary)
+layer chip = (prboundary or (edgeseal_bound and no_prbound)) or no_prbound.not_interacting(edgeseal_bound)
+rule AFil.g  global_density(activ_den, chip) >= 35%
+rule AFil.g1 global_density(activ_den, chip) <= 55%
+# Window 800 um, step half a window, the end windows moved back to end at the
+# die's edge ([DRC] density.drc, with_density_backup).
+rule AFil.g2 density(activ_den, chip; window: 800um, step: 400um, edge: inside) >= 25%
+rule AFil.g3 density(activ_den, chip; window: 800um, step: 400um, edge: inside) <= 65%
 
 # 5.7 ThickGateOx
 rule TGO.a enclosure(activ_tgo, thickgateox) >= 270nm
@@ -736,7 +764,7 @@ rule GFil.d.SalBlock space(gatpoly_filler, salblock) >= 1.1um
 rule GFil.e.NWell    space(gatpoly_filler, nwell) >= 1.1um
 rule GFil.e.nBuLay   space(gatpoly_filler, nbl) >= 1.1um
 rule GFil.f space(gatpoly_filler, trans) >= 1.1um
-rule GFil.g global_density(gatpoly_den, prboundary) >= 15%
+rule GFil.g global_density(gatpoly_den, chip) >= 15%
 rule GFil.j extension(gatpoly_filler, activ_filler) >= 180nm
 # GFil.i "Max. GatPoly:nofill area is 400 um x 400 um": a no-fill region whose
 # bounding box is longer than 400 um on a side, as [DRC] 5_9_gatpolyfiller.drc
@@ -838,8 +866,8 @@ rule M1.b  space(metal1) >= 180nm
 rule M1.b.notch notch(metal1) >= 180nm
 rule M1.c1 enclosure(cont, metal1, opposite) >= 50nm
 rule M1.d  area(metal1) >= 0.09um2
-rule M1.j  global_density(metal1_den, prboundary) >= 35%
-rule M1.k  global_density(metal1_den, prboundary) <= 60%
+rule M1.j  global_density(metal1_den, chip) >= 35%
+rule M1.k  global_density(metal1_den, chip) <= 60%
 
 # 45-degree metal: M(n).g holds the width between two bent edges longer than
 # 0.5 um; M(n).i holds the space from any bent edge, by how far the free space
@@ -869,8 +897,8 @@ for (n, m, below, den) in thin_metals {
     rule M{n}.c enclosure(below, m) >= 5nm
     rule M{n}.c1 enclosure(below, m, opposite) >= 50nm
     rule M{n}.d area(m) >= 0.144um2
-    rule M{n}.j global_density(den, prboundary) >= 35%
-    rule M{n}.k global_density(den, prboundary) <= 60%
+    rule M{n}.j global_density(den, chip) >= 35%
+    rule M{n}.k global_density(den, chip) <= 60%
 }
 
 # 5.18 Metal(n=1-5):filler
@@ -881,8 +909,8 @@ for (n, m, fill, den) in fillers {
     rule M{n}Fil.b space(fill) >= 420nm
     rule M{n}Fil.c space(fill, m) >= 420nm
     rule M{n}Fil.d space(fill, trans) >= 1um
-    rule M{n}Fil.h density(den, prboundary; window: 800um, step: 400um) >= 25%
-    rule M{n}Fil.k density(den, prboundary; window: 800um, step: 400um) <= 75%
+    rule M{n}Fil.h density(den, chip; window: 800um, step: 400um, edge: inside) >= 25%
+    rule M{n}Fil.k density(den, chip; window: 800um, step: 400um, edge: inside) <= 75%
 }
 
 # 5.19 Via1 and 5.20 Via(n=2-4): Metal(n) below encloses Via(n).
@@ -898,13 +926,12 @@ rule V1.a  size(via1_chip not trans.with_text(text, "npn13G2L", any_case)) == 19
 rule V1.b  space(via1_chip) >= 220nm
 # V1.b1 as [LR] §5.19 note 1 states it, "only required in one direction", as
 # [DRC] sg13g2_maximal.drc finds it: an array (Via1 joined across gaps up to
-# 0.29 um, at least 4 x 0.19 + 3 x 0.22 - 0.05 um on both axes) whose cuts,
-# joined across gaps below 0.29 um, leave a gap that is not a rectangle has
-# gaps under 0.29 um both ways. [DRC] joins across 0.143 um; on the 5 nm grid
-# this joins across 0.14 um, so an array whose gaps are 0.285 um both ways passes.
+# 0.29 um, at least 4 x 0.19 + 3 x 0.22 - 0.05 um on both axes) whose gaps
+# below 0.29 um are not rectangles one by one has them both ways: a gap along x
+# and one along y meet at a cut's corner.
 layer v1_array = via1_chip.sized(145nm).with_rect(1660nm x 1660nm).sized(-830nm).sized(685nm)
 layer v1_arrayed = via1_chip.inside(v1_array)
-rule V1.b1 forbidden((v1_arrayed.sized(140nm).sized(-140nm) not v1_arrayed).non_rectangles())
+rule V1.b1 forbidden(v1_arrayed.gaps(< 290nm).non_rectangles())
 rule V1.c  enclosure(via1_chip, metal1) >= 10nm
 rule V1.c1 enclosure(via1_chip, metal1, opposite) >= 50nm
 # V2.b1 to V4.b1 as V1.b1.
@@ -915,7 +942,7 @@ let vias = [(2, via2_chip, metal2, via2_arrayed), (3, via3_chip, metal3, via3_ar
 for (n, v, m, arrayed) in vias {
     rule V{n}.a  size(v) == 190nm x 190nm
     rule V{n}.b  space(v) >= 220nm
-    rule V{n}.b1 forbidden((arrayed.sized(140nm).sized(-140nm) not arrayed).non_rectangles())
+    rule V{n}.b1 forbidden(arrayed.gaps(< 290nm).non_rectangles())
     rule V{n}.c  enclosure(v, m) >= 5nm
     rule V{n}.c1 enclosure(v, m, opposite) >= 50nm
 }
@@ -930,8 +957,8 @@ rule TV1.d enclosure(topvia1_chip, topmetal1) >= 420nm
 rule TM1.a width(topmetal1) >= 1.64um
 rule TM1.b space(topmetal1) >= 1.64um
 rule TM1.b.notch notch(topmetal1) >= 1.64um
-rule TM1.c global_density(topmetal1_den, prboundary) >= 25%
-rule TM1.d global_density(topmetal1_den, prboundary) <= 70%
+rule TM1.c global_density(topmetal1_den, chip) >= 25%
+rule TM1.d global_density(topmetal1_den, chip) <= 70%
 
 # 5.24 TopVia2
 rule TV2.a size(topvia2_chip) == 900nm x 900nm
@@ -943,8 +970,8 @@ rule TV2.d enclosure(topvia2_chip, topmetal2) >= 500nm
 rule TM2.a width(topmetal2) >= 2um
 rule TM2.b space(topmetal2) >= 2um
 rule TM2.b.notch notch(topmetal2) >= 2um
-rule TM2.c global_density(topmetal2_den, prboundary) >= 25%
-rule TM2.d global_density(topmetal2_den, prboundary) <= 70%
+rule TM2.c global_density(topmetal2_den, chip) >= 25%
+rule TM2.d global_density(topmetal2_den, chip) <= 70%
 # TM2.bR: 5 um beside a line wider than 5 um over more than 50 um, not inside
 # IND ([LR] §6.12).
 layer topmetal2_noind = topmetal2 not ind
@@ -1225,7 +1252,7 @@ rule LBE.h  forbidden(lbe.interacting(lbe.holes()))
 rule LBE.e.dfPad  space(lbe, dfpad) >= 50um
 rule LBE.e.Passiv space(lbe, passiv) >= 50um
 rule LBE.f  space(lbe, activ) >= 30um
-rule LBE.i  global_density(lbe, prboundary) <= 20%
+rule LBE.i  global_density(lbe, chip) <= 20%
 
 # 3.1 Grid and angles: "Shapes with acute angles <87 degree are not allowed on
 # any layer", and two lists of layers held to right angles and to 45-degree steps.
@@ -1393,12 +1420,16 @@ rule unconnected_conductor unconnected_pin(gatpoly_c, metal1, metal2, metal3, me
 # ======================= Connectivity =======================
 
 # Bottom-up: the antenna rows cut the stack at each etch step in this order.
-connect conductors [nsd_c, psd_c, ntap, ptap, nwell, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
+connect conductors [nsd_c, psd_c, ntap, ptap, nwell, nbl, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
 connect touch_within_layer
 connect global psub
 connect via psub_tie [ptap, psub]
 connect via pwell_tie [ptap, pwell_own]
 connect via nwell_tie [ntap, nwell]
+# Drawn nBuLay under two n-wells joins them, as [DRC] connects them; generated
+# nBuLay lies in one well. [LVS] connects no nBuLay: to compare as it does, make
+# `nbl_tie` above `(nbl not nbulay) and nwell`.
+connect via nbl_tie [nbl, nwell]
 connect via cont [nsd_c, metal1]
 connect via cont [psd_c, metal1]
 connect via cont [ntap, metal1]
@@ -1424,9 +1455,6 @@ lvs tolerance default relative 2%
 
 # ======================= Devices ([LVS] model names) =======================
 
-# `measure edges` sizes a gate as [LVS] mos_extraction.lvs does (`mos4`): W is
-# the mean of its edge lengths on the source and on the drain, L its area over
-# W. A bent gate's box gives neither.
 # `subckt`: a simulator calls the model by an X card. A row says it when the
 # PDK's library has the model as a subcircuit that takes the sizes our card
 # writes: a size a subcircuit does not declare is dropped without a word and
@@ -1436,14 +1464,7 @@ lvs tolerance default relative 2%
 # nmoscl clamps, which take `w` and `l` for our `area` and `perim` or `pj`, and
 # diodevdd_2kv and diodevss_2kv, whose ports are VDD, PAD, VSS and not a bipolar
 # card's collector, base, emitter.
-# An nfet's bulk is the substrate or its own p-well: two rows per model, and
-# the one whose bulk the gate sits on binds.
-device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, psub] measure edges subckt
-device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pwell_own] measure edges subckt
-device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, psub] measure edges subckt
-device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pwell_own] measure edges subckt
-device mos pgate_lv model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
-device mos pgate_hv model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
+# The transistors' rows are after the last rule, with their markers.
 # The PDK's netlists state `ng`, the gate fingers, beside the whole width W
 # (sg13g2_stdcell.cdl): the recogniser measures W over every finger and no ng.
 lvs ignore_parameter "sg13_lv_nmos" ng
@@ -1491,6 +1512,7 @@ pex ptap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0a
 # The n-well's sheet resistance is stated by no file of the PDK: [PS] gives
 # none, and Magic's ihp-sg13g2-extract.tech:75 says "TBD values for nwell".
 pex nwell sheet unstated
+pex nbl sheet unstated
 # A p-well's 3 kohm/sq is an average, that file's lines 68-77 from an earlier
 # [LR] (Rev. 0.3, 6.5), not a [PS] target. It states no contact from a tap to
 # its well, so the tie stands in with its tap's sheet.
@@ -1587,11 +1609,6 @@ layer ant_isolbox = ((nbulay.overlapping(recog_diode).overlapping(ant_nact_nw) o
 rule Ant.h forbidden(((((nact not gatpoly) and recog_diode) not recog_esd).not_interacting(ant_isolbox)) and nwell)
 rule Ant.i forbidden((((pact not gatpoly) and recog_diode) not recog_esd) not (nwell or pwell_block))
 
-# ======================= Rules waiting on wells as nets =======================
-# rule NW.b1 space(nwell; nets: different) >= 1.8um
-# rule NBL.c space(nbl; nets: different) >= 3.2um
-# rule NBL.d space(nbl, nwell; nets: different) >= 2.2um
-
 # Gat.f, no 45 or 90 degree bends on Activ: every gate is a rectangle.
 rule Gat.f forbidden((gate not svaricap).non_rectangles())
 
@@ -1633,6 +1650,28 @@ lvs ignore_parameter "dantenna" l
 lvs ignore_parameter "dpantenna" w
 lvs ignore_parameter "dpantenna" l
 
+# The rest of [LVS] mos_derivations.lvs' `mos_exclude`, and an n gate in an
+# n-well, which it reads no transistor in either; the rules hold such gates all
+# the same. After the last rule, as the ties' layers are.
+layer mos_off = ((activ_mask or nsd) or nsd_block) or substrate
+layer nmos_lv_g = (ngate_lv not mos_off) not nwell
+layer nmos_hv_g = (ngate_hv not mos_off) not nwell
+layer pmos_lv_g = pgate_lv not mos_off
+layer pmos_hv_g = pgate_hv not mos_off
+# `measure edges` sizes a gate as [LVS] mos_extraction.lvs does (`mos4`): W is
+# the mean of its edge lengths on the source and on the drain, L its area over
+# W. A bent gate's box gives neither.
+# An nfet's bulk is the substrate or its own p-well: two rows per model, and
+# the one whose bulk the gate sits on binds.
+device mos nmos_lv_g model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, psub] measure edges subckt
+device mos nmos_lv_g model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pwell_own] measure edges subckt
+device mos nmos_hv_g model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, psub] measure edges subckt
+device mos nmos_hv_g model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pwell_own] measure edges subckt
+device mos pmos_lv_g model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
+device mos pmos_hv_g model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
+# Every gate no device row reads, under whatever marker or implant.
+layer gate_other = gate not nmos_lv_g not nmos_hv_g not pmos_lv_g not pmos_hv_g not nmoscl_2 not nmoscl_4
+
 # ======================= Not carried, and why =======================
 # - Sheet and fringe capacitances other than Metal1-substrate are not in [PS];
 #   metal-to-metal area capacitances ([PS] §2.17, 68 aF/um2 M(n)-M(n+1), 42.5
@@ -1651,8 +1690,6 @@ lvs ignore_parameter "dpantenna" l
 #   [DRC]; the pitch is the size plus the space, each held above.
 # - Slt.i (6 % slit density in plates over 35 x 35 um) and TSV_G.* (TSV option)
 #   are not expressible.
-# - NWell >= 3.0 um for the generated nBuLay is read as "wider than 3.0 um": a
-#   well exactly 3.0 um wide generates none.
 # - Gat.d.3 measures facing edges only: a gate corner diagonal to an Activ corner is not held.
 
 # ======================= Drawn, and not checked =======================
@@ -1681,6 +1718,7 @@ unwritten module.unwritten [
     sinwg_filler, mempad, antmetal1, snsring, sensor, snsarms, snscmosvia, flm, hafniumox,
     memvia, rfmem, snsbotvia, snstopvia, fgetch, ctrgat, fgimp, alcustop, exchange0, exchange1,
     exchange2, exchange3, exchange4] rules ["the rules of each process module"]
+unwritten gate.unrecognised gate_other devices ["scr1", "SVaricap", "a gate under a marker or an implant that makes it no transistor"]
 unwritten npn.unrecognised [
     trans, nldb, emwind, pldb, emwind3, emwihv3, redbulay, colopen, inldpwl, nbulaycut, emwihv] devices ["npn13G2", "npn13G2L", "npn13G2V"]
 unwritten diode.unrecognised diode_other devices ["schottky_nbl1", "the isolated diodes"]

@@ -43,6 +43,8 @@ const text =
     \\rule fs.prl facing_space(m.edges().vertical(); prl: 50nm) >= 30nm
     \\rule rd.min region_density(m, r) >= 0.1
     \\rule rd.max region_density(m, r) <= 0.5
+    \\rule wd.over density(m, r; window: 700um, step: 70um) >= 0.1
+    \\rule wd.in density(m, r; window: 700um, step: 70um, edge: inside) <= 0.5
     \\rule aw width(m; allowed: [350nm, 690nm])
     \\rule aw.open width(thin; allowed: [100nm, 150nm], open_last: true)
     \\rule wt width(m, horizontal; allowed: [100nm, 200nm], open_last: true)
@@ -180,6 +182,8 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.rule("fs.prl", row(.edge_facing_space, .{ .edges = l("m").edges().vertical() }, .{ .limit = 30, .prl = 50 }));
     try b.rule("rd.min", row(.region_density, .{ .layer = l("m"), .region = l("r") }, .{ .limit = 0.1, .maximum = false }));
     try b.rule("rd.max", row(.region_density, .{ .layer = l("m"), .region = l("r") }, .{ .limit = 0.5, .maximum = true }));
+    try b.rule("wd.over", row(.density, .{ .layer = l("m"), .boundary = l("r") }, .{ .window = 700_000, .step = 70_000, .limit = 0.1, .maximum = false }));
+    try b.rule("wd.in", row(.density, .{ .layer = l("m"), .boundary = l("r") }, .{ .window = 700_000, .step = 70_000, .limit = 0.5, .maximum = true, .edge = .inside }));
     try b.rule("aw", row(.allowed_width, .{ .layer = l("m") }, .{ .width = &.{ 350, 690 } }));
     try b.rule("aw.open", row(.allowed_width, .{ .layer = l("thin") }, .{ .width = &.{ 100, 150 }, .open_last = true }));
     try b.rule("wt", row(.width_table, .{ .layer = l("m") }, .{ .vertical = false, .width = &.{ 100, 200 }, .open_last = true }));
