@@ -24,7 +24,8 @@ const Ty = expr.Ty;
 
 /// What a `measure` rule selects, one row of measurements each.
 pub const Source = enum(u8) {
-    /// Each merged figure of one layer.
+    /// Each merged figure of one layer; a second layer is measured inside
+    /// each (`covered`).
     figures,
     /// Each hole of one layer's merged figures.
     holes,
@@ -46,8 +47,8 @@ pub const Source = enum(u8) {
     /// The least and most layers the source takes; an ERC source none.
     pub fn layers(s: Source) [2]u8 {
         return switch (s) {
-            .figures, .holes, .edges, .windows, .layer => .{ 1, 1 },
-            .pairs => .{ 1, 2 },
+            .holes, .edges, .windows, .layer => .{ 1, 1 },
+            .figures, .pairs => .{ 1, 2 },
             .nets, .devices => .{ 0, 0 },
         };
     }
@@ -67,6 +68,8 @@ pub const Column = struct {
     manhattan: bool = false,
     /// Only on a source over one layer.
     one_layer: bool = false,
+    /// Only on a source over two layers.
+    two_layers: bool = false,
     /// What the column is, for the reference and for an error.
     doc: []const u8,
 };
@@ -78,6 +81,7 @@ pub const columns: []const Column = &.{
     .{ .source = .figures, .name = "holes", .ty = .{ .count = true }, .doc = "how many holes the figure has" },
     .{ .source = .figures, .name = "width", .ty = .number(1), .doc = "the figure's bounding box along x" },
     .{ .source = .figures, .name = "height", .ty = .number(1), .doc = "the figure's bounding box along y" },
+    .{ .source = .figures, .name = "covered", .ty = .number(2), .two_layers = true, .doc = "the area the second layer covers inside the figure, its overlaps counted once" },
     .{ .source = .holes, .name = "area", .ty = .number(2), .doc = "the hole's area" },
     .{ .source = .pairs, .name = "space", .ty = .number(1), .doc = "the least distance between the two shapes, 0 where they touch or overlap" },
     .{ .source = .pairs, .name = "run", .ty = .number(1), .manhattan = true, .one_layer = true, .doc = "the longest parallel run of the two figures' facing edges at most `within` apart" },
@@ -149,7 +153,7 @@ pub const Shape = struct {
     pub fn fits(s: Shape, c: Column) bool {
         assert(c.source == s.source);
         assert(s.layer_count >= 1 or s.source.isErc());
-        return (!c.manhattan or s.manhattan) and (!c.one_layer or s.layer_count == 1);
+        return (!c.manhattan or s.manhattan) and (!c.one_layer or s.layer_count == 1) and (!c.two_layers or s.layer_count == 2);
     }
 };
 

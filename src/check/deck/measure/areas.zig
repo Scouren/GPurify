@@ -1,7 +1,8 @@
 //! The area sources of a `measure` rule: `windows` (a square swept over
 //! the die in steps, each window's covered area, as the `density` kind
 //! sweeps it) and `layer` (the whole layer as one row: its area, its
-//! perimeter, its figure count). Uses the DRC family's own merges, die and
+//! perimeter, its figure count), and the area one layer covers inside each
+//! figure of another (`figures(A, B)`'s `covered`). Uses the DRC family's own merges, die and
 //! window kernel, so a row is what the built-in kinds see. In: a rule, the
 //! DRC context. Out: `Rows`, refilled. The language:
 //! docs/src/reference/deck/measure.md.
@@ -11,6 +12,7 @@
 //! - `pub fn windows(c: *const Ctx, m: Measure, needed: Needed, rows: *Rows) Error!Gathered`
 //! - `pub fn windowOwner(c: *const Ctx, rows: *Rows, row: u32) Allocator.Error!PolyId`
 //! - `pub fn wholeLayer(c: *const Ctx, m: Measure, needed: Needed, rows: *Rows) Error!Gathered`
+//! - `pub fn coveredInto(c: *const Ctx, layer: LayerId, any: bool, out: *std.ArrayList(f64)) Error!bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -18,6 +20,8 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const DbuArea = geom.DbuArea;
 const PolyId = geom.PolyId;
+const LayerId = geom.LayerId;
+const ValidatedLayer = geom.ValidatedLayer;
 const measure = @import("ingest").deck.measure;
 const report = @import("../../report.zig");
 const rects = @import("../../rects.zig");
@@ -122,7 +126,66 @@ pub fn wholeLayer(c: *const Ctx, m: Measure, needed: Needed, rows: *Rows) Error!
     return .ok;
 }
 
+/// Per figure `mergeLayer` left in `s.p.layer_out`, the area `layer` covers
+/// inside it (overlapping shapes of `layer` counted once, a figure's holes
+/// covering nothing), into `out` (cleared and refilled). Exact where both
+/// layers are rectilinear; with a slanted edge, the area of `A and B`'s
+/// figures, whose crossings between grid points are snapped, floored per
+/// figure. `any` takes edges at any angle; false is refused.
+pub fn coveredInto(c: *const Ctx, layer: LayerId, any: bool, out: *std.ArrayList(f64)) Error!bool {
+    const gpa = c.gpa;
+    const s = c.s;
+    const figures = &s.p.layer_out;
+    const drawn = (if (any) try s.p.validated.getAny(gpa, c.store, layer) else try s.p.validated.get(gpa, c.store, layer)) orelse return false;
+    const covered = try gpa.alloc(DbuArea, figures.len());
+    defer gpa.free(covered);
+    @memset(covered, 0);
+    // The figures' rectangles, or none where one has a slanted edge.
+    const exact = s.rect_start.items.len > 0 and drawn.isRectilinear();
+    if (exact) {
+        assert(s.rect_start.items.len == figures.len() + 1);
+        var merged: ValidatedLayer = .empty;
+        defer merged.deinit(gpa);
+        try geom.derive.mergeInto(gpa, drawn, &merged);
+        var material: rects.SortedRects = .{};
+        defer material.deinit(gpa);
+        try rects.figureRectsInto(gpa, &merged, &material);
+        for (covered, s.rect_start.items[0..covered.len], s.rect_start.items[1..]) |*sum, from, to| {
+            for (s.rects.items[from..to]) |box| {
+                var hits = material.overlapping(box);
+                while (hits.next()) |h| sum.* += h.clip.area();
+            }
+        }
+    } else {
+        var common: ValidatedLayer = .empty;
+        defer common.deinit(gpa);
+        try geom.boolean.intersectionInto(gpa, figures, drawn, &common);
+        const home = try gpa.alloc(?u32, common.len());
+        defer gpa.free(home);
+        try geom.derive.holdingFigures(gpa, figures, &common, home);
+        // Twice the area, halved per figure at the end.
+        for (home, 0..) |h, piece| covered[h.?] += twiceArea(common.get(@intCast(piece)));
+        for (covered) |*sum| sum.* = @divFloor(sum.*, 2);
+    }
+    try out.resize(gpa, covered.len);
+    for (out.items, covered) |*to, a| {
+        assert(a >= 0);
+        to.* = area.toF64(a);
+    }
+    return true;
+}
+
 // ---- private ----
+
+/// Twice a polygon's area, its holes (clockwise) taken off.
+fn twiceArea(poly: geom.Polygon) DbuArea {
+    var twice: DbuArea = 0;
+    for (0..poly.ringCount()) |k| {
+        const ring = poly.ring(@intCast(k));
+        twice += geom.ops.area2(ring.xs, ring.ys);
+    }
+    return twice;
+}
 
 /// A rectilinear polygon's boundary length, every ring.
 fn perimeter(poly: geom.Polygon) DbuArea {

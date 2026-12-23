@@ -127,7 +127,7 @@ fn atom(p: *Parser, scope: Scope, depth: u32) PErr!Typed {
             switch (scope) {
                 .measure => |shape| if (measure.column(shape.source, name)) |at| {
                     const c = measure.columns[at];
-                    if (!shape.fits(c)) return p.failCode(span, .E3109, "`{s}` of {s} needs {s}", .{ name, @tagName(shape.source), if (c.manhattan and !shape.manhattan) "a `manhattan` source" else "a source over one layer" });
+                    if (!shape.fits(c)) return p.failCode(span, .E3109, "`{s}` of {s} needs {s}", .{ name, @tagName(shape.source), if (c.manhattan and !shape.manhattan) "a `manhattan` source" else if (c.two_layers) "a source over two layers" else "a source over one layer" });
                     return push(p, scope, .{ .tag = .column, .ty = c.ty, .lhs = at, .rhs = 0 }, span);
                 },
                 .program => |reading| if (try parse_props.property(p, reading, name, span)) |leaf| return push(p, scope, leaf, span),
