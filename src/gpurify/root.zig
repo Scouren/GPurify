@@ -7,7 +7,7 @@
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout`, `deriveByNet` (extracted.zig)
 //! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `Refusal`, `CheckError`, `RunError`,
-//!   `RunDiagnostic`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
+//!   `RunDiagnostic`, `RunStage`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `characterise`: `choicesInto`, `writeTables`, the pattern capacitance tables (characterise.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
@@ -163,6 +163,7 @@ pub const Refusal = run_.Refusal;
 pub const CheckError = run_.Error;
 pub const RunError = run_.RunError;
 pub const RunDiagnostic = run_.Diagnostic;
+pub const RunStage = run_.Stage;
 pub const Run = run_.Run;
 pub const run = run_.run;
 pub const requestOf = run_.requestOf;

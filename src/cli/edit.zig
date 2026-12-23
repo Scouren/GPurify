@@ -13,6 +13,7 @@ const Writer = std.Io.Writer;
 const gpurify = @import("gpurify");
 const args = @import("args.zig");
 const errors = @import("errors.zig");
+const replaceFile = @import("files.zig").replace;
 
 /// `Reported`: the error line is written.
 pub const Error = error{ Reported, OutOfMemory, WriteFailed };
@@ -90,7 +91,7 @@ pub fn write(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, inpu
             return error.Reported;
         },
     };
-    dir.writeFile(io, .{ .sub_path = output, .data = data }) catch |e| {
+    replaceFile(io, dir, output, data) catch |e| {
         fail(err, "{s}: {t}", .{ output, e });
         return error.Reported;
     };
