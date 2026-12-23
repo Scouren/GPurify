@@ -85,7 +85,7 @@ pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const De
     for (first..layers.len()) |i| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
         const op = layers.op(layer).?;
-        if (op.selectsByNet() and !layers.isUnread(layer)) {
+        if (op.selectsByNet() and layers.useOf(layer) != .none) {
             const operands = layers.operands(layer);
             const want = switch (op) {
                 .nets => |sel| blk: {

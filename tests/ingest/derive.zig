@@ -115,6 +115,8 @@ const shared_deck =
     \\layer slanted_or_b = slant_or_a or b
     \\layer slanted_on_b = slant_or_a.interacting(b)
     \\layer slanted_small = slant_or_a.sized(-3nm)
+    \\layer rims = ab.edges().extended(begin: 0nm, end: 0nm, out: 0nm, in: 4nm)
+    \\layer rims_on_c = ab_and_c.edges().interacting(c).extended(begin: 0nm, end: 0nm, out: 0nm, in: 4nm)
     \\layer refused = slant.edges().extended(begin: 0nm, end: 0nm, out: 9nm, in: 0nm)
     \\layer refused_or_a = refused or a
     \\layer refused_and_b = refused and b
@@ -567,13 +569,16 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
     // uncomputed. Two layers refuse every layer over them, the later as the
     // first: `refused`, which cannot be computed where `slant` holds a slanted
     // edge and is marked, and `crossed`, a drawn ring that crosses itself,
-    // which only its own validation finds.
+    // which only its own validation finds. A pass told that nothing but
+    // other layers reads some of them, drawn at random, keeps the rest as
+    // they are and those not at all.
     var d: Deck = try .init(shared_deck);
     defer d.deinit();
     const layers = &d.deck.layers;
+    var freed: usize = 0;
     for (0..60) |seed| {
         var rng: testgen.Rng = .init(seed);
-        var stores: [2]GeometryStore = .{ .empty, .empty };
+        var stores: [3]GeometryStore = @splat(.empty);
         defer for (&stores) |*s| s.deinit(gpa);
         for (&stores) |*store| {
             rng = .init(seed);
@@ -595,6 +600,12 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
             try builder.finish(gpa, @intCast(layers.len()), store, &perm);
         }
         try ingest.layout.deriveLayersInto(gpa, &stores[0], layers, &.{}, &d.strings, &.{});
+        const uses = try gpa.alloc(ingest.deck.LayerTable.Use, layers.len());
+        defer gpa.free(uses);
+        for (uses, 0..) |*u, i| u.* = if (i >= layers.derived_start and rng.below(2) == 0) .operand else .check;
+        var told = layers.*;
+        told.uses = uses;
+        try ingest.layout.deriveLayersInto(gpa, &stores[2], &told, &.{}, &d.strings, &.{});
         for (layers.derived_start..layers.len()) |i| {
             const id = lid(@intCast(i));
             try ingest.layout.deriveLayerInto(gpa, &stores[1], layers, id);
@@ -608,10 +619,25 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
                 try testing.expectEqualSlices(i64, want.xs, got.xs);
                 try testing.expectEqualSlices(i64, want.ys, got.ys);
             }
+            try testing.expectEqual(stores[1].isUncomputed(id), stores[2].isUncomputed(id));
+            if (stores[2].isSkipped(id)) {
+                freed += 1;
+                try testing.expect(uses[i] == .operand);
+                continue;
+            }
+            const kept = stores[2].polysOnLayer(id);
+            try testing.expectEqual(rows.len(), kept.len());
+            for (rows.start..rows.end, kept.start..) |row, at| {
+                const want = stores[1].polyVerts(@fromBackingInt(@intCast(row)));
+                const got = stores[2].polyVerts(@fromBackingInt(@intCast(at)));
+                try testing.expectEqualSlices(i64, want.xs, got.xs);
+                try testing.expectEqualSlices(i64, want.ys, got.ys);
+            }
         }
         for ([_][]const u8{ "refused", "refused_or_a", "refused_and_b", "a_not_refused", "refused_on_a", "a_on_refused", "crossed_or_a", "crossed_and_b", "a_not_crossed", "crossed_on_a", "a_on_crossed" }) |name| {
             try testing.expect(stores[0].isUncomputed(d.id(name)));
         }
         try testing.expect(!stores[0].isUncomputed(d.id("slanted_small")));
     }
+    try testing.expect(freed > 60);
 }
