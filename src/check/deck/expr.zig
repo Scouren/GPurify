@@ -20,7 +20,7 @@
 //! - `pub inline fn layer(comptime name: []const u8) Expr`
 //! - `pub inline fn extent() Expr`
 //! - `pub inline fn placements(comptime patterns: []const []const u8) Expr`
-//! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `overlapping`, `covering`,
+//! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `gaps`, `gapsTo`, `overlapping`, `covering`,
 //!   `notCovering`, `extended`, `interacting`, `notInteracting`, `interactingCount`, `notInteractingCount`, `inside`, `outside`, `insidePart`,
 //!   `outsidePart`, `holes`, `extents`, `edges`, `rectangles`, `nonRectangles`, `squares`,
 //!   `nonSquares`, `horizontal`, `vertical`, `withBboxMax`, `withBboxMin`, `withHoles`, `withRect`, `withoutRect`,
@@ -76,6 +76,17 @@ pub const Expr = struct {
     pub inline fn sizedXy(comptime e: Expr, comptime dx: Dbu, comptime dy: Dbu) Expr {
         const fault: ?[]const u8 = if (std.math.sign(dx) * std.math.sign(dy) < 0) "`sized(dx, dy)` grows or shrinks both axes; chain two `sized` for one of each" else null;
         return comptime e.call(.{ .sized = .{ .dx = dx, .dy = dy } }, null, &.{}).withFault(fault);
+    }
+
+    /// `.gaps(< below)`: the layer's gaps narrower than `below`; 0 or less is
+    /// refused.
+    pub inline fn gaps(comptime e: Expr, comptime below: Dbu) Expr {
+        return comptime e.call(.{ .gaps = below }, null, &.{}).withFault(if (below <= 0) "`.gaps` takes a length above 0" else null);
+    }
+
+    /// `.gaps(other, < below)`: the gaps between the two layers.
+    pub inline fn gapsTo(comptime e: Expr, comptime other: Expr, comptime below: Dbu) Expr {
+        return comptime e.call(.{ .gaps = below }, other, &.{}).withFault(if (below <= 0) "`.gaps` takes a length above 0" else null);
     }
 
     pub inline fn overlapping(comptime e: Expr, comptime other: Expr) Expr {

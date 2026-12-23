@@ -48,9 +48,13 @@ Measured on 22 Dec 2026:
    its CI has never run on a hosted runner, and there is no release.
 
 Since then: the decks load every pinned standard cell (1 done), the suite runs
-in 17 to 31 minutes on the same shared machine (4 done), and 471 foundry checks
-are still without a rule of ours: 337 in gf180mcu, 132 in ihp_sg13g2, 2 in
-sky130 (2). The cells showed a new one: as shipped, LVS was clean on 1 of 229
+in 17 to 31 minutes on the same shared machine (4 done), and 337 foundry checks
+are still without a rule of ours: 332 in gf180mcu, 3 in ihp_sg13g2, 2 in
+sky130 (2). A rule that `agrees` in a foundry ledger agrees on the structures
+labelled for it, not on every other rule's: on gf180mcu about 100 such rows
+differ somewhere else, general rules firing inside memory cells among them. A
+cross comparison of every row on every structure comes to tests/foundry, and
+until it is there no count of agreeing rows says that a deck matches. The cells showed a new one: as shipped, LVS was clean on 1 of 229
 gf180mcu cells and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes
 were misread. LVS-CELLS is for that; tests/xcheck/cells.tsv has the verdict on
 every cell, 220 of gf180mcu's 229 matching now.
@@ -79,11 +83,11 @@ every cell, 220 of gf180mcu's 229 matching now.
 | LAYERS | the layer refusals (part of F30) | merged: every layer in each PDK's own layer map is declared, ignored with a reason, or refused with the names of the rules not written; a default-suite test holds a pinned sample of the cells |
 | LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
 | DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | each `ours_missing` row of the gf180mcu ledger has a rule that agrees, or a named reason it cannot |
-| DECKS-IHP | its part of L19 E20 P24 F28 F30 | the same for ihp_sg13g2 |
+| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 1 merged: 618 rows, 3 foundry checks without a rule (NW.b1, NBL.c, NBL.d), which wait for the wells as nets; left: those, the cross comparison, the ledger's own pieces |
 | DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | round 1 merged: 376 rows, 2 foundry checks without a rule (MR_hv.SP.10, MRW_licon.SP.15), both waiting for a gap selection; left: those, the switch, exemption and text tags the ledger names, asap7's recognisers |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured |
 | X-KL | F09 | rounds 1 to 3 merged: KLayout and Magic decks translated, what an unread statement could change is refused, a Magic rule that can report fewer places says so; paused; left: the gf180mcu and IHP decks as shipped give no rule, one note per deck for the corner reach, then sizing, universal DRC and the rules that differ from Magic |
-| P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; `subckt` cards merged; one extraction per abutment context measured and dropped: 25,357 of 25,565 placed cells of a sky130 block have surroundings of their own; left: a simulator and a timer read the netlists (OpenSTA refuses an empty *PORTS section), nested levels |
+| P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; `subckt` cards merged; one extraction per abutment context measured and dropped: 25,357 of 25,565 placed cells of a sky130 block have surroundings of their own; SPEF without empty sections merged; left: a simulator and a timer read the netlists, nested levels |
 | P-3D | P18 | done: FastCap on a TSV and a bond; fill beside closed-form nets. P17's coupling of whole dies is in 3D-REST |
 | FILL | F22 (#15) | merged; paused; left: near-linear time off the lattice, written on its branch (64k shapes from 84 s to 2 s) with five planted faults its tests do not catch, and three regression tests |
 

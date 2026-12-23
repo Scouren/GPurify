@@ -59,9 +59,11 @@ pub fn refuseInto(run_arena: Allocator, loaded: *const Loaded, request: Request,
 
 // ---- private ----
 
-/// Whether any shape of the checked cells is on `layer`.
+/// Whether any shape of the checked cells is on `layer`; on the drawn layer
+/// it is a part of, when load kept the hierarchy, which derives none: a
+/// line may then refuse a run it need not, never the other way.
 fn isDrawn(loaded: *const Loaded, layer: LayerId) bool {
     if (loaded.netlist_only) return false;
-    if (loaded.hierarchy) |*hs| return std.mem.findScalar(LayerId, hs.ring_layer.items, layer) != null;
+    if (loaded.hierarchy) |*hs| return std.mem.findScalar(LayerId, hs.ring_layer.items, ingest.deck.unwritten.drawnBase(&loaded.deck.deck.layers, layer).?) != null;
     return loaded.store.polysOnLayer(layer).len() > 0;
 }

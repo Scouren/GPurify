@@ -228,4 +228,19 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("M4.2b.diag2", row(.min_spacing, .{ .layer = l("metal4").withWidth(&.{.{ .above = 10000 }}) }, .{ .limit = 300 }));
     try b.rule("M5.2b.diag", row(.min_spacing_diff, .{ .a = l("metal5").withWidth(&.{.{ .above = 10000 }}), .b = l("metal5").not(l("metal5").withWidth(&.{.{ .above = 10000 }})) }, .{ .limit = 300 }));
     try b.rule("M5.2b.diag2", row(.min_spacing, .{ .layer = l("metal5").withWidth(&.{.{ .above = 10000 }}) }, .{ .limit = 300 }));
+    try b.derived("no_diode", l("poly2").@"or"(l("resistor")).@"or"(l("esd")).@"or"(l("sab")).@"or"(l("fusewindow_d")).@"or"(l("polyfuse")).@"or"(l("res_mk")).@"or"(l("drc_bjt")).@"or"(l("nat")).@"or"(l("mos_cap_mk")).@"or"(l("efuse_mk")).@"or"(l("plfuse")).@"or"(l("mvsd")).@"or"(l("mvpsd")).@"or"(l("ldmos_xtor")));
+    try b.derived("nd2ps", l("ncomp").@"and"(l("diode_mk")).not(l("nwell")).not(l("no_diode")));
+    try b.derived("pd2nw", l("pcomp").@"and"(l("diode_mk")).not(l("lvpwell")).not(l("no_diode")).group().inside(l("nwell").interacting(l("ncomp"))));
+    try b.derived("diode_nd2ps_03v3_d", l("nd2ps").not(l("v5_xtor")).not(l("dualgate")));
+    try b.derived("diode_nd2ps_06v0_d", l("nd2ps").@"and"(l("dualgate")));
+    try b.derived("diode_pd2nw_03v3_d", l("pd2nw").not(l("v5_xtor")).not(l("dualgate")));
+    try b.derived("diode_pd2nw_06v0_d", l("pd2nw").@"and"(l("dualgate")));
+    try b.derived("diode_other", l("diode_mk").notInteracting(l("diode_nd2ps_03v3_d").@"or"(l("diode_nd2ps_06v0_d")).@"or"(l("diode_pd2nw_03v3_d")).@"or"(l("diode_pd2nw_06v0_d")).group()));
+    try b.derived("diode_untapped", l("diode_mk").@"and"(l("pcomp")).not(l("lvpwell")).not(l("no_diode")).not(l("pd2nw")));
+    try b.doc.devices.append(b.arena, .{ .kind = .diode, .marker = "diode_nd2ps_03v3_d", .model = "diode_nd2ps_03v3", .terminals = &.{ "psub", "sd" } });
+    try b.doc.devices.append(b.arena, .{ .kind = .diode, .marker = "diode_nd2ps_03v3_d", .model = "diode_nd2ps_03v3", .terminals = &.{ "lvpwell_con", "sd" } });
+    try b.doc.devices.append(b.arena, .{ .kind = .diode, .marker = "diode_nd2ps_06v0_d", .model = "diode_nd2ps_06v0", .terminals = &.{ "psub", "sd" } });
+    try b.doc.devices.append(b.arena, .{ .kind = .diode, .marker = "diode_nd2ps_06v0_d", .model = "diode_nd2ps_06v0", .terminals = &.{ "lvpwell_con", "sd" } });
+    try b.doc.devices.append(b.arena, .{ .kind = .diode, .marker = "diode_pd2nw_03v3_d", .model = "diode_pd2nw_03v3", .terminals = &.{ "sd", "nwell_con" } });
+    try b.doc.devices.append(b.arena, .{ .kind = .diode, .marker = "diode_pd2nw_06v0_d", .model = "diode_pd2nw_06v0", .terminals = &.{ "sd", "nwell_con" } });
 }

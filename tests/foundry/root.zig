@@ -80,6 +80,7 @@ test {
         _ = @import("pex_bench.zig");
         _ = @import("sky130_core.zig");
         _ = @import("magic_stack.zig");
+        _ = @import("models.zig");
     }
 }
 

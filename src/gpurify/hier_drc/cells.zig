@@ -288,6 +288,7 @@ pub const Eval = struct {
             };
             const own: Dbu = switch (table.op(l).?) {
                 .sized => |by| @max(0, by.dx, by.dy),
+                .gaps => |distance| distance,
                 else => 0,
             };
             reach[i] = below +| own;

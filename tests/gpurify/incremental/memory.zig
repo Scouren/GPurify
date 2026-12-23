@@ -278,6 +278,40 @@ test "a recheck follows a ring's hole to an edit at its far side" {
     try testing.expect(found > 0);
 }
 
+test "a recheck follows a gap to an edit of the shape across it" {
+    // Oracle: hand-derived, then the metamorphic relation above. Two m1
+    // shapes 50 nm apart have no gap under 50. Moving the second 1 nm
+    // nearer makes one, though the edit touches neither the first shape nor
+    // the space beside it; moving it back takes the gap away.
+    const text =
+        \\grid 1nm
+        \\layer m1 = gds(1, 0)
+        \\layer v1 = gds(2, 0)
+        \\layer m2 = gds(3, 0)
+        \\rule gap forbidden(m1.gaps(< 50nm))
+        \\rule cross forbidden(m1.gaps(m2, < 300nm))
+        \\
+    ;
+    var w: World = try .initWith(text);
+    defer w.deinit();
+    const a = w.arena.allocator();
+    const first: Rect = .{ 0, 0, 0, 100, 400 };
+    const at = [_][2]Rect{ .{ first, .{ 0, 150, 0, 300, 400 } }, .{ first, .{ 0, 149, 0, 300, 400 } } };
+    var state = try incremental.check(a, &w.deck, try w.store(&at[0]));
+    try testing.expectEqual(0, w.row(&state, "gap").violations);
+    for ([_]usize{ 1, 0 }) |k| {
+        const full = try incremental.check(a, &w.deck, try w.store(&at[k]));
+        const edited = try incremental.recheck(a, a, &w.deck, &w.strings, &state, try w.store(&at[k]));
+        try testing.expectEqual(@as(u32, @intCast(k)), w.row(&edited, "gap").violations);
+        try expectSameReport(a, &w, &edited, &full);
+        state = edited;
+    }
+    // And on random layouts, whose gaps reach past every rule's own lengths.
+    var found: usize = 0;
+    for (0..40) |seed| found += (try agreeOn(text, seed, 200, 40, randomRect)).found;
+    try testing.expect(found > 0);
+}
+
 test "a recheck of the far-reaching kinds whole_kinds leaves out finds what a full check finds" {
     // Oracle: the metamorphic relation of "a recheck finds what a full
     // check finds", on one deck per kind the early class table holds

@@ -18,6 +18,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const testing = std.testing;
+const paths = @import("paths");
 const klayout = @import("klayout.zig");
 const Layout = klayout.Layout;
 const Run = klayout.Run;
@@ -45,11 +46,19 @@ const gf180_other = [_][]const u8{
     "metaltop_30k", "mim_a", "antenna-2", "metaltop", "mim_b", "antenna-1", "density-MT30_7_pass", "density-MT30_7_fail",
 };
 
-/// IHP unit cells of tables the shipped deck has no rule for, and
-/// metalslits and pad, whose rule texts run along a row instead of down the
-/// PASS and FAIL columns: not run. The antenna cell runs antenna.drc alone;
-/// its ERC rows are not compared, its DRC rows (Ant.g, Ant.h, Ant.i) are.
-const ihp_other = [_][]const u8{ "copperpillar", "solderbump", "schottkydiode", "npnsubstratetie", "metalslits", "pad" };
+/// IHP unit cells `xcheck.rb` cannot split into structures: device texts
+/// stand among the rule texts (npnsubstratetie), structures reach past the
+/// middle between two texts (copperpillar), or the texts run along a row
+/// instead of down the PASS and FAIL columns (metalslits, pad). Not run:
+/// ihp_shapes.rb draws their rules' structures. The antenna cell runs
+/// antenna.drc alone; its ERC rows are not compared, its DRC rows (Ant.g,
+/// Ant.h, Ant.i) are.
+const ihp_other = [_][]const u8{ "npnsubstratetie", "copperpillar", "metalslits", "pad" };
+
+/// The sheets of tests/foundry/ihp_shapes.rb.
+const ihp_sheets = [_][]const u8{
+    "small", "devices", "blocks", "resistors", "hbt", "angles", "angles_gatpoly", "pads", "bumps", "pillars", "seal", "lbe", "chip_pass", "chip_fail", "latchup", "slits", "slit_sizes",
+};
 
 /// The three PDKs' standard cells, each with its own netlist.
 const Libraries = struct { sky130: Library, gf180mcu: Library, ihp_sg13g2: Library };
@@ -161,7 +170,9 @@ test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
 
 test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
     // Oracle: IHP's unit cells (each rule's PASS half clean, FAIL half
-    // flagged) and the sg13g2_stdcell cells (clean), to which GPurify and
+    // flagged), the structures of ihp_shapes.rb, drawn a grid step to each
+    // side of the layout rule manual's limits, the sg13g2_stdcell cells
+    // (clean) and the sg13g2_pr devices (IHP's verdict), to which GPurify and
     // IHP's ihp-sg13g2.drc and sg13g2_maximal.drc run by KLayout are both
     // held, row by row of tests/xcheck/ihp_sg13g2.tsv.
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -199,6 +210,11 @@ test "foundry ledger: ihp_sg13g2 against IHP-Open-PDK's KLayout decks" {
     const sheet_runs = try a.dupe(Run, &.{ .{ .script = main_deck, .switches = main_table }, maximal, antenna });
     const lib = try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds");
     try layouts.append(a, .{ .name = "sg13g2_stdcell", .gds = "", .style = .cells, .cells = try a.dupe([]const u8, &.{lib}), .runs = sheet_runs });
+    const devices = try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds");
+    try layouts.append(a, .{ .name = "sg13g2_pr", .gds = "", .style = .devices, .cells = try a.dupe([]const u8, &.{devices}), .runs = sheet_runs });
+    const shapes = try std.fmt.allocPrint(a, "{s}/tests/foundry/ihp_shapes.rb", .{paths.root});
+    // The antenna rules need nets no sheet draws.
+    for (ihp_sheets) |s| try layouts.append(a, .{ .name = s, .gds = "", .style = .drawn, .label = shapes, .sheet = s, .runs = sheet_runs[0..2] });
     try held(a, "ihp_sg13g2", layouts.items);
 }
 

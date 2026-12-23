@@ -11,6 +11,7 @@
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
 //!   `extendedInto`, `withLengthInto` (edges.zig)
 //! - `Near`, `nearPairsInto`, `Conflicts`, `leleInto`, `leleMaskInto`, `SadpPart`, `sadpInto` (decompose.zig)
+//! - `gapsInto` (gaps.zig)
 //! - `TrackScheme`, `Grid`, `trackMaskInto`, `trackCutsInto` (tracks.zig)
 
 const size = @import("size.zig");
@@ -19,6 +20,7 @@ const relate = @import("relate.zig");
 const edges = @import("edges.zig");
 const decompose = @import("decompose.zig");
 const tracks = @import("tracks.zig");
+const gaps = @import("gaps.zig");
 
 pub const Error = size.Error;
 pub const mergeInto = size.mergeInto;
@@ -65,6 +67,8 @@ pub const leleInto = decompose.leleInto;
 pub const leleMaskInto = decompose.leleMaskInto;
 pub const SadpPart = decompose.SadpPart;
 pub const sadpInto = decompose.sadpInto;
+
+pub const gapsInto = gaps.gapsInto;
 
 pub const TrackScheme = tracks.TrackScheme;
 pub const Grid = tracks.Grid;

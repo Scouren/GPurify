@@ -167,7 +167,8 @@ test "every via joins two declared conductors" {
 test "every deck pairs a text layer with a conductor" {
     // Oracle: construct-from-answer. A deck pairs at least one text layer
     // with a conductor, so a port label has something to bind to; the
-    // pairing columns are parallel and each names a conductor.
+    // pairing columns are parallel and each names a layer that holds a net,
+    // a conductor or a global one.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     for (gpurify.pdks.all) |shipped| {
@@ -175,7 +176,10 @@ test "every deck pairs a text layer with a conductor" {
         const conn = d.deck.connectivity;
         try testing.expect(conn.label_layer.len != 0);
         try testing.expectEqual(conn.label_layer.len, conn.label_names.len);
-        for (conn.label_names) |named| try testing.expect(isIn(conn.conductors, named));
+        for (conn.label_names) |named| try testing.expect(isIn(conn.conductors, named) or isIn(conn.global, named));
+        try testing.expect(for (conn.label_names) |named| {
+            if (isIn(conn.conductors, named)) break true;
+        } else false);
     }
 }
 

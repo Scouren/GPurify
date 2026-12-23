@@ -12,14 +12,14 @@
 //! label, a matched reference's name, else `n<number>`, which a header
 //! comment counts), with its total capacitance (coupling
 //! included), one bidirectional `*CONN` port, and `*CAP`, `*RES` and
-//! `*INDUC` sections. The port node, the region the net's label sits on
+//! `*INDUC` sections, each left out when it would hold no line: the
+//! standard's grammar has no empty section. The port node, the region the net's label sits on
 //! (`subckt_build.pinNodesInto`), is named `net` itself, the port `*P`
 //! names, so a reader that walks the net from its port (OpenSTA's
 //! reduction) reaches every element; every other node `i` is `net:i`. A
 //! net with no port has its device terminals instead when the circuit is
 //! given (`Nets.subckt`): an `*I <device>:<pin>` each, tied to the node it
-//! sits on by a zero ohm `*RES` line; with neither it has no `*CONN`,
-//! since a reader takes no empty one. A coupling
+//! sits on by a zero ohm `*RES` line. A coupling
 //! capacitance is listed in both nets' `*CAP`, each net's node first, as
 //! OpenSTA's reader (`SpefReader::makeCapacitor`) needs. A mutual
 //! inductance, which the standard lacks, is a comment in the first net's
@@ -323,9 +323,9 @@ fn writeValues(ctx: Ctx, gpa: Allocator, head: *const Header) Error!void {
         }
 
         _ = try section(c, element, element_end, incoming.items[mirror..mirror_end], .cap);
-        const resistors = try section(c, element, element_end, &.{}, .res);
-        for (on, resistors + 1..) |t, index| {
-            try w.print("{d} ", .{index});
+        var resistors = try section(c, element, element_end, &.{}, .res);
+        for (on) |t| {
+            try number(c, .res, &resistors);
             try rnet.writePin(w, c.nets.subckt.?, t, c.diag);
             try w.writeByte(' ');
             try net.writeNodeAs(w, network, c.nets.subckt.?.terminalsOf(t.device).nodes[t.position], c.names, c.diag);
@@ -361,12 +361,7 @@ fn writeValues(ctx: Ctx, gpa: Allocator, head: *const Header) Error!void {
 /// lines it wrote.
 fn section(c: Ctx, lo: usize, hi: usize, mirrored: []const u64, which: Section) Error!u32 {
     const network = c.values[0];
-    try c.w.writeAll(switch (which) {
-        .cap => "*CAP\n",
-        .res => "*RES\n",
-        .induc => "*INDUC\n",
-    });
-    var index: u32 = 1;
+    var index: u32 = 0;
     for (lo..hi) |row| {
         const in: ?Section = switch (network.kind.items[row]) {
             .ground_cap, .coupling_cap => .cap,
@@ -375,16 +370,25 @@ fn section(c: Ctx, lo: usize, hi: usize, mirrored: []const u64, which: Section) 
             .mutual_inductance, .substrate_resistance, .junction_cap => null,
         };
         if (in != which) continue;
-        try c.w.print("{d} ", .{index});
+        try number(c, which, &index);
         try elementLine(c, row, .from_first);
-        index += 1;
     }
     for (mirrored) |entry| {
-        try c.w.print("{d} ", .{index});
+        try number(c, which, &index);
         try elementLine(c, @as(u32, @truncate(entry)), .far_first);
-        index += 1;
     }
-    return index - 1;
+    return index;
+}
+
+/// The next line's number, after the section's heading for the first.
+fn number(c: Ctx, which: Section, index: *u32) Error!void {
+    if (index.* == 0) try c.w.writeAll(switch (which) {
+        .cap => "*CAP\n",
+        .res => "*RES\n",
+        .induc => "*INDUC\n",
+    });
+    index.* += 1;
+    try c.w.print("{d} ", .{index.*});
 }
 
 /// `<node> [<node> | 0] <values>\n` for element `row`. A missing far node is

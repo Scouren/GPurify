@@ -1,11 +1,13 @@
 //! GPurify's netlists as written, run by ngspice on the PDK's own models
 //! (catalog PEX-017, PEX-019; `-Dcomparison-tests`, inside `nix develop
-//! .#comparison`): sky130's transistors are subcircuits there, so the deck
-//! calls them so (`subckt`, called_models.zig). The models and the cell's
-//! schematic are the checkouts `sky130_fd_pr` and `sky130_fd_sc_hd` pinned
-//! in tests/foundry/pdks.tsv, under `-Dfoundry-root`; a missing one fails.
+//! .#comparison`): the transistors are subcircuits there, and the shipped decks
+//! call them so (`subckt`). The models and the cells' schematics are the
+//! checkouts `<pdk>_fd_pr` and `<pdk>_fd_sc_*` pinned in
+//! tests/foundry/pdks.tsv, under `-Dfoundry-root`; a missing one fails.
+//! gf180mcu: shipped_cells.zig.
 //!
-//! Contents: tests only.
+//! Contents:
+//! - `pub fn measured(stdout: []const u8, key: []const u8) ?f64`: shared with shipped_cells.zig
 
 const std = @import("std");
 const testing = std.testing;
@@ -53,6 +55,17 @@ const bench =
 
 const Result = struct { threshold: f64, fall: f64, rise: f64 };
 
+/// `key = value` in a `.meas` report.
+pub fn measured(stdout: []const u8, key: []const u8) ?f64 {
+    var lines = std.mem.splitScalar(u8, stdout, '\n');
+    while (lines.next()) |line| {
+        var words = std.mem.tokenizeAny(u8, line, " \t=");
+        if (!std.mem.eql(u8, words.next() orelse continue, key)) continue;
+        return std.fmt.parseFloat(f64, words.next() orelse return null) catch null;
+    }
+    return null;
+}
+
 // ---- private ----
 
 /// `text` as it is, under the bench, `subcircuit` called on its own pin
@@ -74,17 +87,6 @@ fn simulate(a: Allocator, dir: std.Io.Dir, models: []const u8, file: []const u8,
         return error.TestUnexpectedResult;
     };
     return out;
-}
-
-/// `key = value` in a `.meas` report.
-fn measured(stdout: []const u8, key: []const u8) ?f64 {
-    var lines = std.mem.splitScalar(u8, stdout, '\n');
-    while (lines.next()) |line| {
-        var words = std.mem.tokenizeAny(u8, line, " \t=");
-        if (!std.mem.eql(u8, words.next() orelse continue, key)) continue;
-        return std.fmt.parseFloat(f64, words.next() orelse return null) catch null;
-    }
-    return null;
 }
 
 /// `text` without the diffusion sizes on its cards, which the PDK's
@@ -135,7 +137,7 @@ test "sky130 NAND2 netlists simulate as written, flat and hierarchical, as the P
         .{ 68, 5, 230, 0, "VGND" },
         .{ 68, 5, 225, 2720, "VPWR" },
     });
-    const deck = try called.calling(a, gpurify.pdks.sky130, "mos");
+    const deck = gpurify.pdks.sky130;
     const flat = try hier.runPex(a, bytes, deck, false, 4);
     const placed = try hier.runPex(a, bytes, deck, true, 4);
     var s: ex.subckt.Subckt = .{};

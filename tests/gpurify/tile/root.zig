@@ -316,6 +316,35 @@ test "a ring larger than a tile, and one closed across two cells, have their hol
     }
 }
 
+test "a gap a tile's edge cuts is one gap under every run" {
+    // Oracle: hand-worked, and the differential against the flat run. The
+    // tiles are 1000 nm. Two shapes 60 long face each other 49 apart across
+    // the edge at x = 1000, two more across y = 1000, and two stand 50 apart
+    // across x = 2000: two gaps under 50, and none at 50.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{
+        .{ 1, 0, .{ 900, 100, 980, 160 } },   .{ 1, 0, .{ 1029, 100, 1100, 160 } },
+        .{ 1, 0, .{ 100, 900, 160, 980 } },   .{ 1, 0, .{ 100, 1029, 160, 1100 } },
+        .{ 1, 0, .{ 1900, 500, 1980, 560 } }, .{ 1, 0, .{ 2030, 500, 2100, 560 } },
+    } }};
+    const loaded = try common.loadCells(a, &cells,
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\rule gap forbidden(a.gaps(< 50nm))
+        \\
+    );
+    const both = try common.runBoth(a, &loaded, common.cpu(1));
+    try common.expectSame(&loaded.strings, &both);
+    try testing.expectEqual(gpurify.hier_drc.Path.hierarchical, both.paths[0]);
+    for ([_]u16{ 1, 8 }) |threads| {
+        const t = try runTiled(a, &loaded, 1000, threads);
+        try testing.expectEqual(@as(u32, 0), try expectUntiled(a, &loaded, &t));
+        try testing.expectEqual(@as(u32, 2), t.runs[0].violations);
+    }
+}
+
 test "translating the layout by a non-multiple of the tile edge translates the findings" {
     // Oracle: metamorphic. The synthetic layout moved by (1234, -567) nm
     // under a new root, tiled at 3000 nm: every finding moved by the same,

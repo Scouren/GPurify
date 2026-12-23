@@ -265,10 +265,10 @@ test "a budgeted early run gives the same bytes on 1 job and on N, in any order"
 test "a local kind reading a layer derived from the nets or the whole layout is left out, through any chain" {
     // Oracle: the classes of the derived operations by hand: `nets`,
     // `nets_touching` and `supply_nets` read the nets; `extent()` and a
-    // mask split (`lele`) read the whole layout; `sized` and `not` read
+    // mask split (`lele`) read the whole layout; `sized`, `gaps` and `not` read
     // their operands within their own lengths, so a layer built on one of
     // the former keeps its class. A width rule is local on a drawn layer
-    // and on a layer only sized from it, and on no other. Names compared.
+    // and on a layer sized from it or of its gaps, and on no other. Names compared.
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -292,6 +292,8 @@ test "a local kind reading a layer derived from the nets or the whole layout is 
         \\layer gap = inner not m1
         \\layer mask = m1.lele(mask: 1, space: 80nm)
         \\layer mask_fat = mask.sized(10nm)
+        \\layer near = m1.gaps(< 50nm)
+        \\layer onnet_near = onnet.gaps(< 50nm)
         \\rule w.drawn width(m1) >= 100nm
         \\rule w.fat width(fat) >= 100nm
         \\rule w.onnet width(onnet) >= 100nm
@@ -302,13 +304,15 @@ test "a local kind reading a layer derived from the nets or the whole layout is 
         \\rule w.gap width(gap) >= 100nm
         \\rule w.mask width(mask) >= 100nm
         \\rule w.mask_fat width(mask_fat) >= 100nm
+        \\rule w.near width(near) >= 100nm
+        \\rule w.onnet_near width(onnet_near) >= 100nm
         \\
     );
     const full = try common.runDrc(a, tmp.dir, "hand.gds", "hand.deck", .{});
     const early = try common.runDrc(a, tmp.dir, "hand.gds", "hand.deck", .{ .early = .{} });
     const got = try expectFiltered(a, &full, &early);
-    try testing.expectEqualStrings("w.drawn,w.fat", try joined(a, got.ran));
-    try testing.expectEqualStrings("w.box,w.gap,w.mask,w.mask_fat,w.onnet,w.onnet_fat,w.supply,w.touching", try joined(a, got.unrun));
+    try testing.expectEqualStrings("w.drawn,w.fat,w.near", try joined(a, got.ran));
+    try testing.expectEqualStrings("w.box,w.gap,w.mask,w.mask_fat,w.onnet,w.onnet_fat,w.onnet_near,w.supply,w.touching", try joined(a, got.unrun));
 }
 
 test "a class recipe states a rule's class, and a rule in two refuses the run" {

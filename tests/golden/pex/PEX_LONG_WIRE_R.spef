@@ -23,7 +23,6 @@ exit 0
 1 PEX_LR_n0 0.420500
 *RES
 1 PEX_LR_n0 PEX_LR_n0:1 5.000000
-*INDUC
 *END
 
 --- stderr
