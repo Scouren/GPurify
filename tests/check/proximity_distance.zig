@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const check = @import("check");
 const Dbu = geom.Dbu;
@@ -61,6 +62,28 @@ const TestRng = struct {
             x.* = r.coord(c[0], spread);
             y.* = r.coord(c[1], spread);
         }
+    }
+
+    /// A rail of `n` vertices (a multiple of 4 is a clean one) from `c`
+    /// rightwards, teeth of random heights on its upper side.
+    fn toothedRing(r: *TestRng, n: usize, c: [2]i64, xs: []i64, ys: []i64) void {
+        assert(n >= 4 and n % 2 == 0);
+        const x = std.math.clamp(c[0], -geom.max_abs_dbu, geom.max_abs_dbu - 10_000);
+        const y = std.math.clamp(c[1], -geom.max_abs_dbu, geom.max_abs_dbu - 1_000);
+        xs[0] = x + 30 * @as(i64, @intCast(n));
+        ys[0] = y;
+        // The upper side leftwards, a step in y after each step in x.
+        var i: usize = 1;
+        while (i + 2 < n) : (i += 2) {
+            const top = y + 10 + r.below(200);
+            xs[i] = xs[i - 1];
+            ys[i] = top;
+            xs[i + 1] = xs[i] - 20;
+            ys[i + 1] = top;
+        }
+        assert(i + 1 == n);
+        xs[i] = xs[i - 1];
+        ys[i] = y;
     }
 };
 
@@ -153,6 +176,48 @@ test "the row kernel body matches its scalar oracle at every edge count" {
         try std.testing.expectEqual(want, got);
         if (exact < @as(DbuArea, gap_cap) * gap_cap) try std.testing.expectEqual(exact, @as(DbuArea, got));
     };
+}
+
+test "long rings give the kernel body's bits, the runs far apart left out" {
+    // Oracle: differential against `cappedDist2`, every edge against every
+    // edge, which is what the GPU computes: rings of up to 300 edges, so of
+    // one run, of whole runs, of a run and one edge, and of more edges than
+    // the shortest runs hold; at random and as rails with teeth, which meet
+    // at a few places along their length; apart, touching, crossing, and
+    // past `gap_cap`. A ring with one slanted edge gives -1 wherever it is.
+    const gpa = std.testing.allocator;
+    var r: TestRng = .{ .state = 0x51ed_2701_a94b_7c33 };
+    const counts = [_]usize{ 4, 16, 18, 32, 34, 64, 130, 300 };
+    var xs: [3 * counts.len][300]i64 = undefined;
+    var ys: [3 * counts.len][300]i64 = undefined;
+    var apart: usize = 0;
+    for (0..30) |round| {
+        const spreads = [_]i64{ 40, 5_000, gap_cap, geom.max_abs_dbu };
+        const spread = spreads[round % 4];
+        var rings: [3 * counts.len][2][]const i64 = undefined;
+        for (&rings, 0..) |*ring, k| {
+            const n = counts[k % counts.len];
+            const c = [2]i64{ r.coord(0, spread), r.coord(0, spread) };
+            if (k < counts.len) r.rectRing(n, c, @divTrunc(spread, 8) + 1, &xs[k], &ys[k]) else r.toothedRing(n, c, &xs[k], &ys[k]);
+            ring.* = .{ xs[k][0..n], ys[k][0..n] };
+        }
+        if (round % 5 == 0) xs[7][@intCast(r.below(300))] += 1;
+        var store: GeometryStore = .empty;
+        defer store.deinit(gpa);
+        try testStore(gpa, &rings, &store);
+        // In one call, whose rings come back after others took their place.
+        var pairs: [rings.len * rings.len]Pair = undefined;
+        for (&pairs, 0..) |*q, i| q.* = .{ .a = @fromBackingInt(@intCast(i / rings.len)), .b = @fromBackingInt(@intCast(i % rings.len)) };
+        var got: [pairs.len]i64 = undefined;
+        try cappedDistancesCpu(&store, &pairs, 1, &got);
+        for (0..rings.len) |a| for (0..rings.len) |b| {
+            const want = cappedDist2(@intCast(a), @intCast(b), store.poly_vert_start.items, store.poly_vert_len.items, store.verts_x.items, store.verts_y.items);
+            errdefer std.debug.print("round {d}, rings {d} and {d}\n", .{ round, a, b });
+            try std.testing.expectEqual(want, got[a * rings.len + b]);
+            apart += @intFromBool(want > 0);
+        };
+    }
+    try std.testing.expect(apart > 2_000);
 }
 
 test "threaded blocks give the bits one thread gives" {
