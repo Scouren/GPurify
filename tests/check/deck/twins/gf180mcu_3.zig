@@ -16,9 +16,7 @@ const l = check.deck.expr.layer;
 /// Part 3 of the deck's statements.
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
     @setEvalBranchQuota(1_000_000);
-    try b.derived("tgate", l("gate").not(l("res_mk")));
     try b.derived("nwell_n_dn", l("nwell").notInteracting(l("dnwell")));
-    try b.derived("all_nwell", l("dnwell").not(l("lvpwell")).group().@"or"(l("nwell")));
     try b.rule("MC.1", row(.min_width, .{ .layer = l("mcell_feol_mk") }, .{ .limit = 400 }));
     try b.rule("MC.2", row(.min_spacing, .{ .layer = l("mcell_feol_mk") }, .{ .limit = 400 }));
     try b.rule("MC.2.notch", row(.notch, .{ .layer = l("mcell_feol_mk") }, .{ .limit = 400 }));
@@ -32,7 +30,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("DE.4.corner", row(.min_width, .{ .layer = l("ndmy").interacting(l("ndmy").sized(5).not(l("ndmy")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("ndmy")) }, .{ .limit = 5 }));
     try b.derived("npn_mk", l("drc_bjt").interacting(l("ncomp").@"and"(l("lvs_bjt")).@"and"(l("dnwell"))).interacting(l("pcomp").@"and"(l("lvpwell")).@"and"(l("dnwell"))).interacting(l("ncomp").@"and"(l("dnwell")).not(l("lvs_bjt"))));
     try b.rule("BJT.1", row(.forbidden, .{ .layer = l("dnwell").interacting(l("npn_mk")).not(l("npn_mk")) }, .{}));
-    try b.rule("BJT.2", row(.forbidden, .{ .layer = l("pcomp").outside(l("all_nwell")).interacting(l("drc_bjt")).not(l("drc_bjt")) }, .{}));
+    try b.rule("BJT.2", row(.forbidden, .{ .layer = l("pcomp").outside(l("all_nwell")).interacting(l("drc_bjt")).not(l("drc_bjt")).group().@"or"(l("drc_bjt").notInteracting(l("pcomp").outside(l("all_nwell")))) }, .{}));
     try b.rule("BJT.3", row(.min_spacing_diff, .{ .a = l("comp").outside(l("drc_bjt")), .b = l("drc_bjt") }, .{ .limit = 100 }));
     try b.rule("LVS_BJT.1", row(.forbidden, .{ .layer = l("ncomp").interacting(l("lvs_bjt")).inside(l("dnwell")).@"or"(l("pcomp").interacting(l("lvs_bjt")).inside(l("nwell"))).group().not(l("lvs_bjt")) }, .{}));
     try b.derived("nw_sram_lv", l("nwell_n_dn").@"and"(l("sram_lv")));
@@ -43,10 +41,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("S.CO.4_LV", row(.min_enclosure, .{ .inner = l("co_sram_lv").interacting(l("comp").@"and"(l("sram_lv"))), .outer = l("comp").@"and"(l("sram_lv")) }, .{ .limit = 30 }));
     try b.rule("S.M1.1_LV", row(.min_width, .{ .layer = l("metal1").@"and"(l("sram_lv")) }, .{ .limit = 220 }));
     try b.derived("m1_sram_lv", l("metal1").@"and"(l("sram_lv")));
-    try b.derived("sco_h20", l("co_sram_lv").edges().horizontal().extended(0, 0, 20, 0));
-    try b.derived("sco_h40", l("co_sram_lv").edges().horizontal().extended(0, 0, 40, 0));
-    try b.derived("sco_v20", l("co_sram_lv").edges().vertical().extended(0, 0, 20, 0));
-    try b.derived("sco_v40", l("co_sram_lv").edges().vertical().extended(0, 0, 40, 0));
+    try b.derived("sco_h20", l("co_sram_lv").interacting(l("metal1")).edges().horizontal().extended(0, 0, 20, 0));
+    try b.derived("sco_h40", l("co_sram_lv").interacting(l("metal1")).edges().horizontal().extended(0, 0, 40, 0));
+    try b.derived("sco_v20", l("co_sram_lv").interacting(l("metal1")).edges().vertical().extended(0, 0, 20, 0));
+    try b.derived("sco_v40", l("co_sram_lv").interacting(l("metal1")).edges().vertical().extended(0, 0, 40, 0));
     try b.rule("S.CO.6_ii_LV", row(.forbidden, .{ .layer = l("sco_v40").not(l("sco_v40").inside(l("m1_sram_lv"))).group().interacting(l("sco_h20").not(l("sco_h20").inside(l("m1_sram_lv")))) }, .{}));
     try b.rule("S.CO.6_ii_LV.v", row(.forbidden, .{ .layer = l("sco_h40").not(l("sco_h40").inside(l("m1_sram_lv"))).group().interacting(l("sco_v20").not(l("sco_v20").inside(l("m1_sram_lv")))) }, .{}));
     try b.derived("sram_mv", l("sramcore").overlapping(l("v5_xtor")));
@@ -106,7 +104,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("O.SB.4", row(.min_spacing_diff, .{ .a = l("sab_otp"), .b = l("contact") }, .{ .limit = 30 }));
     try b.rule("O.SB.5b_LV", row(.min_spacing_diff, .{ .a = l("sab_otp_lv").outside(l("tgate")), .b = l("tgate").outside(l("sab")) }, .{ .limit = 100 }));
     try b.rule("O.SB.9", row(.enclosure_euclidean, .{ .inner = l("poly_otp"), .outer = l("sab_otp") }, .{ .limit = 100, .by_outer = false }));
-    try b.rule("O.SB.11", row(.overlap, .{ .a = l("sab_otp"), .b = l("comp") }, .{ .limit = 40 }));
+    try b.rule("O.SB.11", row(.edge_enclosure_euclidean, .{ .edges = l("sab_otp").not(l("comp")).group().edges().not(l("sab_otp").edges()), .outer = l("sab_otp") }, .{ .limit = 40 }));
     try b.rule("O.SB.13_LV", row(.min_area, .{ .layer = l("sab_otp_lv") }, .{ .limit = 1488000 }));
     try b.rule("O.SB.13_MV", row(.min_area, .{ .layer = l("sab_otp").@"and"(l("v5_xtor")) }, .{ .limit = 2000000 }));
     try b.rule("O.CO.7", row(.min_spacing_diff, .{ .a = l("contact").interacting(l("comp_otp")), .b = l("tgate_otp") }, .{ .limit = 130 }));
@@ -261,12 +259,16 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("ef_an_end", l("ef_anode").edges().interacting(l("plfuse")));
     try b.derived("ef_cat_side", l("ef_cathode").edges().interacting(l("ef_cat_end").extended(0, 0, 0, 5)).notInteracting(l("plfuse")));
     try b.derived("ef_an_side", l("ef_anode").edges().interacting(l("ef_an_end").extended(0, 0, 0, 5)).notInteracting(l("plfuse")));
+    try b.derived("ef_long_h", l("plfuse").edges().horizontal().interacting(l("plfuse").edges().horizontal().@"and"(l("poly2").edges()).group().extended(0, 0, 5, 0)));
+    try b.derived("ef_long_v", l("plfuse").edges().vertical().interacting(l("plfuse").edges().vertical().@"and"(l("poly2").edges()).group().extended(0, 0, 5, 0)));
+    try b.derived("ef_cat_w", l("ef_cathode").edges().not(l("ef_cat_side")));
+    try b.derived("ef_an_w", l("ef_anode").edges().not(l("ef_an_side")));
     try b.derived("ef_fuse", l("poly2").interacting(l("plfuse")).inside(l("efuse_mk").@"and"(l("pplus"))).extents());
     try b.derived("ef_keepout", l("comp").@"or"(l("nplus")).@"or"(l("esd")).@"or"(l("sab")).@"or"(l("resistor")));
     try b.rule("EF.01", row(.forbidden, .{ .layer = l("poly2").@"or"(l("plfuse")).group().interacting(l("efuse_mk")).not(l("efuse_mk").@"and"(l("pplus")).group()) }, .{}));
     try b.rule("EF.02", row(.min_width, .{ .layer = l("plfuse") }, .{ .limit = 180 }));
     try b.rule("EF.02.max", row(.forbidden, .{ .layer = l("plfuse").withBboxMin(&.{.{ .above = 180 }}) }, .{}));
-    try b.rule("EF.03", row(.forbidden, .{ .layer = l("plfuse").interacting(l("poly2")).not(l("plfuse").withBboxMax(&.{.{ .exactly = 1260 }})) }, .{}));
+    try b.rule("EF.03", row(.forbidden, .{ .layer = l("ef_long_h").not(l("ef_long_h").withLength(&.{.{ .exactly = 1260 }})).group().@"or"(l("ef_long_v").not(l("ef_long_v").withLength(&.{.{ .exactly = 1260 }})).group()) }, .{}));
     try b.rule("EF.04a", row(.forbidden, .{ .layer = l("plfuse").inside(l("efuse_mk")).notInteractingCount(l("poly2").not(l("plfuse")), 2, 2) }, .{}));
     try b.rule("EF.04a.out", row(.forbidden, .{ .layer = l("plfuse").inside(l("efuse_mk")).not(l("poly2")) }, .{}));
     try b.rule("EF.04b", row(.forbidden, .{ .layer = l("plfuse").nonRectangles() }, .{}));
@@ -274,9 +276,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("EF.04d", row(.forbidden, .{ .layer = l("ef_anode").nonRectangles() }, .{}));
     try b.rule("EF.05", row(.forbidden, .{ .layer = l("ef_poly").not(l("plfuse")).group().interacting(l("lvs_source")).not(l("lvs_source")) }, .{}));
     try b.rule("EF.05.out", row(.forbidden, .{ .layer = l("lvs_source").not(l("poly2")).group().@"and"(l("efuse_mk")) }, .{}));
-    try b.rule("EF.06", row(.forbidden, .{ .layer = l("ef_cat_end").not(l("ef_cat_end").withLength(&.{.{ .exactly = 2260 }})) }, .{}));
+    try b.rule("EF.06", row(.forbidden, .{ .layer = l("ef_cat_w").not(l("ef_cat_w").withLength(&.{.{ .exactly = 2260 }})) }, .{}));
     try b.rule("EF.07", row(.forbidden, .{ .layer = l("ef_cat_side").not(l("ef_cat_side").withLength(&.{.{ .exactly = 1840 }})) }, .{}));
-    try b.rule("EF.08", row(.forbidden, .{ .layer = l("ef_an_end").not(l("ef_an_end").withLength(&.{.{ .exactly = 1060 }})) }, .{}));
+    try b.rule("EF.08", row(.forbidden, .{ .layer = l("ef_an_w").not(l("ef_an_w").withLength(&.{.{ .exactly = 1060 }})) }, .{}));
     try b.rule("EF.09", row(.forbidden, .{ .layer = l("ef_an_side").not(l("ef_an_side").withLength(&.{.{ .exactly = 2430 }})) }, .{}));
     try b.rule("EF.10", row(.min_spacing, .{ .layer = l("ef_cathode") }, .{ .limit = 260 }));
     try b.rule("EF.10.notch", row(.notch, .{ .layer = l("ef_cathode") }, .{ .limit = 260 }));
@@ -295,7 +297,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("EF.17.corner", row(.min_width, .{ .layer = l("efuse_mk").interacting(l("efuse_mk").sized(5).not(l("efuse_mk")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("efuse_mk")) }, .{ .limit = 5 }));
     try b.rule("EF.18", row(.forbidden, .{ .layer = l("plfuse").overlapping(l("ef_keepout").@"or"(l("metal1_fill")).@"or"(l("metal2_fill"))) }, .{}));
     try b.rule("EF.19", row(.forbidden, .{ .layer = l("plfuse").overlapping(l("metal1_fill").@"or"(l("metal2_fill"))) }, .{}));
-    try b.rule("EF.20", row(.min_spacing_diff, .{ .a = l("plfuse"), .b = l("ef_keepout") }, .{ .limit = 2730 }));
+    try b.rule("EF.20", row(.separation_euclidean, .{ .a = l("plfuse"), .b = l("ef_keepout") }, .{ .limit = 2730 }));
     try b.rule("EF.21", row(.forbidden, .{ .layer = l("ef_fuse").not(l("ef_fuse").withBboxMax(&.{.{ .exactly = 5530 }})) }, .{}));
     try b.rule("EF.22a", row(.forbidden, .{ .layer = l("ef_cat_end").not(l("plfuse").edges()).group().not(l("ef_cat_end").not(l("plfuse").edges()).group().withLength(&.{.{ .exactly = 1040 }})) }, .{}));
     try b.rule("EF.22b", row(.forbidden, .{ .layer = l("ef_an_end").not(l("plfuse").edges()).group().not(l("ef_an_end").not(l("plfuse").edges()).group().withLength(&.{.{ .exactly = 440 }})) }, .{}));

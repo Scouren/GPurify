@@ -8,11 +8,9 @@
 #   check    the foundry deck's report categories for it
 #   status   one of (tests/foundry/ledger.zig `Status`):
 #     agrees          both sides have the rule, and on every structure compared
-#                     each gives the structure's verdict; on a structure drawn
-#                     for another check both flag or neither does
+#                     each gives the structure's verdict
 #     differs         both sides have the rule, and on some structure a side
-#                     does not: tests/xcheck/gf180mcu.differences.tsv names each,
-#                     tests/xcheck/gf180mcu.cross.tsv those drawn for other checks
+#                     does not; tests/xcheck/gf180mcu.differences.tsv names each
 #     ours_missing    the foundry deck reports `check`, pdks/gf180mcu.deck has
 #                     no rule for it (ours is -): GPurify is the side missing
 #     theirs_missing  pdks/gf180mcu.deck has the rule, the foundry deck reports
@@ -32,7 +30,7 @@ LPW.2b LPW.2b.notch LPW.2b.corner	LPW.2b_LV LPW.2b_MV	LPW.2b_LV LPW.2b_MV	differ
 NW.1a	NW.1a_LV NW.1a_MV	NW.1a_LV NW.1a_MV	differs	on structures of other checks only (cross.tsv)
 NW.1b	NW.1b_LV NW.1b_MV	NW.1b_LV NW.1b_MV	agrees	
 NW.5	NW.5_LV NW.5_MV	NW.5_LV NW.5_MV	differs	on structures of other checks only (cross.tsv)
-PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	differs	on structures of other checks only (cross.tsv)
+PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	agrees	
 PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	agrees	
 OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	agrees	
 ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	agrees	
@@ -53,7 +51,7 @@ LPW.1_3.3V	LPW.1_LV	LPW.1_LV	differs	on structures of other checks only (cross.t
 LPW.1_5V	LPW.1_MV	LPW.1_MV	agrees	
 LPW.3	LPW.3	LPW.3	agrees	
 LPW.11	LPW.11	LPW.11	agrees	
-NW.2a_3.3V NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	differs	on structures of other checks only (cross.tsv)
+NW.2a_3.3V NW.2a_3.3V.mixed NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	differs	on structures of other checks only (cross.tsv)
 NW.2a_5V NW.2a_5V.notch NW.2a_5V.corner	NW.2a_MV	NW.2a_MV	differs	on structures of other checks only (cross.tsv)
 NW.3	NW.3	NW.3	agrees	
 DF.1a_3.3V	DF.1a_LV	DF.1a_LV	agrees	
@@ -62,40 +60,40 @@ DF.1c	DF.1c	DF.1c	agrees
 DF.2a_3.3V	DF.2a_LV	DF.2a_LV	agrees	
 DF.2a_5V	DF.2a_MV	DF.2a_MV	agrees	
 DF.2b	DF.2b	DF.2b	agrees	
-DF.3a_3.3V DF.3a_3.3V.notch DF.3a_3.3V.corner	DF.3a_LV	DF.3a_LV	differs	on structures of other checks only (cross.tsv)
+DF.3a_3.3V DF.3a_3.3V.notch DF.3a_3.3V.corner	DF.3a_LV	DF.3a_LV	agrees	
 DF.3a_5V DF.3a_5V.notch DF.3a_5V.corner	DF.3a_MV	DF.3a_MV	agrees	
-DF.3c_3.3V DF.3c_3.3V.notch DF.3c_3.3V.corner	DF.3c_LV	DF.3c_LV	differs	on structures of other checks only (cross.tsv)
-DF.4a_3.3V	DF.4a_LV	DF.4a_LV	differs	on structures of other checks only (cross.tsv)
-DF.4a_5V	DF.4a_MV	DF.4a_MV	differs	on structures of other checks only (cross.tsv)
-DF.4b_3.3V	DF.4b_LV	DF.4b_LV	differs	on structures of other checks only (cross.tsv)
-DF.4b_5V	DF.4b_MV	DF.4b_MV	differs	on structures of other checks only (cross.tsv)
-DF.4c_3.3V	DF.4c_LV	DF.4c_LV	differs	on structures of other checks only (cross.tsv)
-DF.4c_5V	DF.4c_MV	DF.4c_MV	differs	on structures of other checks only (cross.tsv)
-DF.4d_3.3V	DF.4d_LV	DF.4d_LV	differs	on structures of other checks only (cross.tsv)
-DF.4d_5V	DF.4d_MV	DF.4d_MV	differs	on structures of other checks only (cross.tsv)
-DF.4e_3.3V	DF.4e_LV	DF.4e_LV	differs	on structures of other checks only (cross.tsv)
-DF.4e_5V	DF.4e_MV	DF.4e_MV	differs	on structures of other checks only (cross.tsv)
-DF.5_3.3V	DF.5_LV	DF.5_LV	differs	on structures of other checks only (cross.tsv)
-DF.5_5V	DF.5_MV	DF.5_MV	differs	on structures of other checks only (cross.tsv)
+DF.3c_3.3V DF.3c_3.3V.notch DF.3c_3.3V.corner	DF.3c_LV	DF.3c_LV	agrees	
+DF.4a_3.3V	DF.4a_LV	DF.4a_LV	agrees	
+DF.4a_5V	DF.4a_MV	DF.4a_MV	agrees	
+DF.4b_3.3V	DF.4b_LV	DF.4b_LV	agrees	
+DF.4b_5V	DF.4b_MV	DF.4b_MV	agrees	
+DF.4c_3.3V	DF.4c_LV	DF.4c_LV	agrees	
+DF.4c_5V	DF.4c_MV	DF.4c_MV	agrees	
+DF.4d_3.3V	DF.4d_LV	DF.4d_LV	agrees	
+DF.4d_5V	DF.4d_MV	DF.4d_MV	agrees	
+DF.4e_3.3V	DF.4e_LV	DF.4e_LV	agrees	
+DF.4e_5V	DF.4e_MV	DF.4e_MV	agrees	
+DF.5_3.3V	DF.5_LV	DF.5_LV	agrees	
+DF.5_5V	DF.5_MV	DF.5_MV	agrees	
 DF.6_3.3V	DF.6_LV	DF.6_LV	agrees	
 DF.6_5V	DF.6_MV	DF.6_MV	agrees	
 DF.7_3.3V	DF.7_LV	DF.7_LV	differs	on structures of other checks only (cross.tsv)
 DF.7_5V	DF.7_MV	DF.7_MV	agrees	
-DF.8_3.3V	DF.8_LV	DF.8_LV	differs	on structures of other checks only (cross.tsv)
-DF.8_5V	DF.8_MV	DF.8_MV	differs	on structures of other checks only (cross.tsv)
+DF.8_3.3V	DF.8_LV	DF.8_LV	agrees	
+DF.8_5V	DF.8_MV	DF.8_MV	agrees	
 DF.9	DF.9	DF.9	agrees	
 DF.10	DF.10	DF.10	agrees	
-DF.13_3.3V	DF.13_LV	DF.13_LV	differs	The deck holds every point of the PCOMP within 20 um of a tap (tap_distance); the foundry grows the tap 20 um inside the Nwell and holds the PCOMP's nearest point, so a PCOMP whose near edge is 19.96 um away passes there. The deck applies 3.3 V rows to 5 V shapes too, and the mcu7t5v0 cells, tapless by design (taps are in the filltie cells), fail both decks' 5 V rows.
+DF.13_3.3V	DF.13_LV	DF.13_LV	differs	The deck holds every point of the PCOMP within 20 um of a tap (tap_distance); the foundry grows the tap 20 um inside the Nwell and holds the PCOMP's nearest point, so a PCOMP whose near edge is 19.96 um away passes there. A tap in DNWELL outside Nwell counts for the deck alone. The mcu7t5v0 cells, tapless by design (taps are in the filltie cells), fail both decks' 5 V rows.
 DF.13_5V	DF.13_MV	DF.13_MV	differs	As DF.13_3.3V (nearest point against every point); the tapless mcu7t5v0 cells fail both decks: they are clean only in a row with filltie cells.
 DF.14_3.3V	DF.14_LV	DF.14_LV	differs	As DF.13_3.3V, for NCOMP to a substrate tap.
 DF.14_5V	DF.14_MV	DF.14_MV	differs	As DF.13_5V, for NCOMP to a substrate tap.
-DF.16_3.3V	DF.16_LV	DF.16_LV	differs	on structures of other checks only (cross.tsv)
-DF.16_5V	DF.16_MV	DF.16_MV	differs	on structures of other checks only (cross.tsv)
-DF.17_3.3V	DF.17_LV	DF.17_LV	differs	on structures of other checks only (cross.tsv)
-DF.17_5V	DF.17_MV	DF.17_MV	differs	on structures of other checks only (cross.tsv)
-DF.18	DF.18	DF.18	differs	on structures of other checks only (cross.tsv)
-DF.19_3.3V	DF.19_LV	DF.19_LV	differs	on structures of other checks only (cross.tsv)
-DF.19_5V	DF.19_MV	DF.19_MV	differs	on structures of other checks only (cross.tsv)
+DF.16_3.3V	DF.16_LV	DF.16_LV	agrees	
+DF.16_5V	DF.16_MV	DF.16_MV	agrees	
+DF.17_3.3V	DF.17_LV	DF.17_LV	agrees	
+DF.17_5V	DF.17_MV	DF.17_MV	agrees	
+DF.18	DF.18	DF.18	agrees	
+DF.19_3.3V	DF.19_LV	DF.19_LV	agrees	
+DF.19_5V	DF.19_MV	DF.19_MV	agrees	
 DV.1	DV.1	DV.1	agrees	
 DV.2 DV.2.notch	DV.2	DV.2	agrees	
 DV.3	DV.3	DV.3	agrees	
@@ -106,20 +104,20 @@ PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	agrees
 PL.1_5V	PL.1_MV	PL.1_MV	agrees	
 PL.2_3.3V	PL.2_LV	PL.2_LV	differs	on structures of other checks only (cross.tsv)
 PL.3a PL.3a.notch PL.3a.corner	PL.3a	PL.3a	agrees	
-PL.5a_3.3V	PL.5a_LV	PL.5a_LV	differs	on structures of other checks only (cross.tsv)
-PL.5a_5V	PL.5a_MV	PL.5a_MV	differs	on structures of other checks only (cross.tsv)
+PL.5a_3.3V PL.5b_3.3V	PL.5a_LV PL.5b_LV	PL.5a_LV PL.5b_LV	agrees	
+PL.5a_5V PL.5b_5V	PL.5a_MV PL.5b_MV	PL.5a_MV PL.5b_MV	agrees	
 PL.8	PL.8	PL.8	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 NP.1	NP.1	NP.1	differs	on structures of other checks only (cross.tsv)
 NP.2 NP.2.notch NP.2.corner	NP.2	NP.2	agrees	
-NP.5a	NP.5a	NP.5a	differs	on structures of other checks only (cross.tsv)
+NP.5a	NP.5a	NP.5a	agrees	
 NP.7	NP.7	NP.7	agrees	
 NP.8a	NP.8a	NP.8a	agrees	
 NP.8b	NP.8b	NP.8b	agrees	
 NP.9	NP.9	NP.9	differs	on structures of other checks only (cross.tsv)
-NP.10	NP.10	NP.10	differs	on structures of other checks only (cross.tsv)
+NP.10	NP.10	NP.10	agrees	
 PP.1	PP.1	PP.1	differs	on structures of other checks only (cross.tsv)
 PP.2 PP.2.notch PP.2.corner	PP.2	PP.2	agrees	
-PP.5a	PP.5a	PP.5a	differs	on structures of other checks only (cross.tsv)
+PP.5a	PP.5a	PP.5a	agrees	
 PP.7	PP.7	PP.7	agrees	
 PP.8a	PP.8a	PP.8a	agrees	
 PP.8b	PP.8b	PP.8b	agrees	
@@ -129,14 +127,14 @@ SB.1	SB.1	SB.1	agrees
 SB.2 SB.2.notch SB.2.corner	SB.2	SB.2	agrees	
 SB.3	SB.3	SB.3	agrees	
 SB.4	SB.4	SB.4	agrees	
-SB.5a	SB.5a	SB.5a	differs	on structures of other checks only (cross.tsv)
+SB.5a	SB.5a	SB.5a	agrees	
 SB.5b	SB.5b	SB.5b	agrees	
 SB.6	SB.6	SB.6	agrees	
 SB.7	SB.7	SB.7	differs	The foundry deck misses it: COMP flush with the SAB on two sides: KLayout's enclosed(euclidian) pairs the flush sides at 0 and so does GPurify, but the foundry deck turns its pairs into polygons (`.polygons`), where a pair at 0 has no area and vanishes, so its SB.7 passes the structure (GPurify fails closed).
 SB.9	SB.9	SB.9	differs	SAB flush with the Poly2 on two sides: GPurify's extension flags the flush sides (fails closed); the foundry's enclosed check passes it (catalog DRC-045 partial).
-SB.10	SB.10	SB.10	differs	on structures of other checks only (cross.tsv)
-SB.11	SB.11	SB.11	differs	on structures of other checks only (cross.tsv)
-SB.12	SB.12	SB.12	differs	on structures of other checks only (cross.tsv)
+SB.10	SB.10	SB.10	agrees	
+SB.11	SB.11	SB.11	agrees	
+SB.12	SB.12	SB.12	agrees	
 SB.13	SB.13	SB.13	agrees	
 ESD.1	ESD.1	ESD.1	agrees	
 ESD.2 ESD.2.notch	ESD.2	ESD.2	agrees	
@@ -217,7 +215,7 @@ MIMTM.8a	MIMTM.8a	MIMTM.8a	agrees
 MIMTM.9	MIMTM.9	MIMTM.9	agrees	
 NAT.1	NAT.1	NAT.1	agrees	
 NAT.2	NAT.2	NAT.2	agrees	
-NAT.3	NAT.3	NAT.3	differs	on structures of other checks only (cross.tsv)
+NAT.3	NAT.3	NAT.3	agrees	
 NAT.7 NAT.7.notch	NAT.7	NAT.7	agrees	
 PRES.1	PRES.1	PRES.1	agrees	
 PRES.2	PRES.2	PRES.2	agrees	
@@ -261,11 +259,11 @@ DS.6v0	DS.6v0	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck ha
 LPW.12	LPW.12	LPW.12	agrees	
 NW.4	NW.4	NW.4	agrees	
 NW.6	NW.6	NW.6	agrees	
-DV.7	DV.7	DV.7	differs	on structures of other checks only (cross.tsv)
+DV.7	DV.7	DV.7	agrees	
 PL.9	PL.9	PL.9	agrees	
 PL.11	PL.11	PL.11	agrees	
 PL.12	PL.12	PL.12	agrees	
-SB.8	SB.8	SB.8	differs	on structures of other checks only (cross.tsv)
+SB.8	SB.8	SB.8	agrees	
 ESD.3b	ESD.3b	ESD.3b	agrees	
 ESD.7	ESD.7	ESD.7	agrees	
 ESD.9	ESD.9	ESD.9	agrees	
@@ -284,7 +282,7 @@ DF.11	DF.11	DF.11	agrees
 -	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	no such place in the stack: Via4 is under Metal5, the MIM plate above it (the foundry row is for the 5-metal stack)
 -	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	cannot exceed its limit in this stack: before MetalTop is etched the Via5 cuts joined to a plate are those on it, at most its own area against a limit of 20 times (the foundry deck joins the plate to Metal5 through the same cut and counts the cuts beside it)
 BJT.1	BJT.1	BJT.1	agrees	
-BJT.2	BJT.2	BJT.2	differs	on structures of other checks only (cross.tsv)
+BJT.2	BJT.2	BJT.2	agrees	
 BJT.3	BJT.3	BJT.3	agrees	
 CO.5a	CO.5a	CO.5a	differs	on structures of other checks only (cross.tsv)
 CO.5b	CO.5b	CO.5b	differs	on structures of other checks only (cross.tsv)
@@ -331,7 +329,7 @@ DM6.2b DM6.2b.notch DM6.2b.corner	DM6.2b	DM6.2b	agrees
 DM6.3	DM6.3	DM6.3	agrees	
 DM6.8	DM6.8	DM6.8	agrees	
 DN.2b	DN.2b	DN.2b	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by DN.2a.corner. The foundry's KLayout space reads them as two shapes 0 apart.
-DN.3	DN.3	DN.3	differs	on structures of other checks only (cross.tsv)
+DN.3	DN.3	DN.3	agrees	
 DPF.1	DPF.1	DPF.1	agrees	
 DPF.11	DPF.11	DPF.11	agrees	
 DPF.14	DPF.14	DPF.14	agrees	
@@ -349,15 +347,15 @@ DPF.9	DPF.9	DPF.9	agrees
 DV.9	DV.9	DV.9	agrees	
 EF.01	EF.01	EF.01	agrees	
 EF.02 EF.02.max	EF.02	EF.02	agrees	
-EF.03	EF.03	EF.03	differs	on structures of other checks only (cross.tsv)
+EF.03	EF.03	EF.03	agrees	
 EF.04a EF.04a.out	EF.04a	EF.04a	agrees	
 EF.04b	EF.04b	EF.04b	agrees	
 EF.04c	EF.04c	EF.04c	agrees	
 EF.04d	EF.04d	EF.04d	agrees	
 EF.05 EF.05.out	EF.05	EF.05	agrees	
-EF.06	EF.06	EF.06	differs	on structures of other checks only (cross.tsv)
+EF.06	EF.06	EF.06	agrees	
 EF.07	EF.07	EF.07	differs	on structures of other checks only (cross.tsv)
-EF.08	EF.08	EF.08	differs	on structures of other checks only (cross.tsv)
+EF.08	EF.08	EF.08	agrees	
 EF.09	EF.09	EF.09	agrees	
 EF.10 EF.10.notch EF.10.corner	EF.10	EF.10	differs	on structures of other checks only (cross.tsv)
 EF.11 EF.11.notch EF.11.corner	EF.11	EF.11	agrees	
@@ -370,7 +368,7 @@ EF.16b	EF.16b	EF.16b	agrees
 EF.17 EF.17.notch EF.17.corner	EF.17	EF.17	agrees	
 EF.18	EF.18	EF.18	agrees	
 EF.19	EF.19	EF.19	agrees	
-EF.20	EF.20	EF.20	differs	on structures of other checks only (cross.tsv)
+EF.20	EF.20	EF.20	agrees	
 EF.21	EF.21	EF.21	differs	on structures of other checks only (cross.tsv)
 EF.22a	EF.22a	EF.22a	agrees	
 EF.22b	EF.22b	EF.22b	agrees	
@@ -432,7 +430,7 @@ MDN.6a	MDN.6a	MDN.6a	agrees
 MDN.7	MDN.7	MDN.7	agrees	
 MDN.7a	MDN.7a	MDN.7a	agrees	
 MDN.8a	MDN.8a	MDN.8a	differs	on structures of other checks only (cross.tsv)
-MDN.8b MDN.8b.own	MDN.8b	MDN.8b	differs	on structures of other checks only (cross.tsv)
+MDN.8b MDN.8b.own MDN.8b.on	MDN.8b	MDN.8b	agrees	
 MDN.9	MDN.9	MDN.9	agrees	
 MDP.1	MDP.1	MDP.1	agrees	
 MDP.10 MDP.10.max MDP.10.out	MDP.10	MDP.10	differs	on structures of other checks only (cross.tsv)
@@ -480,7 +478,7 @@ MSLOT1.1	MSLOT1.1	MSLOT1.1	agrees
 MSLOT1.2	MSLOT1.2	MSLOT1.2	agrees	
 MSLOT1.3	MSLOT1.3	MSLOT1.3	agrees	
 MSLOT1.4	MSLOT1.4	MSLOT1.4	agrees	
-MSLOT1.5	MSLOT1.5	MSLOT1.5	differs	on structures of other checks only (cross.tsv)
+MSLOT1.5	MSLOT1.5	MSLOT1.5	agrees	
 MSLOT1.7	MSLOT1.7	MSLOT1.7	agrees	
 MSLOT1.8	MSLOT1.8	MSLOT1.8	agrees	
 MSLOT1.9	MSLOT1.9	MSLOT1.9	agrees	
@@ -489,7 +487,7 @@ MSLOT2.1	MSLOT2.1	MSLOT2.1	agrees
 MSLOT2.2	MSLOT2.2	MSLOT2.2	agrees	
 MSLOT2.3	MSLOT2.3	MSLOT2.3	agrees	
 MSLOT2.4	MSLOT2.4	MSLOT2.4	agrees	
-MSLOT2.5	MSLOT2.5	MSLOT2.5	differs	on structures of other checks only (cross.tsv)
+MSLOT2.5	MSLOT2.5	MSLOT2.5	agrees	
 MSLOT2.7	MSLOT2.7	MSLOT2.7	agrees	
 MSLOT2.8	MSLOT2.8	MSLOT2.8	agrees	
 MSLOT2.9	MSLOT2.9	MSLOT2.9	agrees	
@@ -498,7 +496,7 @@ MSLOT3.1	MSLOT3.1	MSLOT3.1	agrees
 MSLOT3.2	MSLOT3.2	MSLOT3.2	agrees	
 MSLOT3.3	MSLOT3.3	MSLOT3.3	agrees	
 MSLOT3.4	MSLOT3.4	MSLOT3.4	agrees	
-MSLOT3.5	MSLOT3.5	MSLOT3.5	differs	on structures of other checks only (cross.tsv)
+MSLOT3.5	MSLOT3.5	MSLOT3.5	agrees	
 MSLOT3.7	MSLOT3.7	MSLOT3.7	agrees	
 MSLOT3.8	MSLOT3.8	MSLOT3.8	agrees	
 MSLOT3.9	MSLOT3.9	MSLOT3.9	agrees	
@@ -507,7 +505,7 @@ MSLOT4.1	MSLOT4.1	MSLOT4.1	agrees
 MSLOT4.2	MSLOT4.2	MSLOT4.2	agrees	
 MSLOT4.3	MSLOT4.3	MSLOT4.3	agrees	
 MSLOT4.4	MSLOT4.4	MSLOT4.4	agrees	
-MSLOT4.5	MSLOT4.5	MSLOT4.5	differs	on structures of other checks only (cross.tsv)
+MSLOT4.5	MSLOT4.5	MSLOT4.5	agrees	
 MSLOT4.7	MSLOT4.7	MSLOT4.7	agrees	
 MSLOT4.8	MSLOT4.8	MSLOT4.8	agrees	
 MSLOT4.9	MSLOT4.9	MSLOT4.9	agrees	
@@ -516,7 +514,7 @@ MSLOT5.1	MSLOT5.1	MSLOT5.1	agrees
 MSLOT5.2	MSLOT5.2	MSLOT5.2	agrees	
 MSLOT5.3	MSLOT5.3	MSLOT5.3	agrees	
 MSLOT5.4	MSLOT5.4	MSLOT5.4	agrees	
-MSLOT5.5	MSLOT5.5	MSLOT5.5	differs	on structures of other checks only (cross.tsv)
+MSLOT5.5	MSLOT5.5	MSLOT5.5	agrees	
 MSLOT5.7	MSLOT5.7	MSLOT5.7	agrees	
 MSLOT5.8	MSLOT5.8	MSLOT5.8	agrees	
 MSLOT5.9	MSLOT5.9	MSLOT5.9	agrees	
@@ -525,7 +523,7 @@ MSLOT6.1	MSLOT6.1	MSLOT6.1	agrees
 MSLOT6.2	MSLOT6.2	MSLOT6.2	agrees	
 MSLOT6.3	MSLOT6.3	MSLOT6.3	agrees	
 MSLOT6.4	MSLOT6.4	MSLOT6.4	agrees	
-MSLOT6.5	MSLOT6.5	MSLOT6.5	differs	on structures of other checks only (cross.tsv)
+MSLOT6.5	MSLOT6.5	MSLOT6.5	agrees	
 -	MSLOT6.7	MSLOT6.7	ours_missing	no via above MetalTop: the foundry check reads an empty layer in this stack and never fires
 MSLOT6.8	MSLOT6.8	MSLOT6.8	agrees	
 MSLOT6.9	MSLOT6.9	MSLOT6.9	agrees	
@@ -535,7 +533,7 @@ NAT.6 NAT.6.alone NAT.6.tap NAT.6.tap_alone	NAT.6	NAT.6	agrees
 NAT.8	NAT.8	NAT.8	agrees	
 NAT.9 NAT.9.space	NAT.9	NAT.9	agrees	
 NP.11	NP.11	NP.11	agrees	
-NP.12	NP.12	NP.12	differs	on structures of other checks only (cross.tsv)
+NP.12	NP.12	NP.12	agrees	
 NP.3a	NP.3a	NP.3a	agrees	
 NP.3bi	NP.3bi	NP.3bi	agrees	
 NP.3bii	NP.3bii	NP.3bii	agrees	
@@ -543,14 +541,14 @@ NP.3ci	NP.3ci	NP.3ci	agrees
 NP.3cii	NP.3cii	NP.3cii	agrees	
 NP.3d	NP.3d	NP.3d	agrees	
 NP.3e	NP.3e	NP.3e	agrees	
-NP.4a	NP.4a	NP.4a	differs	on structures of other checks only (cross.tsv)
+NP.4a	NP.4a	NP.4a	agrees	
 NP.4b	NP.4b	NP.4b	differs	on structures of other checks only (cross.tsv)
 NP.5b	NP.5b	NP.5b	agrees	
 NP.5ci	NP.5ci	NP.5ci	differs	One pass structure of the unit layout has an NPLUS edge at 429 nm from the LVPWELL where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
-NP.5cii	NP.5cii	NP.5cii	agrees	
+NP.5cii NP.5cii.side	NP.5cii	NP.5cii	agrees	
 NP.5di	NP.5di	NP.5di	agrees	
 NP.5dii	NP.5dii	NP.5dii	differs	on structures of other checks only (cross.tsv)
-NP.6	NP.6	NP.6	differs	on structures of other checks only (cross.tsv)
+NP.6	NP.6	NP.6	agrees	
 NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_3.3V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_5V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 O.CO.7	O.CO.7	O.CO.7	agrees	
@@ -569,13 +567,11 @@ O.SB.3	O.SB.3	O.SB.3	agrees
 O.SB.4	O.SB.4	O.SB.4	agrees	
 O.SB.5b_LV	O.SB.5b_LV	O.SB.5b_LV	agrees	
 O.SB.9	O.SB.9	O.SB.9	agrees	
-PL.5b_3.3V	PL.5b_LV	PL.5b_LV	agrees	
-PL.5b_5V	PL.5b_MV	PL.5b_MV	agrees	
 PL.6	PL.6	PL.6	differs	on structures of other checks only (cross.tsv)
 PL.7_3.3V	PL.7_LV	PL.7_LV	differs	on structures of other checks only (cross.tsv)
 PL.7_5V	PL.7_MV	PL.7_MV	agrees	
 PP.11	PP.11	PP.11	agrees	
-PP.12	PP.12	PP.12	differs	on structures of other checks only (cross.tsv)
+PP.12	PP.12	PP.12	agrees	
 PP.3a	PP.3a	PP.3a	agrees	
 PP.3bi	PP.3bi	PP.3bi	agrees	
 PP.3bii	PP.3bii	PP.3bii	agrees	
@@ -583,12 +579,12 @@ PP.3ci	PP.3ci	PP.3ci	agrees
 PP.3cii	PP.3cii	PP.3cii	agrees	
 PP.3d	PP.3d	PP.3d	agrees	
 PP.3e	PP.3e	PP.3e	agrees	
-PP.4a	PP.4a	PP.4a	differs	on structures of other checks only (cross.tsv)
+PP.4a	PP.4a	PP.4a	agrees	
 PP.4b	PP.4b	PP.4b	differs	on structures of other checks only (cross.tsv)
 PP.5b	PP.5b	PP.5b	agrees	
 PP.5ci	PP.5ci	PP.5ci	agrees	
 PP.5cii	PP.5cii	PP.5cii	agrees	
-PP.5di	PP.5di	PP.5di	differs	on structures of other checks only (cross.tsv)
+PP.5di PP.5di.side	PP.5di	PP.5di	agrees	
 PP.5dii	PP.5dii	PP.5dii	differs	One pass structure of the unit layout has an PPLUS edge at 429 nm from the Nwell where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
 PP.6	PP.6	PP.6	agrees	
 PRES.6	PRES.6	PRES.6	agrees	
@@ -597,7 +593,7 @@ PRES.9b PRES.9b.big	PRES.9b	PRES.9b	agrees
 S.CO.3_LV	S.CO.3_LV	S.CO.3_LV	agrees	
 S.CO.4_LV	S.CO.4_LV	S.CO.4_LV	agrees	
 S.CO.4_MV	S.CO.4_MV	S.CO.4_MV	agrees	
-S.CO.6_ii_LV S.CO.6_ii_LV.v	S.CO.6_ii_LV	S.CO.6_ii_LV	differs	on structures of other checks only (cross.tsv)
+S.CO.6_ii_LV S.CO.6_ii_LV.v	S.CO.6_ii_LV	S.CO.6_ii_LV	agrees	
 S.DF.16_LV	S.DF.16_LV	S.DF.16_LV	agrees	
 S.DF.16_MV	S.DF.16_MV	S.DF.16_MV	agrees	
 S.DF.4c_LV	S.DF.4c_LV	S.DF.4c_LV	agrees	
@@ -613,26 +609,26 @@ SB.14b SB.14b.butt	SB.14b	SB.14b	agrees
 SB.15a	SB.15a	SB.15a	agrees	
 SB.15b	SB.15b	SB.15b	agrees	
 SB.16	SB.16	SB.16	agrees	
-V1.3c	V1.3c	V1.3c	differs	on structures of other checks only (cross.tsv)
-V1.3d V1.3d.v	V1.3d	V1.3d	differs	on structures of other checks only (cross.tsv)
-V1.4b	V1.4b	V1.4b	differs	on structures of other checks only (cross.tsv)
-V1.4c V1.4c.v	V1.4c	V1.4c	differs	on structures of other checks only (cross.tsv)
-V2.3c	V2.3c	V2.3c	differs	on structures of other checks only (cross.tsv)
-V2.3d V2.3d.v	V2.3d	V2.3d	differs	on structures of other checks only (cross.tsv)
-V2.4b	V2.4b	V2.4b	differs	on structures of other checks only (cross.tsv)
-V2.4c V2.4c.v	V2.4c	V2.4c	differs	on structures of other checks only (cross.tsv)
-V3.3c	V3.3c	V3.3c	differs	on structures of other checks only (cross.tsv)
-V3.3d V3.3d.v	V3.3d	V3.3d	differs	on structures of other checks only (cross.tsv)
-V3.4b	V3.4b	V3.4b	differs	on structures of other checks only (cross.tsv)
-V3.4c V3.4c.v	V3.4c	V3.4c	differs	on structures of other checks only (cross.tsv)
-V4.3c	V4.3c	V4.3c	differs	on structures of other checks only (cross.tsv)
-V4.3d V4.3d.v	V4.3d	V4.3d	differs	on structures of other checks only (cross.tsv)
-V4.4b	V4.4b	V4.4b	differs	on structures of other checks only (cross.tsv)
-V4.4c V4.4c.v	V4.4c	V4.4c	differs	on structures of other checks only (cross.tsv)
-V5.3c	V5.3c	V5.3c	differs	on structures of other checks only (cross.tsv)
-V5.3d V5.3d.v	V5.3d	V5.3d	differs	on structures of other checks only (cross.tsv)
-V5.4b	V5.4b	V5.4b	differs	on structures of other checks only (cross.tsv)
-V5.4c V5.4c.v	V5.4c	V5.4c	differs	on structures of other checks only (cross.tsv)
+V1.3c	V1.3c	V1.3c	agrees	
+V1.3d V1.3d.v	V1.3d	V1.3d	agrees	
+V1.4b	V1.4b	V1.4b	agrees	
+V1.4c V1.4c.v	V1.4c	V1.4c	agrees	
+V2.3c	V2.3c	V2.3c	agrees	
+V2.3d V2.3d.v	V2.3d	V2.3d	agrees	
+V2.4b	V2.4b	V2.4b	agrees	
+V2.4c V2.4c.v	V2.4c	V2.4c	agrees	
+V3.3c	V3.3c	V3.3c	agrees	
+V3.3d V3.3d.v	V3.3d	V3.3d	agrees	
+V3.4b	V3.4b	V3.4b	agrees	
+V3.4c V3.4c.v	V3.4c	V3.4c	agrees	
+V4.3c	V4.3c	V4.3c	agrees	
+V4.3d V4.3d.v	V4.3d	V4.3d	agrees	
+V4.4b	V4.4b	V4.4b	agrees	
+V4.4c V4.4c.v	V4.4c	V4.4c	agrees	
+V5.3c	V5.3c	V5.3c	agrees	
+V5.3d V5.3d.v	V5.3d	V5.3d	agrees	
+V5.4b	V5.4b	V5.4b	agrees	
+V5.4c V5.4c.v	V5.4c	V5.4c	agrees	
 Y.DF.16_LV	Y.DF.16_LV	Y.DF.16_LV	agrees	
 Y.DF.16_MV	Y.DF.16_MV	Y.DF.16_MV	agrees	
 Y.DF.6_MV	Y.DF.6_MV	Y.DF.6_MV	agrees	

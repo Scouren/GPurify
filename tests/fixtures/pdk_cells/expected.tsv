@@ -25,9 +25,7 @@
 #   sky130 diode_2: calls sky130_fd_pr__diode_pw2nd, defined nowhere.
 gf180mcu	cells	files 4, cells 4, compared 4	gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__nand2_1 gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DCF.1b	* but gf180mcu_fd_sc_mcu7t5v0__nand2_1
-gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.13_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
-gf180mcu	drc	flags DF.14_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.14_5V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags M1.4	* but gf180mcu_fd_sc_mcu7t5v0__nand2_1
 gf180mcu	drc	flags M2.4	*
@@ -36,9 +34,9 @@ gf180mcu	drc	flags M4.4	*
 gf180mcu	drc	flags M5.4	*
 gf180mcu	drc	flags MT.3	*
 gf180mcu	drc	flags PL.8	* but gf180mcu_fd_sc_mcu7t5v0__nand2_1
-gf180mcu	drc	skips DF.13_3.3V	gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.13_3.3V	*
 gf180mcu	drc	skips DF.13_5V	gf180mcu_fd_sc_mcu7t5v0__filltie
-gf180mcu	drc	skips DF.14_3.3V	gf180mcu_fd_sc_mcu7t5v0__filltie
+gf180mcu	drc	skips DF.14_3.3V	*
 gf180mcu	drc	skips DF.14_5V	gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	erc	flags LU.3	* but gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	erc	flags LU.4	* but gf180mcu_fd_sc_mcu7t5v0__filltie
