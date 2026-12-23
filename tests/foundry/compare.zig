@@ -10,10 +10,14 @@
 //! labelled structure of one of its foundry ids, or any cell or whole
 //! layout, where the foundry deck ran one of its checks), each side either
 //! gives the structure's verdict or is a difference: `<side> <flags|misses>`
-//! on `<layout> <kind> <labels> <box>`. Then, by name:
-//! - an `agrees` row has no difference, a `differs` row has exactly the
-//!   ones `tests/xcheck/<deck>.differences.tsv` records, and each is
-//!   compared somewhere;
+//! on `<layout> <kind> <labels> <box>`. On a structure another check's
+//! label names, which has no verdict for the row, the two sides are held to
+//! each other, and one that flags alone is a crossing (cross.zig). Then, by
+//! name:
+//! - an `agrees` row has neither, a `differs` row has exactly the
+//!   differences `tests/xcheck/<deck>.differences.tsv` records and the
+//!   crossings `tests/xcheck/<deck>.cross.tsv` does, one at least, and each
+//!   row is compared on a structure of its own;
 //! - every rule of the deck has one row, every category the foundry deck
 //!   reported has a row, and every id of a compared row is a rule
 //!   GPurify's DRC ran (not skipped);
@@ -51,10 +55,12 @@ const Foundry = klayout.Foundry;
 const ours_ = @import("ours.zig");
 const Ours = ours_.Ours;
 const record = @import("record.zig");
+const cross = @import("cross.zig");
 const io = testing.io;
 
-/// Per ledger row: structures compared, and each difference's key.
-const Tally = struct { compared: u32 = 0, differences: std.ArrayList([]const u8) = .empty };
+/// Per ledger row: its own structures compared, each difference's key, and
+/// each crossing's on another check's structure.
+const Tally = struct { compared: u32 = 0, differences: std.ArrayList([]const u8) = .empty, crossed: std.ArrayList([]const u8) = .empty };
 
 /// The lines of the refused and theirs_missing records, as measured.
 const Unmeasured = struct { refused: std.ArrayList([]const u8) = .empty, unpaired: std.ArrayList([]const u8) = .empty };
@@ -103,7 +109,12 @@ pub fn crossCheck(gpa: Allocator, arena: Allocator, deck: []const u8, layouts: [
     };
     try verdictsInto(arena, deck, &ledger, tallies, &ran, problems);
     var differences: std.ArrayList([]const u8) = .empty;
-    for (ledger.items(.status), tallies) |status, t| if (status == .differs) try differences.appendSlice(arena, t.differences.items);
+    var crossed: std.ArrayList([]const u8) = .empty;
+    for (ledger.items(.status), tallies) |status, t| {
+        if (status == .differs) try differences.appendSlice(arena, t.differences.items);
+        try crossed.appendSlice(arena, t.crossed.items);
+    }
+    try cross.heldInto(arena, try std.fmt.allocPrint(arena, "tests/xcheck/{s}.cross.tsv", .{deck}), crossed.items, problems);
     try record.heldInto(arena, try std.fmt.allocPrint(arena, "tests/xcheck/{s}.differences.tsv", .{deck}), "difference", differences.items, problems);
     try record.heldInto(arena, try std.fmt.allocPrint(arena, "tests/xcheck/{s}.theirs_missing.tsv", .{deck}), "theirs_missing line", unmeasured.unpaired.items, problems);
     try record.heldInto(arena, try std.fmt.allocPrint(arena, "tests/xcheck/{s}.refused.tsv", .{deck}), "refusal", unmeasured.refused.items, problems);
@@ -142,27 +153,34 @@ fn ours(gpa: Allocator, a: Allocator, deck: []const u8, layout: *const Layout, p
     return .{ .us = us, .whole = false };
 }
 
-/// Each structure against each comparable row it applies to.
+/// Each structure against each comparable row whose check the foundry deck
+/// ran: its verdict where the row's label names it, else the two sides'
+/// flags against each other.
 fn compare(arena: Allocator, ledger: *const Ledger, layout: *const Layout, regions: []const Region, kl: *const Foundry, us: *const Ours, tallies: []Tally, unmeasured: *Unmeasured) !void {
     assert(tallies.len == ledger.len);
     const rows = ledger.slice();
-    for (regions) |region| {
+    for (regions, 0..) |region, at| {
         const labelled = region.kind == .pass or region.kind == .fail;
         for (rows.items(.status), rows.items(.ours), rows.items(.foundry), rows.items(.checks), tallies) |status, ids, foundry_ids, checks, *tally| {
             if (status != .agrees and status != .differs) continue;
-            if (labelled and !anyIn(foundry_ids, region.labels)) continue;
+            const own = !labelled or anyIn(foundry_ids, region.labels);
             // Only where the foundry deck ran the check: a unit run holds
             // one table, and a sheet of cells is no die for density.
             if (!anyIn(checks, kl.markers.keys())) continue;
-            if (region.odd and try refusedInto(arena, ids, us, layout.name, &region, &unmeasured.refused)) continue;
+            var refused: std.ArrayList([]const u8) = .empty;
+            if (region.odd and try refusedInto(arena, ids, us, layout.name, &region, &refused)) {
+                if (own) try unmeasured.refused.appendSlice(arena, refused.items);
+                continue;
+            }
+            if (!own) {
+                if (!cross.seen(regions, at)) try crossedInto(arena, tally, ids[0], cross.side(regions, at, kl, checks, us, ids), layout.name, &region);
+                continue;
+            }
             const theirs = theirsAt: for (checks) |c| {
                 const boxes = kl.markers.get(c) orelse continue;
                 for (boxes.items) |b| if (klayout.touches(b, region.at)) break :theirsAt true;
             } else false;
-            const mine = mineAt: for (ids) |id| {
-                const r = us.get(id) orelse continue;
-                for (r.at.items) |p| if (klayout.holds(region.at, p)) break :mineAt true;
-            } else false;
+            const mine = cross.flagged(us, ids, region.at);
             const expected = switch (region.kind) {
                 .fail => true,
                 .pass, .cell => false,
@@ -173,6 +191,18 @@ fn compare(arena: Allocator, ledger: *const Ledger, layout: *const Layout, regio
             if (mine != expected) try tally.differences.append(arena, try key(arena, ids[0], "gpurify", mine, layout.name, &region));
         }
     }
+}
+
+/// A crossing's line, if `side` is one; markers over several structures get
+/// one line per row and layout.
+fn crossedInto(arena: Allocator, tally: *Tally, rule: []const u8, side: cross.Side, layout: []const u8, region: *const Region) !void {
+    const line = switch (side) {
+        .same => return,
+        .gpurify, .foundry => try std.fmt.allocPrint(arena, "{s}\t{t}\t{s}", .{ rule, side, try place(arena, layout, region) }),
+        .several => try std.fmt.allocPrint(arena, "{s}\tfoundry\t{s}\tseveral\t-\t-", .{ rule, layout }),
+    };
+    if (side == .several) for (tally.crossed.items) |l| if (std.mem.eql(u8, l, line)) return;
+    try tally.crossed.append(arena, line);
 }
 
 /// Whether any of `wanted` is in `have`.
@@ -251,13 +281,14 @@ fn verdictsInto(arena: Allocator, deck: []const u8, ledger: *const Ledger, talli
         for (ids) |id| if (!ran.contains(id)) {
             try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: {s} is no rule GPurify's DRC ran", .{ name, id }));
         };
-        measured[@intFromBool(t.differences.items.len != 0)] += 1;
+        const differs = t.differences.items.len + t.crossed.items.len;
+        measured[@intFromBool(differs != 0)] += 1;
         if (t.compared == 0) {
             try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: compared nowhere", .{name}));
-        } else if (status == .agrees and t.differences.items.len != 0) {
-            try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: marked agrees, differs on {d} structures, first {s}", .{ name, t.differences.items.len, t.differences.items[0] }));
-        } else if (status == .differs and t.differences.items.len == 0) {
-            try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: marked differs, agrees on all {d} structures compared", .{ name, t.compared }));
+        } else if (status == .agrees and differs != 0) {
+            try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: marked agrees, differs on {d} structures, first {s}", .{ name, differs, if (t.differences.items.len != 0) t.differences.items[0] else t.crossed.items[0] }));
+        } else if (status == .differs and differs == 0) {
+            try problems.append(arena, try std.fmt.allocPrint(arena, "{s}: marked differs, agrees on every structure compared", .{name}));
         }
     }
     std.debug.print("{s}: ledger agrees {d}, differs {d}, ours_missing {d}, theirs_missing {d}, not_comparable {d}; measured agreeing {d}, differing {d}\n", .{

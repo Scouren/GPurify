@@ -16,6 +16,11 @@ a test goes red first are in [AGENTS.md](AGENTS.md). Commands run inside
 `-Dslow-tests` is on by default outside Debug, so a plain ReleaseSafe run is
 the slow tier.
 
+By hand, hold a deck to its foundry ledger in ReleaseSafe, one deck per run
+(`-Dtest-filter="foundry ledger: gf180mcu"`): GPurify's own checks on the
+foundry's structures take most of a Debug run, over half an hour for
+gf180mcu, against ten minutes and a compile in ReleaseSafe.
+
 ## Keeping the default tier in budget
 
 - One test takes at most about 30 s of CPU in Debug. Draw the smallest layout
