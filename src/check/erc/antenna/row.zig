@@ -11,7 +11,7 @@
 //! - `pub const Par = struct`, `pub const Judged = struct { value: f64, limit: f64, fix: ?DbuArea }`, `pub const Row = struct`
 //! - `pub fn pwl(points: []const AreaPoint, area: i128) f64`, `pub fn areaTimes(per: DbuArea, ratio: f64) i128`
 //! - `pub const Credit = struct`, `credited(c, area: i128) f64`, `limit(c, area: i128) f64`, `leastDiode(c, present: i128) ?i128`
-//! - `pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64`
+//! - `pub fn antennaRow(work: Allocator, r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -379,21 +379,21 @@ const Work = struct {
                 const p = if (g < n) w.gates.rows(g)[0] else w.gate_pins.items[g - n].poly;
                 if (@backingInt(p) < @backingInt(poly)) poly = p;
             }
-            try r.out.push(gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
+            try r.out.push(r.gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
             const at_row = r.out.len() - 1;
             if (!moving) {
-                if (judged.fix) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+                if (judged.fix) |fix| try r.out.setFix(r.gpa, at_row, Measurement.area(fix));
                 continue;
             }
             const diode = @divTrunc(w.diode_area.items[first], 2);
-            if (hint.leastDiode(&w.terms, group, row.par.?, judge, diode, 0)) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+            if (hint.leastDiode(&w.terms, group, row.par.?, judge, diode, 0)) |fix| try r.out.setFix(r.gpa, at_row, Measurement.area(fix));
             // Where a router wires the diode on a higher layer, it joins
             // the net only from that layer's stage: the area it then needs.
             if (stages.len < 2 or stack.names.len == 0) continue;
             for (stages, 0..) |stage, from| {
                 const layer = stack.conductors[stage orelse continue];
                 const need = hint.leastDiode(&w.terms, group, row.par.?, judge, diode, from) orelse continue;
-                try r.out.addProperty(gpa, at_row, .{ .name = stack.names[@backingInt(layer)], .value = Measurement.area(need) });
+                try r.out.addProperty(r.gpa, at_row, .{ .name = stack.names[@backingInt(layer)], .value = Measurement.area(need) });
             }
         }
         return examined;
@@ -465,9 +465,10 @@ pub fn areaTimes(per: DbuArea, ratio: f64) i128 {
 /// diode_area)` returns a `Judged`, or null for a gate the row does not
 /// hold. Gates on one net at every stage are judged once, at their lowest
 /// gate polygon's box centre. Returns the groups judged, or null (refused)
-/// for a layer that will not validate.
-pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64 {
-    var w: Work = .{ .gpa = r.gpa };
+/// for a layer that will not validate. Everything but the findings is in
+/// `work`, `scratch` included, and given back before it returns.
+pub fn antennaRow(work: Allocator, r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64 {
+    var w: Work = .{ .gpa = work };
     defer w.deinit();
     return w.run(r, design, pins, row, stack, judge, scratch);
 }

@@ -434,7 +434,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const ck = options.checkpoint;
-    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = hier_drc.modeOf(options.erc_mode, &loaded.deck.deck.hierarchy) == .hierarchical, .noise_map = options.noise_map }, out }) else .not_selected;
+    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ gpa, run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = hier_drc.modeOf(options.erc_mode, &loaded.deck.deck.hierarchy) == .hierarchical, .noise_map = options.noise_map }, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);

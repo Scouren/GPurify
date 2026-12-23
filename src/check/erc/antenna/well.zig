@@ -16,7 +16,7 @@
 //!
 //! Contents:
 //! - `pub const Row = struct`
-//! - `pub fn wellRow(r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64`
+//! - `pub fn wellRow(work: Allocator, r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -182,7 +182,7 @@ const Work = struct {
                 if (@backingInt(p) < @backingInt(poly)) poly = p;
             }
             const store = design.store;
-            try r.out.push(gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
+            try r.out.push(r.gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
         }
         return examined;
     }
@@ -241,11 +241,11 @@ const ByNet = struct {
 
 /// One row over the finished nets: null (refused) when the well or the
 /// junction layer is not a deck conductor or a layer will not validate,
-/// else the gate groups the measure applied to.
-pub fn wellRow(r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64 {
+/// else the gate groups the measure applied to. Memory as `row.antennaRow`.
+pub fn wellRow(work: Allocator, r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64 {
     assert(row.max_ratio > 0.0);
     assert(std.math.isFinite(row.max_ratio));
-    var w: Work = .{ .gpa = r.gpa };
+    var w: Work = .{ .gpa = work };
     defer w.deinit();
     return w.run(r, design, row, stack, scratch);
 }

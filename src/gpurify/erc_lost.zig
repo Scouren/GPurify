@@ -10,7 +10,7 @@
 //! row needs the nets it lists.
 //!
 //! Contents:
-//! - `pub fn withholdInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, violations: *report.Violations, runs: []report.RuleRun, refusals: *std.ArrayList(Refusal)) Allocator.Error!void`
+//! - `pub fn withholdInto(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, violations: *report.Violations, runs: []report.RuleRun, refusals: *std.ArrayList(Refusal)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,7 +29,7 @@ const unplaced = @import("unplaced.zig");
 /// Refuses each rule of `runs` that needs a name the layout lost (module
 /// doc), dropping its rows of `violations`. Nothing when every name the
 /// intent, the deck's derived supplies and its bump rows use is placed.
-pub fn withholdInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, violations: *report.Violations, runs: []report.RuleRun, refusals: *std.ArrayList(Refusal)) Allocator.Error!void {
+pub fn withholdInto(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, violations: *report.Violations, runs: []report.RuleRun, refusals: *std.ArrayList(Refusal)) Allocator.Error!void {
     const lost = try unplaced.lostOf(scratch, &loaded.provenance, inputs.ports);
     if (lost.len == 0) return;
     const before = refusals.items.len;
@@ -44,7 +44,7 @@ pub fn withholdInto(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
         defer found.deinit(scratch);
         var asked: std.ArrayList(report.RuleRun) = .empty;
         defer asked.deinit(scratch);
-        try erc.check(scratch, &loaded.deck.erc, bare, &found, &asked);
+        try erc.check(gpa, scratch, &loaded.deck.erc, bare, &found, &asked);
         for (asked.items) |r| if (std.meta.eql(r.outcome, .{ .skipped = .no_design_intent })) try refuse(run_arena, r.rule, why, runs, refusals);
     };
     const bumps = &loaded.deck.erc.tables.esd_bump_p2p;
