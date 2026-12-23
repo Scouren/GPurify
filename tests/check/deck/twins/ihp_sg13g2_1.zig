@@ -286,10 +286,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("TGO.e.notch", row(.notch, .{ .layer = l("thickgateox") }, .{ .limit = 860 }));
     try b.rule("TGO.f", row(.min_width, .{ .layer = l("thickgateox") }, .{ .limit = 860 }));
     try b.rule("Gat.a", row(.min_width, .{ .layer = l("gatpoly") }, .{ .limit = 130 }));
-    try b.rule("Gat.a1", row(.min_width, .{ .layer = l("ngate_lv") }, .{ .limit = 130 }));
-    try b.rule("Gat.a2", row(.min_width, .{ .layer = l("pgate_lv") }, .{ .limit = 130 }));
-    try b.rule("Gat.a3", row(.edge_width, .{ .edges = l("ngate_hv").outside(l("svaricap")).not(l("nmoscl").@"or"(l("scr1")).group()).group().edges().not(l("activ").edges()) }, .{ .limit = 450 }));
-    try b.rule("Gat.a4", row(.edge_width, .{ .edges = l("pgate_hv").outside(l("svaricap")).edges().not(l("activ").edges()) }, .{ .limit = 400 }));
+    try b.derived("ngate_drawn", l("nact").@"and"(l("gatpoly")));
+    try b.derived("pgate_drawn", l("pact_nw").@"and"(l("gatpoly")));
+    try b.rule("Gat.a1", row(.min_width, .{ .layer = l("ngate_drawn").not(l("nwell")).group().not(l("pwell_block")).group().not(l("thickgateox")) }, .{ .limit = 130 }));
+    try b.rule("Gat.a2", row(.min_width, .{ .layer = l("pgate_drawn").not(l("thickgateox")) }, .{ .limit = 130 }));
+    try b.rule("Gat.a3", row(.edge_width, .{ .edges = l("ngate_drawn").@"and"(l("thickgateox")).group().outside(l("svaricap")).not(l("nmoscl").@"or"(l("scr1")).group()).group().edges().not(l("activ").edges()) }, .{ .limit = 450 }));
+    try b.rule("Gat.a4", row(.edge_width, .{ .edges = l("pgate_drawn").@"and"(l("thickgateox")).group().outside(l("svaricap")).edges().not(l("activ").edges()) }, .{ .limit = 400 }));
     try b.rule("Gat.b", row(.min_spacing, .{ .layer = l("gatpoly") }, .{ .limit = 180 }));
     try b.rule("Gat.b.notch", row(.notch, .{ .layer = l("gatpoly") }, .{ .limit = 180 }));
     try b.rule("Gat.b1", row(.min_spacing, .{ .layer = l("gate_hv") }, .{ .limit = 250 }));

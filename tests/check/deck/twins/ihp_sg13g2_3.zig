@@ -331,6 +331,18 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "topmetal2", .row = .{ .thickness_nm = 3000.0, .height_nm = 11230.0, .sheet_res_ohm_sq = 0.011, .area_cap_af_um2 = 3.23, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "nmoscl_2", .model = "nmoscl_2", .terminals = &.{ "ntap", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "nmoscl_4", .model = "nmoscl_4", .terminals = &.{ "ntap", "ptap" } });
+    try b.derived("nact_gate", l("nact").@"and"(l("gate").not(l("res_mk")).group()));
+    try b.derived("pact_gate", l("pact").@"and"(l("gate").not(l("res_mk")).group()));
+    try b.derived("nsd_fet", l("nact").not(l("nwell")).group().interacting(l("nact_gate")).not(l("nact_gate")).group().notInteracting(l("res_mk")).not(l("salblock")));
+    try b.derived("psd_fet", l("pact").@"and"(l("nwell")).group().interacting(l("pact_gate").@"and"(l("nwell"))).not(l("pact_gate")).group().notInteracting(l("res_mk")).not(l("salblock")));
+    try b.derived("ptap_sal", l("ptap").not(l("recog_diode")).group().not(l("substrate").not(l("nwell")).group().not(l("pwell_block")).group().withTextAnyCase(l("text"), "sub!")).group().not(l("salblock")));
+    try b.derived("ntap_sal", l("ntap").not(l("recog_diode")).group().not(l("nwell").withTextAnyCase(l("text"), "well")).group().not(l("salblock")));
+    try b.derived("nsd_ptap_abutt", l("nsd_fet").edges().@"and"(l("ptap_sal").edges()).group().extended(0, 0, 5, 5));
+    try b.derived("psd_ntap_abutt", l("psd_fet").edges().@"and"(l("ntap_sal").edges()).group().extended(0, 0, 5, 5));
+    try b.doc.connectivity.vias.append(a, .{ .layer = "nsd_ptap_abutt", .connects = .{ "nsd_c", "ptap" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "psd_ntap_abutt", .connects = .{ "psd_c", "ntap" } });
+    try b.doc.pex.append(a, .{ .layer = "nsd_ptap_abutt", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 0.067, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
+    try b.doc.pex.append(a, .{ .layer = "psd_ntap_abutt", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 0.067, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     b.doc.boundary = "prboundary";
     _ = b.doc.lvs.defaultTolerance(0.02);
     for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = "ng" });

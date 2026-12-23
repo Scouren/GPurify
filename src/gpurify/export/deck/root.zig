@@ -85,7 +85,8 @@
 //!   `min_step_nm`, `max_aspect_ratio`, `max_total_area_nm2`,
 //!   `allowed_widths_nm`, `allowed_widths_from_nm`, `cut_classes_nm`
 //!   (`[short, long]`), `spacing_nm` (`requiredSpacing` at the two
-//!   queries `spacingQueries` names: `min_width`, `strictest`),
+//!   queries `spacingQueries` names: `min_width`, `strictest`; of a cut
+//!   with bar rules of its own, `min_width_nm` and this are its squares'),
 //!   `cut_spacing_nm`, `cut_spacing_center_nm`, `max_via_stack`,
 //!   `via_array_spacing` (`{cuts, spacing_nm}` at one past each threshold),
 //!   `cut_class_spacing` (`short_nm`, `long_nm`, `space_nm` as

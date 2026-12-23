@@ -226,7 +226,7 @@ pub const specs = .{
     .supply_path = spec(struct {}, struct { both: bool, labels_are_ports: bool }),
     .tie_area = spec(struct { region: Expr, contact: Expr, channel: Expr }, struct { min_ratio: f64 }),
     .tie_high_low = spec(struct {}, struct {}),
-    .unconnected_pin = spec(struct { layers: []const []const u8 }, struct {}),
+    .unconnected_pin = spec(struct { layers: []const []const u8 }, struct { exempt: ?[]const u8 = null }),
     .undriven_gate = spec(struct {}, struct {}),
     .voltage_spacing = spec(struct { layer: Expr, other: ?Expr = null }, struct { voltage: []const f64, space: []const Dbu }),
     .well_bias = spec(struct {}, struct { pmos: []const []const u8, nmos: []const []const u8 }),

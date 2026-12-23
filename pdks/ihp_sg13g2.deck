@@ -691,11 +691,15 @@ rule TGO.f width(thickgateox) >= 860nm
 # scr1 of the PDK, a layout not to be changed, meets Gat.a all the same: it is
 # held on the drawn layer, where `characterise` finds a wire's least width.
 rule Gat.a  width(gatpoly) >= 130nm
-rule Gat.a1 width(ngate_lv) >= 130nm
-rule Gat.a2 width(pgate_lv) >= 130nm
+# A gate is one whatever marks it, as [DRC]'s ngate and pgate: the devices'
+# gates (ngate_lv, ..) leave out what Recog:esd, SalBlock and others cover.
+layer ngate_drawn = nact and gatpoly
+layer pgate_drawn = pact_nw and gatpoly
+rule Gat.a1 width(((ngate_drawn not nwell) not pwell_block) not thickgateox) >= 130nm
+rule Gat.a2 width(pgate_drawn not thickgateox) >= 130nm
 # Gat.a3/a4, the 3.3 V channel length: the gate's sides inside Activ.
-rule Gat.a3 width((ngate_hv.outside(svaricap) not (nmoscl or scr1)).edges() not activ.edges()) >= 450nm
-rule Gat.a4 width(pgate_hv.outside(svaricap).edges() not activ.edges()) >= 400nm
+rule Gat.a3 width(((ngate_drawn and thickgateox).outside(svaricap) not (nmoscl or scr1)).edges() not activ.edges()) >= 450nm
+rule Gat.a4 width((pgate_drawn and thickgateox).outside(svaricap).edges() not activ.edges()) >= 400nm
 rule Gat.b  space(gatpoly) >= 180nm
 rule Gat.b.notch notch(gatpoly) >= 180nm
 rule Gat.b1 space(gate_hv) >= 250nm
@@ -1567,6 +1571,28 @@ rule Ant.i forbidden((((pact not gatpoly) and recog_diode) not recog_esd) not (n
 # Gat.f, no 45 or 90 degree bends on Activ: every gate is a rectangle.
 rule Gat.f forbidden((gate not svaricap).non_rectangles())
 
+# A transistor's source or drain butting its well's tie is one net with it
+# through the salicide over both, contact or none ([LVS]
+# general_derivations.lvs:112-122, general_connections.lvs:49-53): not where
+# SalBlock covers either, nor a tie of a `recog_diode` or of a ptap1 or ntap1
+# device (its marker labelled "sub!" or "well", general_derivations.lvs:95-108).
+# Declared after the last rule: a derived layer above a rule's would cost its
+# cell-by-cell run the flat layout's shape numbers.
+layer nact_gate   = nact and (gate not res_mk)
+layer pact_gate   = pact and (gate not res_mk)
+layer nsd_fet     = ((nact not nwell).interacting(nact_gate) not nact_gate).not_interacting(res_mk) not salblock
+layer psd_fet     = ((pact and nwell).interacting(pact_gate and nwell) not pact_gate).not_interacting(res_mk) not salblock
+layer ptap_sal    = ((ptap not recog_diode) not ((substrate not nwell) not pwell_block).with_text(text, "sub!", any_case)) not salblock
+layer ntap_sal    = ((ntap not recog_diode) not nwell.with_text(text, "well", any_case)) not salblock
+layer nsd_ptap_abutt = (nsd_fet.edges() and ptap_sal.edges()).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
+layer psd_ntap_abutt = (psd_fet.edges() and ntap_sal.edges()).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
+connect via nsd_ptap_abutt [nsd_c, ptap]
+connect via psd_ntap_abutt [psd_c, ntap]
+# The salicide across an abutted tie: 10 nm of Activ at [ITF]'s 1 ohm/sq, on
+# the least Activ width, 0.15 um ([LR] Act.a), so at most 0.067 ohm a joint.
+pex nsd_ptap_abutt thickness 400nm height 0nm sheet 0.067ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
+pex psd_ntap_abutt thickness 400nm height 0nm sheet 0.067ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
+
 # ======================= Not carried, and why =======================
 # - Sheet and fringe capacitances other than Metal1-substrate are not in [PS];
 #   metal-to-metal area capacitances ([PS] §2.17, 68 aF/um2 M(n)-M(n+1), 42.5
@@ -1587,8 +1613,6 @@ rule Gat.f forbidden((gate not svaricap).non_rectangles())
 #   are not expressible.
 # - NWell >= 3.0 um for the generated nBuLay is read as "wider than 3.0 um": a
 #   well exactly 3.0 um wide generates none.
-# - Abutted ties (N+ and P+ Activ touching under one silicide) extract as two
-#   nets, since Activ is split by implant; tie them through Cont as LU.c/d expect.
 # - Gat.d.3 measures facing edges only: a gate corner diagonal to an Activ corner is not held.
 
 # ======================= Drawn, and not checked =======================

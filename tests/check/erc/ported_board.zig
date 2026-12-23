@@ -310,6 +310,21 @@ fn topologyCases(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     };
     try twice.layout.rect(arena, "met1", 0, 0, 1000, 1000);
     try out.append(arena, twice);
+    // Oracle: by hand: a marker of two boxes that share a side covers a
+    // shape drawn on its own edges and one across the shared side; a shape
+    // one unit past it and one apart are flagged.
+    var inside: Fixture = .{
+        .name = "erc/topology/unconnected_exempt",
+        .deck = "grid 1nm\nlayer met1 = gds(1, 0)\nlayer cell = gds(2, 0)\nconnect conductors [met1]\nrule up unconnected_pin(met1; exempt: cell)\n",
+        .expect = try arena.dupe(Expect, &.{.{ .id = "up", .findings = try arena.dupe(Finding, &.{ count(0), count(0) }) }}),
+    };
+    try inside.layout.rect(arena, "cell", 0, 0, 1000, 1000);
+    try inside.layout.rect(arena, "cell", 1000, 0, 2000, 1000);
+    try inside.layout.rect(arena, "met1", 0, 0, 300, 300);
+    try inside.layout.rect(arena, "met1", 800, 400, 1200, 600);
+    try inside.layout.rect(arena, "met1", 1500, 400, 2001, 600);
+    try inside.layout.rect(arena, "met1", 3000, 0, 3300, 300);
+    try out.append(arena, inside);
 }
 
 /// F28: a NAND2 on six tracks (VDD, VSS, OUT, A, B, X), OUT driven once;

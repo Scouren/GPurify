@@ -59,7 +59,7 @@ Standard output holds the hierarchical netlist:
 
 | Format | Holds |
 |---|---|
-| `--format spef` | One SPEF document per master, then the top's, in one stream; each opens with `*SPEF`. A master's internal net is `n<class>` (its nodes `n<class>:<index>`) and a port `p<class>`, listed under `*PORTS`. The top's document has a `*DEFINE X<i> "<master>"` per instance, then the nets extracted in context, named by their labels, each `*CONN` listing an `*I X<i>:p<class>` per instance port on it, and a zero ohm `*RES` line tying that pin to the node it meets. With corners every value is the `min:typ:max` envelope of each document's own networks. |
+| `--format spef` | A SPEF document per master and the top's. With `-o FILE` each master's is `FILE.cell.<master>` and standard output holds the top's alone; without it they share one stream, which a SPEF reader refuses, and a note says so. A master's internal net is `n<class>`, its nodes `n<class>:<index>`; a place on a net that leaves the cell is `p<class>`, listed under `*PORTS`, where couplings end. The top's document has a `*DEFINE X<i> "<master>"` per instance, then each net extracted in context as the flat file has it, value for value: a coupling into a cell ends on `X<i>/n<class>:<index>`. Every device terminal on a net is an `*I` in its `*CONN`, `M0:g` in the cell and `X<i>/M0:g` in the top, with a zero ohm `*RES` line tying it to the node it meets. With corners every value is the `min:typ:max` envelope of each document's own networks. |
 | `--format dspf`, `--format spice` | A `.subckt` per master, its pins its ports, its cards its devices and its internal nets' elements; then the top's `.subckt` with an `X<i>` call per instance on the nodes its ports meet, the devices no master holds, and the context's elements. Nodes are spelled as the flat writers spell them; a top net with no label of its own is `n<number>`, the same name in every format and the number the flat file gives that net, and the top's SPEF header counts them. An internal net's `n<class>` is a number of its master, not of the flat file. |
 
 A device belongs to the instance that extracts one of its terminals' nets, and is written once, in
@@ -69,7 +69,27 @@ of nets either, so with a matched `--reference` the names of the two files can d
 A terminal on a net the master does not extract has a pin of its own, `t<device>_<terminal>`, which
 each call ties to the node that terminal sits on. When a device joins nets of two instances, or two
 instances of a cell do not have the same devices with the same sizes, no one subcircuit can hold
-them and the write is refused with that reason; the flat netlist holds such a design.
+them: the run writes its flat netlist instead, in every format, and says why:
+
+```text
+note: hierarchy: the netlist is flat: the devices of nfet differ between its placements X0 and X1, so no one subcircuit holds them
+```
+
+**Reading the SPEF.** A timer reads one document a file and takes each cell's into every instance of
+it. In OpenSTA, on a Verilog netlist with the same instance and device names:
+
+```text
+read_spef -path X0 out.spef.cell.leaf
+read_spef -path X1 out.spef.cell.leaf
+read_spef top.spef
+```
+
+It warns once for each coupling that ends on a place `p<class>`, a name no pin of the cell has, and
+keeps the capacitance, to ground.
+
+OpenSTA follows a net's wires within one document: a net split at the cell boundary leaves the pins
+inside the cell with no wire delay, and only `report_parasitic_annotation` says so. So a net that
+leaves a cell is whole in the top's document, down to the device pins, and no net is in two.
 
 With `-o FILE`, the flat netlist of the same run goes to `FILE.flat` in the same format. A master
 is named after its cell; a cell placed under several orientations gives masters named
@@ -120,7 +140,7 @@ internal. The run still loads and traces the flat layout.
 - N placements of a cell that nothing touches add N times the cell's own elements and change
   nothing else (1, 3 and 7 placements).
 - A coupling to a net with a region of its own in each instance lands on that region's node, in the
-  network and in the SPEF.
+  network and in the SPEF, whose total for the net is the flat file's.
 - A deck whose conductors and cuts are all derived layers, and the shipped sky130 deck on a placed
   transistor, give the flat network with the counted internal nets; the transistor is one card, with
   the flat card's model and sizes.
@@ -135,8 +155,18 @@ internal. The run still loads and traces the flat layout.
 
 - A derived shape with the same box and corner count but a wider or a shallower notch at one
   placement is extracted in context, and the network is the flat run's.
-- A transistor with another width or another model at one placement refuses the hierarchical
-  netlist, naming both placements.
+- A transistor with another width or another model at one placement fits no hierarchical netlist;
+  the reason names both placements, and `src/cli/tests/netlists.zig` holds the flat file written
+  instead to the flat run's, byte for byte.
+
+Against other tools (`-Dcomparison-tests`):
+
+- OpenSTA reads the hierarchical SPEF of four sky130 NAND2, two of them on one strap, as it reads the
+  flat one: each net's capacitance and reduced pi model and each pin's Elmore delay to 1e-4, with no
+  pin unannotated (`tests/gpurify/hier_spef_sta.zig`).
+- ngspice gives every net inside a cell the voltage the flat netlist gives it, to 1e-4, on
+  parasitics alone (`tests/gpurify/ngspice/hier_pex.zig`), and sky130 NAND2 with their devices the
+  same switching point and delays (`tests/gpurify/ngspice/called_models.zig`).
 
 **In the deck.** Nothing changes in the deck.
 

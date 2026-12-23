@@ -40,11 +40,13 @@ pub const MultipleDriversTable = struct {
     max_drivers: std.ArrayList(u32) = .empty,
 };
 
-/// `unconnected_pin` rows: the pin layers, CSR by `layer_start`.
+/// `unconnected_pin` rows: the pin layers, CSR by `layer_start`, and the
+/// layer whose region is left out, if any.
 pub const UnconnectedPinTable = struct {
     head: RuleHead = .{},
     layer_start: std.ArrayList(u32) = .empty,
     layer: std.ArrayList(LayerId) = .empty,
+    exempt: std.ArrayList(?LayerId) = .empty,
 };
 
 /// What a `fanout` row weighs a net's load by: its MOS gates counted,

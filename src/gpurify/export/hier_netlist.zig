@@ -47,13 +47,6 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
     assert(plan.master.len == hp.masters.len);
     for (hp.masters) |*m| try net.checkCanonical(&m.networks[0], diag);
     try net.checkCanonical(&hp.top[0], diag);
-    // Each master's devices: its first instance's.
-    const rep = try gpa.alloc([]const u32, hp.masters.len);
-    defer gpa.free(rep);
-    @memset(rep, &.{});
-    for (hp.inst_master, cards.inst) |m, devices| if (rep[m].len == 0) {
-        rep[m] = devices.items;
-    };
     try w.print("* {s} pex hierarchical: {s}, deck {s}\n", .{ head.tool_version, head.layout_path, head.deck_path });
     if (head.timestamp) |stamp| try w.print("* written: {s}\n", .{stamp});
     try header.writeState(w, "*", head);
@@ -65,10 +58,10 @@ pub fn writeHierNetlist(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *c
     // A master's card is one card, however many instances call it.
     var tied: subckt.Tied = .{};
     defer tied.cards.deinit(gpa);
-    for (rep) |devices| for (devices) |d| try tied.add(gpa, &cards.flat, d);
+    for (cards.master) |devices| for (devices) |d| try tied.add(gpa, &cards.flat, d);
     for (cards.top) |d| try tied.add(gpa, &cards.flat, d);
     try tied.write(w);
-    for (hp.masters, plan.master, rep) |*m, names_, devices| {
+    for (hp.masters, plan.master, cards.master) |*m, names_, devices| {
         var names = names_;
         names.spelling = spelling;
         try w.print(".subckt {s}", .{m.name});

@@ -244,9 +244,12 @@ pub const Reader = struct {
                     points_seen = payload.len / 8;
                     for (0..@min(3, points_seen)) |k| pt[k] = rec.xy(payload[k * 8 ..][0..8]);
                 },
-                .elflags, .plex => {},
+                // A property names the instance (KLayout and place-and-route
+                // tools write one); it moves no shape and is not stored.
+                .propattr => _ = try rec.word(payload, at, r.diag),
+                .elflags, .plex, .propvalue => {},
                 .endel => break record.next,
-                // else: a reference carries only the records above; a property refuses it
+                // else: a reference carries only the records above
                 else => return rec.unsupported(r.diag, record.tag, at),
             }
             at = record.next;
@@ -335,8 +338,8 @@ pub const Reader = struct {
     // ---- private ----
 
     /// The records any element may carry; the offset past an `ENDEL`, or
-    /// null to read on. A reference does not route through this, so a
-    /// property on an `SREF` stays a refusal.
+    /// null to read on. A reference does not route through this: it interns
+    /// no property value, which may name each instance of a chip.
     fn elementRecord(r: Reader, record: rec.Record, at: usize) Error!?usize {
         switch (record.tag) {
             .propattr => _ = try rec.word(record.payload, at, r.diag),
