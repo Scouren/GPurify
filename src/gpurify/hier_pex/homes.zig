@@ -138,12 +138,18 @@ pub fn homesInto(scratch: Allocator, req: Request, out: []u32) Allocator.Error!v
 /// the reach of a polygon of a top net: `nets[n]` for a net not at the
 /// top when `neighbours` (the pattern tables read them; their elements
 /// are the masters'), and `polys[p]` for a polygon on no net (a cut a top
-/// net's resistance passes through). Both cleared first.
+/// net's resistance passes through) and one within the reach of two top
+/// nets, which can stand between them and take their coupling. Both
+/// cleared first.
 pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbours: bool, nets: []bool, polys: []bool) Allocator.Error!void {
     assert(homes.len == nets.len);
     assert(polys.len == req.poly_net.len);
     @memset(nets, false);
     @memset(polys, false);
+    // Per polygon, the first top net met.
+    const met = try scratch.alloc(u32, polys.len);
+    defer scratch.free(met);
+    @memset(met, no_net);
     var walk: Walk = try .init(scratch, req);
     defer walk.deinit();
     while (try walk.next()) |pairs| for (pairs) |pair| {
@@ -156,6 +162,8 @@ pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbo
         const top_q = nq != no_net and homes[nq] == top;
         if (top_p and nq == no_net) polys[q] = true;
         if (top_q and np == no_net) polys[p] = true;
+        if (top_p and nq != no_net and !top_q and meet(&met[q], np)) polys[q] = true;
+        if (top_q and np != no_net and !top_p and meet(&met[p], nq)) polys[p] = true;
         if (!neighbours) continue;
         if (top_p and nq != no_net and !top_q) nets[nq] = true;
         if (top_q and np != no_net and !top_p) nets[np] = true;
@@ -169,6 +177,14 @@ pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbo
 fn visit(homes: []u32, net: u32, owner: u32) void {
     const home = &homes[net];
     if (home.* == unset) home.* = owner else if (home.* != owner) home.* = top;
+}
+
+/// Whether `net` is a second one after `first`, which it becomes when
+/// there was none.
+fn meet(first: *u32, net: u32) bool {
+    assert(net != no_net);
+    if (first.* == no_net) first.* = net;
+    return first.* != net;
 }
 
 // ---- tests ----
@@ -209,6 +225,13 @@ test "a net's home is its owner until a shape of another owner comes within the 
     try contextInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{20}, .cross = 20 } }, &homes, true, &near, &cut);
     try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &near);
     try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &cut);
+    // Net 0 with nets 1 and 2 at the top and both within reach of it: its
+    // square can stand between them. With one top net it cannot.
+    for ([_]u32{ top, 1 }, [_]bool{ true, false }) |second, between| {
+        try contextInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{200}, .cross = 200 } }, &.{ 0, second, top }, false, &near, &cut);
+        try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &near);
+        try std.testing.expectEqualSlices(bool, &.{ false, between, false }, &cut);
+    }
     // Forced and spreading: net 2 spreads to whatever is within its reach.
     const spreads = [_]bool{ false, false, true };
     try homesInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &spreads, .reach = .{ .same = &.{30}, .cross = 30 } }, &homes);

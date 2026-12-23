@@ -34,7 +34,9 @@ const Regions = @import("../conductor.zig").Regions;
 const network_mod = @import("../network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
+const RectStore = @import("../rects.zig").RectStore;
 const joins = @import("../joins.zig");
+const overlap = @import("../overlap.zig");
 const analytical = @import("../analytical.zig");
 const pattern = @import("../pattern/root.zig");
 const Problem = analytical.Problem;
@@ -175,7 +177,7 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
     const anchor = try gpa.alloc(NodeId, n);
     defer gpa.free(anchor);
     for (anchor, 0..) |*a, r| a.* = .at(r);
-    var rects: joins.RectStore = .empty;
+    var rects: RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, regions, anchor);
     var terms: Terminals = .{};
@@ -200,6 +202,7 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
         if (net != stack_mod.none) node.* = anchor[@backingInt(node.*)];
     }
     try joins.coupleInto(gpa, &rects, problem, out, refusal);
+    try overlap.overlapsInto(gpa, &rects, problem, out);
     try analytical.patternsInto(gpa, &rects, problem, out);
     try out.sortCanonical(gpa);
 }

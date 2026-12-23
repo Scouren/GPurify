@@ -63,7 +63,7 @@ For a met1 wire 10 µm × 0.14 µm, that is 25.78 × 1.4 + 40.57 × 20.28 = 858.
 capacitance sits on the region's first node.
 
 The coefficients are the deck's, one pair per layer, measured over bare substrate. GPurify counts
-no shielding: a wire keeps its full capacitance to ground even under another wire. That errs
+no shielding of the ground: a wire keeps its full capacitance to ground even under another wire. That errs
 towards more capacitance to ground than a field solve gives.
 
 Because a region's capacitance sits on its first node, a net drawn as one straight region has all
@@ -81,7 +81,8 @@ For \\( C_\text{side} \\), two rectangles of different nets lie side by side on 
 \\( t \\) is the layer's thickness, \\( L \\) the length they face each other, \\( S \\) the gap,
 and \\( \varepsilon_r \\) the layer's `dielectric`. For \\( C_\text{over} \\), two rectangles on two
 layers overlap. \\( A \\) is the overlap area, \\( d \\) the gap from the top of the lower layer to
-the bottom of the upper one, and \\( \varepsilon_r \\) the lower layer's `dielectric`.
+the bottom of the upper one, and \\( \varepsilon_r \\) the lower layer's `dielectric`. Area with
+another conductor in the gap is left out of \\( A \\): the plates face that conductor, not each other.
 \\( \varepsilon_0 \\) is 8.854 aF/µm.
 
 ![Cross-section of met1 wires a and b with met2 wire c above: a side-by-side capacitor between a and b, overlap capacitors from c to each, and area and fringe capacitors to the substrate](../diagrams/parasitics-2.svg)

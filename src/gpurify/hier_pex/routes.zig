@@ -13,7 +13,7 @@
 //!
 //! | Engine | Per master | Reach |
 //! |---|---|---|
-//! | analytical (closed forms) | yes | the coupling reach: each element reads one region, or two rectangles facing within `coupling_halo` thicknesses, or overlapping plates |
+//! | analytical (closed forms) | yes | the coupling reach: each element reads one region, or two rectangles facing within `coupling_halo` thicknesses, or overlapping plates, and what stands between the two, nearer to each than they are to each other |
 //! | pattern tables | yes | twice the tables' farthest spacing: a piece reads its neighbourhood, and a coupling both ends' |
 //! | field solve | no | a solve reads every solved conductor at once; its nets and every net within the coupling reach of one stay in context |
 //! | random walk | no | as the field solve |
@@ -83,7 +83,8 @@ pub fn route(e: Engine) Route {
     return switch (e) {
         // A region's R and ground C read its own area and perimeter; a
         // lateral coupling one facing pair's run and gap; a plate one
-        // overlap; a via one cut and its two landings (joins.zig).
+        // overlap and what is drawn in it (overlap.zig); a via one cut and
+        // its two landings (joins.zig).
         .analytical => .{ .per_cell = true, .reach = .pair },
         // Area pieces split by the nearest conductor below, edge pieces by
         // the nearest lateral neighbour and the conductors over and under
@@ -137,8 +138,8 @@ pub fn reachOf(engines: []const Engine, coupling: Dbu, table: Dbu) Dbu {
 
 /// The reach on each pair of read `layers`, into `same` and the result.
 /// The closed forms alone couple laterally on one layer, within its own
-/// thicknesses, and across layers only plates that overlap (joins.zig
-/// `coupleInto`), so a thin layer does not look as far as a thick one.
+/// thicknesses, and across layers only plates that overlap
+/// (overlap.zig), so a thin layer does not look as far as a thick one.
 /// With any other engine every pair looks `widest` (`reachOf`). No
 /// element reads an `unread` layer (`connect global` alone: it joins nets
 /// and is not a conductor the engines price).

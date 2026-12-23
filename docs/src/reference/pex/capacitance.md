@@ -139,8 +139,9 @@ by `ε₀ εr t L / S`. Here `t` is the layer's thickness, `L` the length they f
 gap and `εr` the layer's `dielectric`. Two rectangles couple only when they face each other within
 `coupling_halo` thicknesses. Two overlapping rectangles on two layers couple by `ε₀ εr A / d`. Here
 `A` is the overlap area, `d` the gap from the top of the lower layer to the bottom of the upper one,
-and `εr` the lower layer's `dielectric`. Both are parallel-plate forms, so lateral coupling reads
-low.
+and `εr` the lower layer's `dielectric`. Where a third conductor of any net has part of its
+thickness in that gap, it takes the field: `A` counts only the area with nothing between, so a
+plate covered whole by the layers between couples nothing past them. Both are parallel-plate forms.
 
 A conductor with 45-degree edges is measured on its true outline: its ground capacitance takes its
 true area and perimeter, two of its edges couple when they are parallel and face each other, with
@@ -208,7 +209,13 @@ that is 1.024556 fF, listed under both nets. Net `c` overlaps each of them by 0.
 | `coupling_threshold` | capacitance | A coupling below this is grounded on both nets. See [PEX-008](output.md#pex-008-reduction-modes). |
 
 **Status and limits.** Partial. The closed forms see one permittivity per layer and count no
-fringing between sidewalls and no shielding by a wire in between. Two conductor layers drawn at the
+fringing. Two shapes side by side couple whatever stands between them, which is wrong in dense
+routing: the middle one of ten sky130 met1 wires 0.14, 0.28 or 0.56 µm apart reads 44, 47 and 45 %
+more total capacitance than FastCap gives it. Its coupling to each nearest neighbour reads 24, 33
+and 42 % low there, and to the next ones several times too high (34 aF/µm against 7.0 at 0.14 µm).
+Metal between two layers hides by its drawn shape alone. Two 4 µm plates on met1 and met3 couple by
+0.76 fF in FastCap and 0.57 fF here; a met2 plate that just covers them leaves 0.09 fF and here
+nothing; 0.14 µm met2 stripes over half of them leave 0.11 fF and here 0.29. Two conductor layers drawn at the
 same height, such as a metal and its fill on another datatype, couple sideways as if they were one
 layer. The field solve (`--quasistatic`) meshes each interface where the dielectric changes with
 height, over a window around the solved nets. A row's `side_dielectric` fills the layer's own band,

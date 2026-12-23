@@ -31,6 +31,7 @@ test {
     _ = @import("extract/substrate/root.zig");
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");
+    _ = @import("extract/overlap.zig");
     _ = @import("extract/frw/root.zig");
     _ = @import("extract/resist/root.zig");
     _ = @import("extract/pattern/root.zig");

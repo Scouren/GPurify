@@ -17,7 +17,8 @@
 //! net's regions in layer order, not along the current path, and a region
 //! reads as the rectangle of its area and perimeter; analytical coupling is
 //! parallel-plate between rectangles (between facing 45-degree edges on a
-//! slanted region), no fringe and no shielding (a lower bound); a layer
+//! slanted region), no fringe, and sideways no shielding, so a wire in a
+//! dense bus reads high (docs, PEX-003); a layer
 //! with an edge off a multiple of 45 degrees is refused, and the field
 //! solves, inductance and Liberty still refuse a 45-degree one; dielectric interfaces in the field solve are windowed and
 //! horizontal only; a junction (height 0) is closed form; only selected
@@ -171,6 +172,8 @@ test {
     _ = resist;
     _ = @import("closed_form.zig");
     _ = @import("joins.zig");
+    _ = @import("overlap.zig");
+    _ = @import("rects.zig");
     _ = @import("net_polys.zig");
     _ = @import("field/morton.zig");
     _ = @import("field/faces.zig");

@@ -33,7 +33,7 @@
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
 //! - `pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flags: *std.ArrayList(pattern.pieces.Flag), refusal: *Refusal) Error!void`
-//! - `pub fn patternsInto(gpa: Allocator, rects: *const joins.RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void`
+//! - `pub fn patternsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void`
 //! - `pub fn nodeRectsInto(gpa: Allocator, problem: Problem, node: *std.ArrayList(NodeId), rect: *std.ArrayList(Bbox), refusal: *Refusal) Error!void`
 //! - `pub const Sites = struct { net, box, layer_start, layer }`, `pub const no_site: u32`
 //! - `pub fn siteNodesInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPolys, global: []const LayerId, sites: Sites, out: []u32, refusal: *Refusal) Error!void`
@@ -54,7 +54,9 @@ const Regions = @import("conductor.zig").Regions;
 const network_mod = @import("network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
+const RectStore = @import("rects.zig").RectStore;
 const joins = @import("joins.zig");
+const overlap = @import("overlap.zig");
 const resist = @import("resist/spine.zig");
 const pattern = @import("pattern/root.zig");
 const trapezoid = @import("trapezoid.zig");
@@ -184,11 +186,12 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     const colour = try gpa.alloc(u8, regions.len());
     defer gpa.free(colour);
     try nodesInto(gpa, &regions, problem, node_of, colour, out, refusal);
-    var rects: joins.RectStore = .empty;
+    var rects: RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, &regions, node_of);
     rects.region_colour = colour;
     try joins.coupleInto(gpa, &rects, problem, out, refusal);
+    try overlap.overlapsInto(gpa, &rects, problem, out);
     try patternsInto(gpa, &rects, problem, out);
     try joins.viasInto(gpa, &rects, problem, out, refusal);
     try out.sortCanonical(gpa);
@@ -207,7 +210,7 @@ pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flag
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
     for (node_of, 0..) |*n, r| n.* = .at(r);
-    var rects: joins.RectStore = .empty;
+    var rects: RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, &.{}, &regions, node_of);
     var p: pattern.Pieces = .{};
@@ -218,7 +221,7 @@ pub fn patternFlagsInto(gpa: Allocator, problem: Problem, t: pattern.Table, flag
 
 /// The pattern capacitance of every region on a table layer into `out`,
 /// on the nodes `rects` tags; nothing without tables.
-pub fn patternsInto(gpa: Allocator, rects: *const joins.RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void {
+pub fn patternsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void {
     const t = problem.patterns orelse return;
     var p: pattern.Pieces = .{};
     defer p.deinit(gpa);
@@ -348,7 +351,7 @@ fn boxLess(box: []const Bbox, a: u32, b: u32) bool {
 }
 
 /// `rects` as the pattern lookup reads them.
-fn rectsOf(rects: *const joins.RectStore) pattern.Rects {
+fn rectsOf(rects: *const RectStore) pattern.Rects {
     return .{ .store = &rects.store, .net = rects.net.items, .node = rects.node.items };
 }
 
