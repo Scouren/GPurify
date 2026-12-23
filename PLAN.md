@@ -109,7 +109,7 @@ Closes the partial rows of the four checkers.
 
 | Package | Closes | Oracle |
 |---|---|---|
-| PEX-ACC | P01 P04 P05 P06 | the field solvers and FastCap on CapBench-style windows; error published per pattern class; crossings are the first target (off by up to 128 % today) |
+| PEX-ACC | P01 P04 P05 P06 P25 | effective resistance between every pair of pins, never a total alone; the field solvers and FastCap on CapBench-style windows; error published per pattern class; crossings are the first target (off by up to 128 % today) |
 | DRC-MASK | D11 D13 D16 D22 D40 D42 D43 | one mask-colour column behind every SAMEMASK row; brute-force colouring; KLayout |
 | DRC-ANGLE | D01 (#21) D02 (#18) D03 D04 | exact rational reference; KLayout on random any-angle layouts |
 | DRC-REST | D05 D12 (#2) D19 (#5) D26 (#6) D27 D28 | LEF 5.8 examples; TritonRoute where it checks; bitmap reference |

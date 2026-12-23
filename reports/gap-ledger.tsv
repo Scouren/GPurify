@@ -163,7 +163,7 @@ P21	closed		Per-corner SPEF and DSPF as physical corners
 P22	closed		Density corners and mask-shift corners	
 P23	closed		Sensitivity or statistical SPEF	
 P24	open	DECKS-*	Corner sets in the shipped decks	only where the PDK publishes corners
-P25	closed		Distributed resistance that follows the current path through bends, tees, width steps ...	
+P25	partial	PEX-ACC	Distributed resistance that follows the current path through bends, tees, width steps ...	no shipped deck states `resistance path`, and the network they get chains the regions in layer order; `path` refuses long rails and joins a row of cuts along one into one node
 P26	closed		Meshed resistance of wide plates and power devices	
 P27	closed		Loop inductance with a return-path search	loop resistance over a wide plane reads 1.9 % high
 P28	closed		Frequency-dependent R and L with skin and proximity effect, beyond the single 1 MHz point	
