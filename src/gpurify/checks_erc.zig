@@ -54,6 +54,7 @@ const CompareOptions = check.lvs.CompareOptions;
 const placeCurrents = @import("currents.zig").placeCurrents;
 const placePower = @import("power_table.zig").placePower;
 const simulate = @import("simulate.zig");
+const pex_unstated = @import("pex_unstated.zig");
 const substrate_noise = @import("substrate/noise.zig");
 const Simulator = simulate.Simulator;
 const StrId = geom.StrId;
@@ -127,11 +128,13 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     const distances = try ldeDistances(scratch, loaded, extracted);
     defer scratch.free(distances);
     const noise = try substrate_noise.answersInto(scratch, run_arena, loaded, extracted, die, how.noise_map, &out.refusals);
+    var unresolved: std.ArrayList(erc.Unresolved) = .empty;
+    defer unresolved.deinit(scratch);
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
         .ports = &extracted.ports,
         .intent = if (loaded.intent) |*i| i else null,
-        .process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity },
+        .process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity, .bridged = extracted.bridged.items },
         .die = die,
         // The intent's junction temperature, else the deck's statement.
         .temperature = if (loaded.intent) |i| i.temperature orelse deck.temperature else deck.temperature,
@@ -145,10 +148,16 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         .substrate_noise = noise.inputs,
         .activity = if (switching) &activity else null,
         .dynamic = &dynamic,
+        .unresolved = &unresolved,
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     try checkRules(scratch, run_arena, loaded, inputs, how.hierarchical, &violations, &runs, out);
+    for (unresolved.items) |u| {
+        const row = for (extracted.bridged.items) |b| (if (b.net == u.net) break b) else unreachable; // a net of `process.bridged`
+        const cause = try pex_unstated.netRefusal(run_arena, loaded, extracted, row);
+        try out.refusals.append(run_arena, .{ .rule = u.rule, .why = if (u.certain) cause else try std.fmt.allocPrint(run_arena, "a net it follows may be the cause: {s}", .{cause}) });
+    }
     try erc_lost.withholdInto(scratch, run_arena, loaded, inputs, &violations, runs.items, &out.refusals);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);

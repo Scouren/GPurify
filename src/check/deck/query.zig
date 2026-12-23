@@ -179,7 +179,9 @@ pub fn minStep(cd: *const CompiledDeck, layer: LayerId) ?Dbu {
 }
 
 /// The narrowest legal width of `layer`: the largest `min_width` limit, the
-/// width its check reports as a too-narrow shape's limit.
+/// width its check reports as a too-narrow shape's limit. For a cut whose
+/// rule stands on its squares (region.zig) it is a square's width alone: a
+/// bar has rules of its own.
 pub fn minWidth(cd: *const CompiledDeck, layer: LayerId) ?Dbu {
     return extreme(cd, .min_width, layer, .most);
 }
@@ -197,7 +199,9 @@ pub fn minEnclosedArea(cd: *const CompiledDeck, layer: LayerId) ?DbuArea {
 /// The space two shapes on `layer` described by `q` must keep: the largest
 /// any of the layer's same-layer spacing rules requires of them, the
 /// `limit` the checker reports when they are closer. Null when none holds
-/// them.
+/// them. For a cut whose rule stands on its squares (region.zig) it is the
+/// space of two squares alone: a bar has larger rules of its own, which
+/// this never answers.
 pub fn requiredSpacing(cd: *const CompiledDeck, layer: LayerId, q: SpacingQuery) ?Dbu {
     const rs = &cd.drc;
     const wider = @max(q.width_a, q.width_b);

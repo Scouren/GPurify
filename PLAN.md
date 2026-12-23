@@ -13,13 +13,13 @@ Rewritten 22 Dec 2026. It replaces the wave plan, which stays readable with
 
 | Area | Closed | Public part done | Partial | Open | Not closable by code | Gaps |
 |---|---|---|---|---|---|---|
-| DRC (D) | 10 | 15 | 31 | 1 | 2 | 59 |
+| DRC (D) | 14 | 17 | 25 | 1 | 2 | 59 |
 | LVS (L) | 13 | 3 | 16 | 3 | 1 | 36 |
 | ERC (E) | 16 | 1 | 18 | 8 | 2 | 45 |
-| PEX (P) | 22 | 0 | 14 | 6 | 2 | 44 |
+| PEX (P) | 23 | 0 | 13 | 6 | 2 | 44 |
 | Scale (S) | 5 | 0 | 11 | 8 | 0 | 24 |
-| Flow (F) | 7 | 0 | 10 | 14 | 2 | 33 |
-| Total | 73 | 19 | 100 | 40 | 9 | 241 |
+| Flow (F) | 7 | 0 | 11 | 13 | 2 | 33 |
+| Total | 78 | 21 | 94 | 39 | 9 | 241 |
 
 "Public part done" means that what remains has no public definition or value,
 and the deck refuses it by name. The states come from the check catalog's
@@ -48,16 +48,20 @@ Measured on 22 Dec 2026:
    its CI has never run on a hosted runner, and there is no release.
 
 Since then: the decks load every pinned standard cell (1 done), the suite runs
-in 17 to 31 minutes on the same shared machine (4 done), and 337 foundry checks
-are still without a rule of ours: 332 in gf180mcu, 3 in ihp_sg13g2, 2 in
-sky130 (2). A rule that `agrees` in a foundry ledger agrees on the structures
-labelled for it, not on every other rule's: on gf180mcu about 100 such rows
-differ somewhere else, general rules firing inside memory cells among them. A
-cross comparison of every row on every structure comes to tests/foundry, and
-until it is there no count of agreeing rows says that a deck matches. The cells showed a new one: as shipped, LVS was clean on 1 of 229
-gf180mcu cells and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes
-were misread. LVS-CELLS is for that; tests/xcheck/cells.tsv has the verdict on
-every cell, 220 of gf180mcu's 229 matching now.
+in 17 to 31 minutes on the same shared machine (4 done), and 11 foundry checks
+are still without a rule of ours: 8 in gf180mcu, 3 in ihp_sg13g2, none in
+sky130 (2). Of gf180mcu's 8, five name a place the shipped 6-metal stack does not
+have or cannot reach, one reads an empty layer in the foundry's own deck, one
+needs a rule kind and one a sheet resistance no source states.
+
+The rows that differ are the larger job. tests/foundry now compares every row on
+every structure, not only on those drawn for its rule, and tests/xcheck/*.cross.tsv
+has a line per crossing: 144 rows agree and 19 differ in sky130, 397 and 180 in
+gf180mcu, 373 and 104 in ihp_sg13g2. Most crossings have no traced cause yet.
+
+The cells showed a new one: as shipped, LVS was clean on 1 of 229 gf180mcu cells
+and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes were misread. Now
+220 of 229 and 80 of 84 match; tests/xcheck/cells.tsv has every cell that does not.
 
 ## Rules from here
 
@@ -82,10 +86,11 @@ every cell, 220 of gf180mcu's 229 matching now.
 | TEST-FAST | the suite budget | merged: 17 to 19 minutes on the shared machine, slow cases in the nightly tier, no test name lost; under 15 minutes on 4 idle cores is not measured |
 | LAYERS | the layer refusals (part of F30) | merged: every layer in each PDK's own layer map is declared, ignored with a reason, or refused with the names of the rules not written; a default-suite test holds a pinned sample of the cells |
 | LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
-| DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | each `ours_missing` row of the gf180mcu ledger has a rule that agrees, or a named reason it cannot |
+| DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | round 1 merged: 813 rows, 8 foundry checks without a rule, each with its reason in the ledger; left: the 180 rows that differ, E39's comparison |
 | DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 1 merged: 618 rows, 3 foundry checks without a rule (NW.b1, NBL.c, NBL.d), which wait for the wells as nets; left: those, the cross comparison, the ledger's own pieces |
-| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | round 1 merged: 376 rows, 2 foundry checks without a rule (MR_hv.SP.10, MRW_licon.SP.15), both waiting for a gap selection; left: those, the switch, exemption and text tags the ledger names, asap7's recognisers |
-| V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured |
+| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | rounds 1 and 2 merged: 378 rows, no foundry check without a rule; left: the 19 rows that differ, asap7's recognisers |
+| BOOL-SCALE | the blocker of V-REAL | part 1 merged: the neighbour search keeps one grid per shape size, so nets on the IHP block's metal1 take 116 MB where they ran out of memory; left, first in line: the booleans of the derived layers cost distinct x times shapes crossing one, so a routed sky130 block of 25,422 cells (398 um square) runs out of 7.3 GB before the first rule, where KLayout with the foundry deck takes 172 s and 867 MB; done when that block's flat DRC beats KLayout's time under 2 GB, and time and peak grow as the area |
+| V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured; begun on that sky130 block: the foundry deck finds nothing on it, and on a 100 um window of it GPurify reports nothing away from the cut edges |
 | X-KL | F09 | rounds 1 to 3 merged: KLayout and Magic decks translated, what an unread statement could change is refused, a Magic rule that can report fewer places says so; paused; left: the gf180mcu and IHP decks as shipped give no rule, one note per deck for the corner reach, then sizing, universal DRC and the rules that differ from Magic |
 | P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; `subckt` cards merged; one extraction per abutment context measured and dropped: 25,357 of 25,565 placed cells of a sky130 block have surroundings of their own; SPEF without empty sections merged; left: a simulator and a timer read the netlists, nested levels |
 | P-3D | P18 | done: FastCap on a TSV and a bond; fill beside closed-form nets. P17's coupling of whole dies is in 3D-REST |

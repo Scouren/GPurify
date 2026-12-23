@@ -284,9 +284,13 @@ pub const Outputs = struct {
     /// (pex_exclude.zig); null: the loaded store, as drawn.
     pex_shapes: ?*const PexShapes = null,
     /// Header notes on the nominal network: each layer whose process
-    /// table was read outside its grid (pex_effects.zig), then each
-    /// `pex_device` model whose devices have no width (pex_inner.zig).
+    /// table was read outside its grid (pex_effects.zig).
     pex_notes: []const []const u8 = &.{},
+    /// What every network of the run leaves out: a layer whose sheet
+    /// resistance the deck does not state (pex_unstated.zig), a
+    /// `pex_device` model whose devices have no width (pex_inner.zig). In
+    /// every parasitic file and both reports.
+    left_out: []const []const u8 = &.{},
     /// The die's thermal map a converged `thermal_map` row solved, for the
     /// report's wire table and `--thermal-map`; `solved` false otherwise.
     thermal: check.erc.thermal.out.ThermalOut = .{},

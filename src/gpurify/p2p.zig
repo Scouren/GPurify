@@ -40,24 +40,30 @@ const extract = @import("extract");
 const pex_resistance = @import("pex_resistance.zig");
 const pexRefusal = @import("checks_pex.zig").pexRefusal;
 const unplaced = @import("unplaced.zig");
+const pex_unstated = @import("pex_unstated.zig");
 
 /// The resistance between points `i < j`, in the order given.
 pub const Pair = struct { i: u32, j: u32, ohms: f64 };
 
 /// `Refused`, with `why` in the arena: no net or several of the name, a
-/// point on none of its conducting shapes, or a layer with no resistance.
+/// point on none of its conducting shapes, a layer with no resistance, or a
+/// net only a layer with none stated joins.
 pub const Error = error{Refused} || Allocator.Error;
 
 /// The resistance between every two of `points` on the net `name`, into
 /// `out` (appended); a pair the net does not join is absent.
 pub fn resistanceInto(scratch: Allocator, arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, name: []const u8, points: []const [2]Dbu, out: *std.ArrayList(Pair), why: *[]const u8) Error!void {
     const net = try netNamed(arena, loaded, extracted, name, why);
+    for (extracted.bridged.items) |b| if (b.net == net) {
+        why.* = try pex_unstated.netRefusal(arena, loaded, extracted, b);
+        return error.Refused;
+    };
     const options = try pex_resistance.optionsOf(arena, loaded, extracted, why) orelse return error.Refused;
     if (options.model != .region) return solvedInto(scratch, arena, loaded, extracted, net, name, points, options, out, why);
     const at = try scratch.alloc(Point, points.len);
     for (points, at) |p, *a| a.* = .{ .x = p[0], .y = p[1] };
     const deck = &loaded.deck.deck;
-    const process: erc.power_grid.Process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity };
+    const process: erc.power_grid.Process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity, .bridged = extracted.bridged.items };
     var networks: erc.power_grid.NetNetworks = .{};
     var nodes: std.ArrayList(u32) = .empty;
     var diag: erc.power_grid.PowerDiag = .{};
@@ -149,7 +155,7 @@ fn solvedInto(scratch: Allocator, arena: Allocator, loaded: *const Loaded, extra
         .store = &loaded.store,
         .nets = &nets,
         .conductors = conn.conductors,
-        .global = conn.global,
+        .global = conn.bare,
         .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects },
         .stack = .{ .thickness_nm = s.thickness_nm, .height_nm = s.height_nm, .sheet_res_ohm_sq = s.sheet_res_ohm_sq, .area_cap_af_um2 = s.area_cap_af_um2, .fringe_cap_af_um = s.fringe_cap_af_um, .dielectric_k = s.dielectric_k },
         .halo = 0,

@@ -1,6 +1,7 @@
 //! The queries on a layer whose general rule stands on a region of it, the
-//! layer less a marked area with numbers of its own (check/deck/region.zig):
-//! sky130's layers and its SRAM core, and one deck per form of region.
+//! layer less a marked area with numbers of its own or a cut's squares
+//! (check/deck/region.zig): sky130's layers and its SRAM core, IHP's Cont,
+//! and one deck per form of region.
 
 const std = @import("std");
 const testing = std.testing;
@@ -126,6 +127,48 @@ test "a rule on a layer less a marker answers for the layer, one inside the mark
         defer c.deinit();
         try testing.expectEqual(case.width, width(&c, "a"));
     }
+}
+
+test "a cut's squares answer for the cut, its bars never" {
+    // Oracle: by hand. A via is a square, so a limit on the squares of the
+    // cut `v` holds it, whatever drawn marker `m` the rule leaves out; one
+    // on the bars holds no square, and `rectangles` keeps the bars (sky130's
+    // licon_slot is that with bounds). `a` is no cut: its squares are a part
+    // of it. A rule on the cut itself is the general one.
+    const head = "grid 1nm\nlayer v = gds(1, 0)\nlayer m = gds(2, 0)\nlayer a = gds(3, 0)\nlayer b = gds(4, 0)\nconnect conductors [a, b]\nconnect via v [a, b]\n";
+    const Case = struct { rules: []const u8, of: []const u8 = "v", width: ?i64 };
+    for ([_]Case{
+        .{ .rules = "rule r width(v.squares()) >= 30nm\n", .width = 30 },
+        .{ .rules = "rule r width(v.squares().outside(m)) >= 30nm\n", .width = 30 },
+        .{ .rules = "rule r width((v not m).squares()) >= 30nm\n", .width = 30 },
+        .{ .rules = "rule r width(v.squares().interacting(v.squares() not m)) >= 30nm\n", .width = 30 },
+        .{ .rules = "rule r width(v.squares()) >= 30nm\nrule s width(v.non_squares()) >= 50nm\n", .width = 30 },
+        .{ .rules = "rule r width(v) >= 20nm\nrule s width(v.squares()) >= 30nm\n", .width = 20 },
+        .{ .rules = "rule r width(v.non_squares()) >= 50nm\n", .width = null },
+        .{ .rules = "rule r width(v.non_squares().outside(m)) >= 50nm\n", .width = null },
+        .{ .rules = "rule r width(v.rectangles()) >= 50nm\n", .width = null },
+        .{ .rules = "rule r width(v.rectangles().with_bbox_min(== 50nm).with_bbox_max(== 90nm)) >= 50nm\n", .width = null },
+        .{ .rules = "rule r width(v.squares().inside(m)) >= 50nm\n", .width = null },
+        .{ .rules = "rule r width(a.squares()) >= 30nm\n", .of = "a", .width = null },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.rules});
+        const text = try std.mem.concat(testing.allocator, u8, &.{ head, case.rules });
+        defer testing.allocator.free(text);
+        var c = try common.compileText(text, 1000);
+        defer c.deinit();
+        try testing.expectEqual(case.width, width(&c, case.of));
+    }
+}
+
+test "IHP's Cont answers with a square contact's numbers" {
+    // Oracle: the SG13G2 layout rules, Cnt.a 0.16 um and Cnt.b 0.18 um; the
+    // ContBar's CntB.b is 0.28 um.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var c = try common.compileText(try common.shippedText(arena.allocator(), "ihp_sg13g2"), 1000);
+    defer c.deinit();
+    try testing.expectEqual(@as(?i64, 160), width(&c, "cont"));
+    try testing.expectEqual(@as(?i64, 180), space(&c, "cont"));
 }
 
 test "an enclosure's region answers for its own outer layer alone" {

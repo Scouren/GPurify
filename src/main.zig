@@ -199,7 +199,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
         },
         .spef, .dspf => {
             const ex = gpurify.@"export";
-            const header: ex.Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path };
+            const header: ex.Header = .{ .tool_version = tool_version, .deck_path = path, .layout_path = path, .notes = assembly.notes.items };
             // Held whole: a refusal writes nothing to standard output.
             var held: Writer.Allocating = .init(arena);
             var wd: ex.Diagnostic = .{};
@@ -305,7 +305,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try out.writeAll(held.written());
             try gpurify.whatif.writeText(out, strings, whatif_rows);
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items, .whatif = whatif_rows }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items, .whatif = whatif_rows, .pex_notes = o.left_out }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -432,6 +432,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     try gpurify.@"export".dynamic.writeText(w, strings, &o.dynamic);
     try gpurify.@"export".debug.writeText(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.debug);
     try gpurify.@"export".stale.writeText(w, o.stale_waivers.items);
+    try gpurify.@"export".pex_notes.writeText(w, o.left_out);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};

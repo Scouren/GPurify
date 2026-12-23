@@ -27,6 +27,7 @@ const report = @import("../../report.zig");
 const Microamps = report.Microamps;
 const Ohms = report.Ohms;
 const net_ = @import("../../topology/net.zig");
+const bridge = @import("../../topology/bridge.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
 const device_ = @import("../../topology/device.zig");
@@ -240,7 +241,8 @@ const RunOf = struct {
 /// resistance: a tie), and a piece of it no feed lands on is left out and
 /// recorded in `out.floating_*`. Any other net is anchored at one pad, its
 /// feed shape's centre, held at its supply's voltage (0 mV on a net that
-/// is no supply), which over-reports drop. A net with no conducting shape
+/// is no supply), which over-reports drop. A net of `process.bridged` is left
+/// out, its feeds and loads with it, and recorded in `out.bridged_net`. A net with no conducting shape
 /// (only a global layer) carries nothing. Refusals, `diag` naming the
 /// cause: `NoSheetResistance` (the layer) whether or not any supply is
 /// declared, `NotOnNet` (the intent's feed row) for a feed on no shape of
@@ -274,8 +276,9 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
         try feeds_.placeInto(gpa, store, process, intent, rail_supply, b.shape.items, rail_start.items, &placed, diag);
     }
     // A floating rail leaves the network (no solve can place its voltage)
-    // and is recorded at its first conducting polygon; the shapes after it
-    // move down, and the feeds' shapes with them.
+    // and is recorded at its first conducting polygon, and one whose
+    // resistance is unknown leaves it with its feeds; the shapes after
+    // them move down, and the feeds' shapes with them.
     {
         const new_of_old = try gpa.alloc(u32, b.shape.items.len);
         defer gpa.free(new_of_old);
@@ -285,7 +288,12 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
         for (rails.items, placed.rail.items, 0..) |r, verdict, k| {
             const to = rail_start.items[k + 1];
             rail_start.items[k] = kept;
-            if (verdict == .floating and to > from) {
+            if (to > from and bridge.holds(process.bridged, r.net)) {
+                try out.bridged_net.append(gpa, r.net);
+                for (placed.feed_shape.items) |*s| {
+                    if (s.* != not_a_node and s.* >= from and s.* < to) s.* = not_a_node;
+                }
+            } else if (verdict == .floating and to > from) {
                 const poly = b.shape.items[from];
                 try out.floating_net.append(gpa, r.net);
                 try out.floating_poly.append(gpa, poly);
@@ -431,13 +439,18 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
 /// adds `device_resistance` between its attach points on every two path
 /// nets it touches. The entry node draws `-current`, the held nodes sit at
 /// 0 mV, every nominal is 0 mV, so after a solve a node's voltage is the
-/// stress voltage there. Asserts the source is on a path net (or names
+/// stress voltage there. `UnknownResistance` (`diag` the net) for a path net
+/// of `process.bridged`. Asserts the source is on a path net (or names
 /// one) and the source net and sink have conducting shapes.
 pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, devices: *const DeviceTable, process: Process, stress: Stress, out: *StressGrid, diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.grid.clear();
     out.device.clearRetainingCapacity();
     out.pin_node.clearRetainingCapacity();
     out.entry = 0;
+    for (stress.nets) |net| if (bridge.holds(process.bridged, net)) {
+        diag.at = @backingInt(net);
+        return error.UnknownResistance;
+    };
     var b: Builder = .{ .gpa = gpa, .store = store };
     defer b.deinit();
     try b.prepare(process, store.layerCount(), diag);
@@ -518,8 +531,9 @@ pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *con
 
 /// Some net states a non-zero `budget_current_ua` and carries no load on
 /// the grid (the budget never reached the solve: a rail with no device
-/// terminal, or a limited net that is no supply). A floating piece is not
-/// counted: the rules report it instead. Exact: the loads sum to the
+/// terminal, or a limited net that is no supply). A floating piece and a net
+/// left out for its unknown resistance are not counted: the rules report
+/// them instead. Exact: the loads sum to the
 /// signed budget or to ±0.
 pub fn discardedBudget(gpa: Allocator, grid: *const PowerGrid, intent: *const IntentMap) Allocator.Error!bool {
     // One pass over the nodes; each limited net's loads summed in node order.
@@ -538,6 +552,7 @@ pub fn discardedBudget(gpa: Allocator, grid: *const PowerGrid, intent: *const In
     for (intent.limit_net.items, intent.limit.items, load) |net, limits, l| {
         const budget = limits.budget_current_ua orelse continue;
         if (std.mem.indexOfScalar(NetId, grid.floating_net.items, net) != null) continue;
+        if (std.mem.findScalar(NetId, grid.bridged_net.items, net) != null) continue;
         if (budget != 0.0 and l == 0.0) return true;
     }
     return false;

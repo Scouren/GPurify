@@ -51,12 +51,13 @@
 //!   - `thermal`: `writeText`, `writeJson`, `writeGrid`, the thermal map's wire table and grid file
 //!   - `debug`: `writeText`, `writeJson`, the `report path` lines' paths, layers and heat maps
 //!   - `stale`: `writeText`, `writeJson`, the waivers that covered nothing
+//!   - `pex_notes`: `writeText`, `writeJson`, what the parasitic networks leave out
 //!   - `dynamic`: `writeText`, `writeJson`, `writeWaves`, the dynamic IR drop report's tables and wave file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
 //!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
-//!   - `hier_spef`: `writeHierSpef`, `planInto`, the hierarchical SPEF; `hier_netlist`: `writeHierNetlist`, the hierarchical DSPF and SPICE
+//!   - `hier_spef`: `writeHierSpef`, `writeMasterSpef`, `writeTopSpef`, `planInto`, the hierarchical SPEF; `hier_netlist`: `writeHierNetlist`, the hierarchical DSPF and SPICE
 //!   - `rnet`: `Reduced`, `Writing`, `reducedInto`, `writeBlock` (SPEF's `*R_NET`)
 //!   - `gpdb`: `magic`, `version`, `Entry`, `write` (the multi-corner parasitic database)
 //!   - `rail`: `writeSpice` (the supply grid as a SPICE deck)
@@ -192,6 +193,7 @@ pub const @"export" = struct {
     pub const dynamic = @import("export/dynamic.zig");
     pub const debug = @import("export/debug.zig");
     pub const stale = @import("export/stale.zig");
+    pub const pex_notes = @import("export/pex_notes.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");

@@ -55,6 +55,7 @@
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
 //! - `resist`: region resistance along the current path and by mesh (resist/root.zig)
 //! - `reduce`: `reduce` (reduce.zig)
+//! - `one_node`: `Bare`, `settle` (one_node.zig)
 //! - `admittance`: `Graph`, `mul`, `reciprocal`, node elimination (admittance.zig)
 //! - `elimination`: `reduce`, `replay`, `groundCouplings`, `max_degree` (elimination.zig)
 //! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
@@ -90,6 +91,7 @@ pub const closed_form = @import("closed_form.zig");
 /// Pattern capacitance tables (P01, P02).
 pub const pattern = @import("pattern/root.zig");
 pub const reduce = @import("reduce.zig");
+pub const one_node = @import("one_node.zig");
 pub const admittance = @import("admittance.zig");
 pub const elimination = @import("elimination.zig");
 pub const pi_model = @import("pi_model.zig");
@@ -149,6 +151,7 @@ test {
     _ = analytical;
     _ = pattern;
     _ = reduce;
+    _ = one_node;
     _ = admittance;
     _ = elimination;
     _ = pi_model;

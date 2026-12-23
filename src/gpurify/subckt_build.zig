@@ -81,7 +81,10 @@ const Place = struct {
     fn nodeOf(p: Place, n: u32, local: u32) NodeId {
         const first = p.network.firstNode(n) orelse return .ground;
         const solved = std.sort.binarySearch(u32, p.field_solved, n, orderU32) != null;
-        const at = @backingInt(first) + if (local == analytical.no_site or p.lumped or solved) 0 else local;
+        // A net of one node takes every terminal (extract/one_node.zig).
+        const nets = p.network.node_net.items;
+        const lone = @backingInt(first) + 1 == nets.len or nets[@backingInt(first) + 1] != n;
+        const at = @backingInt(first) + if (local == analytical.no_site or p.lumped or solved or lone) 0 else local;
         assert(p.network.node_net.items[at] == n);
         return .at(at);
     }
@@ -134,7 +137,7 @@ pub fn buildInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     var nets: extract.NetPolys = .empty;
     const shapes = extractedShapes(loaded, extracted, outputs);
     try nets.buildInto(arena, shapes.poly_net, net_count);
-    analytical.siteNodesInto(arena, shapes.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+    analytical.siteNodesInto(arena, shapes.store, &nets, loaded.deck.deck.connectivity.bare, sites, local, &refusal) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return refuse(arena, why, "layer {d} is not valid geometry, so no terminal can be placed on it", .{@backingInt(refusal.layer)}),
     };
@@ -234,7 +237,7 @@ pub fn terminalNodesInto(arena: Allocator, loaded: *const Loaded, extracted: *co
     assert(sites.net.len == out.len);
     const local = try arena.alloc(u32, sites.net.len);
     var refusal: analytical.Refusal = .{};
-    analytical.siteNodesInto(arena, store, nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+    analytical.siteNodesInto(arena, store, nets, loaded.deck.deck.connectivity.bare, sites, local, &refusal) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.Refused,
     };
@@ -329,7 +332,7 @@ fn placeSites(arena: Allocator, loaded: *const Loaded, extracted: *const Extract
     var nets: extract.NetPolys = .empty;
     const shapes = extractedShapes(loaded, extracted, outputs);
     try nets.buildInto(arena, shapes.poly_net, extracted.nets.netCount());
-    analytical.siteNodesInto(arena, shapes.store, &nets, loaded.deck.deck.connectivity.global, sites, local, &refusal) catch |err| switch (err) {
+    analytical.siteNodesInto(arena, shapes.store, &nets, loaded.deck.deck.connectivity.bare, sites, local, &refusal) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.Refused,
     };

@@ -26,7 +26,8 @@ pub const Boundary = struct {
 };
 
 /// One `SREF`: the cell placed, the `STRANS` flags, the angle in degrees, the
-/// origin, and an integral magnification (1 writes no `MAG`).
+/// origin, an integral magnification (1 writes no `MAG`), and
+/// `PROPATTR`/`PROPVALUE` pairs.
 pub const Ref = struct {
     cell: []const u8,
     strans: u16 = 0,
@@ -34,6 +35,7 @@ pub const Ref = struct {
     x: i32 = 0,
     y: i32 = 0,
     mag: i32 = 1,
+    props: []const Prop = &.{},
 };
 
 /// One `TEXT`: a stream pair, its point, and its string.
@@ -93,10 +95,7 @@ pub fn library(gpa: Allocator, cells: []const Cell, metres_per_dbu: ?f64) ![]u8 
             // A BOUNDARY's point list closes by repeating its first point.
             try xy.appendSlice(gpa, &(be(i32, b.xs[0]) ++ be(i32, b.ys[0])));
             try record(&out, gpa, 0x1003, xy.items);
-            for (b.props) |prop| {
-                try record(&out, gpa, 0x2B02, &be(i16, prop[0]));
-                try asciiRecord(&out, gpa, 0x2C06, prop[1]);
-            }
+            try properties(&out, gpa, b.props);
             try record(&out, gpa, 0x1100, &.{});
         }
         for (cell.refs) |r| {
@@ -106,6 +105,7 @@ pub fn library(gpa: Allocator, cells: []const Cell, metres_per_dbu: ?f64) ![]u8 
             if (r.mag != 1) try record(&out, gpa, 0x1B05, &gdsReal(@floatFromInt(r.mag)));
             if (r.angle != 0) try record(&out, gpa, 0x1C05, &gdsReal(r.angle));
             try record(&out, gpa, 0x1003, &(be(i32, r.x) ++ be(i32, r.y)));
+            try properties(&out, gpa, r.props);
             try record(&out, gpa, 0x1100, &.{});
         }
         for (cell.texts) |t| {
@@ -125,6 +125,13 @@ pub fn library(gpa: Allocator, cells: []const Cell, metres_per_dbu: ?f64) ![]u8 
 }
 
 // ---- private ----
+
+fn properties(out: *std.ArrayList(u8), gpa: Allocator, props: []const Prop) !void {
+    for (props) |prop| {
+        try record(out, gpa, 0x2B02, &be(i16, prop[0]));
+        try asciiRecord(out, gpa, 0x2C06, prop[1]);
+    }
+}
 
 fn be(comptime T: type, v: T) [@sizeOf(T)]u8 {
     var out: [@sizeOf(T)]u8 = undefined;

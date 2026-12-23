@@ -60,7 +60,7 @@ pub fn write(gpa: Allocator, w: *Writer, loaded: *const Loaded, extracted: *cons
     defer body.deinit();
     var refusal: erc.esd.netlist.Refusal = .{};
     const design: erc.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
-    const process: erc.power_grid.Process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity };
+    const process: erc.power_grid.Process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity, .bridged = extracted.bridged.items };
     const count = erc.esd.netlist.writeSubnets(gpa, &body.writer, design, &intent, process, t, naming, &refusal) catch |e| switch (e) {
         error.Refused => {
             const at = refusal.at;

@@ -20,6 +20,9 @@
 //! document per cell master then the top's, DSPF and SPICE a `.subckt`
 //! per master and the top's with its instance calls; `-o FILE` adds the
 //! same run's flat netlist as `FILE.flat`, and the corner files are flat.
+//! A SPEF reader takes one document a file, so `-o FILE` writes each
+//! master's to `FILE.cell.<master>` and the top's alone goes to standard
+//! output. A design with a device no master can hold once is written flat.
 //!
 //! With the deck's `pex_reduce pi` (P32), SPEF writes each net a device
 //! terminal sits on as an `*R_NET` (export/rnet.zig), its loads the
@@ -78,7 +81,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     const reference: ?[]const u8 = if (r.inputs.reference.len > 0) r.inputs.reference[0] else null;
     // The nominal file says which engine gave each net's capacitance, and
     // which layer's process table was read off its grid.
-    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes }) };
+    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes, o.left_out }) };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
     if (r.format == .dspf or r.format == .spice) try warnTied(ran, err);
     var diag: ex.Diagnostic = .{};
@@ -103,9 +106,11 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             pin.* = port;
         };
     }
-    if (o.pex_hier) |*hp| {
+    var cards: gpurify.hier_pex.cards.Cards = .{};
+    if (try placedByCell(arena, ran, &cards, err)) {
+        const hp = &o.pex_hier.?;
         if (r.triplet != null) return fail(err, "--triplet writes the flat SPEF's slots, and --hierarchy hierarchical writes a hierarchical one; drop one of them", .{});
-        try writeHier(arena, r, ran, hp, &head, text, err);
+        try writeHier(arena, r, ran, hp, &cards, &head, text, err);
         // The flat network of the same run beside it.
         if (r.output) |file| {
             var bytes: Writer.Allocating = .init(arena);
@@ -170,27 +175,57 @@ fn warnTied(ran: Ran, err: *Writer) Writer.Error!void {
     if (count > 0) try err.print("warning: bulk not in the deck's device line: tied to the source on {d} of {d} devices\n", .{ count, devices.len() });
 }
 
+/// Whether the run writes the hierarchical netlist, its devices then in
+/// `cards`. Not when a device fits no cell master (hier_pex/cards.zig):
+/// the run's flat network holds it, so that is written and `err` says why.
+fn placedByCell(arena: Allocator, ran: Ran, cards: *gpurify.hier_pex.cards.Cards, err: *Writer) Failure!bool {
+    if (ran.outputs.pex_hier == null) return false;
+    var why: []const u8 = "";
+    gpurify.hier_pex.cards.cardsInto(arena, ran.loaded, ran.extracted, ran.outputs, cards, &why) catch |e| switch (e) {
+        error.Refused => {
+            assert(why.len > 0);
+            try err.print("note: hierarchy: the netlist is flat: {s}\n", .{why});
+            return false;
+        },
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    return true;
+}
+
 /// The hierarchical netlist (export hier_spef.zig, hier_netlist.zig) of a
-/// `--hierarchy hierarchical` run to `w`. A device the cell masters cannot
-/// hold once (hier_pex/cards.zig) refuses DSPF and SPICE.
-fn writeHier(arena: Allocator, r: Request, ran: Ran, hp: *const gpurify.hier_pex.HierPex, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
+/// `--hierarchy hierarchical` run to `w`, and under `-o` each master's
+/// SPEF to its own file.
+fn writeHier(arena: Allocator, r: Request, ran: Ran, hp: *const gpurify.hier_pex.HierPex, cards: *const gpurify.hier_pex.cards.Cards, head: *const ex.Header, w: *Writer, err: *Writer) Failure!void {
+    const o = ran.outputs;
     var plan: ex.hier_spef.Plan = .{};
-    gpurify.hier_pex.planInto(arena, ran.loaded, ran.extracted, ran.outputs, &plan) catch |e| switch (e) {
+    gpurify.hier_pex.planInto(arena, ran.loaded, ran.extracted, o, &plan) catch |e| switch (e) {
         error.Refused => return fail(err, "--format {t}: a label's layer is not valid geometry, so no port node can be placed on it", .{r.format}),
         error.OutOfMemory => return error.OutOfMemory,
     };
     var diag: ex.Diagnostic = .{};
+    const ports = &ran.extracted.ports;
     switch (r.format) {
-        .spef => try refusal(err, .spef, ex.hier_spef.writeHierSpef(w, arena, hp, &plan, &ran.extracted.ports, head, &diag), &diag),
-        .dspf, .spice => {
-            var cards: gpurify.hier_pex.cards.Cards = .{};
-            var why: []const u8 = "";
-            gpurify.hier_pex.cards.cardsInto(arena, ran.loaded, ran.extracted, ran.outputs, &cards, &why) catch |e| switch (e) {
-                error.Refused => return fail(err, "--format {t} --hierarchy hierarchical: {s}; write it flat", .{ r.format, why }),
-                error.OutOfMemory => return error.OutOfMemory,
+        .spef => {
+            const flat = try arena.alloc(ParasiticNetwork, hp.top.len);
+            flat[0] = o.parasitics.?;
+            for (flat[1..], o.corners.items) |*n, *c| n.* = c.network;
+            const file = r.output orelse {
+                try err.print("note: hierarchy: {d} SPEF documents in one stream, which a SPEF reader refuses; -o FILE writes each cell's apart\n", .{hp.masters.len + 1});
+                return refusal(err, .spef, ex.hier_spef.writeHierSpef(w, arena, hp, flat, &plan, cards, ports, head, &diag), &diag);
             };
+            for (hp.masters, 0..) |*m, k| {
+                if (std.mem.findScalar(u8, m.name, '/') != null) return fail(err, "cell {s}: its SPEF cannot be a file of that name", .{m.name});
+                var bytes: Writer.Allocating = .init(arena);
+                try refusal(err, .spef, ex.hier_spef.writeMasterSpef(&bytes.writer, arena, hp, &plan, cards, k, head, &diag), &diag);
+                const path = try std.fmt.allocPrint(arena, "{s}.cell.{s}", .{ file, m.name });
+                r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+                try err.print("wrote {s}: cell {s}\n", .{ path, m.name });
+            }
+            try refusal(err, .spef, ex.hier_spef.writeTopSpef(w, arena, hp, flat, &plan, cards, ports, head, &diag), &diag);
+        },
+        .dspf, .spice => {
             const spelling: ex.network.Spelling = if (r.format == .dspf) .dspf else .spice;
-            try refusal(err, r.format, ex.hier_netlist.writeHierNetlist(w, arena, hp, &plan, &cards, spelling, head, &diag), &diag);
+            try refusal(err, r.format, ex.hier_netlist.writeHierNetlist(w, arena, hp, &plan, cards, spelling, head, &diag), &diag);
         },
         .text, .json, .gpdb, .rail => unreachable, // the caller's format
     }
@@ -271,7 +306,7 @@ fn writeDatabase(arena: Allocator, ran: Ran, nominal: *const ParasiticNetwork, w
     const operating: ?f64 = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
     entries[0] = .{ .name = "nominal", .temperature_k = operating, .network = nominal };
     for (o.corners.items, entries[1..]) |*c, *e| e.* = .{ .name = ran.loaded.strings.resolve(c.name), .temperature_k = c.temperature_k, .network = &c.network };
-    try ex.gpdb.write(w, net_name, entries);
+    try ex.gpdb.write(w, net_name, entries, o.left_out);
 }
 
 /// A writer's refusal on stderr, naming what it refused.

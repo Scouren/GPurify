@@ -242,12 +242,12 @@ test "classes split a master net that placements join differently, and only whol
     var perm: std.ArrayList(u32) = .empty;
     defer perm.deinit(gpa);
     try b.finish(gpa, 1, &store, &perm);
-    var first = [_]u32{ 0, 2 };
+    var first = [_]u32{ 0, 0, 2 };
     var master = [_]u32{ 0, 0 };
     var dx = [_]i64{ 0, 100 };
     var dy = [_]i64{ 0, 0 };
     var rep = [_]u32{0};
-    const o: Owners = .{ .layers = &.{l0}, .own_end = @constCast(&[_]u32{0}), .ref_start = @constCast(&[_]u32{0}), .ref_each = @constCast(&[_]u32{2}), .ref_first = &first, .inst_master = &master, .inst_dx = &dx, .inst_dy = &dy, .master_rep = &rep };
+    const o: Owners = .{ .layers = &.{l0}, .run_start = @constCast(&[_]u32{ 0, 0 }), .run_each = @constCast(&[_]u32{ 0, 2 }), .run_first = &first, .inst_master = &master, .inst_dx = &dx, .inst_dy = &dy, .master_rep = &rep };
     var c: Classes = .{};
     try classesInto(arena, arena, &store, &o, &.{ 0, 0, 1, 2 }, &.{ 0, 1, 1 }, &c);
     try std.testing.expectEqual(@as(u32, 2), c.classCount(0));

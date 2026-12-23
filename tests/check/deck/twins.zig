@@ -15,7 +15,7 @@ const Part = fn (*DeckBuilder) std.mem.Allocator.Error!void;
 /// Each shipped deck's twin, its parts in statement order.
 const twins = .{
     .{ "asap7", .{@import("twins/asap7_1.zig").build} },
-    .{ "gf180mcu", .{ @import("twins/gf180mcu_1.zig").build, @import("twins/gf180mcu_2.zig").build } },
+    .{ "gf180mcu", .{ @import("twins/gf180mcu_1.zig").build, @import("twins/gf180mcu_2.zig").build, @import("twins/gf180mcu_3.zig").build, @import("twins/gf180mcu_4.zig").build, @import("twins/gf180mcu_5.zig").build } },
     .{ "ihp_sg13g2", .{ @import("twins/ihp_sg13g2_1.zig").build, @import("twins/ihp_sg13g2_2.zig").build, @import("twins/ihp_sg13g2_3.zig").build } },
     .{ "sky130", .{ @import("twins/sky130_1.zig").build, @import("twins/sky130_2.zig").build } },
 };

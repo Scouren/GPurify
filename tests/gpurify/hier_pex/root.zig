@@ -15,7 +15,7 @@
 //! - conductors and cuts that are derived layers, on a deck written here
 //!   and on the shipped sky130 deck; real cells on their shipped decks
 //! - determinism over worker counts; the fallback to flat with its reason
-//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf`, `pub fn wordsOf`, `pub fn spefOf`: shared
+//! - `pub const deck`, `pub fn runPex`, `pub fn expectFlatEqual`, `pub fn spiceOf`, `pub fn arrayOf` (`pub const Over`), `pub fn leaves` (`pub const Shape`, `pub const fed`), `pub fn wordsOf`, `pub fn spefOf`: shared
 
 const std = @import("std");
 const testing = std.testing;
@@ -47,6 +47,24 @@ pub const deck =
     \\
 ;
 
+/// A leaf whose port net has a region of its own in each placement: a met1
+/// wire 300 above an internal one, fed by a via from the met2 tab.
+pub const fed: gds.Structure = .{ .name = "leaf", .rects = &.{
+    .{ 1, 0, .{ 0, 0, 2000, 200 } },
+    .{ 1, 0, .{ 0, 500, 2000, 700 } },
+    .{ 2, 0, .{ 1550, 550, 1650, 650 } },
+    .{ 3, 0, .{ 1500, 480, 1700, 3000 } },
+} };
+
+/// What a top cell draws over the cells it places.
+pub const Over = struct { rects: @FieldType(gds.Structure, "rects") = &.{}, texts: @FieldType(gds.Structure, "texts") = &.{} };
+
+/// What a layout places: `cols` leaves 5000 apart joined by a met2 rail
+/// along their tabs (or `cols` isolated ones), a turned leaf, a labelled
+/// wire far off, and `plant` a top shape 400 right of instance 0's
+/// lower wire.
+pub const Shape = struct { cols: u16 = 4, joined: bool = true, turned: bool = true, plant: bool = false, cell: gds.Structure = leaf };
+
 /// The leaf: two met1 wires 300 apart (internal nets), a third joined
 /// by a via to a met2 strap over both (internal too), and a met2 tab at
 /// its top edge that the top's rail joins (a port).
@@ -59,21 +77,6 @@ const leaf: gds.Structure = .{ .name = "leaf", .rects = &.{
     .{ 3, 0, .{ 1500, 300, 1700, 3000 } },
 } };
 
-/// A leaf whose port net has a region of its own in each placement: a met1
-/// wire 300 above an internal one, fed by a via from the met2 tab.
-const fed: gds.Structure = .{ .name = "leaf", .rects = &.{
-    .{ 1, 0, .{ 0, 0, 2000, 200 } },
-    .{ 1, 0, .{ 0, 500, 2000, 700 } },
-    .{ 2, 0, .{ 1550, 550, 1650, 650 } },
-    .{ 3, 0, .{ 1500, 480, 1700, 3000 } },
-} };
-
-/// What a layout places: `cols` leaves 5000 apart joined by a met2 rail
-/// along their tabs (or `cols` isolated ones), a turned leaf, a labelled
-/// wire far off, and `plant` a top shape 400 right of instance 0's
-/// lower wire.
-const Shape = struct { cols: u16 = 4, joined: bool = true, turned: bool = true, plant: bool = false, cell: gds.Structure = leaf };
-
 /// A flat node: its net and its place among the net's nodes, the net's
 /// regions in order. Ground is `none` twice.
 const Node = [2]u32;
@@ -81,9 +84,6 @@ const Node = [2]u32;
 /// A network's sums per pair of flat nodes, keyed `(kind, low, high)`.
 const Sums = std.AutoArrayHashMapUnmanaged([5]u32, f64);
 const none = std.math.maxInt(u32);
-
-/// The top cell's labels.
-const Texts = @FieldType(gds.Structure, "texts");
 
 const Totals = struct { r: f64, c: f64, calls: usize };
 
@@ -131,21 +131,25 @@ pub fn spiceOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
 pub fn spefOf(a: Allocator, hier: *const gpurify.Run) ![]const u8 {
     var plan: gpurify.@"export".hier_spef.Plan = .{};
     try gpurify.hier_pex.planInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &plan);
+    var cards: gpurify.hier_pex.cards.Cards = .{};
+    var why: []const u8 = "";
+    try gpurify.hier_pex.cards.cardsInto(a, &hier.loaded, &hier.extracted, &hier.outputs, &cards, &why);
     const head: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "t.deck", .layout_path = "t.gds" };
     var out: std.Io.Writer.Allocating = .init(a);
     var diag: gpurify.@"export".Diagnostic = .{};
-    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &plan, &hier.extracted.ports, &head, &diag);
+    const flat = [1]ParasiticNetwork{hier.outputs.parasitics.?};
+    try gpurify.@"export".hier_spef.writeHierSpef(&out.writer, a, &hier.outputs.pex_hier.?, &flat, &plan, &cards, &hier.extracted.ports, &head, &diag);
     return out.written();
 }
 
 /// The library at `tests/fixtures/pdk_cells/<path>` with a top that places
-/// its cell `name` 2 x 2 at `pitch`, under its own labels `texts`.
-pub fn arrayOf(a: Allocator, path: []const u8, name: []const u8, pitch: [2]i32, texts: Texts) ![]const u8 {
+/// its cell `name` 2 x 2 at `pitch`, under `over`.
+pub fn arrayOf(a: Allocator, path: []const u8, name: []const u8, pitch: [2]i32, over: Over) ![]const u8 {
     const full = try std.fmt.allocPrint(a, "{s}/tests/fixtures/pdk_cells/{s}", .{ paths.root, path });
     const cell = try std.Io.Dir.cwd().readFileAlloc(io, full, a, .limited(1 << 22));
     var ours: std.ArrayList(u8) = .empty;
     const refs = [_]gds.Placement{.{ .cell = name, .array = .{ .cols = 2, .rows = 2, .col_step = .{ pitch[0], 0 }, .row_step = .{ 0, pitch[1] } } }};
-    try gds.writeLibrary(a, &.{.{ .name = "top", .refs = &refs, .texts = texts }}, &ours);
+    try gds.writeLibrary(a, &.{.{ .name = "top", .refs = &refs, .rects = over.rects, .texts = over.texts }}, &ours);
     // Records are a big-endian length, a type and their data: the cell's
     // file up to its ENDLIB, then our library from its first BGNSTR.
     const end = try recordOf(cell, 0x0400);
@@ -165,9 +169,8 @@ pub fn wordsOf(a: Allocator, text: []const u8, start: []const u8) ![]const []con
     return error.TestExpectedEqual;
 }
 
-// ---- private ----
-
-fn layout(a: Allocator, s: Shape) ![]const u8 {
+/// The layout `s` describes (`Shape`).
+pub fn leaves(a: Allocator, s: Shape) ![]const u8 {
     var rects: std.ArrayList(struct { u16, u16, [4]i32 }) = .empty;
     var texts: std.ArrayList(struct { u16, u16, i32, i32, []const u8 }) = .empty;
     var refs: std.ArrayList(gds.Placement) = .empty;
@@ -188,6 +191,8 @@ fn layout(a: Allocator, s: Shape) ![]const u8 {
     try gds.writeLibrary(a, &.{ s.cell, top }, &out);
     return out.items;
 }
+
+// ---- private ----
 
 /// Where the first record of type `kind` starts.
 fn recordOf(bytes: []const u8, kind: u16) !usize {
@@ -315,7 +320,7 @@ test "the hierarchical netlist flattened gives the flat run's R per net and C pe
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const bytes = try layout(a, .{});
+    const bytes = try leaves(a, .{});
     const flat = try runPex(a, bytes, deck, false, 1);
     const hier = try runPex(a, bytes, deck, true, 1);
     if (hier.outputs.pex_flat_because) |why| std.debug.print("flat because {s}\n", .{why});
@@ -336,11 +341,13 @@ test "an instance's coupling lands on the region of the boundary net it faces" {
     // Oracle: the flat run, node by node, and a hand count. The rail's net
     // has one met1 region per joined leaf before its met2 one, and each
     // leaf's internal wire couples to its own: four different nodes met.
-    // The written SPEF ties each to its node.
+    // The top's SPEF couples each to that instance's wire, so its total
+    // for the rail is the flat file's, and the rail is a net of no other
+    // document.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const bytes = try layout(a, .{ .cell = fed, .turned = false });
+    const bytes = try leaves(a, .{ .cell = fed, .turned = false });
     const flat = try runPex(a, bytes, deck, false, 1);
     const hier = try runPex(a, bytes, deck, true, 1);
     if (hier.outputs.pex_flat_because) |why| std.debug.print("flat because {s}\n", .{why});
@@ -355,9 +362,14 @@ test "an instance's coupling lands on the region of the boundary net it faces" {
     try testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3 }, met.items);
     const text = try spefOf(a, &hier);
     for (0..4) |i| {
-        const tie = try std.fmt.allocPrint(a, " X{d}:p1 VDD:{d} 0\n", .{ i, met.items[i] });
-        try testing.expect(std.mem.find(u8, text, tie) != null);
+        const coupling = try std.fmt.allocPrint(a, " VDD:{d} X{d}/n0:0 ", .{ met.items[i], i });
+        try testing.expectEqual(1, std.mem.count(u8, text, coupling));
     }
+    var totals: std.ArrayList(f64) = .empty;
+    try flat.outputs.parasitics.?.capacitancePerNetInto(a, &totals);
+    const rail = @backingInt(flat.extracted.ports.netOf(flat.loaded.strings.get("VDD").?).?);
+    try testing.expectEqual(1, std.mem.count(u8, text, try std.fmt.allocPrint(a, "*D_NET VDD {d:.6}\n", .{totals.items[rail]})));
+    try testing.expectEqual(0, std.mem.count(u8, text, "*D_NET p"));
 }
 
 test "corners and pex_select hold the flat equality" {
@@ -366,7 +378,7 @@ test "corners and pex_select hold the flat equality" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const bytes = try layout(a, .{});
+    const bytes = try leaves(a, .{});
     const corners = "corner cworst met1 thickness 110nm dielectric 4.2\ncorner rcbest met2 sheet 0.04ohm height 1900nm\n";
     const cc = try std.mem.replaceOwned(u8, a, deck, "extraction rcc", "extraction cc");
     for ([_][2][]const u8{ .{ deck, corners }, .{ deck, "pex_select nets \"VDD\" \"SIG\"\n" }, .{ cc, "" } }) |pair| {
@@ -388,12 +400,12 @@ test "a planted shape within the reach of one instance's net sends it to the con
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const bytes = try layout(a, .{ .plant = true, .turned = false });
+    const bytes = try leaves(a, .{ .plant = true, .turned = false });
     const flat = try runPex(a, bytes, deck, false, 1);
     const hier = try runPex(a, bytes, deck, true, 1);
     try expectFlatEqual(a, &flat, &hier);
     try testing.expectEqual(@as(u32, 4 * 1), hier.outputs.pex_trace.internal_nets);
-    const clean = try runPex(a, try layout(a, .{ .turned = false }), deck, true, 1);
+    const clean = try runPex(a, try leaves(a, .{ .turned = false }), deck, true, 1);
     try testing.expectEqual(@as(u32, 4 * 3), clean.outputs.pex_trace.internal_nets);
 }
 
@@ -417,7 +429,7 @@ test "derived conductors and cuts are owned by shape" {
     text = try std.mem.replaceOwned(u8, a, text, "label met", "label_met");
     for ([_][]const u8{ "1", "2" }) |n| text = try std.mem.replaceOwned(u8, a, text, try std.mem.concat(a, u8, &.{ "label_met", n }), try std.mem.concat(a, u8, &.{ "label met", n, "_d" }));
     text = try std.mem.replaceOwned(u8, a, text, "connect conductors", "layer res = gds(4, 0)\nlayer met1 = met1_d not res\nlayer via1 = via1_d not res\nlayer met2 = met2_d not res\nconnect conductors");
-    const bytes = try layout(a, .{});
+    const bytes = try leaves(a, .{});
     const flat = try runPex(a, bytes, text, false, 1);
     const hier = try runPex(a, bytes, text, true, 1);
     if (hier.outputs.pex_flat_because) |why| std.debug.print("flat because {s}\n", .{why});
@@ -498,7 +510,7 @@ test "real PDK cells on their shipped decks give the flat network" {
         .{ "sky130", "sky130/" ++ flop ++ ".gds", flop, .{ 20000, 20000 } },
     };
     for (cases, 0..) |c, k| {
-        const bytes = try arrayOf(a, c[1], c[2], c[3], &.{});
+        const bytes = try arrayOf(a, c[1], c[2], c[3], .{});
         const flat = try runPex(a, bytes, c[0], false, 1);
         const hier = try runPex(a, bytes, c[0], true, 1);
         if (hier.outputs.pex_flat_because) |why| std.debug.print("{s}: flat because {s}\n", .{ c[0], why });
@@ -524,7 +536,7 @@ test "N placements of a context-free cell add N times its elements and change no
     try testing.expect(e > 3);
     var base: ?usize = null;
     for ([_]u16{ 1, 3, 7 }) |n| {
-        const bytes = try layout(a, .{ .cols = n, .joined = false, .turned = false });
+        const bytes = try leaves(a, .{ .cols = n, .joined = false, .turned = false });
         const flat = try runPex(a, bytes, deck, false, 1);
         const hier = try runPex(a, bytes, deck, true, 1);
         const count = flat.outputs.parasitics.?.elementCount();
@@ -546,7 +558,7 @@ test "the written hierarchical SPICE, flattened from its text, sums to the flat 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const bytes = try layout(a, .{});
+    const bytes = try leaves(a, .{});
     const flat = try runPex(a, bytes, deck, false, 1);
     var texts: [2][]const u8 = undefined;
     for (&texts, [_]u16{ 1, 4 }) |*t, threads| {
@@ -575,7 +587,7 @@ test "a deck line no route bounds sends the run flat and says why" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
-    const bytes = try layout(a, .{});
+    const bytes = try leaves(a, .{});
     const text = try std.mem.concat(a, u8, &.{ deck, "pex_reduce series\n" });
     const flat = try runPex(a, bytes, text, false, 1);
     const hier = try runPex(a, bytes, text, true, 1);

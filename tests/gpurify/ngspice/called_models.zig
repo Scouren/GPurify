@@ -4,7 +4,7 @@
 //! call them so (`subckt`). The models and the cells' schematics are the
 //! checkouts `<pdk>_fd_pr` and `<pdk>_fd_sc_*` pinned in
 //! tests/foundry/pdks.tsv, under `-Dfoundry-root`; a missing one fails.
-//! gf180mcu: shipped_cells.zig.
+//! gf180mcu and IHP: shipped_cells.zig.
 //!
 //! Contents:
 //! - `pub fn measured(stdout: []const u8, key: []const u8) ?f64`: shared with shipped_cells.zig
@@ -129,14 +129,14 @@ test "sky130 NAND2 netlists simulate as written, flat and hierarchical, as the P
     const library = try pins.checkout(a, "sky130_fd_sc_hd");
     const schematic = try std.Io.Dir.cwd().readFileAlloc(io, try pins.need(a, library, "cells/nand2/" ++ cell ++ ".spice"), a, .unlimited);
 
-    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, &.{
+    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, .{ .texts = &.{
         .{ 67, 5, 225, 1190, "B" },
         .{ 67, 5, 1145, 1190, "A" },
         .{ 67, 5, 685, 1190, "Y" },
         .{ 64, 5, 225, 2720, "VPB" },
         .{ 68, 5, 230, 0, "VGND" },
         .{ 68, 5, 225, 2720, "VPWR" },
-    });
+    } });
     const deck = gpurify.pdks.sky130;
     const flat = try hier.runPex(a, bytes, deck, false, 4);
     const placed = try hier.runPex(a, bytes, deck, true, 4);

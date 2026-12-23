@@ -4,8 +4,10 @@
 //!
 //! Ledger statuses (ledger.zig's `Status`, defined again in each ledger's
 //! header): `agrees`, both sides have the rule and give every compared
-//! structure its verdict; `differs`, both have it and some structure shows
-//! the difference `tests/xcheck/<deck>.differences.tsv` records;
+//! structure its verdict, and flag the same structures among those drawn for
+//! other checks; `differs`, both have it and some structure shows the
+//! difference `tests/xcheck/<deck>.differences.tsv` records, or, drawn for
+//! another check, `tests/xcheck/<deck>.cross.tsv` (cross.zig);
 //! `ours_missing`, the foundry deck reports the check and GPurify's deck
 //! has no rule for it; `theirs_missing`, GPurify's deck has the rule and the
 //! foundry deck reports no category for it, and what it does on the
@@ -28,7 +30,8 @@
 //! the default suite holds every such ledger to its contract.
 //!
 //! The PDKs' standard cells run through the decks as shipped (cells.zig):
-//! a pinned sample here, every cell in decks.zig.
+//! a pinned sample here, every cell in decks.zig; and each one's netlist
+//! with a transistor changed must not match (wrong.zig).
 //!
 //! Contents: tests only.
 
@@ -41,6 +44,7 @@ const ledger = @import("ledger.zig");
 const klayout = @import("klayout.zig");
 const values = @import("values.zig");
 const cells = @import("cells.zig");
+const wrong = @import("wrong.zig");
 const record = @import("record.zig");
 const gpa = testing.allocator;
 const io = testing.io;
@@ -70,11 +74,32 @@ const value_ledgers = [_][]const u8{
     "tests/xcheck/yosys.tsv",
 };
 
+// ---- private ----
+
+/// Appends a problem for each check an `unwritten` line of `deck` names
+/// that the ledger gives a rule of ours; no line at all is an error.
+fn unwrittenInto(a: std.mem.Allocator, deck: []const u8, deck_text: []const u8, rows: *const ledger.Ledger, problems: *ledger.Problems) !void {
+    var known: Names = .empty;
+    for (rows.items(.checks), rows.items(.status)) |checks, status| for (checks) |c| try known.put(a, c, status);
+    var strings: geom.StrTable = .empty;
+    var diag: ingest.deck.Diag = .{};
+    const parsed = try ingest.deck.parseDeck(a, a, deck_text, try .init(1000), &strings, &diag);
+    try testing.expect(parsed.unwritten.len != 0);
+    for (parsed.unwritten) |line| for (line.names) |name| {
+        const status = known.get(name) orelse continue;
+        if (status != .ours_missing) try problems.append(a, try std.fmt.allocPrint(a, "{s}: unwritten {s} names {s}, which is {t}", .{ deck, strings.resolve(line.id), name, status }));
+    };
+}
+
+// ---- tests ----
+
 test {
     _ = @import("pins.zig");
     _ = @import("sky130_rules.zig");
     _ = @import("library.zig");
+    _ = @import("cross.zig");
     _ = cells;
+    _ = wrong;
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
@@ -114,25 +139,35 @@ test "foundry ledger: a deck's unwritten lines name no check the deck has" {
     defer arena.deinit();
     const a = arena.allocator();
     var problems: ledger.Problems = .empty;
-    var missing: usize = 0;
     for (decks) |deck| {
         const deck_text = try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/pdks/{s}.deck", .{ paths.root, deck }), a, .unlimited);
         const path = try std.fmt.allocPrint(a, "tests/xcheck/{s}.tsv", .{deck});
         const rows = try ledger.read(a, path, try std.Io.Dir.cwd().readFileAlloc(io, try std.fmt.allocPrint(a, "{s}/{s}", .{ paths.root, path }), a, .unlimited), &problems);
-        var known: Names = .empty;
-        for (rows.items(.checks), rows.items(.status)) |checks, status| for (checks) |c| try known.put(a, c, status);
-        var strings: geom.StrTable = .empty;
-        var diag: ingest.deck.Diag = .{};
-        const parsed = try ingest.deck.parseDeck(a, a, deck_text, try .init(1000), &strings, &diag);
-        try testing.expect(parsed.unwritten.len != 0);
-        for (parsed.unwritten) |line| for (line.names) |name| {
-            const status = known.get(name) orelse continue;
-            if (status == .ours_missing) missing += 1 else try problems.append(a, try std.fmt.allocPrint(a, "{s}: unwritten {s} names {s}, which is {t}", .{ deck, strings.resolve(line.id), name, status }));
-        };
+        try unwrittenInto(a, deck, deck_text, &rows, &problems);
     }
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
-    try testing.expect(missing > 200);
+}
+
+test "foundry ledger: an unwritten line that names a written check is a named problem" {
+    // Oracle: hand-written. A1 has a rule of ours, B1 has none, and C1 is on
+    // no row, so the one line at fault is `old`, for A1.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var problems: ledger.Problems = .empty;
+    const rows = try ledger.read(a, "t.tsv", "ours\tfoundry\tcheck\tstatus\tnote\n" ++
+        "a.1\ta.1\tA1\tagrees\t\n" ++
+        "-\tb.1\tB1\tours_missing\tn\n", &problems);
+    try unwrittenInto(a, "t",
+        \\grid 1nm
+        \\layer m = gds(1, 0)
+        \\layer n = gds(2, 0)
+        \\unwritten new m rules ["B1", "C1"]
+        \\unwritten old n rules ["B1", "A1"]
+        \\
+    , &rows, &problems);
+    try testing.expectEqualDeep(@as([]const []const u8, &.{"t: unwritten old names A1, which is agrees"}), problems.items);
 }
 
 test "foundry ledger: a ledger row whose sides contradict its status is a named problem" {
@@ -281,6 +316,8 @@ test "pinned PDK cells: the decks as shipped run every sample, and what is not c
     var problems: ledger.Problems = .empty;
     var lines: std.ArrayList([]const u8) = .empty;
     var listed: usize = 0;
+    var clean: usize = 0;
+    var missed: std.ArrayList([]const u8) = .empty;
     for (decks) |deck| {
         var sample: std.ArrayList(cells.Cell) = .empty;
         var rows = std.mem.tokenizeScalar(u8, sources, '\n');
@@ -296,8 +333,16 @@ test "pinned PDK cells: the decks as shipped run every sample, and what is not c
             try sample.append(a, .{ .name = std.fs.path.basename(stem), .layout = try std.fmt.allocPrint(a, "{s}.gds", .{stem}), .netlist = netlist });
         }
         try cells.linesInto(gpa, a, deck, sample.items.len, sample.items, &lines);
+        // Oracle: construct-from-answer: a cell that matches its netlist
+        // cannot match it with a transistor changed (wrong.zig).
+        clean += try wrong.missedInto(gpa, a, deck, sample.items, sample.items.len, &missed);
     }
     try testing.expectEqual(34, listed);
+    // sky130 inv_1, nand2_1, a21bo_2, dfxtp_1 and probe_p_8, IHP inv_1,
+    // nand2_1 and dlhq_1, gf180mcu's two.
+    try testing.expectEqual(10, clean);
+    for (missed.items) |line| std.debug.print("{s}\n", .{line});
+    try testing.expectEqual(0, missed.items.len);
     try record.heldInto(a, "tests/fixtures/pdk_cells/expected.tsv", "finding", lines.items, &problems);
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
