@@ -8,7 +8,7 @@
 # `pair ids, pass, fail do |v| .. end` draws the block at both values.
 
 layers(
-  activ: [1, 0], activ_mask: [1, 20], activ_filler: [1, 22], gatpoly: [5, 0], cont: [6, 0], nsd: [7, 0], nsd_block: [7, 21],
+  activ: [1, 0], activ_mask: [1, 20], activ_filler: [1, 22], gatpoly: [5, 0], gatpoly_filler: [5, 22], cont: [6, 0], nsd: [7, 0], nsd_block: [7, 21],
   metal1: [8, 0], passiv: [9, 0], metal2: [10, 0], metal2_pin: [10, 2], psd: [14, 0], digibnd: [16, 0], via1: [19, 0], res: [24, 0],
   sram: [25, 0], trans: [26, 0], ind: [27, 0], salblock: [28, 0], metal3: [30, 0], nwell: [31, 0], nbulay: [32, 0], nbulay_block: [32, 21],
   emwind: [33, 0], mim: [36, 0], edgeseal: [39, 0], edgeseal_bound: [39, 4], dfpad: [41, 0], thickgateox: [44, 0],
@@ -17,29 +17,32 @@ layers(
   lbe: [157, 0], passiv_sbump: [9, 36], passiv_pillar: [9, 35], dfpad_sbump: [41, 36], dfpad_pillar: [41, 35],
   metal1_slit: [8, 24], metal2_slit: [10, 24], metal3_slit: [30, 24], metal4_slit: [50, 24], metal5_slit: [67, 24],
   vmim: [129, 0], via2: [29, 0], via3: [49, 0], via4: [66, 0],
-  topmetal1_slit: [126, 24], topmetal2_slit: [134, 24]
+  topmetal1_slit: [126, 24], topmetal2_slit: [134, 24],
+  metal1_filler: [8, 22], metal2_filler: [10, 22], metal3_filler: [30, 22], metal4_filler: [50, 22], metal5_filler: [67, 22],
+  topmetal1_filler: [126, 22], topmetal2_filler: [134, 22]
 )
 METALS = %i[metal1 metal2 metal3 metal4 metal5]
 
 sheet "small", gap: 6_000, width: 200_000 do
+  on_activ = ->(pen, x, y) { %i[activ metal1].each { |l| pen.rect l, -200, -200, x + 200, y + 200 } }
   # 5.15 ContBar: a bar 0.16 um wide and `long`, on the material that `over` names.
   pair("CntB.a", 160, 165) { |v| rect :cont, 0, 0, v, 500; rect :activ, -200, -200, 400, 700; rect :metal1, -200, -200, 400, 700 }
   pair("CntB.a", 160, 155) { |v| rect :cont, 0, 0, v, 500; rect :activ, -200, -200, 400, 700; rect :metal1, -200, -200, 400, 700 }
-  pair("CntB.a1", 340, 335) { |v| rect :cont, 0, 0, 160, v }
-  pair("CntB.b", 280, 275) { |v| rect :cont, 0, 0, 160, 500; rect :cont, 160 + v, 0, 320 + v, 500 }
-  pair("CntB.b1", 360, 355) { |v| rect :cont, 0, 0, 160, 5_005; rect :cont, 160 + v, 0, 320 + v, 5_005 }
-  pair("CntB.b1", 5_000, 5_005) { |v| rect :cont, 0, 0, 160, v; rect :cont, 500, 0, 660, v }
-  pair("CntB.b2", 220, 215) { |v| rect :cont, 0, 0, 160, 500; rect :cont, 160 + v, 0, 320 + v, 160 }
-  pair("CntB.c", 70, 65) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -v, -200, 400, 700 }
-  pair("CntB.d", 70, 65) { |v| rect :cont, 0, 0, 160, 500; rect :gatpoly, -v, -200, 400, 700 }
-  pair("CntB.e", 140, 135) { |v| rect :cont, 0, 0, 160, 500; rect :gatpoly, -70, -70, 230, 570; rect :activ, 160 + v, 0, 800, 500 }
-  pair("CntB.f", 110, 105) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 1_000, 700; rect :gatpoly, 160 + v, -400, 600, 900 }
-  pair("CntB.g", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :activ, 0, 0, v, 500 }
-  pair("CntB.g1", 90, 85) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 1_000, 700; rect :psd, 160 + v, -200, 800, 700 }
-  pair("CntB.g2", 90, 85) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 1_000, 700; rect :psd, -v, -200, 800, 700 }
-  pair("CntB.h", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, v, 600 }
-  pair("CntB.h1", 50, 45) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -v, -100, 300, 600 }
-  pair("CntB.j", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 400, 700; rect :gatpoly, v, -400, 600, 900 }
+  pair("CntB.a1", 340, 335) { |v| rect :cont, 0, 0, 160, v; on_activ.(self, 160, v) }
+  pair("CntB.b", 280, 275) { |v| rect :cont, 0, 0, 160, 500; rect :cont, 160 + v, 0, 320 + v, 500; on_activ.(self, 320 + v, 500) }
+  pair("CntB.b1", 360, 355) { |v| rect :cont, 0, 0, 160, 5_005; rect :cont, 160 + v, 0, 320 + v, 5_005; on_activ.(self, 320 + v, 5_005) }
+  pair("CntB.b1", 5_000, 5_005) { |v| rect :cont, 0, 0, 160, v; rect :cont, 500, 0, 660, v; on_activ.(self, 660, v) }
+  pair("CntB.b2", 220, 215) { |v| rect :cont, 0, 0, 160, 500; rect :cont, 160 + v, 0, 320 + v, 160; on_activ.(self, 320 + v, 500) }
+  pair("CntB.c", 70, 65) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :activ, -v, -200, 400, 700 }
+  pair("CntB.d", 70, 65) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :gatpoly, -v, -200, 400, 700 }
+  pair("CntB.e", 140, 135) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :gatpoly, -70, -70, 230, 570; rect :activ, 160 + v, 0, 800, 500 }
+  pair("CntB.f", 110, 105) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :activ, -200, -200, 1_000, 700; rect :gatpoly, 160 + v, -400, 600, 900 }
+  pair("CntB.g", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :activ, 0, 0, v, 500 }
+  pair("CntB.g1", 90, 85) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :activ, -200, -200, 1_000, 700; rect :psd, 160 + v, -300, 1_100, 800 }
+  pair("CntB.g2", 90, 85) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :activ, -200, -200, 1_000, 700; rect :psd, -v, -300, 1_100, 800 }
+  pair("CntB.h", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 400, 700; rect :metal1, -100, -100, v, 600 }
+  pair("CntB.h1", 50, 45) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 400, 700; rect :metal1, -v, -100, 300, 600 }
+  pair("CntB.j", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -100, -100, 260, 600; rect :activ, -200, -200, 1_000, 700; rect :gatpoly, v, -400, 600, 900 }
 
   # 5.19 note 1: an array's cuts 0.29 um apart in one direction, or in neither
   METALS.first(4).each_with_index do |_, i|
@@ -82,7 +85,7 @@ sheet "devices", gap: 8_000, width: 300_000 do
   pair("NW.e1.dig", 240, 235) { |v| hv.(self, -2_000, -2_000, 3_000, 3_000); rect :activ, 0, 0, 1_000, 1_000; rect :nwell, -v, -700, 1_700, 1_700 }
   pair("NW.f1.digibnd", 240, 235) { |v| hv.(self, -2_000, -2_000, 3_000, 3_000); rect :activ, 0, 0, 1_000, 1_000; rect :psd, -100, -100, 1_100, 1_100; rect :nwell, 1_000 + v, 0, 2_900, 1_000 }
   # 8.1.2 and 8.3 Cont.
-  pair("Cnt.c.digibnd", 50, 45) { |v| rect :digibnd, -1_000, -1_000, 1_000, 1_000; rect :cont, 0, 0, 160, 160; rect :activ, -v, -200, 400, 400 }
+  pair("Cnt.c.digibnd", 50, 45) { |v| rect :digibnd, -1_000, -1_000, 1_000, 1_000; rect :cont, 0, 0, 160, 160; rect :activ, -v, -200, 400, 400; rect :metal1, -100, -100, 260, 260 }
   pair("Cnt.c.SRAM", 10, 5) { |v| rect :sram, -1_000, -1_000, 1_000, 1_000; rect :cont, 0, 0, 160, 160; rect :activ, -v, -200, 400, 400 }
 
   # 5.6 Activ:filler beside a PWell:block edge.
@@ -126,9 +129,9 @@ sheet "devices", gap: 8_000, width: 300_000 do
     pen.rect :activ, 1_450, 1_450, 3_750, 4_150
     x, y = 2_450, 2_300
     pen.rect :cont, x, y, x + w, y + l
-    pen.rect :pwell_block, x - pwb, y - 250, x + 300 + 250, y + 1_000 + 250
-    pen.rect :nsd_block, x - nsdb, y - 400, x + 300 + 400, y + 1_000 + 400
-    pen.rect :salblock, x - sal, y - 450, x + 300 + 450, y + 1_000 + 450
+    pen.rect :pwell_block, x - pwb, y - 250, x + w + 250, y + l + 250
+    pen.rect :nsd_block, x - nsdb, y - 400, x + w + 400, y + l + 400
+    pen.rect :salblock, x - sal, y - 450, x + w + 450, y + l + 450
     pen.rect :metal1, x - 200, y - 200, x + 500, y + 1_200
   end
   { "Sdiod.a" => [:pwb, 250], "Sdiod.b" => [:nsdb, 400], "Sdiod.c" => [:sal, 450], "Sdiod.d" => [:w, 300], "Sdiod.e" => [:l, 1_000] }.each do |id, (what, at)|
@@ -174,7 +177,7 @@ sheet "blocks", gap: 8_000, width: 300_000 do
 end
 
 # 6.2 to 6.4 The poly resistors: `w` wide, its marks `past` the GatPoly, the Cont `cont` from the body's end at y = 1 um, the body `l` long.
-resistor = lambda do |pen, kind, w: 1_000, l: 3_000, cont: 300, ext: 200, imp: 200|
+resistor = lambda do |pen, kind, w: 1_000, l: 3_000, cont: 200, ext: 200, imp: 200|
   pen.rect :gatpoly, 0, 0, w, l + 2_000
   pen.rect :polyres, 0, 1_000, w, 1_000 + l
   pen.rect :extblock, -ext, -200, w + 200, l + 2_200
@@ -192,6 +195,7 @@ sheet "resistors", gap: 6_000, width: 200_000 do
     rules.each do |id, which|
       what, at = least.fetch(which, which)
       pair(id, at, at - 5) { |v| resistor.(self, kind, what => v) }
+      pair(id, at, at + 5) { |v| resistor.(self, kind, what => v) } if what == :cont && kind != :rsil  # "Min. and max."
     end
   end
   pair("Rsil.d", 180, 175) { |v| resistor.(self, :rsil); rect :psd, 1_000 + v, 0, 3_000, 5_000 }
@@ -253,10 +257,10 @@ sheet "pads", gap: 30_000, width: 1_500_000 do
   pair("Pad.d1R", 11_200, 11_195) { |v| open_pad.(self, 0, 0, 40_000, 40_000); rect :activ, 40_000 + v, 0, 50_000 + v, 40_000 }
   # The line leaves the pad 20 um wide and narrows after `v`.
   METAL_IDS.each { |id, m| pair("Pad.fR_#{id}", 7_000, 6_995) { |v| open_pad.(self, 0, 0, 60_000, 60_000); rect m, 0, 0, 60_000, 60_000; rect m, 60_000, 20_000, 60_000 + v, 40_000; rect m, 60_000, 25_000, 90_000, 35_000 } }
-  pair("Pad.gR", 1_400, 1_395) { |v| rect :dfpad, -20_000, -20_000, 20_000, 20_000; rect :passiv, 10_000, 10_000, 20_000, 20_000; rect :topvia2, 0, 0, 900, 900; %i[metal5 topmetal1].each { |l| rect l, -v, -2_000, 4_000, 4_000 } }
+  pair("Pad.gR", 1_400, 1_395) { |v| rect :dfpad, -20_000, -20_000, 20_000, 20_000; rect :passiv, 10_000, 10_000, 20_000, 20_000; rect :topvia2, 0, 0, 900, 900; rect :topmetal2, -2_000, -2_000, 20_000, 20_000; %i[metal5 topmetal1].each { |l| rect l, -v, -2_000, 4_000, 4_000 } }
   pair("Pad.jR", 0, 5) { |v| open_pad.(self, 0, 0, 40_000, 40_000); rect :mim, -2_000, 0, v, 2_000 }
   pair("Pad.jR", 0, 5) { |v| open_pad.(self, 0, 0, 40_000, 40_000); rect :activ, -2_000, 0, 1_000, 2_000; rect :gatpoly, -1_000, -500, v, 2_500 }
-  pair("Pad.kR", 0, 900) { |v| open_pad.(self, 0, 0, 40_000, 40_000); rect :topvia2, v - 900, 5_000, v, 5_900 }
+  pair("Pad.kR", 0, 900) { |v| open_pad.(self, 0, 0, 40_000, 40_000); rect :topvia2, v - 900, 5_000, v, 5_900; %i[metal5 topmetal1].each { |l| rect l, v - 3_000, 2_000, v + 3_000, 8_000 }; rect :topmetal2, -3_000, 0, 0, 40_000 }
 end
 
 # 6.9.1 and 6.9.2: the two pad options, a regular polygon each.
@@ -283,7 +287,7 @@ end
 # distance from the metals, `cut` the length of a break in it.
 seal = lambda do |pen, width: 4_200, off: 1_000, cut: 0, size: 60_000, corner: nil|
   pen.ring :edgeseal, 0, 0, size, size, 25_000
-  (%i[activ psd topmetal1 topmetal2] + METALS).each { |l| pen.ring l, 1_000, 1_000, size - 1_000, size - 1_000, 26_000 - off }
+  (%i[activ psd topmetal1 topmetal2] + METALS).each { |l| pen.ring l, -1_000, -1_000, size + 1_000, size + 1_000, 24_000 - off }
   if cut.zero?
     pen.ring :passiv, -25_000, -25_000, size + 25_000, size + 25_000, width
   else
@@ -308,7 +312,7 @@ emitters = lambda do |pen, name, x, y, n|
   pen.text :text, x + 100, y + 100, name
   pen.rect :nsd_block, x + 200, y + 200, x + w - 200, y + h - 200 if name == "npn13G2"
   pen.rect name == "npn13G2" ? :activ_mask : :activ, x + 200, y + 200, x + w - 200, y + h - 200
-  n.times { |i| ex, ey = x + 500 + i % 100 * 590, y + 500 + i / 100 * 2_000; pen.rect name == "npn13G2V" ? :emwihv : :emwind, ex, ey, ex + (name == "npn13G2V" ? 120 : 70), ey + 1_000 }
+  n.times { |i| ex, ey = x + 500 + i % 100 * 590, y + 500 + i / 100 * 2_000; pen.rect name == "npn13G2V" ? :emwihv : :emwind, ex, ey, ex + (name == "npn13G2V" ? 120 : 70), ey + (name == "npn13G2" ? 900 : 1_000) }
 end
 
 # Rules on the whole chip: one layout that passes them and one that fails each.
@@ -367,17 +371,85 @@ sheet "slit_sizes", gap: 10_000, width: 1_000_000 do
     [20_005, 21_005].each { |long| pair("Slt.b.#{id}", 20_000, long) { |v| rect m, 0, 0, 30_000, 10_000; rect slit, 5_000, 3_000, 5_000 + v, 5_800 } }  # the foundry deck reports the longer one only
     pair("Slt.f.#{id}", 1_000, 995) { |v| rect m, 0, 0, 25_000, 30_000; rect slit, v, 5_000, 10_000, 25_000 }
   end
+  # 5.18, 5.23 A filler's longer side.
+  METALS.each_with_index { |m, i| pair("M#{i + 1}Fil.a2", 5_000, 5_005) { |v| rect :"#{m}_filler", 0, 0, v, 2_000 } }
+  [1, 2].each { |n| pair("TM#{n}Fil.a1", 10_000, 10_005) { |v| rect :"topmetal#{n}_filler", 0, 0, v, 6_000 } }
   beside = { "Slt.h1" => [%i[metal1_slit cont], %i[metal1_slit via1]], "Slt.h2.M2" => [%i[metal2_slit via1], %i[metal2_slit via2]],
              "Slt.h2.M3" => [%i[metal3_slit via2], %i[metal3_slit via3]], "Slt.h2.M4" => [%i[metal4_slit via3], %i[metal4_slit via4]],
              "Slt.h2.M5" => [%i[metal5_slit via4], %i[metal5_slit topvia1]], "Slt.h3" => [%i[topmetal1_slit topvia1], %i[topmetal1_slit topvia2]],
              "Slt.h4" => [%i[topmetal2_slit topvia2]] }
+  # A cut of its own size at (x, 0), between the layers it joins.
+  joined = lambda do |pen, cut, x|
+    w, *layers = { cont: [160, :activ, :metal1], via1: [190, :metal1, :metal2], via2: [190, :metal2, :metal3], via3: [190, :metal3, :metal4],
+                   via4: [190, :metal4, :metal5], topvia1: [420, :metal5, :topmetal1], topvia2: [900, :topmetal1, :topmetal2], vmim: [420, :topmetal1] }.fetch(cut)
+    pen.rect cut, x, 0, x + w, w unless x.nil?
+    layers.each { |l| pen.rect l, (x || 0) - 700, -700, (x || 0) + 1_600, 1_600 }
+  end
   beside.each do |id, pairs|
     at = %w[Slt.h3 Slt.h4].include?(id) ? 1_000 : 300
-    pairs.each { |slit, cut| pair(id, at, at - 5) { |v| rect slit, 0, 0, 5_000, 10_000; rect cut, 5_000 + v, 0, 5_900 + v, 900 } }
+    pairs.each { |slit, cut| pair(id, at, at - 5) { |v| rect slit, 0, 0, 5_000, 10_000; joined.(self, cut, 5_000 + v); rect slit.to_s.delete_suffix("_slit").to_sym, -2_000, -2_000, 9_000, 12_000 } }
   end
   %i[via1 via2 via3 via4 topvia1 topvia2 vmim].each do |cut|
-    pair("#{cut}_drw_Angle90", 0, 300) { |v| poly cut, [v, 0], [600, v], [600 - v, 600], [0, 600 - v] }
+    pair("#{cut}_drw_Angle90", 0, 300) { |v| poly cut, [v, 0], [600, v], [600 - v, 600], [0, 600 - v]; joined.(self, cut, nil) }
   end
+end
+
+# Where a general rule reaches further, or less far, than its first reading:
+# the drawing that IHP exempts, or measures, beside the plain one.
+sheet "reach", gap: 12_000, width: 400_000 do
+  # 5.10 The P+ side of an abutted tie keeps pSD.c, pSD.c1 at its own sides.
+  half_tie = ->(pen, v) { pen.rect :activ, 0, 0, 2_400, 1_000; pen.rect :psd, -300, -v, 2_000, 1_300 }
+  pair("pSD.c", 180, 175) { |v| rect :nwell, -1_000, -1_000, 4_000, 2_000; half_tie.(self, v) }
+  pair("pSD.c1", 30, 25) { |v| half_tie.(self, v) }
+
+  # 5.10 The N+ side of an Activ that pSD crosses, beside a step of the pSD.
+  step = ->(pen, v) { pen.rect :activ, 0, 0, 1_000, 3_000; pen.rect :psd, -700, 2_000, 1_700, 3_700; pen.rect :psd, 1_000 + v, 1_000, 1_700, 2_000 }
+  pair("pSD.d", 180, 175) { |v| step.(self, v) }
+  pair("pSD.d1", 30, 25) { |v| rect :nwell, -1_500, -1_000, 3_000, 5_000; step.(self, v) }
+
+  # 5.10 A P+ part 200 nm deep: a substrate tie in the PWell alone.
+  pair("pSD.e", "NWell", "PWell") do |well|
+    rect :nwell, -1_000, -1_000, 4_000, 2_000 if well == "NWell"
+    rect :activ, 0, 0, 2_200, 1_000
+    rect :psd, 2_000, -300, 3_000, 1_300
+  end
+  # 5.8 Poly beside a jog of the Activ it crosses.
+  pair("Gat.d", 70, 0) { |v| rect :activ, 0, 0, 2_000, 1_000; rect :activ, 0, 0, 800 - v, 1_500; rect :gatpoly, 800, -300, 1_000, 2_000 }
+  # 5.8 The length of a gate over an Activ 100 nm wide.
+  pair("Gat.a1", 130, 125) { |v| rect :activ, 0, 0, 1_000, 100; rect :gatpoly, 400, -300, 400 + v, 400 }
+  pair("Gat.a2", 130, 125) { |v| rect :nwell, -700, -1_000, 1_700, 1_100; rect :psd, -300, -300, 1_300, 400; rect :activ, 0, 0, 1_000, 100; rect :gatpoly, 400, -300, 400 + v, 400 }
+
+  # 5.5, 5.8, 5.16, 5.17, 5.22, 5.25 The space to a filler.
+  { activ: ["Act.b", 210], gatpoly: ["Gat.b", 180], metal1: ["M1.b", 180], metal2: ["M2.b", 210], metal3: ["M3.b", 210], metal4: ["M4.b", 210],
+    metal5: ["M5.b", 210], topmetal1: ["TM1.b", 1_640], topmetal2: ["TM2.b", 2_000] }.each do |layer, (id, at)|
+    pair(id, at, at - 5) { |v| rect layer, 0, 0, 5_000, 5_000; rect :"#{layer}_filler", 5_000 + v, 0, 10_000 + v, 5_000 }
+  end
+
+  # 5.7 An Activ that crosses the edge of ThickGateOx.
+  pair("TGO.a", 270, 265) { |v| rect :activ, 0, 0, 4_000, 1_000; rect :thickgateox, 2_000, -v, 6_000, 2_000 }
+  # An Activ that abuts ThickGateOx: the foundry deck takes it for one within.
+  pair("TGO.b", 270, 0) { |v| rect :activ, 0, 0, 1_000, 3_000; rect :thickgateox, 1_000 + v, 0, 4_000, 3_000 }
+
+  # 7.2.2 A tie that no Cont's growth touches, and a ring round an HBT.
+  { "LU.c" => true, "LU.c1" => false }.each do |id, well|
+    pair(id, 0, 1) do |cont|
+      rect :nwell, -1_000, -1_000, 12_000, 2_000 if well
+      rect :activ, 0, 0, 10_000, 1_000
+      well ? rect(:psd, -300, -300, 2_000, 1_300) : rect(:psd, 2_000, -300, 10_300, 1_300)
+      rect :gatpoly, 500, -300, 700, 1_300
+      rect :cont, 1_000, 400, 1_160, 560 if cont == 1
+    end
+  end
+  pair("LU.d1", 1, 0) { |hbt| ring :activ, 0, 0, 8_000, 8_000, 500; ring :psd, 0, 0, 8_000, 8_000, 700; rect :cont, 8_170, 0, 8_330, 160; rect :trans, 200, 200, 7_800, 7_800 if hbt == 1 }
+
+  # 5.4 A block over an NWell with no drawn nBuLay, and one short in the drawn.
+  pair("NBLB.c", 0, 1) { |drawn| rect :nbulay_block, -500, -500, 3_500, 3_500; drawn == 1 ? rect(:nbulay, -2_000, -2_000, 4_495, 5_000) : rect(:nwell, 0, 0, 3_000, 3_000) }
+  # 5.16 and 8.3 A Cont flush with Metal1 on all sides, in an SRAM.
+  pair("M1.c1", 1, 0) { |sram| rect :activ, -200, -200, 360, 360; rect :cont, 0, 0, 160, 160; rect :metal1, 0, 0, 160, 600; rect :sram, -1_000, -1_000, 1_000, 1_000 if sram == 1 }
+  # 5.25 A gap that TM2.b flags, beside a wide line: TM2.bR adds nothing on a short run.
+  pair("TM2.bR", 40_000, 60_000) { |v| rect :topmetal2, 0, 0, v, 6_000; rect :topmetal2, 0, 7_995, v, 11_000 }
+  # 7.3 No slit in the TopMetal2 of a bump.
+  pair("Slt.c.TM2", 1, 0) { |pad| rect :topmetal2, -40_000, -40_000, 40_000, 40_000; bump.(self, 0, 60_000, 64) if pad == 1 }
 end
 
 # 7.3 A slit abutting a pad or a MIM, and 5 nm on it; 5.25 TopMetal2 beside a wide line.

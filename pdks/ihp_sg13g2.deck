@@ -502,13 +502,15 @@ layer topmetal1_den = (topmetal1 or topmetal1_filler) not topmetal1_slit
 layer topmetal2_den = (topmetal2 or topmetal2_filler) not topmetal2_slit
 
 # Metal that needs slits: slits removed, pads (Slt.e), MIM (Slt.e1) and IND (Slt.e2) exempt.
-layer metal1_wide    = ((metal1 not metal1_slit) not dfpad) not (mim or ind)
-layer metal2_wide    = ((metal2 not metal2_slit) not dfpad) not (mim or ind)
-layer metal3_wide    = ((metal3 not metal3_slit) not dfpad) not (mim or ind)
-layer metal4_wide    = ((metal4 not metal4_slit) not dfpad) not (mim or ind)
-layer metal5_wide    = ((metal5 not metal5_slit) not dfpad) not (mim or ind)
-layer topmetal1_wide = ((topmetal1 not topmetal1_slit) not dfpad) not (mim or ind)
-layer topmetal2_wide = ((topmetal2 not topmetal2_slit) not dfpad) not (mim or ind)
+# A round bump by its box: its metal then keeps no all-angle edge.
+layer dfpad_any      = dfpad or (dfpad_sbump or dfpad_pillar).extents()
+layer metal1_wide    = ((metal1 not metal1_slit) not dfpad_any) not (mim or ind)
+layer metal2_wide    = ((metal2 not metal2_slit) not dfpad_any) not (mim or ind)
+layer metal3_wide    = ((metal3 not metal3_slit) not dfpad_any) not (mim or ind)
+layer metal4_wide    = ((metal4 not metal4_slit) not dfpad_any) not (mim or ind)
+layer metal5_wide    = ((metal5 not metal5_slit) not dfpad_any) not (mim or ind)
+layer topmetal1_wide = ((topmetal1 not topmetal1_slit) not dfpad_any) not (mim or ind)
+layer topmetal2_wide = ((topmetal2 not topmetal2_slit) not dfpad_any) not (mim or ind)
 
 layer pad = passiv and dfpad
 
@@ -556,8 +558,8 @@ layer nbl_d = nbl.interacting(nbl_d_gap)
 layer nwell_d = nwell.interacting(nbl_d_gap)
 layer nbl_unrel_nblb = nbl_pre.not_interacting(nbulay_block)
 layer afil_in_pwb = activ_filler.inside(pwell_block)
-layer activ_tgo = activ.interacting(thickgateox)
-layer activ_no_tgo = activ.not_interacting(thickgateox)
+layer activ_tgo = activ.inside(thickgateox)
+layer activ_no_tgo = activ.outside(thickgateox)
 layer gate_tgo = gate.interacting(thickgateox)
 layer gate_no_tgo = gate.not_interacting(thickgateox)
 layer gate_hv = gate and thickgateox
@@ -670,13 +672,16 @@ rule NBL.f space(nbl, ptap and ptap_out_nbl; nets: different) >= 500nm
 rule NBLB.a width(nbulay_block) >= 1.5um
 rule NBLB.b space(nbulay_block) >= 1um
 rule NBLB.b.notch notch(nbulay_block) >= 1um
-rule NBLB.c enclosure(nbulay_block, nbl_pre) >= 1um
+# A block over no drawn nBuLay only keeps one from being generated.
+rule NBLB.c enclosure(nbulay_block.overlapping(nbulay), nbl_pre) >= 1um
 rule NBLB.d space(nbulay_block, nbl_unrel_nblb) >= 1.5um
 
 # 5.5 Activ
 rule Act.a width(activ) >= 150nm
 rule Act.b space(activ) >= 210nm
+# A `.fil` rule holds the space to a filler, which [DRC] counts as drawn.
 rule Act.b.notch notch(activ) >= 210nm
+rule Act.b.fil space(activ, activ_filler) >= 210nm
 # A varactor's Activ (SVaricap) ends on its gate: Act.c, Gat.c, Gat.f and the
 # gate lengths are a transistor's, as [DRC] holds them.
 layer activ_mos = activ.outside(svaricap)
@@ -715,6 +720,10 @@ rule AFil.g3 density(activ_den, chip; window: 800um, step: 400um, edge: inside) 
 
 # 5.7 ThickGateOx
 rule TGO.a enclosure(activ_tgo, thickgateox) >= 270nm
+# An Activ may cross the edge of ThickGateOx (TGO.c and TGO.d are for its
+# gates); its own sides within keep the distance.
+layer activ_side_in  = (activ and thickgateox).interacting(activ not thickgateox).edges() and activ.edges()
+rule TGO.a.side enclosure(activ_side_in, thickgateox) >= 270nm
 rule TGO.b space(thickgateox, activ_no_tgo) >= 270nm
 rule TGO.c enclosure(gate_tgo, thickgateox) >= 340nm
 rule TGO.d space(thickgateox, gate_no_tgo) >= 340nm
@@ -731,13 +740,14 @@ rule Gat.a  width(gatpoly) >= 130nm
 # gates (ngate_lv, ..) leave out what Recog:esd, SalBlock and others cover.
 layer ngate_drawn = nact and gatpoly
 layer pgate_drawn = pact_nw and gatpoly
-rule Gat.a1 width(((ngate_drawn not nwell) not pwell_block) not thickgateox) >= 130nm
-rule Gat.a2 width(pgate_drawn not thickgateox) >= 130nm
-# Gat.a3/a4, the 3.3 V channel length: the gate's sides inside Activ.
+# Gat.a1 to a4, the channel length: the gate's sides inside Activ.
+rule Gat.a1 width((((ngate_drawn not nwell) not pwell_block) not thickgateox).edges() not activ.edges()) >= 130nm
+rule Gat.a2 width((pgate_drawn not thickgateox).edges() not activ.edges()) >= 130nm
 rule Gat.a3 width(((ngate_drawn and thickgateox).outside(svaricap) not (nmoscl or scr1)).edges() not activ.edges()) >= 450nm
 rule Gat.a4 width((pgate_drawn and thickgateox).outside(svaricap).edges() not activ.edges()) >= 400nm
 rule Gat.b  space(gatpoly) >= 180nm
 rule Gat.b.notch notch(gatpoly) >= 180nm
+rule Gat.b.fil space(gatpoly, gatpoly_filler) >= 180nm
 rule Gat.b1 space(gate_hv) >= 250nm
 rule Gat.c  extension(gatpoly, activ_mos) >= 180nm
 # Gat.d ([LR] §5.8, as [DRC] gatpoly.sep(activ)): poly that touches no Activ,
@@ -747,6 +757,8 @@ rule Gat.c  extension(gatpoly, activ_mos) >= 180nm
 rule Gat.d  space(gatpoly_field_only, activ) >= 70nm
 rule Gat.d.2 space(gatpoly, activ_no_poly) >= 70nm
 rule Gat.d.3 facing_space(gatpoly.edges() or activ.edges()) >= 70nm
+# Poly along a jog of the Activ it crosses, 0 nm from it.
+rule Gat.d.4 forbidden((gatpoly.edges() and activ_mos.edges()) not gate.edges())
 rule Gat.e  area(gatpoly) >= 0.09um2
 # Gat.g: between two 45-degree edges, each longer than 0.39 um.
 rule Gat.g  width(((gatpoly.edges() not gatpoly.edges().horizontal()) not gatpoly.edges().vertical()).with_length(> 390nm)) >= 160nm
@@ -778,8 +790,23 @@ rule pSD.b.notch notch(psd) >= 310nm
 rule pSD.c  enclosure(pact_whole_nw, psd) >= 180nm
 # Not in EdgeSeal, where pSD and Activ end together ([DRC] 5_10_psd.drc).
 rule pSD.c1 enclosure(pact_whole_pw.outside(edgeseal), psd) >= 30nm
+# An Activ that crosses the pSD edge holds the enclosure at its own sides.
+layer pact_side = (activ and psd).interacting(activ not psd).outside(svaricap).edges() and activ.edges()
+layer pact_side_nw = pact_side.inside_part(nwell)
+layer pact_side_pw = pact_side.outside_part(nwell or edgeseal)
+rule pSD.c.side  enclosure(pact_side_nw, psd) >= 180nm
+rule pSD.c1.side enclosure(pact_side_pw, psd) >= 30nm
 rule pSD.d  space(psd, nact_unrel_pw) >= 180nm
 rule pSD.d1 space(psd, nact_unrel_nw) >= 30nm
+# The N+ part of an Activ that pSD crosses keeps the distance at its own
+# sides; pSD that meets the part itself is its other end, not beside it.
+layer nact_side = nact.interacting(psd).edges() and activ.edges()
+layer nact_side_nw = nact_side.inside_part(nwell or pwell_block)
+layer nact_side_pw = nact_side.outside_part(nwell or pwell_block)
+layer nact_reach_pw = nact_side_pw.horizontal().extended(begin: 0nm, end: 0nm, out: 180nm, in: 0nm) or nact_side_pw.vertical().extended(begin: 0nm, end: 0nm, out: 180nm, in: 0nm)
+layer nact_reach_nw = nact_side_nw.horizontal().extended(begin: 0nm, end: 0nm, out: 30nm, in: 0nm) or nact_side_nw.vertical().extended(begin: 0nm, end: 0nm, out: 30nm, in: 0nm)
+rule pSD.d.side  forbidden((nact_reach_pw and psd).not_interacting(nact))
+rule pSD.d1.side forbidden((nact_reach_nw and psd).not_interacting(nact))
 rule pSD.e forbidden(ptap.overlapping(ptap_strip_x or ptap_strip_y).not_interacting(ptap_deep.extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)))
 rule pSD.f forbidden(ntap.overlapping(ntap_strip_x or ntap_strip_y).not_interacting(ntap_deep.extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)))
 rule pSD.g.NWellTie     area(ntap_abutted) >= 0.09um2
@@ -864,7 +891,7 @@ rule CntB.j  forbidden(contbar and gate)
 rule M1.a  width(metal1) >= 160nm
 rule M1.b  space(metal1) >= 180nm
 rule M1.b.notch notch(metal1) >= 180nm
-rule M1.c1 enclosure(cont, metal1, opposite) >= 50nm
+rule M1.c1 enclosure(cont not sram, metal1, opposite) >= 50nm
 rule M1.d  area(metal1) >= 0.09um2
 rule M1.j  global_density(metal1_den, chip) >= 35%
 rule M1.k  global_density(metal1_den, chip) <= 60%
@@ -902,12 +929,14 @@ for (n, m, below, den) in thin_metals {
 }
 
 # 5.18 Metal(n=1-5):filler
-let fillers = [(1, metal1, metal1_filler, metal1_den), (2, metal2, metal2_filler, metal2_den), (3, metal3, metal3_filler, metal3_den), (4, metal4, metal4_filler, metal4_den), (5, metal5, metal5_filler, metal5_den)]
-for (n, m, fill, den) in fillers {
+let fillers = [(1, metal1, metal1_filler, metal1_den, 180nm), (2, metal2, metal2_filler, metal2_den, 210nm), (3, metal3, metal3_filler, metal3_den, 210nm), (4, metal4, metal4_filler, metal4_den, 210nm), (5, metal5, metal5_filler, metal5_den, 210nm)]
+for (n, m, fill, den, s) in fillers {
     rule M{n}Fil.a1 width(fill) >= 1um
-    rule M{n}Fil.a2 width(fill) <= 5um
+    # Along the filler's longer side, as [DRC] 5_18_metalnfiller.drc.
+    rule M{n}Fil.a2 forbidden(fill.with_bbox_max(> 5um))
     rule M{n}Fil.b space(fill) >= 420nm
     rule M{n}Fil.c space(fill, m) >= 420nm
+    rule M{n}.b.fil space(m, fill) >= s
     rule M{n}Fil.d space(fill, trans) >= 1um
     rule M{n}Fil.h density(den, chip; window: 800um, step: 400um, edge: inside) >= 25%
     rule M{n}Fil.k density(den, chip; window: 800um, step: 400um, edge: inside) <= 75%
@@ -973,17 +1002,19 @@ rule TM2.b.notch notch(topmetal2) >= 2um
 rule TM2.c global_density(topmetal2_den, chip) >= 25%
 rule TM2.d global_density(topmetal2_den, chip) <= 70%
 # TM2.bR: 5 um beside a line wider than 5 um over more than 50 um, not inside
-# IND ([LR] §6.12).
+# IND ([LR] §6.12). Elsewhere it asks nothing (one grid step): TM2.b holds the 2 um.
 layer topmetal2_noind = topmetal2 not ind
-rule TM2.bR warning space_table(topmetal2_noind; prl: [0um, 50um], width: [0um, 5um], space: [[2um, 2um], [2um, 5um]])
+rule TM2.bR warning space_table(topmetal2_noind; prl: [0um, 50um], width: [0um, 5um], space: [[5nm, 5nm], [5nm, 5um]])
 
 # 5.23 / 5.26 TopMetal(1,2):filler
-let top_fillers = [(1, topmetal1, topmetal1_filler), (2, topmetal2, topmetal2_filler)]
-for (n, m, fill) in top_fillers {
+let top_fillers = [(1, topmetal1, topmetal1_filler, 1.64um), (2, topmetal2, topmetal2_filler, 2um)]
+for (n, m, fill, s) in top_fillers {
     rule TM{n}Fil.a  width(fill) >= 5um
-    rule TM{n}Fil.a1 width(fill) <= 10um
+    # As M{n}Fil.a2 ([DRC] 5_23_topmetal1filler.drc).
+    rule TM{n}Fil.a1 forbidden(fill.with_bbox_max(> 10um))
     rule TM{n}Fil.b  space(fill) >= 3um
     rule TM{n}Fil.c  space(fill, m) >= 3um
+    rule TM{n}.b.fil space(m, fill) >= s
     rule TM{n}Fil.d  space(fill, trans) >= 4.9um
 }
 
@@ -1042,6 +1073,7 @@ rule Rsil.f width(res) >= 500nm
 rule Rppd.a width(rppd_body) >= 500nm
 rule Rppd.b enclosure(rppd_poly, psd) >= 180nm
 rule Rppd.c space(sal_rppd, cont) >= 200nm
+rule Rppd.c.max forbidden((cont and extblock.covering(rppd_body)).not_interacting(rppd_body.sized(200nm)))
 rule Rppd.d enclosure(rppd_poly, extblock) >= 180nm
 rule Rppd.e width(sal_rppd) >= 500nm
 
@@ -1051,6 +1083,7 @@ rule Rhi.b forbidden((psd.interacting(rhigh_body) not nsd) or (nsd.interacting(r
 rule Rhi.c.pSD enclosure(rhigh_poly, psd) >= 180nm
 rule Rhi.c.nSD enclosure(rhigh_poly, nsd) >= 180nm
 rule Rhi.d space(sal_rhigh, cont) >= 200nm
+rule Rhi.d.max forbidden((cont and extblock.covering(rhigh_body)).not_interacting(rhigh_body.sized(200nm)))
 rule Rhi.e enclosure(rhigh_poly, extblock) >= 180nm
 rule Rhi.f width(sal_rhigh) >= 500nm
 
@@ -1191,7 +1224,7 @@ for (name, l) in seal_layers {
 # Seal.k and Seal.m: [LR] leaves them out of its own DRC (note 1), [DRC] 6_10_sealring.drc holds them.
 layer edgeseal_45 = (edgeseal.edges() not edgeseal.edges().horizontal()) not edgeseal.edges().vertical()
 rule Seal.k forbidden(edgeseal_45.with_length(< 21um))
-rule Seal.m count(edgeseal) <= 1
+rule Seal.m forbidden(edgeseal and extent().interacting(edgeseal, 2))
 rule Seal.n forbidden(edgeseal not (passiv not edgeseal).holes())
 # Seal.l: on a chip with a sealring boundary, every structure is inside it.
 layer seal_outside = extent().interacting(edgeseal_bound) not edgeseal_bound
@@ -1354,7 +1387,8 @@ rule LU.b missing_tie(nact_pw, ptap; max_distance: 20um)
 # inside the Activ in 0.21 um steps; this grows it in a square, the same on a
 # straight tie and shorter round a bend.
 layer ntap_lone = (ntap not scr1).not_interacting(activ.interacting(gatpoly))
-layer ptap_lone = ptap.not_interacting(activ.interacting(gatpoly))
+# The substrate tie round an HBT's TRANS is no lone tie ([DRC]: BJT_ring).
+layer ptap_lone = ptap.not_interacting(activ.interacting(gatpoly)).not_interacting(ptap.holes().covering(trans))
 rule LU.d  enclosure(cont, ntap_lone) <= 6um
 rule LU.d1 enclosure(cont, ptap_lone) <= 6um
 # LU.c, LU.c1: a tie abutting a diffusion, contacted on either side of the
@@ -1368,7 +1402,8 @@ layer ntap_reach2 = ((((((ntap_reach1.sized(210nm) and ntap_piece).sized(210nm) 
 layer ntap_reach3 = ((((((ntap_reach2.sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece
 layer ntap_reach4 = ((((((ntap_reach3.sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece
 layer ntap_reach = ntap_reach4.sized(120nm) and ntap_piece
-rule LU.c forbidden(ntap_abutted not ntap_reach)
+# What the growth never touches is reported by neither deck: no Cont reaches it.
+rule LU.c forbidden((ntap_abutted not ntap_reach).interacting(ntap_reach))
 layer ptap_piece = ptap_abutted or nsd_c.interacting(ptap_abutted)
 layer ptap_reach0 = cont and ptap_piece
 layer ptap_reach1 = ((((((ptap_reach0.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
@@ -1376,7 +1411,7 @@ layer ptap_reach2 = ((((((ptap_reach1.sized(210nm) and ptap_piece).sized(210nm) 
 layer ptap_reach3 = ((((((ptap_reach2.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
 layer ptap_reach4 = ((((((ptap_reach3.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
 layer ptap_reach = ptap_reach4.sized(120nm) and ptap_piece
-rule LU.c1 forbidden(ptap_abutted not ptap_reach)
+rule LU.c1 forbidden((ptap_abutted not ptap_reach).interacting(ptap_reach))
 rule floating_nwell floating_well(nwell, ntap)
 rule supply_short supply_short(ntap, ptap)
 
@@ -1540,12 +1575,13 @@ extraction rcc coupling_halo 10
 # ======================= Presence, tables and text =======================
 # Metal1 and Metal2-5 spacing by width and parallel run [LR]: M1.e 0.22 when a
 # line is wider than 0.3um and the run longer than 1um, M1.f 0.6 past 10um and
-# 10um; the first row and column are M1.b / M{n}.b.
-rule M1.e space_table(metal1; prl: [0um, 1um], width: [0um, 300nm], space: [[180nm, 180nm], [180nm, 220nm]])
-rule M1.f space_table(metal1; prl: [0um, 10um], width: [0um, 10um], space: [[180nm, 180nm], [180nm, 600nm]])
+# 10um. The first row and column ask nothing (one grid step): M1.b and M{n}.b
+# hold them.
+rule M1.e space_table(metal1; prl: [0um, 1um], width: [0um, 300nm], space: [[5nm, 5nm], [5nm, 220nm]])
+rule M1.f space_table(metal1; prl: [0um, 10um], width: [0um, 10um], space: [[5nm, 5nm], [5nm, 600nm]])
 for (n, m, below, den) in thin_metals {
-    rule M{n}.e space_table(m; prl: [0um, 1um], width: [0um, 390nm], space: [[210nm, 210nm], [210nm, 240nm]])
-    rule M{n}.f space_table(m; prl: [0um, 10um], width: [0um, 10um], space: [[210nm, 210nm], [210nm, 600nm]])
+    rule M{n}.e space_table(m; prl: [0um, 1um], width: [0um, 390nm], space: [[5nm, 5nm], [5nm, 240nm]])
+    rule M{n}.f space_table(m; prl: [0um, 10um], width: [0um, 10um], space: [[5nm, 5nm], [5nm, 600nm]])
 }
 
 # Forbidden layers [LR] §3.2: any shape on them is an error.
