@@ -279,10 +279,22 @@ What they leave out:
   which no real conductor can do: 946 aF for a 10 µm wire of 952 aF with twelve floating 0.5 µm squares
   0.5 µm off (`tests/gpurify/fill/bound.zig` holds the value as a known error).
 
-On routed wires of a placed block, each total therefore reads about 6 % low on average and each
-coupling that is over a tenth of its net's total about 20 % low: 6.2 % and 23.6 % mean size of error on
-one 25 µm window, 6.0 % and 19.0 % on another, against FastCap. The forms were chosen on those two
-windows (`tests/extract/facing/window.zig`). For a net that matters, use the pattern tables or solve the net.
+On routed wires of a placed block, each total therefore reads low, and so does each coupling. Against
+FastCap, the mean size of error is:
+
+| Window | Used to choose the forms | Total | Coupling over a tenth of its net's total |
+| --- | --- | --- | --- |
+| 30 µm of gf180mcu, Metal1 to Metal4 | no | 10.5 % (worst 31 %) | 23.1 % (worst 73 %) |
+| 25 µm of sky130 | yes | 6.2 % (worst 19 %) | 23.6 % (worst 69 %) |
+| 25 µm of sky130 | yes | 6.0 % (worst 22 %) | 19.0 % (worst 68 %) |
+
+Expect the first row's errors on a layout of your own. On that window the forms before these, with the
+deck's whole fringe to ground, had 11.1 % on a total and 45.7 % on a coupling. So the couplings are
+twice as near, and the totals are not: their size of error hardly moved, and their mean went from 5.0 %
+low to 10.4 % low. The capacitance to ground reads about twice FastCap's there, and the coupling
+between crossing wires too low by about as much. `tests/extract/facing/window.zig` holds the three. OpenRCX, with the rule file OpenROAD-flow-scripts ships for each
+process, has on the first window 11.0 % and 30.3 %, on the others 17.0 % and 41.0 %, and 18.5 % and
+35.3 %. For a net that matters, use the pattern tables or solve the net.
 A 45-degree shape neither hides a neighbour nor is hidden.
 Metal between two layers hides by its drawn shape alone. Two 4 µm plates on met1 and met3 couple by
 0.76 fF in FastCap and 0.61 fF here; a met2 plate that just covers them leaves 0.09 fF and here
