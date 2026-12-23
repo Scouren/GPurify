@@ -32,6 +32,7 @@ const SpatialIndex = geom.index.SpatialIndex;
 const Pair = geom.index.Pair;
 const ops = geom.ops;
 const Holes = @import("../../rects.zig").Holes;
+const meet = @import("../meet.zig");
 const net = @import("../net.zig");
 
 /// The touching groups of the measured layers' rows. A group is named by
@@ -51,7 +52,7 @@ pub const Regions = struct {
         r.layers.deinit(gpa);
     }
 
-    /// Groups `layer`'s rows by touch (as `net.polysIntersect` decides, a
+    /// Groups `layer`'s rows by touch (as `meet.polysIntersect` decides, a
     /// shared point enough), unless already added. `index` must be built on
     /// `layer` of `store`.
     pub fn addLayer(r: *Regions, gpa: Allocator, store: *const GeometryStore, holes: *const Holes, index: *const SpatialIndex, layer: LayerId) Allocator.Error!void {
@@ -72,7 +73,7 @@ pub const Regions = struct {
         var touching: std.ArrayList(Pair) = .empty;
         defer touching.deinit(gpa);
         try geom.index.candidatePairsInto(gpa, store, index, 0, &pairs);
-        try net.retainIntersectingInto(gpa, store, holes, pairs.items, &touching);
+        try meet.retainIntersectingInto(gpa, store, holes, pairs.items, &touching);
         for (touching.items) |p| {
             if (holes.isHole(p.a) or holes.isHole(p.b)) continue;
             const a = find(parent, @backingInt(p.a) - rows.start);

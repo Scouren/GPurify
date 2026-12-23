@@ -41,6 +41,16 @@ sheet "small", gap: 6_000, width: 200_000 do
   pair("CntB.h1", 50, 45) { |v| rect :cont, 0, 0, 160, 500; rect :metal1, -v, -100, 300, 600 }
   pair("CntB.j", 160, 155) { |v| rect :cont, 0, 0, 160, 500; rect :activ, -200, -200, 400, 700; rect :gatpoly, v, -400, 600, 900 }
 
+  # 5.19 note 1: an array's cuts 0.29 um apart in one direction, or in neither
+  METALS.first(4).each_with_index do |_, i|
+    array = lambda do |pen, x, y|
+      5.times { |c| 5.times { |r| pen.rect :"via#{i + 1}", c * (190 + x), r * (190 + y), c * (190 + x) + 190, r * (190 + y) + 190 } }
+      2.times { |m| pen.rect :"metal#{i + 1 + m}", -50, -50, 1_000 + 4 * x, 1_000 + 4 * y }
+    end
+    [220, 285].each { |at| pair("V#{i + 1}.b1", 290, 285) { |v| array.(self, at, v) } }
+    pair("V#{i + 1}.b1", 290, 220) { |v| array.(self, v, 285) }
+  end
+
   # 45-degree widths and spaces: a wire that runs along x, turns 45 degrees up
   # and goes on along x. Between the bent edges the wire is dy / sqrt(2) wide.
   bent = lambda do |pen, layer, dy, run, x0, y0|
@@ -380,4 +390,49 @@ sheet "slits", gap: 10_000, width: 1_000_000 do
   pair("TM2.bR", 5_000, 4_995) { |v| rect :topmetal2, 0, 0, 60_000, 5_005; rect :topmetal2, 0, 5_005 + v, 60_000, 8_000 + v }
   pair("TM2.bR", 50_000, 50_005) { |v| rect :topmetal2, 0, 0, 60_000, 5_005; rect :topmetal2, 0, 8_000, v, 11_000 }
   pair("TM2.bR", 5_000, 5_005) { |v| rect :topmetal2, 0, 0, 60_000, v; rect :topmetal2, 0, v + 3_000, 60_000, v + 6_000 }
+end
+
+# 5.1, 5.3 Wells on two nets, or on one through the Metal1 between their ties.
+sheet "wells", gap: 10_000, width: 300_000 do
+  tie = ->(pen, x, y) { pen.rect :activ, x, y, x + 500, y + 500; pen.rect :cont, x + 170, y + 170, x + 330, y + 330; pen.rect :metal1, x, y, x + 500, y + 500 }
+  strap = ->(pen, x1, x2, y) { pen.rect :metal1, x1, y, x2, y + 500 }
+  wells = ->(pen, a, b, v, w) { pen.rect a, 0, 0, w, 4_000; pen.rect b, w + v, 0, w + v + w, 4_000 }
+  pair("NW.b1", 1_800, 1_795) { |v| wells.(self, :nwell, :nwell, v, 2_000); tie.(self, 700, 700); tie.(self, 2_700 + v, 700) }
+  # one net at 1 um, and two nets with PWell:block over the whole gap
+  pair("NW.b1", 1, 0) { |one| wells.(self, :nwell, :nwell, 1_000, 2_000); tie.(self, 700, 700); tie.(self, 3_700, 700); strap.(self, 700, 4_200, 700) if one == 1 }
+  pair("NW.b1", 4_000, 3_000) { |v| wells.(self, :nwell, :nwell, 1_000, 2_000); rect :pwell_block, 2_000, 0, 3_000, v }
+  # one drawn nBuLay under both wells joins them
+  pair("NW.b1", 1, 0) { |one| wells.(self, :nwell, :nwell, 1_000, 2_000); rect :nbulay, 500, 500, 4_500, 3_500 if one == 1 }
+  # the p-well left between a PWell:block that meets one well and the other well
+  pair("NW.b1", 1_800, 1_795) { |v| wells.(self, :nwell, :nwell, 1_000 + v, 2_000); rect :pwell_block, 1_500, 0, 3_000, 4_000 }
+  pair("NBL.c", 3_200, 3_195) { |v| wells.(self, :nbulay, :nbulay, v, 3_000) }
+  # generated within wells 3 and 4 um wide, 1 um from their edges
+  [3_000, 4_000].each { |w| pair("NBL.c", 3_200, 3_195) { |v| wells.(self, :nwell, :nwell, v - 2_000, w) } }
+  pair("NBL.c", 1, 0) do |one|
+    wells.(self, :nbulay, :nbulay, 2_500, 3_000)
+    [500, 6_000].each { |x| rect :nwell, x, 1_000, x + 2_000, 3_000; tie.(self, x + 700, 1_700) }
+    strap.(self, 1_200, 7_200, 1_700) if one == 1
+  end
+  pair("NBL.c", 3_200, 3_195) { |v| wells.(self, :nbulay, :nbulay, v + 1_000, 3_000); rect :pwell_block, 2_500, 0, 4_000, 4_000 }
+  pair("NBL.d", 2_200, 2_195) { |v| wells.(self, :nbulay, :nwell, v, 2_000) }
+  pair("NW.b1", 1_800, 1_795) { |v| rect :nwell, 0, 0, 5_000, 4_000; rect :nwell, 5_000 + v, 0, 7_000 + v, 4_000 }
+  pair("NBL.d", 2_200, 2_195) { |v| wells.(self, :nwell, :nwell, v - 1_000, 4_000) }
+  pair("NBL.d", 1, 0) do |one|
+    wells.(self, :nbulay, :nwell, 2_000, 2_500)
+    rect :nwell, 200, 1_000, 2_300, 3_000
+    [700, 5_000].each { |x| tie.(self, x, 1_700) }
+    strap.(self, 700, 5_500, 1_700) if one == 1
+  end
+  pair("NBL.d", 2_200, 2_195) { |v| rect :nwell, 0, 0, 2_000, 4_000; rect :pwell_block, 1_500, 0, 3_000, 4_000; rect :nbulay, 3_000 + v, 0, 6_000 + v, 4_000 }
+  { "NBL.e" => 1_000, "NBL.f" => 500 }.each do |id, at|
+    beside = lambda do |pen, v, one|
+      pen.rect :nbulay, 0, 0, 3_000, 3_000
+      pen.rect :nwell, 200, 500, 2_300, 2_500
+      [700, 3_000 + v].each { |x| tie.(pen, x, 1_200) }
+      pen.rect :psd, 3_000 + v - 100, 1_100, 3_600 + v, 1_800 if id == "NBL.f"
+      strap.(pen, 700, 3_500 + v, 1_200) if one
+    end
+    pair(id, at, at - 5) { |v| beside.(self, v, false) }
+    pair(id, at - 5, at - 10) { |v| beside.(self, v, v == at - 5) }
+  end
 end

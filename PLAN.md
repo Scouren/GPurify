@@ -48,20 +48,27 @@ Measured on 22 Dec 2026:
    its CI has never run on a hosted runner, and there is no release.
 
 Since then: the decks load every pinned standard cell (1 done), the suite runs
-in 17 to 31 minutes on the same shared machine (4 done), and 11 foundry checks
-are still without a rule of ours: 8 in gf180mcu, 3 in ihp_sg13g2, none in
-sky130 (2). Of gf180mcu's 8, five name a place the shipped 6-metal stack does not
+in 17 to 32 minutes on the same shared machine (4 done), and 8 foundry checks
+are still without a rule of ours, all in gf180mcu (2). Of gf180mcu's 8, five name a place the shipped 6-metal stack does not
 have or cannot reach, one reads an empty layer in the foundry's own deck, one
 needs a rule kind and one a sheet resistance no source states.
 
 The rows that differ are the larger job. tests/foundry now compares every row on
 every structure, not only on those drawn for its rule, and tests/xcheck/*.cross.tsv
-has a line per crossing: 144 rows agree and 19 differ in sky130, 397 and 180 in
-gf180mcu, 373 and 104 in ihp_sg13g2. Most crossings have no traced cause yet.
+has a line per crossing: 144 rows agree and 19 differ in sky130, 484 and 91 in
+gf180mcu, 378 and 102 in ihp_sg13g2. gf180mcu's 391 crossings have a cause each
+but one; the other two decks are being sorted the same way.
 
 The cells showed a new one: as shipped, LVS was clean on 1 of 229 gf180mcu cells
 and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes were misread. Now
 220 of 229 and 80 of 84 match; tests/xcheck/cells.tsv has every cell that does not.
+
+A gate no recogniser takes was dropped without a word; the three decks name it
+now (`gate.unrecognised`). Until that is judged cell by cell, hierarchical ERC
+runs flat with them and `lvs hierarchical` is refused, both with the reason.
+
+Every device compile before batch j10 covered HIP alone: `zig build` leaves CUDA
+out where it finds no NVIDIA card. The audits and test.yml name -Dcuda-arch now.
 
 ## Rules from here
 
@@ -86,8 +93,8 @@ and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes were misread. Now
 | TEST-FAST | the suite budget | merged: 17 to 19 minutes on the shared machine, slow cases in the nightly tier, no test name lost; under 15 minutes on 4 idle cores is not measured |
 | LAYERS | the layer refusals (part of F30) | merged: every layer in each PDK's own layer map is declared, ignored with a reason, or refused with the names of the rules not written; a default-suite test holds a pinned sample of the cells |
 | LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
-| DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | round 1 merged: 813 rows, 8 foundry checks without a rule, each with its reason in the ledger; left: the 180 rows that differ, E39's comparison |
-| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 1 merged: 618 rows, 3 foundry checks without a rule (NW.b1, NBL.c, NBL.d), which wait for the wells as nets; left: those, the cross comparison, the ledger's own pieces |
+| DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | round 2 merged: 817 rows, 8 foundry checks without a rule, each with its reason in the ledger; left: the 91 rows that differ, E39's comparison |
+| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 2 merged: 624 rows, no foundry check without a rule; left: the 102 rows that differ, the ledger's own pieces |
 | DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | rounds 1 and 2 merged: 378 rows, no foundry check without a rule; left: the 19 rows that differ, asap7's recognisers |
 | BOOL-SCALE | the blocker of V-REAL | part 1 merged: the neighbour search keeps one grid per shape size, so nets on the IHP block's metal1 take 116 MB where they ran out of memory; left, first in line: the booleans of the derived layers cost distinct x times shapes crossing one, so a routed sky130 block of 25,422 cells (398 um square) runs out of 7.3 GB before the first rule, where KLayout with the foundry deck takes 172 s and 867 MB; done when that block's flat DRC beats KLayout's time under 2 GB, and time and peak grow as the area |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured; begun on that sky130 block: the foundry deck finds nothing on it, and on a 100 um window of it GPurify reports nothing away from the cut edges |

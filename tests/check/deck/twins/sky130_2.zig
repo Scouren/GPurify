@@ -275,5 +275,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     b.doc.netlist_scale_all = true;
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try b.derived("gate_n_other", l("gate").not(l("nfet_01v8")).not(l("nfet_01v8_lvt")).not(l("nfet_g5v0d10v5")).not(l("esd_nfet_g5v0d10v5")));
+    try b.derived("gate_other", l("gate_n_other").not(l("pfet_01v8")).not(l("pfet_01v8_lvt")).not(l("pfet_01v8_hvt")).not(l("pfet_g5v0d10v5")).not(l("esd_pfet_g5v0d10v5")));
+    try b.derived("tap_gate_other", l("poly").@"and"(l("tap")).group().not(l("cap_var_lvt")).not(l("cap_var_hvt")).not(l("cap_var_5v")));
     try @import("sky130_unwritten.zig").build(b);
 }

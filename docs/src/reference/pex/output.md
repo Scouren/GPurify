@@ -684,8 +684,9 @@ calls the model as a subcircuit ([`subckt`](../deck/devices.md#models-that-are-s
 
 A transistor's card has four nodes. When the deck's `device` line names no bulk, the fourth is the
 source's node, so the simulated threshold has no body effect, which is wrong for the upper
-transistor of a stack. The netlist says so in a comment, SPICE, DSPF and hierarchical alike, and
-the run warns with the number of devices:
+transistor of a stack. The netlist says so in a comment, SPICE, DSPF and hierarchical alike, as do
+the [ESD sub-network](../erc/esd.md) and the benches of simulated ERC rules, and the run warns with
+the number of devices:
 
 ```text
 * bulk not in the deck's device line: tied to the source on 1 card of nfet_01v8, 1 card of pfet_01v8

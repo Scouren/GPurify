@@ -283,6 +283,54 @@ test "an empty layer has density zero over the die" {
     try testing.expectEqual(@as(u32, 0), sink.out.len());
 }
 
+test "end windows moved back inside the die hold no empty space" {
+    // Oracle: hand numbers, an 800 window stepped 400, A on the left. On a
+    // 1500 x 800 die A covers 1000: `over` puts the third window at 800,
+    // 200 of 800 covered (0.25, centre 1200); `inside` at 700, 300 of 800
+    // (0.375, centre 1100). An empty layer 799, 800 and
+    // 801 wide has no window `inside`, one, and two a unit apart; the rule
+    // says how many it examined.
+    // Foundry: IHP density.drc, `with_density_backup`.
+    const cases = [_]struct { die: [2]i64, a: i64, edge: check.drc.rows.WindowEdge, at: [2]i64, ratio: f64 }{
+        .{ .die = .{ 1_500, 800 }, .a = 1_000, .edge = .over, .at = .{ 1_200, 400 }, .ratio = 0.25 },
+        .{ .die = .{ 1_500, 800 }, .a = 1_000, .edge = .inside, .at = .{ 1_100, 400 }, .ratio = 0.375 },
+    };
+    for (cases) |c| {
+        var lb = LayoutBuilder.init(2);
+        _ = try lb.rect(gpa, 0, 0, 0, c.a, c.die[1]);
+        _ = try lb.rect(gpa, 1, 0, 0, c.die[0], c.die[1]);
+        var built = try common.finish(&lb);
+        defer built.deinit();
+        var sink: Sink = .{};
+        defer sink.deinit();
+        const rule = struct {
+            fn at(edge: check.drc.rows.WindowEdge, limit: f64) Rule {
+                return .{ .density = .{ .layer = A, .boundary = B, .window = 800, .step = 400, .limit = limit, .sense = .minimum, .edge = edge } };
+            }
+        }.at;
+        // At its ratio the lowest window passes; just over it, it alone fails.
+        try run1(&sink, &built.store, rule(c.edge, c.ratio));
+        try testing.expectEqual(@as(u32, 0), sink.out.len());
+        try run1(&sink, &built.store, rule(c.edge, c.ratio + 0.001));
+        try testing.expectEqual(@as(u32, 1), sink.out.len());
+        try testing.expectEqual(c.at, at(&sink, 0));
+        try testing.expect(sink.out.get(0).measured.eql(.ratio(c.ratio)));
+    }
+    for ([_]i64{ 799, 800, 801 }) |width| {
+        var lb = LayoutBuilder.init(2);
+        _ = try lb.rect(gpa, 1, 0, 0, width, 800);
+        var built = try common.finish(&lb);
+        defer built.deinit();
+        var sink: Sink = .{};
+        defer sink.deinit();
+        try run1(&sink, &built.store, .{ .density = .{ .layer = A, .boundary = B, .window = 800, .step = 400, .limit = 0.5, .sense = .minimum, .edge = .inside } });
+        const windows: u64 = @intCast(width - 799);
+        try testing.expectEqual(windows, sink.out.len());
+        try testing.expectEqual(check.report.Outcome.ran, sink.runs.items[0].outcome);
+        try testing.expectEqual(windows, sink.runs.items[0].examined);
+    }
+}
+
 test "ihp m1.j density windows tile the die not the layer" {
     // Oracle: foundry example, IHP M1.j and gf180 M1.4 tile the chip
     // boundary; by hand two 2000 windows over the 4 x 2 um die, the left
