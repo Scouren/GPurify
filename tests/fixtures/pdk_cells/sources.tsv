@@ -32,7 +32,7 @@ gf180mcu/gf180mcu_fd_sc_mcu7t5v0__filltie.cdl	gf180mcu_fd_sc_mcu7t5v0	0ef8889a8d
 ihp_sg13g2/sg13g2_inv_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
 ihp_sg13g2/sg13g2_inv_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
 ihp_sg13g2/sg13g2_nand2_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
-ihp_sg13g2/sg13g2_nand2_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
+ihp_sg13g2/sg13g2_nand2_1.spice	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice	Apache-2.0	this one subcircuit of the file
 ihp_sg13g2/sg13g2_dlhq_1.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
 ihp_sg13g2/sg13g2_dlhq_1.cdl	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl	Apache-2.0	this one subcircuit of the file
 ihp_sg13g2/sg13g2_antennanp.gds	ihp_open_pdk	5e6d592e4002946a4616f798c357f0f3c06cf3b6	ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds	Apache-2.0	the header and this one structure of the library
