@@ -1,7 +1,9 @@
 //! Which layer a rule stated on a derived region answers for. A foundry
 //! gives a marked area numbers of its own (sky130's SRAM core, areaid.ce),
 //! and the layer's general rule then stands on a region: the layer less
-//! the marker. In: a `CompiledDeck`, a kind's layer column. Out: the rows
+//! the marker. A cut's rule may stand on its squares, its bars having
+//! rules of their own (IHP's Cont and ContBar): a via is drawn as a square,
+//! so the squares answer for the cut and the bars never do. In: a `CompiledDeck`, a kind's layer column. Out: the rows
 //! of that column which speak for a layer. Read from the shape of the
 //! derivation, never from a layer's name or its rule's id.
 //!
@@ -59,13 +61,17 @@ pub const Rows = struct {
     }
 };
 
-/// The layer `on` is a region of, everywhere but in a marker; null for any
-/// other layer.
+/// The layer `on` is a region of, everywhere but in a marker, or the
+/// squares of when it is a cut; null for any other layer.
 pub fn wholeOf(cd: *const CompiledDeck, on: LayerId) ?LayerId {
-    if (!cd.deck.layers.isDerived(on)) return null;
-    const from = cd.deck.layers.operands(on);
-    if (from.len == 0 or lessMarkers(cd, on, from[0]) == null) return null;
-    return from[0];
+    var at = on;
+    for (0..3) |_| { // `layer.squares().outside(M).squares()` is the deepest form
+        const from = cd.deck.layers.operands(at);
+        if (from.len == 0) return null;
+        at = from[0];
+        if (lessMarkers(cd, on, at) != null) return at;
+    }
+    return null;
 }
 
 // ---- private ----
@@ -74,24 +80,41 @@ pub fn wholeOf(cd: *const CompiledDeck, on: LayerId) ?LayerId {
 /// `layer.not_interacting(M)`, or the shapes of `layer` reaching out of `M`,
 /// `layer.interacting(layer not M)`. Null when `on` is anything else, or
 /// one of them is material (`diff not poly` is a source or drain, no
-/// diffusion away from a marker).
+/// diffusion away from a marker). A cut's squares stand for the cut, and
+/// alone are it less no marker.
 fn lessMarkers(cd: *const CompiledDeck, on: LayerId, layer: LayerId) ?[]const LayerId {
     const table = &cd.deck.layers;
-    if (!table.isDerived(on)) return null;
-    const op = table.op(on).?;
-    const from = table.operands(on);
-    if (from.len < 2 or from[0] != layer) return null;
+    if (on == layer) return null;
+    const less = squaresOf(cd, on, layer);
+    if (less == layer) return &.{};
+    if (!table.isDerived(less)) return null;
+    const op = table.op(less).?;
+    const from = table.operands(less);
+    if (from.len < 2 or squaresOf(cd, from[0], layer) != layer) return null;
     const away: []const LayerId = switch (op) {
         .not, .outside => from[1..],
         .interacting => |keep| if (!keep) from[1..] else blk: {
             const rest = table.operands(from[1]);
-            if (!table.isDerived(from[1]) or table.op(from[1]).? != .not or rest[0] != layer) return null;
+            if (!table.isDerived(from[1]) or table.op(from[1]).? != .not or squaresOf(cd, rest[0], layer) != layer) return null;
             break :blk rest[1..];
         },
         else => return null, // else: every other op grows, picks by shape or keeps the marked part
     };
     for (away) |m| if (!isMarker(cd, m)) return null;
     return away;
+}
+
+/// What `on` picks the squares of when `layer` is a cut; `on` itself
+/// otherwise. `rectangles` keeps a cut's bars and is not taken.
+fn squaresOf(cd: *const CompiledDeck, on: LayerId, layer: LayerId) LayerId {
+    const table = &cd.deck.layers;
+    const c = &cd.deck.connectivity;
+    if (std.mem.findScalar(LayerId, c.via_cut, layer) == null and std.mem.findScalar(LayerId, c.soft_cut, layer) == null) return on;
+    if (!table.isDerived(on)) return on;
+    return switch (table.op(on).?) {
+        .rectangles => |pick| if (pick.square and pick.keep) table.operands(on)[0] else on,
+        else => on, // else: no other op picks the squares
+    };
 }
 
 /// The marker `on` is `layer` inside of: `layer and M`, `layer.inside(M)`,

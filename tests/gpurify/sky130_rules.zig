@@ -35,8 +35,8 @@ fn bar(w: i64) [1]Rect {
 }
 
 /// `rects` drawn in a cell named `cell` that `TOP` places at the origin
-/// (or in `TOP` itself when `cell` is null), DRC-checked on sky130 through
-/// the engine; rule `id`'s rows.
+/// (or in `TOP` itself when `cell` is null), run on sky130 through the
+/// engine, DRC and ERC; rule `id`'s rows.
 fn run(a: Allocator, id: []const u8, cell: ?[]const u8, rects: []const Rect) !Ran {
     var strings: geom.StrTable = .empty;
     var diag: ingest.deck.Diag = .{};
@@ -56,7 +56,7 @@ fn run(a: Allocator, id: []const u8, cell: ?[]const u8, rects: []const Rect) !Ra
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "top.gds", .data = bytes.items });
     var rdiag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "top.gds", .deck = "sky130" }, .{ .checks = .{ .drc = true } }, &gpurify.pdks.decks, &rdiag);
+    const r = try gpurify.run(gpa, a, io, tmp.dir, .{ .layout = "top.gds", .deck = "sky130" }, .{ .checks = .{ .drc = true, .erc = true } }, &gpurify.pdks.decks, &rdiag);
     var out: Ran = .{ .violations = 0, .ran = true, .examined = 0 };
     var seen = false;
     for (r.outputs.runs.items) |rr| if (std.mem.eql(u8, r.loaded.strings.resolve(rr.rule), id)) {
@@ -161,6 +161,34 @@ test "x.25 keeps pnp to its cells and poly.12 exempts its cell" {
     const overlap = [_]Rect{ .{ "tap", 0, 0, 500, 500 }, .{ "poly", 200, -200, 350, 700 } };
     try testing.expectEqual(0, (try runInCell(a, "poly.12", "s8fgvr_n_fg2", &overlap)).violations);
     try testing.expect((try runInCell(a, "poly.12", "s8fgvr_n_fg3", &overlap)).violations > 0);
+}
+
+test "x.22 leaves out metal in a standard cell and any shape under inductor.dg" {
+    // Oracle: foundry example, sky130 x.22 (SkyWater SKY130 periphery
+    // rules): "Only metals outside areaid.stdcell are checked", and
+    // inductor.dg is exempt. A shape no device reaches is flagged; the same
+    // met1 inside areaid.sc is not, li there still is, and neither under
+    // inductor; a marker that covers part of a shape exempts nothing.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const met1 = Rect{ "met1", 0, 0, 1000, 1000 };
+    const li = Rect{ "li", 0, 0, 1000, 1000 };
+    const cases = [_]struct { []const u8, []const Rect, u32 }{
+        .{ "x.22.metal", &.{met1}, 1 },
+        .{ "x.22.metal", &.{ met1, .{ "areaid_sc", 0, 0, 1000, 1000 } }, 0 },
+        .{ "x.22.metal", &.{ met1, .{ "areaid_sc", 0, 0, 995, 1000 } }, 1 },
+        .{ "x.22.metal", &.{ met1, .{ "inductor", 0, 0, 1000, 1000 } }, 0 },
+        .{ "x.22", &.{li}, 1 },
+        .{ "x.22", &.{ li, .{ "areaid_sc", 0, 0, 1000, 1000 } }, 1 },
+        .{ "x.22", &.{ li, .{ "inductor", 0, 0, 1000, 1000 } }, 0 },
+    };
+    for (cases, 0..) |c, i| {
+        errdefer std.debug.print("case {d}: {s}\n", .{ i, c[0] });
+        const r = try run(a, c[0], null, c[1]);
+        try testing.expect(r.ran and r.examined > 0);
+        try testing.expectEqual(c[2], r.violations);
+    }
 }
 
 test "a plain nfet extracts as nfet_01v8 with four nets" {

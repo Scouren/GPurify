@@ -106,7 +106,7 @@ pub const rows = [_]Kind{
     erc("supply_short", &.{ 0, 1, 2 }, false, &.{}),
     erc("tie_area", &.{ 0, 1, 2 }, false, &.{p("min_ratio", "min_ratio", .fraction)}),
     erc("tie_high_low", &.{}, false, &.{}),
-    erc("unconnected_pin", &.{0}, true, &.{}),
+    erc("unconnected_pin", &.{0}, true, &.{omitted("exempt", "exempt", .layer)}),
     erc("gate_oxide", &.{}, false, &.{ p("models", "model", .models), p("max", "max_voltage", .voltage) }),
     erc("drain_source", &.{}, false, &.{ p("models", "model", .models), p("max", "max_voltage", .voltage) }),
     erc("hot_carrier", &.{}, false, &.{ p("models", "model", .models), p("max_length", "max_length", .length) }),

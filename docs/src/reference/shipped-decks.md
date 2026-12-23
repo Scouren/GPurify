@@ -6,7 +6,7 @@ with the sources of every number in its header.
 
 | Name | Process | Grid | Design rules | Electrical rules | Device models |
 |---|---|---|---:|---:|---:|
-| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 339 | 37 | 27 |
+| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 340 | 38 | 27 |
 | `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 280 | 58 | 27 |
 | `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 569 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |
@@ -46,7 +46,7 @@ rules the periphery table leaves unclear; SkyWater's KLayout deck `sky130A_mr.dr
 - Design rules for every drawn layer from deep n-well to `met5`, the MiM capacitors, the pad and
   nitride seal, high-voltage (`hvi`) rules, grid and angle rules, butting-edge rules.
 - The SRAM core's own widths, spaces and enclosures inside `areaid.ce` (`.core` ids), and the
-  periphery's between a core shape and one outside it (`.cross` ids).
+  periphery's spacing over its edge (`.cross` ids).
 - Seal-ring cuts: a ring's cut is one closed ring, held to its width, and allowed only inside
   `areaid.seal`; every other cut is a box.
 - Thick oxide, redistribution metal, the 20 V p-well extension's width and space, and the layers
@@ -66,14 +66,12 @@ rules the periphery table leaves unclear; SkyWater's KLayout deck `sky130A_mr.dr
 - The whole SRAM core: a rule the foundry gives no core number applies there at its periphery
   number, `poly.c2` is not written, and a layout that draws `areaid.ce` is refused by
   `core.unwritten`.
-- Two of the foundry's checks: the 1.07 µm between n-diffusions in `hvi` with a p-tap in the gap
-  (`MR_hv.SP.10`), and the 0.58 µm between isolated slotted contacts (`MRW_licon.SP.15`).
 - The copper back end and its rules (`ct.irdrop` and `via.irdrop` among them).
 - Recommended density rules (`m1.pd.1` to `m4.pd.1`, `x.18`) and the waffle-drop window rules.
-- `difftap.6`, `difftap.16`, the `hv.*` and `vhvi.*` voltage-tag rules, `pwres.*`, `photo.*`,
+- `difftap.6`, `difftap.16`, the `hv.*` voltage-tag rules, `vhvi.3` to `vhvi.7`, `pwres.*`, `photo.*`,
   `denmos.*`, `depmos.*`, `extd.*`, `uhvi.*`, `vpp.*`, `mf.*`, `indm.*`, and the frame, die and
   seal-ring rules `x.12` to `x.29`, `x.25` and `x.26` excepted.
-- `nwell.7`, `hv.nwell.1` and `vhvi.8`, which space wells by net.
+- `nwell.7`, which spaces a deep n-well by net, and `hv.nwell.1`, whose text tag has no public layer.
 - The `pd2nw` diode, the bipolar transistors, the 20 V devices, the native transistors and the
   metal resistors have no recogniser. VPP capacitors are fixed cells with no marker layer.
 - A `short` marker on poly or local interconnect splits the net, as in `sky130_fd_sc_hd__conb_1`,

@@ -204,8 +204,10 @@ pub fn supplyShort(c: Ctx) Error!void {
 
 pub fn unconnectedPin(c: Ctx) Error!void {
     const layers = try c.row.layersFrom(1);
+    const exempt = try c.row.optLayer("exempt");
     const t = &c.rs.tables.unconnected_pin;
     try c.row.head(c.gpa, &t.head);
+    try t.exempt.append(c.gpa, exempt);
     try pushCsr(c.gpa, &t.layer_start, &t.layer, layers);
 }
 

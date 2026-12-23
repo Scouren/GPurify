@@ -17,6 +17,7 @@
 //! - `pub const ledger_path`, `pub fn ledger(a: Allocator) ![cases.len]bool`
 //! - `pub fn shapesOf(a: Allocator, case: Case) ![]const Rect`
 //! - `pub fn flagged(magic: bool, shapes: []const Rect) !bool`
+//! - `pub fn flaggedShipped(magic: bool, shapes: []const Rect) !bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -49,7 +50,7 @@ pub const deck_text =
     \\
 ;
 
-/// A rectangle on a deck layer: `diff`, `poly` or `lvtn`, nanometres.
+/// A rectangle on a deck layer, nanometres.
 pub const Rect = struct { []const u8, [4]i64 };
 
 /// A standard nfet: a diffusion strip 500 tall and a 150-wide gate at x
@@ -116,18 +117,35 @@ pub fn flagged(magic: bool, shapes: []const Rect) !bool {
     assert(shapes.len > 0);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
+    return flags(try std.fmt.allocPrint(arena.allocator(), deck_text, .{if (magic) "true" else "false"}), shapes);
+}
+
+/// `flagged` on `pdks/sky130.deck` with its switch at `magic`. A deck
+/// without the switch, or with two, is an error.
+pub fn flaggedShipped(magic: bool, shapes: []const Rect) !bool {
+    assert(shapes.len > 0);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
     const a = arena.allocator();
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, paths.root ++ "/pdks/sky130.deck", a, .unlimited);
+    const switched = "let lvtn_3b_magic = true\n";
+    try std.testing.expectEqual(1, std.mem.count(u8, text, switched));
+    return flags(if (magic) text else try std.mem.replaceOwned(u8, a, text, switched, "let lvtn_3b_magic = false\n"), shapes);
+}
+
+// ---- private ----
+
+/// Whether the deck `text`'s lvtn.3b flags `shapes`.
+fn flags(text: []const u8, shapes: []const Rect) !bool {
     var l: common.Layout = .{};
     defer l.deinit();
     for (shapes) |r| try l.rect(r[0], r[1][0], r[1][1], r[1][2], r[1][3]);
-    var run = try common.run(try std.fmt.allocPrint(a, deck_text, .{if (magic) "true" else "false"}), &l);
+    var run = try common.run(text, &l);
     defer run.deinit();
     const row = run.row("lvtn.3b");
     try std.testing.expectEqual(check.report.Outcome.ran, row.outcome);
     return row.findings.len > 0;
 }
-
-// ---- private ----
 
 /// Prints which ledger line is wrong and why, and fails.
 fn bad(why: []const u8, line: []const u8) error{BadLedger} {

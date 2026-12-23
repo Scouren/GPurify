@@ -222,6 +222,26 @@ test "a clockwise boundary is stored as an outer, not an orphan hole" {
     try testing.expectEqual(areas[0], areas[1]);
 }
 
+test "a property on a placed cell moves nothing and interns nothing" {
+    // Oracle: metamorphic. A property is a note on its element (GDSII Stream
+    // Format, PROPATTR and PROPVALUE); KLayout writes a DEF component's name
+    // so. A cell placed twice, one placement turned and mirrored, reads as
+    // the same store and the same strings with properties as without.
+    var t: Setup = try .init();
+    defer t.deinit();
+    const plain = [_]fixture.Ref{ .{ .cell = "A", .x = 1000, .y = 0 }, .{ .cell = "A", .strans = 0x8000, .angle = 90, .x = 0, .y = 5000 } };
+    var named = plain;
+    named[0].props = &.{ .{ 1, "u1/reg_0" }, .{ 2, "" } };
+    named[1].props = &.{.{ 126, "u2" }};
+    var stores: [2]fx.Read = undefined;
+    for ([_][]const fixture.Ref{ &plain, &named }, &stores) |refs, *r| r.* = try t.read(&.{ .{ .name = "A", .boundaries = &.{fx.square} }, .{ .name = "TOP", .refs = refs } }, .reject);
+    defer for (&stores) |*r| r.deinit();
+    try testing.expectEqual(2, stores[1].store.polyCount());
+    try fx.expectSameStore(&stores[0].store, &stores[1].store);
+    try testing.expectEqual(stores[0].strings.count(), stores[1].strings.count());
+    try testing.expectEqual(null, stores[1].strings.get("u1/reg_0"));
+}
+
 test "a keyhole boundary reads back as one polygon with its hole" {
     // Oracle: closed form — a keyhole BOUNDARY is a polygon with a hole:
     // 1000 x 1000 less 400 x 400, entered and left along y = 700. A
