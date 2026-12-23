@@ -114,7 +114,7 @@ pub const Request = struct {
     /// load sets it from its inputs.
     erc_inputs: bool = false,
     /// The rules the run selects, when load may leave out the derived
-    /// layers nothing in it reads (`reads.unreadOf`); null when something
+    /// layers nothing in it reads (`reads.usesOf`); null when something
     /// outside the deck may read any.
     select: ?Select = null,
 };

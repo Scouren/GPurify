@@ -531,7 +531,7 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
     if (inputs.request) |request| if (request.select) |sel| {
         // Files beside the deck may name any layer.
         const named = inputs.intent != null or inputs.currents != null or inputs.power != null or inputs.vcd != null or inputs.windows != null or inputs.short_labels != null;
-        if (!named) out.deck.deck.layers.unread = try reads.unreadOf(arena, &out.deck, &out.strings, sel);
+        if (!named) out.deck.deck.layers.uses = try reads.usesOf(arena, &out.deck, &out.strings, sel);
     };
     out.provenance.deck_includes = out.deck.deck.includes;
     out.provenance.deck_layermaps = out.deck.deck.layermaps;

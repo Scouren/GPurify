@@ -75,7 +75,7 @@ fn findings(a: Allocator, dir: std.Io.Dir, deck: []const u8, way: Way) ![2][]con
     var diag: gpurify.LoadDiagnostic = .{};
     var loaded = try gpurify.load(gpa, a, io, dir, inputs, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(a, &loaded, &ediag);
+    const extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(gpa, a, &loaded, &ediag);
     var session: ?gpurify.checkpoint.Session = null;
     defer if (session) |*s| s.close();
     if (way.resumes) |mode| {

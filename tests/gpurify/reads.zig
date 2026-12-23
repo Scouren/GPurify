@@ -1,5 +1,5 @@
-//! A run derives the layers it reads and no other (`reads.zig`): which
-//! ones, by hand, for each selection; and a run that reads a layer its
+//! A run derives the layers it reads and no other (`reads.zig`), and keeps
+//! those a check reads: which ones, by hand, for each selection; and a run that reads a layer its
 //! load left out is refused by the layer's name. That the reports do not
 //! change is what every golden and shipped-deck suite compares; that a
 //! reader nothing foresaw stops is tests/left_out.zig.
@@ -39,6 +39,7 @@ const deck =
     \\lvs port_polygon by_name
     \\rule drc.w width(by_drc) >= 1nm
     \\rule other.w width(by_other) >= 1nm
+    \\rule under.w width(under_other) >= 1nm
     \\rule erc.pin floating_well(by_erc, b)
     \\rule erc.hv hv_domain(; max_delta: 1V, isolation: by_param)
     \\
@@ -53,12 +54,14 @@ const Case = struct {
     rules: []const []const u8 = &.{},
     /// The layers no part of the run reads.
     left_out: []const []const u8,
+    /// Those only a layer it reads is made from.
+    freed: []const []const u8 = &.{},
 };
 
 const cases = [_]Case{
     .{ .checks = .{ .drc = true }, .left_out = &.{ "by_erc", "by_param", "by_nothing" } },
     .{ .checks = .{ .drc = true }, .rules = &.{"drc.w"}, .left_out = &.{ "under_other", "by_other", "by_erc", "by_param", "by_nothing" } },
-    .{ .checks = .{ .drc = true }, .rules = &.{"other.w"}, .left_out = &.{ "by_drc", "by_erc", "by_param", "by_nothing" } },
+    .{ .checks = .{ .drc = true }, .rules = &.{"other.w"}, .left_out = &.{ "by_drc", "by_erc", "by_param", "by_nothing" }, .freed = &.{"under_other"} },
     // ERC runs every row of its tables and withdraws those not asked for.
     .{ .checks = .{ .erc = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_nothing" } },
     .{ .checks = .{ .lvs = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_erc", "by_param", "by_nothing" } },
@@ -98,19 +101,23 @@ test "a run derives the layers its checks read, and those they are made from" {
         for (names) |name| {
             errdefer std.debug.print("{s}\n", .{name});
             const layer = loaded.deck.deck.layers.id(&loaded.strings, name).?;
-            const left_out = holds(case.left_out, name);
-            try testing.expectEqual(left_out, loaded.store.isSkipped(layer));
-            if (!left_out) try testing.expect(loaded.store.polysOnLayer(layer).len() != 0);
+            const use = loaded.deck.deck.layers.useOf(layer);
+            try testing.expectEqual(holds(case.left_out, name), use == .none);
+            try testing.expectEqual(holds(case.freed, name), use == .operand);
+            try testing.expectEqual(use != .check, loaded.store.isSkipped(layer));
+            if (use == .check) try testing.expect(loaded.store.polysOnLayer(layer).len() != 0);
         }
     }
 }
 
 test "a run that reads a layer its load left out is refused by the layer's name" {
     // Oracle: construct-from-answer: the first layer in the deck's order
-    // that DRC reads and the load for LVS, or for one rule, left out.
+    // that DRC reads and the load for LVS, or for fewer rules, did not keep.
     const loads = [_]struct { checks: gpurify.Checks, rules: []const []const u8, layer: []const u8 }{
         .{ .checks = .{ .lvs = true }, .rules = &.{}, .layer = "by_drc" },
         .{ .checks = .{ .drc = true }, .rules = &.{"drc.w"}, .layer = "under_other" },
+        // Made for `by_other` alone, and freed.
+        .{ .checks = .{ .drc = true }, .rules = &.{ "drc.w", "other.w" }, .layer = "under_other" },
     };
     for (loads) |l| {
         var state: std.heap.ArenaAllocator = .init(gpa);
@@ -120,7 +127,7 @@ test "a run that reads a layer its load left out is refused by the layer's name"
         defer tmp.cleanup();
         const loaded = try loadFor(a, tmp.dir, .{ .checks = l.checks }, l.rules);
         var why: gpurify.ExtractDiagnostic = .none;
-        const extracted = try gpurify.extract(a, &loaded, &why);
+        const extracted = try gpurify.extract(gpa, a, &loaded, &why);
         var out: gpurify.Outputs = .{};
         const summary = try gpurify.runChecks(gpa, a, &loaded, &extracted, .{ .checks = .{ .drc = true } }, &out);
         try testing.expectEqualStrings(
