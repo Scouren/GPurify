@@ -28,6 +28,7 @@ test {
     _ = @import("geom/corner_model.zig");
     _ = @import("geom/width_pairs.zig");
     _ = @import("geom/derive_ops.zig");
+    _ = @import("geom/sizing.zig");
     _ = @import("geom/gaps.zig");
     _ = @import("geom/width_anyangle.zig");
     _ = @import("geom/derive_anyangle.zig");
