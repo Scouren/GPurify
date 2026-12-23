@@ -16,13 +16,11 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const dbu = @import("../dbu.zig");
 const Dbu = dbu.Dbu;
-const Bbox = @import("../bbox.zig").Bbox;
 const ops = @import("../ops.zig");
 const Twice = ops.Twice;
 const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
 const boolean = @import("../boolean/root.zig");
-const rects = @import("../rects.zig");
 const width = @import("../width.zig");
 const size = @import("size.zig");
 const Error = size.Error;
@@ -183,22 +181,8 @@ fn roomInto(gpa: Allocator, a: *const ValidatedLayer, w: Dbu, h: Dbu, out: *Vali
     var outside: ValidatedLayer = .empty;
     defer outside.deinit(gpa);
     if (!try size.complementInto(gpa, a, w, h, &outside)) return size.mergeInto(gpa, a, out);
-    var boxes: std.ArrayList(Bbox) = .empty;
-    defer boxes.deinit(gpa);
-    var start: std.ArrayList(u32) = .empty;
-    defer start.deinit(gpa);
-    try rects.decomposeInto(gpa, &outside, &boxes, &start);
-    var builder: @import("../store.zig").GeometryStoreBuilder = .empty;
-    defer builder.deinit(gpa);
-    try builder.ensureUnusedCapacity(gpa, boxes.items.len, 4 * boxes.items.len);
-    for (boxes.items) |r| {
-        const xlo = r.xlo - (w - 1);
-        const ylo = r.ylo - (h - 1);
-        if (!dbu.inDomain(xlo) or !dbu.inDomain(ylo)) return error.OutOfRange;
-        try size.pushRect(gpa, &builder, .{ .xlo = xlo, .ylo = ylo, .xhi = r.xhi, .yhi = r.yhi });
-    }
     var eaten: ValidatedLayer = .empty;
     defer eaten.deinit(gpa);
-    try size.mergedInto(gpa, &builder, &eaten);
+    try size.growInto(gpa, &outside, .{ .left = w - 1, .right = 0, .down = h - 1, .up = 0 }, &eaten);
     try boolean.subtractionInto(gpa, a, &eaten, out);
 }
