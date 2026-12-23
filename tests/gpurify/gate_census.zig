@@ -48,6 +48,8 @@ const pdks = [_]Pdk{
             .{ .active = "diff", .over = &.{ "nsdm", "hvi" } },
             .{ .active = "diff", .over = &.{ "psdm", "nwell", "hvi" } },
             .{ .active = "tap", .over = &.{ "nsdm", "nwell" } },
+            // Poly over a substrate tap: no varactor outside nwell.
+            .{ .active = "tap", .over = &.{"psdm"} },
         },
         .readings = &.{
             .{ .kind = 0, .under = "areaid_ed", .model = "sky130_fd_pr__nfet_01v8" },

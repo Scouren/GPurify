@@ -42,6 +42,10 @@ jobs:
         run: nix develop -c zig fmt --check build.zig build.zig.zon src tests tools
       - name: Every suite
         run: nix develop -c zig build test -Doptimize=ReleaseSafe -Dslow-tests=false --summary failures
+      # The runner has no NVIDIA card, and a build that probes for one leaves
+      # CUDA out with a warning: name the architecture, or nothing compiles it.
+      - name: The CUDA and HIP kernels compile
+        run: nix develop -c zig build -Dcuda-arch=sm_75 --summary failures
 
   # The mechanical rows of the code-style checklist (file order, headers,
   # separators, at most 500 code lines a file) over src, tests and tools.
