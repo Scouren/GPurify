@@ -6,13 +6,14 @@
 //!
 //! A net is critical when one of its names (its labels) matches the
 //! pattern (`*` any run, `?` one character). The coupling is the
-//! analytical extraction's lateral term (src/extract/joins.zig,
+//! analytical extraction's lateral term (src/extract/lateral.zig,
 //! closed_form.zig): a square and a net's rectangle on a conductor face
 //! each other when their projections overlap by a run `L` on one axis and
 //! a gap `S` separates them on the other, and couple by `ε₀·k·t·L/S`, `t`
 //! and `k` the conductor's `pex` thickness and dielectric, when `S` is at
-//! most the deck's `coupling_halo` thicknesses. Parallel plates, no fringe
-//! and no shielding, as the extraction reads them. The square's own
+//! most the deck's `coupling_halo` thicknesses. Parallel plates without
+//! fringe, as the extraction reads them, and without what the extraction
+//! leaves out behind another shape, so never less. The square's own
 //! capacitance to ground is the conductor's `area_cap` and `fringe_cap`
 //! over its area and perimeter (closed_form.zig's `groundCapacitance`).
 //! What a net gains is what PEX's fill treatment makes of that one-piece
@@ -185,7 +186,7 @@ pub fn load(gpa: Allocator, lateral_ff: []const f64, ground_ff: f64, treatment: 
 
 // ---- private ----
 
-/// The run and gap of two boxes facing across one axis (extract/joins.zig's
+/// The run and gap of two boxes facing across one axis (extract/lateral.zig's
 /// `facing`): projections overlapping with positive length on one axis,
 /// apart on the other; null for boxes meeting at a corner or overlapping.
 fn facing(a: Bbox, b: Bbox) ?struct { run: Dbu, gap: Dbu } {

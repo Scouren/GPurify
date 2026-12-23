@@ -455,13 +455,15 @@ test "a top-level wire is checked against a block abstract" {
 test "fill between two plates is in series, grounded or gone" {
     // Oracle: closed form. Net a on met1, a fill piece on fillm and net b on
     // met2, 10 × 10 µm stacked 0.1 µm apart in k = 3.9: each gap a parallel
-    // plate C₁ = ε₀k·100 µm²/0.1 µm, a–b directly C₁/3. Floating fill puts
-    // a–fill and fill–b in series: a–b is C₁/3 + C₁/2; grounded, C₁/3 and
-    // each plate gains C₁ to ground; ignored, C₁/3. Only nets a and b remain.
+    // plate C₁ = ε₀k·100 µm²/0.1 µm. The fill covers both plates whole, so
+    // neither sees the other past it. Floating fill puts a–fill and fill–b
+    // in series: a–b is C₁/2; grounded, 0 and each plate gains C₁ to
+    // ground; ignored, as if it were not drawn, C₁/3. Only nets a and b
+    // remain.
     const lib = try std.mem.concat(gpa, u8, &.{ lef_head, "LAYER fillm TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END fillm\nEND LIBRARY\n" });
     defer gpa.free(lib);
     const c1 = 8.8541878128 * 3.9 * 100.0 / 0.1 / 1000.0;
-    for ([_]struct { []const u8, f64, f64 }{ .{ "floating", c1 / 3.0 + c1 / 2.0, 0 }, .{ "grounded", c1 / 3.0, c1 }, .{ "ignored", c1 / 3.0, 0 } }) |row| {
+    for ([_]struct { []const u8, f64, f64 }{ .{ "floating", c1 / 2.0, 0 }, .{ "grounded", 0, c1 }, .{ "ignored", c1 / 3.0, 0 } }) |row| {
         const d = try std.fmt.allocPrint(gpa,
             \\grid 1nm
             \\extraction rcc coupling_halo 10
@@ -509,7 +511,7 @@ test "fill between two plates is in series, grounded or gone" {
             },
             else => {},
         };
-        try testing.expect(@abs(cc - row[1]) < 1e-9 * row[1]);
+        try testing.expect(@abs(cc - row[1]) < 1e-9 * c1);
         try testing.expect(@abs(ga - row[2]) < 1e-9 * c1);
     }
 }

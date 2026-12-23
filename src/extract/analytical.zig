@@ -3,17 +3,18 @@
 //! global layers and vias, its stack. Out: a canonical `ParasiticNetwork`,
 //! per conductor region a series R and a ground C, lateral and interlayer
 //! coupling C, and via R. Ported from crates/extract/src/analytical.rs (the
-//! spine, the regions and their R and C; the spatial joins are joins.zig,
-//! the formulas closed_form.zig).
+//! spine, the regions and their R and C; coupling is lateral.zig and
+//! overlap.zig, via resistance joins.zig, the formulas closed_form.zig).
 //!
 //! A region is one edge-connected piece of a net's merged shapes on one
 //! layer (conductor.zig), so a wire reads the same however it was cut into
 //! polygons. R is `Rs·L/W` of the rectangle with the region's area and
-//! perimeter; C is `Ca·A + Cf·P`. Both coupling terms are parallel-plate (no
-//! fringing, no shielding), so lateral coupling is a lower bound. A layer
+//! perimeter; C is `Ca·A + Cf·P`. Both coupling terms are parallel plates between
+//! shapes with no metal between them, without fringing, so a coupling reads
+//! low; the ground C is not shielded, so it reads high in a dense bus. A layer
 //! with 45-degree edges is read on its true outline (report P15): area and
 //! perimeter exact, plates overlapping by their trapezoids' shared area,
-//! sidewalls facing along their own direction (joins.zig). A layer with an
+//! sidewalls facing along their own direction (lateral.zig). A layer with an
 //! edge at another angle is refused. A deck's process effects (report P10,
 //! P11, P12: etch bias, sheet and thickness tables, mask colours,
 //! cross-sections, via tables) rewrite the regions, couplings and vias they
@@ -56,6 +57,7 @@ const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const RectStore = @import("rects.zig").RectStore;
 const joins = @import("joins.zig");
+const lateral = @import("lateral.zig");
 const overlap = @import("overlap.zig");
 const resist = @import("resist/spine.zig");
 const pattern = @import("pattern/root.zig");
@@ -100,8 +102,11 @@ pub const Problem = struct {
     cut_laws: []const CutLaw = &.{},
     /// The deck's `pex_fill` layers: one at the height and thickness of
     /// another conductor layer couples sideways to its shapes as if the two
-    /// were one layer (joins.zig `coupleInto`).
+    /// were one layer (lateral.zig).
     fill: []const LayerId = &.{},
+    /// Nets read as not drawn, ascending: fill the deck ignores. Their
+    /// shapes stand in no coupling's way and couple to nothing.
+    absent: []const u32 = &.{},
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer
@@ -190,7 +195,8 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, &regions, node_of);
     rects.region_colour = colour;
-    try joins.coupleInto(gpa, &rects, problem, out, refusal);
+    rects.absent = problem.absent;
+    try lateral.coupleInto(gpa, &rects, problem, out, refusal);
     try overlap.overlapsInto(gpa, &rects, problem, out);
     try patternsInto(gpa, &rects, problem, out);
     try joins.viasInto(gpa, &rects, problem, out, refusal);

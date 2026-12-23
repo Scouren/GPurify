@@ -203,7 +203,7 @@ test "the PEX-012 page's fill example extracts as the page prints it" {
     // from both bars, at x = 1.5, 4.5 and 7.5 µm. The page's deck and its
     // printed netlist are read from the page; every value is held to half
     // a unit of its last printed digit. Its `grounded` figures (1.066933 fF
-    // to ground, the coupling 0.071719 fF) are checked the same way.
+    // to ground, the coupling 0.050203 fF) are checked the same way.
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -233,7 +233,7 @@ test "the PEX-012 page's fill example extracts as the page prints it" {
         .{ want.ground[0], got.ground[0] },         .{ want.ground[1], got.ground[1] },
         .{ want.coupling, got.coupling },           .{ want.resistance[0], got.resistance[0] },
         .{ want.resistance[1], got.resistance[1] }, .{ 1.066933, grounded.ground[0] },
-        .{ 1.066933, grounded.ground[1] },          .{ 0.071719, grounded.coupling },
+        .{ 1.066933, grounded.ground[1] },          .{ 0.050203, grounded.coupling },
     };
     for (pairs) |p| {
         if (!(@abs(p[0] - p[1]) <= 5e-7)) std.debug.print("page {any}\nfloating {any}\ngrounded {any}\n", .{ want, got, grounded });

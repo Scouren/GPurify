@@ -98,8 +98,7 @@ pub fn route(e: Engine) Route {
 
 /// The farthest lateral coupling the closed forms take on any of
 /// `stacks` (the nominal and each corner's), in database units, rounded
-/// up: `halo` thicknesses of the thickest conductor (joins.zig
-/// `coupleInto`). Asserts `halo` is finite and not negative.
+/// up: `halo` thicknesses of the thickest conductor (lateral.zig). Asserts `halo` is finite and not negative.
 pub fn couplingReach(stacks: []const *const ingest.deck.ProcessStack, conductors: []const LayerId, halo: f64, dbu_per_um: f64) Dbu {
     assert(std.math.isFinite(halo) and halo >= 0.0);
     assert(dbu_per_um > 0.0);

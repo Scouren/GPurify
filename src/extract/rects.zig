@@ -1,5 +1,5 @@
 //! Every conductor rectangle and via cut of an extraction, in one store:
-//! what the joins (joins.zig), the overlaps (overlap.zig) and the pattern
+//! what the couplings (lateral.zig, overlap.zig), the vias (joins.zig) and the pattern
 //! lookup read. In: the drawn store, the nets' regions, each region's node.
 //! Out: `RectStore`, each row tagged with its region's net and node. Ported
 //! from crates/extract/src/analytical.rs (`rect_store`).
@@ -8,7 +8,7 @@
 //! - `pub const RectStore = struct`, `RectStore.empty`, `deinit`,
 //!   `build(rs: *RectStore, gpa: Allocator, store: *const GeometryStore, cut_layers: []const LayerId, regions: *const Regions, node_of: []const NodeId) Allocator.Error!void`,
 //!   `touches(rs: *const RectStore, row: PolyId, box: Bbox) bool`, `holds(rs: *const RectStore, row: PolyId, x: Dbu, y: Dbu) bool`,
-//!   `sameNet(rs: *const RectStore, a: u32, b: u32) bool`,
+//!   `isAbsent(rs: *const RectStore, row: u32) bool`, `sameNet(rs: *const RectStore, a: u32, b: u32) bool`,
 //!   `couple(rs: *const RectStore, gpa: Allocator, rows: [2]u32, ff: f64, out: *ParasiticNetwork) Allocator.Error!void`
 
 const std = @import("std");
@@ -51,6 +51,8 @@ pub const RectStore = struct {
     /// Each region's mask (`process.no_colour` for none), set by the
     /// caller after `build`; empty: no region has one.
     region_colour: []const u8 = &.{},
+    /// Nets whose rows neither couple nor hide, ascending (borrowed).
+    absent: []const u32 = &.{},
 
     pub const empty: RectStore = .{};
 
@@ -158,6 +160,15 @@ pub const RectStore = struct {
             if (slant.* != none and rs.slant_row.items[slant.*] == none) rs.slant_row.items[slant.*] = @intCast(row);
         }
         for (rs.slant_row.items) |row| assert(row != none);
+    }
+
+    /// Whether `row` is on a net read as not drawn (`absent`).
+    pub fn isAbsent(rs: *const RectStore, row: u32) bool {
+        return std.sort.binarySearch(u32, rs.absent, rs.net.items[row], struct {
+            fn order(want: u32, item: u32) std.math.Order {
+                return std.math.order(want, item);
+            }
+        }.order) != null;
     }
 
     /// Whether two rows are on one net, or one is a cut (no net).

@@ -79,7 +79,8 @@ Two nets couple where their shapes face each other. GPurify uses two parallel-pl
 
 For \\( C_\text{side} \\), two rectangles of different nets lie side by side on one layer.
 \\( t \\) is the layer's thickness, \\( L \\) the length they face each other, \\( S \\) the gap,
-and \\( \varepsilon_r \\) the layer's `dielectric`. For \\( C_\text{over} \\), two rectangles on two
+and \\( \varepsilon_r \\) the layer's `dielectric`. Only the first shape across the gap counts: what
+stands behind it, over the length it covers, is hidden. For \\( C_\text{over} \\), two rectangles on two
 layers overlap. \\( A \\) is the overlap area, \\( d \\) the gap from the top of the lower layer to
 the bottom of the upper one, and \\( \varepsilon_r \\) the lower layer's `dielectric`. Area with
 another conductor in the gap is left out of \\( A \\): the plates face that conductor, not each other.

@@ -136,8 +136,12 @@ failures.
 
 **How GPurify measures it.** In closed form, two rectangles of different nets on one layer couple
 by `ε₀ εr t L / S`. Here `t` is the layer's thickness, `L` the length they face each other, `S` the
-gap and `εr` the layer's `dielectric`. Two rectangles couple only when they face each other within
-`coupling_halo` thicknesses. Two overlapping rectangles on two layers couple by `ε₀ εr A / d`. Here
+gap and `εr` the layer's `dielectric`. A sidewall faces the first shape along each line across the
+gap, of any net, its own included, within `coupling_halo` thicknesses. So a neighbour covering part
+of the length couples over that part, and the rest looks through to the next one. Shapes couple and
+hide sideways only on one plane: a layer, or a layer and a fill layer (`pex_fill`) of the same
+height and thickness. Layers of different height or thickness do neither, however near they stand.
+The couplings of two regions are one element. Two overlapping rectangles on two layers couple by `ε₀ εr A / d`. Here
 `A` is the overlap area, `d` the gap from the top of the lower layer to the bottom of the upper one,
 and `εr` the lower layer's `dielectric`. Where a third conductor of any net has part of its
 thickness in that gap, it takes the field: `A` counts only the area with nothing between, so a
@@ -209,10 +213,26 @@ that is 1.024556 fF, listed under both nets. Net `c` overlaps each of them by 0.
 | `coupling_threshold` | capacitance | A coupling below this is grounded on both nets. See [PEX-008](output.md#pex-008-reduction-modes). |
 
 **Status and limits.** Partial. The closed forms see one permittivity per layer and count no
-fringing. Two shapes side by side couple whatever stands between them, which is wrong in dense
-routing: the middle one of ten sky130 met1 wires 0.14, 0.28 or 0.56 µm apart reads 44, 47 and 45 %
-more total capacitance than FastCap gives it. Its coupling to each nearest neighbour reads 24, 33
-and 42 % low there, and to the next ones several times too high (34 aF/µm against 7.0 at 0.14 µm).
+fringing. The table compares them with FastCap for the middle wire of a row of sky130 met1 wires
+0.14 µm wide (`tests/extract/facing/fastcap.zig`, `-Dcomparison-tests`):
+
+| Gap | Wires | Total C, FastCap | Total C, here | Nearest coupling, FastCap | Nearest coupling, here |
+|---|---|---|---|---|---|
+| 0.14 µm | 3 | 305 aF/µm | 290 aF/µm (-5.0 %) | 142 aF/µm | 102 aF/µm (-28 %) |
+| 0.14 µm | 5 | 306 aF/µm | 290 aF/µm (-5.4 %) | 135 aF/µm | 102 aF/µm (-24 %) |
+| 0.14 µm | 10 | 307 aF/µm | 290 aF/µm (-5.5 %) | 135 aF/µm | 102 aF/µm (-24 %) |
+| 0.28 µm | 3 | 189 aF/µm | 187 aF/µm (-1.2 %) | 82 aF/µm | 51 aF/µm (-38 %) |
+| 0.28 µm | 5 | 190 aF/µm | 187 aF/µm (-1.7 %) | 77 aF/µm | 51 aF/µm (-33 %) |
+| 0.28 µm | 10 | 191 aF/µm | 187 aF/µm (-1.8 %) | 77 aF/µm | 51 aF/µm (-33 %) |
+| 0.56 µm | 3 | 129 aF/µm | 136 aF/µm (+5.4 %) | 48 aF/µm | 26 aF/µm (-46 %) |
+| 0.56 µm | 5 | 130 aF/µm | 136 aF/µm (+4.8 %) | 45 aF/µm | 26 aF/µm (-42 %) |
+| 0.56 µm | 10 | 130 aF/µm | 136 aF/µm (+4.7 %) | 44 aF/µm | 26 aF/µm (-42 %) |
+
+The total is within 6 %, because two errors cancel: each coupling lacks its fringe and reads 24 to
+46 % low, and the capacitance to ground, which the neighbours shield, reads three to seven times too
+high in the row of ten. A crosstalk analysis reads the coupling alone; for it, use the pattern
+tables or solve the net. The second neighbour, which gets no coupling here, has 5 to 12 % of the
+nearest one's in a row of ten. A 45-degree shape neither hides a neighbour nor is hidden.
 Metal between two layers hides by its drawn shape alone. Two 4 µm plates on met1 and met3 couple by
 0.76 fF in FastCap and 0.57 fF here; a met2 plate that just covers them leaves 0.09 fF and here
 nothing; 0.14 µm met2 stripes over half of them leave 0.11 fF and here 0.29. Two conductor layers drawn at the

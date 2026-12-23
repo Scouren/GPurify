@@ -128,6 +128,7 @@ const Sweep = struct {
             s.level_of.items[@backingInt(level.layer)] = @intCast(i);
             const rows = store.polysOnLayer(level.layer);
             for (rows.start..rows.end) |row| {
+                if (s.rects.isAbsent(@intCast(row))) continue;
                 try s.stack.append(s.gpa, @intCast(row));
                 window = window.merge(store.polyBbox(@fromBackingInt(@intCast(row))));
             }
