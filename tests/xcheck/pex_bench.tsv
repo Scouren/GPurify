@@ -89,20 +89,20 @@ gf180mcuD	E	m3_m4_n8	agrees	-
 gf180mcuD	E	m4_m5_n2	agrees	-	
 gf180mcuD	E	m4_m5_n4	agrees	-	
 gf180mcuD	E	m4_m5_n8	agrees	-	
-ihp-sg13g2	A	m1_plate	differs	92.5	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m1_wire	differs	0.925	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m2_plate	differs	45.375	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m2_wire	differs	0.45375	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m3_plate	differs	29.95	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m3_wire	differs	0.2995	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m4_plate	differs	22.35	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m4_wire	differs	0.2235	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m5_plate	differs	17.825	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	m5_wire	differs	0.17825	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	tm1_plate	differs	14.125	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	tm1_wire	differs	0.14125	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	tm2_plate	differs	8.075	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
-ihp-sg13g2	A	tm2_wire	differs	0.08075	the deck's [PS] gives Metal1 37 aF/um2 measured, the rest parallel plate, and no fringe; the bench reads Magic's sg13g2 tech file
+ihp-sg13g2	A	m1_plate	differs	100.417	area_cap: the deck has [PS]'s measured 37 aF/um2, the bench Magic's 35.015; the fringe is the same
+ihp-sg13g2	A	m1_wire	differs	4.923085	area_cap: the deck has [PS]'s measured 37 aF/um2, the bench Magic's 35.015; the fringe is the same
+ihp-sg13g2	A	m2_plate	differs	52.3346	area_cap: the deck has the parallel plate at [PS]'s height, under 0.2 % below Magic's; the fringe is the same
+ihp-sg13g2	A	m2_wire	agrees	-	
+ihp-sg13g2	A	m3_plate	differs	36.2204	area_cap: the deck has the parallel plate at [PS]'s height, under 0.2 % below Magic's; the fringe is the same
+ihp-sg13g2	A	m3_wire	agrees	-	
+ihp-sg13g2	A	m4_plate	differs	28.1666	area_cap: the deck has the parallel plate at [PS]'s height, under 0.2 % below Magic's; the fringe is the same
+ihp-sg13g2	A	m4_wire	agrees	-	
+ihp-sg13g2	A	m5_plate	differs	23.3304	area_cap: the deck has the parallel plate at [PS]'s height, under 0.2 % below Magic's; the fringe is the same
+ihp-sg13g2	A	m5_wire	agrees	-	
+ihp-sg13g2	A	tm1_plate	agrees	-	
+ihp-sg13g2	A	tm1_wire	agrees	-	
+ihp-sg13g2	A	tm2_plate	differs	14.31	area_cap: the deck has the parallel plate at [PS]'s height, under 0.2 % below Magic's; the fringe is the same
+ihp-sg13g2	A	tm2_wire	agrees	-	
 ihp-sg13g2	B	m2_over_m1	differs	6.72262	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
 ihp-sg13g2	B	m3_over_m1	differs	2.31224	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
 ihp-sg13g2	B	m3_over_m2	differs	6.72262	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap

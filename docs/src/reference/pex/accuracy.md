@@ -26,6 +26,13 @@ field instead of the closed forms. Everything else in the run stays in closed fo
 | Coupling to a net not solved | Parallel plate | Parallel plate, unchanged |
 | Inductance | None | Self and mutual, from the filament solve |
 
+`fringe_cap` is one number for every width, so the closed form's error on a lone wire moves with the
+width. The `ihp_sg13g2` deck's numbers are its PDK's own, from the Magic extraction file. Against
+FastCap 2.0 on that process's stack, a lone wire of the least width is within 1 % for Metal1 to
+Metal5, 3 % over for TopMetal1, 5 % for GatPoly and 11 % for TopMetal2; at four times that width it is
+from 10 % under (Metal4) to 4 % over (TopMetal2). The comparison suite holds each
+(`tests/gpurify/fastcap_fringe.zig`).
+
 The capacitance solve meshes every face of the solved nets' shapes, and every interface where the
 dielectric changes with height, over a window around them. With `--quasistatic` it solves one mesh:
 the panel size is the smallest length the stack states, coarsened until the mesh fits 1,048,576
