@@ -1000,8 +1000,6 @@ M5.2b	foundry	misses	metal5	fail	M5.2b	-683041 445812 -675380 460509
 M5.4	gpurify	misses	density-M5_4_fail	fail	M5.4	-100000 0 0 100000
 MDN.2a	gpurify	misses	ldnmos	fail	MDN.2a	-3514088 5043833 -3507245 5050760
 MDN.2a	gpurify	misses	ldnmos	fail	MDN.2a	-3515609 5189967 -3509609 5197207
-MDN.2a	gpurify	misses	ldnmos	fail	MDN.2a	-3599454 5043683 -3592132 5049745
-MDN.2a	gpurify	misses	ldnmos	fail	MDN.2a	-3601231 5189992 -3595231 5196232
 MT.3	gpurify	misses	density-MT_3_fail	fail	MT.3	-100000 0 0 100000
 NP.5ci	gpurify	flags	nplus	pass	NP.5ci	-316509 1127275 -299013 1136728
 NW.2b_3.3V	gpurify	misses	nwell	fail	NW.2b_LV	-940395 1436850 -935761 1441484

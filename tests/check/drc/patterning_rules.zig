@@ -277,6 +277,27 @@ test "a figure whose own notch is below the colour spacing has no colouring" {
     try testgen.assertClean(sink.runs.items, &sink.out, RULE);
 }
 
+test "two corners of one figure below the colour spacing have no colouring" {
+    // Oracle: Calibre's self-conflict, worked by hand, on spacing's Euclidean
+    // measure: a hook whose two inner corners, (200, 100) and (260, 180), are
+    // 100 apart and whose facing sides are 200 or more. Under a colour spacing
+    // of 101 no number of masks splits it; at 100 one mask holds it.
+    var lb = LayoutBuilder.init(1);
+    _ = try lb.rect(gpa, 0, 0, 0, 200, 100);
+    _ = try lb.rect(gpa, 0, 0, 100, 40, 600);
+    _ = try lb.rect(gpa, 0, 0, 600, 600, 700);
+    _ = try lb.rect(gpa, 0, 500, 180, 600, 600);
+    _ = try lb.rect(gpa, 0, 260, 180, 500, 280);
+    var built = try common.finish(&lb);
+    defer built.deinit();
+    var sink: Sink = .{};
+    defer sink.deinit();
+    try common.runRules(&sink, &built.store, &common.single(patterning(3, 101)));
+    try testing.expectEqual(@as(u32, 1), sink.out.len());
+    try common.runRules(&sink, &built.store, &common.single(patterning(1, 100)));
+    try testgen.assertClean(sink.runs.items, &sink.out, RULE);
+}
+
 test "anchor conflicts agree with every colouring tried" {
     // Oracle: brute-force colouring (NV). On 4000 random connected graphs of
     // 1 to 6 nodes, 1 to 3 colours, and random anchors (a fifth of them on

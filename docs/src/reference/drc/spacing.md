@@ -62,9 +62,11 @@ ASAP7 rule M1.S.1; LEF/DEF 5.8 `SPACING`; KLayout
 **What it catches.** A gap between two parts of the same shape narrower than the limit, such as the
 slot of a U. The slot fills in during lithography just as a gap between two shapes does.
 
-**How GPurify measures it.** GPurify measures between two parallel edges of one shape that face each
-other across empty space and overlap along their length. Each shape is reported once, at its
-narrowest notch.
+**How GPurify measures it.** GPurify measures the straight distance across empty space between two
+edges of one shape that face each other, or between two of its corners where no edges do, as
+KLayout's `notch` does with the Euclidean metric. Two edges of a hole, or one of a hole and one of
+the outline, count too. An edge that ends at a wall of the shape sees nothing behind that wall. Each
+shape is reported once, at its narrowest notch.
 
 ![A met1 U-shape with a 0.10 µm slot against a 0.14 µm minimum notch](../../diagrams/drc-024.svg)
 
@@ -93,9 +95,9 @@ violations: 1
 The slot of a U-shaped wire is 100 nm wide against 140 nm. The point is the middle of the slot.
 
 **Status and limits.** Implemented. Pair every `space` rule with a `notch` rule of the same limit to
-cover the gaps inside a shape. Not measured: two corners of one shape across a gap with no facing
-edges, which KLayout's `space` reports. Two shapes that touch only at a corner are one shape, so the
-gap between their other parts is a notch.
+cover the gaps inside a shape. Two shapes that touch only at a corner are one shape, so the gap
+between their other parts is a notch. The corner itself is not: the shape is joined there, and
+[`width`](dimension.md) reports it at 0.
 
 **Sources.** SkyWater SKY130 rule x.6; IHP SG13G2 rule M1.b; LEF/DEF 5.8 `NOTCHLENGTH` and
 `ENDOFNOTCHWIDTH`; KLayout `notch`.

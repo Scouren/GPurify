@@ -1,8 +1,9 @@
 //! Widths and notches of one validated polygon. In: a `Polygon`. Out: the
 //! narrowest distance across its material (width) or across empty space
 //! between its own edges (notch), and where it is. A scanline sweep per axis
-//! finds facing rectilinear edges, a corner scan the diagonal necks, and an
-//! edge-pair scan the octilinear and any-angle measures. Exact on the whole
+//! finds facing rectilinear edges, a corner scan the diagonal necks and the
+//! notches between two corners, and an edge-pair scan the octilinear and
+//! any-angle measures. Exact on the whole
 //! domain but where a length is floored (`narrowestWidth2` keeps it
 //! squared). Ported from crates/geom/src/width.rs.
 //!
@@ -15,7 +16,8 @@
 //! - `pub fn narrowestFacing(gpa: Allocator, poly: Polygon, gap: Gap, scratch: *FacingScratch) Allocator.Error!?Found`
 //! - `pub fn narrowestWidth(gpa: Allocator, poly: Polygon, scratch: *FacingScratch) Allocator.Error!Dbu`
 //! - `pub fn narrowestWidth2(gpa: Allocator, poly: Polygon, scratch: *FacingScratch) Allocator.Error!DbuArea`
-//! - `pub fn narrowestNeck(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!?Found`
+//! - `pub fn narrowestUnder(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu, scratch: *FacingScratch) Allocator.Error!?Found`
+//! - `pub fn narrowestNeck(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?Found`
 //! - `pub fn narrowestPair2(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?Found2`
 //! - `pub fn narrowestPairAny(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?FoundAny`
 
@@ -105,7 +107,8 @@ const Event = struct {
     }
 };
 
-/// One concave corner and the diagonal its void quadrant points along.
+/// One corner and the diagonal away from which a neck runs: into the void
+/// quadrant of a concave corner, into the material one of a convex corner.
 const Corner = struct {
     x: i64,
     y: i64,
@@ -119,6 +122,9 @@ const Corner = struct {
         return false;
     }
 };
+
+/// One boundary edge between its ring's vertices before and after it.
+const Side = struct { before: Point, on: Seg, after: Point };
 
 pub fn polyEdges(poly: Polygon) EdgeIter {
     return .{ .poly = poly };
@@ -155,18 +161,32 @@ pub fn narrowestWidth(gpa: Allocator, poly: Polygon, scratch: *FacingScratch) Al
 pub fn narrowestWidth2(gpa: Allocator, poly: Polygon, scratch: *FacingScratch) Allocator.Error!DbuArea {
     // Every validated polygon has a facing pair across its own material.
     const facing_gap = (try narrowestFacing(gpa, poly, .width, scratch)).?.gap;
-    if (try neck2(gpa, poly, facing_gap)) |n| return n.d2;
+    if (try neck2(gpa, poly, .width, facing_gap)) |n| return n.d2;
     return dbu.mulWide(facing_gap, facing_gap);
 }
 
-/// The narrowest diagonal neck under `limit`: the gap between two concave
-/// corners facing each other across material, as at the inner corners of two
-/// overlapping rectangles (KLayout's Euclidean width). Facing edges whose
-/// projections overlap are `narrowestFacing`'s; this is the corner case it
-/// cannot see. The gap is the floored root of the exact squared gap; the
-/// comparison against `limit` is exact.
-pub fn narrowestNeck(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!?Found {
-    const n = try neck2(gpa, poly, limit) orelse return null;
+/// The narrowest width or notch of a rectilinear polygon under `limit`,
+/// Euclidean: `narrowestFacing`'s, or `narrowestNeck`'s where that is
+/// narrower. A gap of exactly `limit` is none.
+pub fn narrowestUnder(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu, scratch: *FacingScratch) Allocator.Error!?Found {
+    const face = try narrowestFacing(gpa, poly, gap, scratch);
+    const reach = if (face) |f| @min(f.gap, limit) else limit;
+    if (try narrowestNeck(gpa, poly, gap, reach)) |neck| return neck;
+    const f = face orelse return null;
+    return if (f.gap < limit) f else null;
+}
+
+/// The narrowest gap between two corners under `limit`, the case facing
+/// edges (`narrowestFacing`) cannot see (KLayout's Euclidean `width` and
+/// `notch`). `.width`: two concave corners facing each other across
+/// material, as at the inner corners of two overlapping rectangles.
+/// `.notch`: two convex corners facing each other across empty space, on one
+/// ring or two. Where the figure meets itself at a point it is joined: a
+/// width of 0 there and no notch, as empty space does not pass a corner. The
+/// gap is the floored root of the exact squared gap; the comparison against
+/// `limit` is exact.
+pub fn narrowestNeck(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?Found {
+    const n = try neck2(gpa, poly, gap, limit) orelse return null;
     return .{ .gap = ops.isqrt(n.d2), .at = n.at };
 }
 
@@ -180,20 +200,37 @@ pub fn narrowestNeck(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!
 /// the figure meets itself: 0; an acute tip: 0; an axis edge and a 45-degree
 /// one at 135 degrees, each with an end strictly on the other's material
 /// side, between the parts of each on the other's material side (gf180mcu
-/// `fd_pv` NW.1a). A notch is two antiparallel edges facing across empty
-/// space over a stretch of positive length.
+/// `fd_pv` NW.1a). A notch is KLayout's Euclidean `notch` in the same way,
+/// each side read from the other's empty side (`relation.pairThreshold2`
+/// under `.space`): two facing edges, two corners, an edge and a slanted one,
+/// and 0 at a concave corner with under 90 degrees of empty space. A pair
+/// whose nearest points have the figure between them (`inSight`) is none, and
+/// so is a point where the figure meets itself, which joins it.
 pub fn narrowestPair2(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?Found2 {
     // ponytail: pairs within `limit` along x, O(n²) only when every edge sits
     // in one `limit`-wide column; a sweep by both axes if that gets slow.
-    const edges = try edgesByX(gpa, poly);
-    defer gpa.free(edges);
+    const sides = try sidesByX(gpa, poly);
+    defer gpa.free(sides);
     var best: ?Found2 = null;
     const bound = 2 * dbu.mulWide(limit, limit);
-    for (edges, 0..) |e, i| {
+    for (sides, 0..) |se, i| {
+        const e = se.on;
         const reach = @max(e.a.x, e.b.x) + limit;
-        for (edges[i + 1 ..]) |f| {
+        const ylo = @min(e.a.y, e.b.y) - limit;
+        const yhi = @max(e.a.y, e.b.y) + limit;
+        for (sides[i + 1 ..]) |sf| {
+            const f = sf.on;
             if (@min(f.a.x, f.b.x) > reach) break;
-            const pair: ?[2]Seg = if (facing(e, f, gap)) .{ e, f } else if (gap == .width) slanted(e, f) else null;
+            if (@min(f.a.y, f.b.y) > yhi or @max(f.a.y, f.b.y) < ylo) continue;
+            const pair: ?[2]Seg = switch (gap) {
+                .width => if (facing(e, f)) .{ e, f } else slanted(e, f),
+                .notch => blk: {
+                    const d2 = relation.pairThreshold2(.space, .euclidean, .never, reversed(e), reversed(f)) orelse continue;
+                    if (d2 >= bound or !inSight(se, sf, .whole(d2))) continue;
+                    // Each cut to the other's empty side.
+                    break :blk .{ cutTo(e, reversed(f)).?, cutTo(f, reversed(e)).? };
+                },
+            };
             const p = pair orelse continue;
             const n = ops.segSegNear2(p[0], p[1]);
             keep2(&best, bound, n.d2, mid4(n.on_p2, n.on_q2));
@@ -222,18 +259,20 @@ pub fn narrowestPair2(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Alloc
 /// Euclidean `width` at its default `angle_limit`: the least, over every
 /// ordered pair of edges at more than 90 degrees, of the distance between the
 /// parts of each on the other's material side (`relation.pairThresholdAny`
-/// under `.width`). On octilinear figures it is `narrowestPair2`. A notch is
-/// as `narrowestPair2` reads one.
+/// under `.width`). On octilinear figures it is `narrowestPair2`. The notch
+/// is KLayout's too (`.space`), as `narrowestPair2` reads it.
 pub fn narrowestPairAny(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?FoundAny {
-    const edges = try edgesByX(gpa, poly);
-    defer gpa.free(edges);
+    const sides = try sidesByX(gpa, poly);
+    defer gpa.free(sides);
     var best: ?FoundAny = null;
     const bound = 2 * dbu.mulWide(limit, limit);
-    for (edges, 0..) |e, i| {
+    for (sides, 0..) |se, i| {
+        const e = se.on;
         const reach = @max(e.a.x, e.b.x) + limit;
         const ylo = @min(e.a.y, e.b.y);
         const yhi = @max(e.a.y, e.b.y);
-        for (edges[i + 1 ..]) |f| {
+        for (sides[i + 1 ..]) |sf| {
+            const f = sf.on;
             if (@min(f.a.x, f.b.x) > reach) break;
             if (@min(f.a.y, f.b.y) > yhi + limit or ylo > @max(f.a.y, f.b.y) + limit) continue;
             switch (gap) {
@@ -241,7 +280,10 @@ pub fn narrowestPairAny(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) All
                     const d2 = relation.pairThresholdAny(.width, .when_touching, reversed(pq[0]), reversed(pq[1])) orelse continue;
                     keepAny(&best, bound, d2, e, f);
                 },
-                .notch => if (facing(e, f, .notch)) keepAny(&best, bound, ops.segSegTwice2(e, f), e, f),
+                .notch => {
+                    const d2 = relation.pairThresholdAny(.space, .never, reversed(e), reversed(f)) orelse continue;
+                    if (d2.floor < bound and inSight(se, sf, d2)) keepAny(&best, bound, d2, e, f);
+                },
             }
         }
     }
@@ -332,9 +374,9 @@ fn sweepAxis(gpa: Allocator, s: *FacingScratch, vertical: bool, gap: Gap) Alloca
 }
 
 /// `narrowestNeck` with the gap squared, exact.
-fn neck2(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!?Found2 {
-    // ponytail: pairs within `limit` along x, O(k²) only when every concave
-    // corner sits in one `limit`-wide column.
+fn neck2(gpa: Allocator, poly: Polygon, gap: Gap, limit: Dbu) Allocator.Error!?Found2 {
+    // ponytail: pairs within `limit` along x, O(k²) only when every corner of
+    // the kind sits in one `limit`-wide column.
     var corners: std.ArrayList(Corner) = .empty;
     defer corners.deinit(gpa);
     for (0..poly.ringCount()) |k| {
@@ -347,9 +389,11 @@ fn neck2(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!?Found2 {
             const iy = r.ys[c] - r.ys[p];
             const ox = r.xs[q] - r.xs[c];
             const oy = r.ys[q] - r.ys[c];
-            // Material left of travel: a right turn is concave, and the void
-            // lies back along the way in and on along the way out.
-            if (@as(i128, ix) * oy - @as(i128, iy) * ox < 0) {
+            // Material left of travel: a right turn is concave, and its void
+            // lies back along the way in and on along the way out; a left
+            // turn is convex, and there lies its material.
+            const turn = @as(i128, ix) * oy - @as(i128, iy) * ox;
+            if (if (gap == .width) turn < 0 else turn > 0) {
                 try corners.append(gpa, .{ .x = r.xs[c], .y = r.ys[c], .vx = std.math.sign(ox - ix), .vy = std.math.sign(oy - iy) });
             }
         }
@@ -362,7 +406,7 @@ fn neck2(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!?Found2 {
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             if (dx >= limit) break;
-            // Opposite voids, and each corner on the other's material side.
+            // Opposite quadrants, and each corner on the other's other side.
             if (b.vx != -a.vx or b.vy != -a.vy or dx * a.vx > 0 or dy * a.vy > 0) continue;
             const gap2 = dbu.mulWide(dx, dx) + dbu.mulWide(dy, dy);
             if (gap2 < limit2 and (best == null or gap2 < best.?.d2)) {
@@ -375,16 +419,21 @@ fn neck2(gpa: Allocator, poly: Polygon, limit: Dbu) Allocator.Error!?Found2 {
 
 /// Every edge of positive length, ascending by its least x: the order the
 /// pair scans break on once an edge starts past the limit.
-fn edgesByX(gpa: Allocator, poly: Polygon) Allocator.Error![]Seg {
-    var list: std.ArrayList(Seg) = .empty;
+fn sidesByX(gpa: Allocator, poly: Polygon) Allocator.Error![]Side {
+    var list: std.ArrayList(Side) = .empty;
     errdefer list.deinit(gpa);
-    var it = polyEdges(poly);
-    while (it.next()) |s| {
-        if (!s.a.eql(s.b)) try list.append(gpa, s);
+    for (0..poly.ringCount()) |k| {
+        const r = poly.ring(@intCast(k));
+        const n = r.xs.len;
+        for (0..n) |i| {
+            const s = ops.ringEdge(r.xs, r.ys, i);
+            if (s.a.eql(s.b)) continue;
+            try list.append(gpa, .{ .before = ops.ringEdge(r.xs, r.ys, (i + n - 1) % n).a, .on = s, .after = ops.ringEdge(r.xs, r.ys, (i + 1) % n).b });
+        }
     }
-    std.mem.sortUnstable(Seg, list.items, {}, struct {
-        fn lessThan(_: void, a: Seg, b: Seg) bool {
-            return @min(a.a.x, a.b.x) < @min(b.a.x, b.b.x);
+    std.mem.sortUnstable(Side, list.items, {}, struct {
+        fn lessThan(_: void, a: Side, b: Side) bool {
+            return @min(a.on.a.x, a.on.b.x) < @min(b.on.a.x, b.on.b.x);
         }
     }.lessThan);
     return list.toOwnedSlice(gpa);
@@ -463,26 +512,76 @@ fn cutTo(s: Seg, line: Seg) ?Seg {
     return if (a > 0) .{ .a = s.a, .b = x } else .{ .a = x, .b = s.b };
 }
 
-/// Whether `(e, f)` face each other: antiparallel and each strictly on the
-/// other's material side (`.width`), or each on the other's empty side over
-/// a stretch of positive length (`.notch`).
-fn facing(e: Seg, f: Seg, gap: Gap) bool {
+/// Whether `(e, f)` face each other across material: antiparallel and each
+/// strictly on the other's material side. They need not overlap: past each
+/// other's ends the two are as far apart as their nearest ends (a neck).
+fn facing(e: Seg, f: Seg) bool {
     const u = dir(e);
     const v = dir(f);
     if (u[0] * v[1] != u[1] * v[0] or u[0] * v[0] + u[1] * v[1] >= 0) return false;
-    const want: i128 = if (gap == .width) 1 else -1;
-    const fe = std.math.sign(sideOf(e, f.a));
-    const ef = std.math.sign(sideOf(f, e.a));
+    const fe = sideOf(e, f.a);
+    const ef = sideOf(f, e.a);
     // Antiparallel on one line and touching: where the figure meets itself
     // across a point (the connected corner model), a width of 0.
-    if (gap == .width and fe == 0 and ef == 0) return ops.segmentsIntersect(e, f);
-    if (fe != want or ef != want) return false;
-    // A width pair need not overlap: past each other's ends the two edges
-    // are as far apart as their nearest ends (a neck).
-    if (gap == .width) return true;
-    const e0 = u[0] * e.a.x + u[1] * e.a.y;
-    const e1 = u[0] * e.b.x + u[1] * e.b.y;
-    const f0 = u[0] * f.a.x + u[1] * f.a.y;
-    const f1 = u[0] * f.b.x + u[1] * f.b.y;
-    return @max(@min(e0, e1), @min(f0, f1)) < @min(@max(e0, e1), @max(f0, f1));
+    if (fe == 0 and ef == 0) return ops.segmentsIntersect(e, f);
+    return fe > 0 and ef > 0;
+}
+
+/// Whether empty space, and not the figure itself, lies next to the nearest
+/// points of a notch pair `d2` apart (KLayout's `shielded`): a side that ends
+/// at a wall sees nothing behind that wall. Pairs that see each other at both
+/// ends and have the figure in between are left in; the figure's nearer side
+/// there is a narrower notch, as it is where two sides meet at a point.
+fn inSight(e: Side, f: Side, d2: Twice) bool {
+    const touching = d2.floor == 0 and !d2.inexact;
+    return touching or !walled(e, f, d2) and !walled(f, e, d2);
+}
+
+/// Whether an end of `e` is the point nearest `f`'s part on `e`'s empty
+/// side, `d2` away, and the way there starts into the figure.
+fn walled(e: Side, f: Side, d2: Twice) bool {
+    const along = dir(e.on);
+    const g = dir(f.on);
+    const slant = along[0] * g[1] - along[1] * g[0];
+    for ([2]Point{ e.on.a, e.on.b }, 0..) |p, k| {
+        // An end on the figure's side of `f` is cut away.
+        if (sideOf(f.on, p) > 0) continue;
+        const run = [2]i128{ p.x - f.on.a.x, p.y - f.on.a.y };
+        const t = run[0] * g[0] + run[1] * g[1];
+        const span = g[0] * g[0] + g[1] * g[1];
+        var toward: [2]i128 = undefined;
+        // Whether the nearest point of all of `f` is on `e`'s empty side.
+        var seen: bool = undefined;
+        if (t > 0 and t < span) {
+            // Its foot on `f`, square to it.
+            toward = .{ -g[1], g[0] };
+            seen = along[0] * toward[1] - along[1] * toward[0] <= 0;
+        } else {
+            const q = if (t <= 0) f.on.a else f.on.b;
+            toward = .{ q.x - p.x, q.y - p.y };
+            seen = sideOf(e.on, q) <= 0;
+        }
+        const far: Twice = if (seen) ops.pointSegTwice2(p, f.on) else blk: {
+            // Nearest where `f` crosses `e`'s line, straight on past `p`.
+            toward = if (k == 0) .{ -along[0], -along[1] } else along;
+            const c: i256 = run[1] * g[0] - run[0] * g[1];
+            const length2: i256 = along[0] * along[0] + along[1] * along[1];
+            assert(slant != 0);
+            break :blk ops.twiceRatio(c * c * length2, @as(i256, slant) * slant);
+        };
+        if (d2.lessThan(far)) continue;
+        const in = if (k == 0) Seg{ .a = e.before, .b = p } else e.on;
+        const out = if (k == 0) e.on else Seg{ .a = p, .b = e.after };
+        if (!emptyWay(dir(in), dir(out), toward)) return true;
+    }
+    return false;
+}
+
+/// Whether `v` leaves the corner between `in` and `out` into the empty space
+/// on their right, their own lines included.
+fn emptyWay(in: [2]i128, out: [2]i128, v: [2]i128) bool {
+    const right_in = in[0] * v[1] - in[1] * v[0] <= 0;
+    const right_out = out[0] * v[1] - out[1] * v[0] <= 0;
+    const concave = in[0] * out[1] - in[1] * out[0] < 0;
+    return if (concave) right_in and right_out else right_in or right_out;
 }

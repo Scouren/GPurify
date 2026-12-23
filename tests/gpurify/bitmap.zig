@@ -25,12 +25,12 @@
 //! - `min_spacing` (DRC-023): every pair of drawn rows (cells) in different
 //!   figures, Euclidean, boundary to boundary. Two figures never touch, so
 //!   no pair measures 0.
-//! - `notch` (DRC-024): per figure, the narrowest gap between two of its
-//!   cells in one row or column with none of its cells between: parallel
-//!   edges facing across empty space with overlapping projections, holes
-//!   included, corner-to-corner gaps not measured. A gap between two parts
-//!   of a figure joined only at corners is a notch (`.#.|#.#` has one of
-//!   100).
+//! - `notch` (DRC-024): per figure, the narrowest Euclidean gap across empty
+//!   space between two of its cells: a cell open to the right and one open to
+//!   the left beyond it, and the same upwards, side to side or corner to
+//!   corner, holes included. A gap between two parts of a figure joined only
+//!   at corners is a notch (`.#.|#.#` has one of 100); the joined corner
+//!   itself, a width of 0, is none.
 //! - `min_area` (DRC-017): per figure, its cell count times `s²`.
 //! - `min_enclosed_area` (DRC-019): per figure, each bounded 4-connected
 //!   component of the cells not in it, times `s²`.
@@ -143,7 +143,7 @@ const Kind = struct {
 };
 
 /// Widths on cells: 0 (a corner contact), 100, 141 (√2·s), 200, 223
-/// (√5·s), 282, 300, 400. Notches are 100 or 200. Areas and holes are
+/// (√5·s), 282, 300, 400. Notches are 100, 141, 200, 223 or 282. Areas and holes are
 /// multiples of 10 000 nm².
 const kinds = [_]Kind{
     .{ .name = "min_width", .catalog = "DRC-010", .check = "width(met1)", .unit = "nm", .limits = &.{ 120, 150, 200, 250 }, .measure = minWidth },
@@ -362,15 +362,28 @@ fn minSpacing(arena: Allocator, figs: []const Set, n: i64) Allocator.Error![]con
     return out.items;
 }
 
-/// Squared narrowest gap between two cells of `fig` in one row or column
-/// with none of its cells between.
+/// Squared narrowest gap between a cell of `fig` open one way (right, up)
+/// and one of its cells further that way, open the other way.
 fn notch2(fig: Set) ?i64 {
     var best: ?i64 = null;
     var it: Cells = .{ .left = fig };
     while (it.next()) |c| for ([_][2]i64{ .{ 1, 0 }, .{ 0, 1 } }) |d| {
-        var k: i64 = 1;
-        while (k < 6 and !has(fig, .{ c[0] + k * d[0], c[1] + k * d[1] })) k += 1;
-        if (k < 6 and k > 1) best = @min(best orelse std.math.maxInt(i64), (k - 1) * s * (k - 1) * s);
+        if (has(fig, .{ c[0] + d[0], c[1] + d[1] })) continue;
+        var to: Cells = .{ .left = fig };
+        next: while (to.next()) |e| {
+            if (has(fig, .{ e[0] - d[0], e[1] - d[1] })) continue;
+            const over = (e[0] - c[0]) * d[0] + (e[1] - c[1]) * d[1] - 1;
+            // Straight across, or both corners of the figure towards the other.
+            const step: [2]i64 = .{ std.math.sign(e[0] - c[0]) * d[1], std.math.sign(e[1] - c[1]) * d[0] };
+            const corners = [4]Cell{
+                .{ c[0] + step[0], c[1] + step[1] }, .{ c[0] + d[0] + step[0], c[1] + d[1] + step[1] },
+                .{ e[0] - step[0], e[1] - step[1] }, .{ e[0] - d[0] - step[0], e[1] - d[1] - step[1] },
+            };
+            if (step[0] != 0 or step[1] != 0) for (corners) |q| {
+                if (has(fig, q)) continue :next;
+            };
+            if (over >= 1) best = @min(best orelse std.math.maxInt(i64), dist2(c, e, 0));
+        }
     };
     return best;
 }
