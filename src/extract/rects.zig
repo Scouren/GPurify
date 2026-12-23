@@ -149,7 +149,7 @@ pub const RectStore = struct {
         }
         var permutation: std.ArrayList(u32) = .empty;
         defer permutation.deinit(gpa);
-        try builder.finish(gpa, @intCast(store.layerCount()), &rs.store, &permutation);
+        try builder.finishAs(gpa, store, &rs.store, &permutation);
         try rs.net.resize(gpa, permutation.items.len);
         try rs.node.resize(gpa, permutation.items.len);
         try rs.slopes.resize(gpa, permutation.items.len);

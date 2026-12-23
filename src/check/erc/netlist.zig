@@ -177,7 +177,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
     }
     var scratch: Scratch = .{};
     defer scratch.deinit(gpa);
-    try run_.run(gpa, &view, .{
+    try run_.run(gpa, gpa, &view, .{
         .design = d,
         .facts = &net_facts,
         .ports = in.ports,

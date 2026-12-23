@@ -84,7 +84,7 @@ pub fn fieldSolve(arena: Allocator, loaded: *const Loaded, extracted: *const Ext
     }
     var drawn: GeometryStore = .empty;
     var permutation: std.ArrayList(u32) = .empty;
-    try builder.finish(arena, @intCast(store.layerCount()), &drawn, &permutation);
+    try builder.finishAs(arena, store, &drawn, &permutation);
     const drawn_origin = try arena.alloc(u32, permutation.items.len);
     for (drawn_origin, permutation.items) |*o, old| o.* = origin.items[old];
     var wires: GeometryStore = .empty;
@@ -280,7 +280,7 @@ fn mergeOverlaps(arena: Allocator, drawn: *const GeometryStore, origin: []const 
         start = end;
     }
     var permutation: std.ArrayList(u32) = .empty;
-    try builder.finish(arena, @intCast(drawn.layerCount()), out, &permutation);
+    try builder.finishAs(arena, drawn, out, &permutation);
     const out_owner = try arena.alloc(u32, permutation.items.len);
     for (out_owner, permutation.items) |*o, old| o.* = owners.items[old];
     return out_owner;

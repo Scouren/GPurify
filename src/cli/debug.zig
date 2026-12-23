@@ -23,6 +23,7 @@ const gpurify = @import("gpurify");
 const whatif = gpurify.whatif;
 const args = @import("args.zig");
 const errors = @import("errors.zig");
+const replaceFile = @import("files.zig").replace;
 
 /// `--whatif FILE` and `--write-waivers FILE`; null when not given.
 pub const Files = struct { whatif: ?[]const u8 = null, waivers: ?[]const u8 = null };
@@ -69,7 +70,6 @@ pub fn whatIf(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, cli
     var diag: gpurify.RunDiagnostic = .{};
     const run = whatif.editedRun(gpa, arena, io, dir, cli_.inputs, options, &gpurify.pdks.decks, edits, &why, &diag) catch |e| switch (e) {
         error.Refused => return refuse(err, "--whatif {s}: {s}", .{ path, why }),
-        error.OutOfMemory => return error.OutOfMemory,
         else => {
             try errors.writeRun(err, e, &diag);
             return error.Reported;
@@ -99,10 +99,7 @@ pub fn writeWaivers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
     var keys: gpurify.waiver_keys.Keys = .{ .loaded = loaded, .extracted = extracted orelse &none };
     var bytes: Writer.Allocating = .init(arena);
     const left = try gpurify.waiver_keys.writeLines(&bytes.writer, arena, &keys, &outputs.violations);
-    var file = dir.createFileAtomic(io, path, .{ .replace = true }) catch |e| return refuse(err, "--write-waivers {s}: {t}", .{ path, e });
-    defer file.deinit(io);
-    file.file.writePositionalAll(io, bytes.written(), 0) catch |e| return refuse(err, "--write-waivers {s}: {t}", .{ path, e });
-    file.replace(io) catch |e| return refuse(err, "--write-waivers {s}: {t}", .{ path, e });
+    replaceFile(io, dir, path, bytes.written()) catch |e| return refuse(err, "--write-waivers {s}: {t}", .{ path, e });
     try err.print("wrote {s}\n", .{path});
     if (left > 0) try err.print("note: --write-waivers: {d} findings name no net or device a waiver can key, and are left out\n", .{left});
 }

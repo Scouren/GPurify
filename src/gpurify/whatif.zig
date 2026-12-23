@@ -140,6 +140,9 @@ pub fn editedRun(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.D
     };
     const edited = if (boxes.items.len == 0) cut else ingest.gds.edit.withBoxesIn(run_arena, cut, null, boxes.items, &gdiag) catch |e| return refuse(run_arena, why, "what-if: {s}: {t}", .{ inputs.layout, e });
     var out: Run = undefined;
+    var staged = options;
+    staged.stage = &diag.at;
+    diag.at = .load;
     out.loaded = try load_.loadBytes(gpa, run_arena, io, dir, asked, edited, decks, &diag.load);
     for (edits) |e| if (e == .remove) try refuseLeft(run_arena, &out.loaded, e.remove.layer, e.remove.box, why);
     const stack = &out.loaded.deck.deck.stack;
@@ -152,11 +155,12 @@ pub fn editedRun(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.D
     if (out.loaded.hierarchy != null or out.loaded.netlist_only) {
         out.extracted = .{};
     } else {
+        diag.at = .nets;
         out.extracted = try extracted_.extract(gpa, run_arena, &out.loaded, &diag.extract);
         try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
     }
     out.outputs = .{};
-    out.summary = try run_.runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
+    out.summary = try run_.runChecks(gpa, run_arena, &out.loaded, &out.extracted, staged, &out.outputs);
     return out;
 }
 
