@@ -13,12 +13,13 @@ const ParasiticNetwork = extract.network.ParasiticNetwork;
 const gpa = testing.allocator;
 
 const none = std.math.maxInt(u32);
-const layers = 5;
+const layers = 6;
 /// Heights and thicknesses, nm: layer 3 stands inside layer 2's height, so
-/// it faces nothing below that 2 is over and hides 2 from what is above.
-const height = [layers]f64{ 100, 500, 1_000, 1_100, 2_000 };
-const thickness = [layers]f64{ 200, 100, 400, 600, 300 };
-const k = [layers]f64{ 3.9, 4.2, 4.5, 4.0, 3.9 };
+/// it faces nothing below that 2 is over and hides 2 from what is above;
+/// layer 5 stands wholly inside 2's, so it faces nothing where 2 is drawn.
+const height = [layers]f64{ 100, 500, 1_000, 1_100, 2_000, 1_050 };
+const thickness = [layers]f64{ 200, 100, 400, 600, 300, 300 };
+const k = [layers]f64{ 3.9, 4.2, 4.5, 4.0, 3.9, 4.1 };
 const sheet: [layers]f64 = @splat(0.1);
 const zero: [layers]f64 = @splat(0.0);
 const stack: extract.Stack = .{ .thickness_nm = &thickness, .height_nm = &height, .sheet_res_ohm_sq = &sheet, .area_cap_af_um2 = &zero, .fringe_cap_af_um = &zero, .dielectric_k = &k };
@@ -35,7 +36,7 @@ fn extracted(polys: []const Poly, s: fixture.Symmetry, d: [2]i64, out: *Parasiti
     var c = try fixture.placed(polys, s, d);
     defer c.deinit();
     var refusal: extract.analytical.Refusal = .{};
-    try extract.analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = &conductors, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = stack, .halo = 0.0, .grid = fixture.grid }, out, &refusal);
+    try extract.analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = conductors[0..@min(layers, c.store.layerCount())], .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = stack, .halo = 0.0, .grid = fixture.grid }, out, &refusal);
 }
 
 /// The coupling between nets `a` and `b`, fF, every element summed.
@@ -63,7 +64,7 @@ fn box(b: [4]i64) [4][2]i64 {
 test "metal between two plates hides what it covers, on random layouts square by square" {
     // Oracle: the definition, counted on every 100 nm square of the plan
     // view: two layers there face each other when the gap between them
-    // holds no part of a third. Boxes on five layers of a 64 x 64 square
+    // holds no part of a third. Boxes on six layers of a 64 x 64 square
     // plane, each a net of its own but every seventh, which joins the one
     // before; enough boxes that the plane is cut into windows.
     const side = 64;
