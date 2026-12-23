@@ -32,6 +32,7 @@ const SpacingQuery = query.SpacingQuery;
 const CompiledDeck = check.deck.CompiledDeck;
 const Matching = @import("ingest").deck.Matching;
 const writeString = @import("../json.zig").writeString;
+const unanswered = @import("unanswered.zig");
 
 /// `Unrepresentable`: a NaN or infinite value, which JSON cannot carry
 /// (RFC 8259 §6). The output so far is partial: discard it.
@@ -42,10 +43,19 @@ pub const Error = error{Unrepresentable} || Writer.Error || Allocator.Error;
 pub fn writeAnswers(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable) Error!void {
     assert(cd.grid.dbu_per_um == 1000);
     const n = cd.deck.layers.len();
+    const left = try unanswered.collect(scratch, cd, strings);
+    defer left.deinit(scratch);
     try w.writeAll("{\"layers\":[");
     for (0..n) |i| {
         try item(w, i);
-        try layerEntry(w, scratch, cd, strings, @fromBackingInt(@as(u16, @intCast(i))));
+        const l: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+        try layerEntry(w, scratch, cd, strings, l);
+        try w.writeAll(",\"unanswered\":[");
+        for (left.of(l), 0..) |rule, k| {
+            if (k > 0) try w.writeByte(',');
+            try writeString(w, strings.resolve(cd.deck.rules.spec[rule].id));
+        }
+        try w.writeAll("]}");
     }
     try close(w, n);
     try pairs(w, scratch, cd);
@@ -115,7 +125,7 @@ pub fn matchingObject(w: *Writer, m: Matching) Error!void {
 
 // ---- private ----
 
-/// One layer's entry: every single-layer query.
+/// One layer's entry, left open: every single-layer query.
 fn layerEntry(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, l: LayerId) Error!void {
     try w.print("{{\"layer\":{d},\"min_width_nm\":", .{@backingInt(l)});
     try optInt(w, query.minWidth(cd, l));
@@ -163,7 +173,6 @@ fn layerEntry(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: 
         try w.writeByte('}');
     } else try w.writeAll("null");
     try perLayerLists(w, scratch, cd, strings, l);
-    try w.writeByte('}');
 }
 
 /// `density`, `antenna` and `em`: the three list queries on `l`.

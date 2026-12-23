@@ -49,7 +49,8 @@
 //!   keyword: `same`/`different`, a corner kind), `layer` (an id),
 //!   `model` (a device model) or `name` (a quoted non-model name). A list
 //!   is one entry per element, in order; a parameter written `none` is
-//!   absent.
+//!   absent. A `measure` rule also has `measure`, its source and its
+//!   expressions as trees (program.zig).
 //! - `recipes`: one per `recipe` statement, in the deck's order: `name`
 //!   and `rules`, the rule ids it holds in deck order.
 //! - `connectivity`: `conductors`, `vias` (`cut`, `connects: [a, b]`),
@@ -97,7 +98,9 @@
 //!   step]` or `null` for the whole die, `limit`, `sense`), `antenna`
 //!   (`rule`, `gate`, `max_ratio`, `sidewall_nm`, `null` for area,
 //!   `diode`), `em` (`rule`, `max_density_a_per_m`,
-//!   `max_current_per_cut_ua`). `enclosures`, one per (inner, outer) pair an
+//!   `max_current_per_cut_ua`), `unanswered` (the ids of the rules that
+//!   constrain the layer, or a layer derived from it, and that no answer
+//!   about it reflects: unanswered.zig). `enclosures`, one per (inner, outer) pair an
 //!   enclosure rule names, and per (layer, outer) where its inner is that
 //!   layer less a marker: `all_sides_nm`, `opposite_nm`,
 //!   `noncoincident_nm`, `at_most_nm`, `full_width`. `projection_spacing`
@@ -135,6 +138,7 @@ const CompiledDeck = check.deck.CompiledDeck;
 const writeString = @import("../json.zig").writeString;
 const answers = @import("answers.zig");
 const units = @import("units.zig");
+const program = @import("program.zig");
 const dimOf = units.dimOf;
 const unitOf = units.unitOf;
 const number = answers.number;
@@ -163,9 +167,9 @@ pub fn unrepresented(cd: *const CompiledDeck) ?[]const u8 {
 /// the answers' query lists until return. Asserts `cd.grid` is 1 nm and
 /// `name` is not empty.
 /// `Unrepresentable`: a non-finite value, a rule parameter whose unit
-/// the kind table does not state, a `measure` rule, or a statement
-/// `unrepresented` names (the format has no place for any of them); the
-/// output so far is partial.
+/// the kind table does not state, a `measure` expression nested too deep
+/// (program.zig), or a statement `unrepresented` names (the format has no
+/// place for any of them); the output so far is partial.
 pub fn writeDeck(w: *Writer, scratch: Allocator, cd: *const CompiledDeck, strings: *const StrTable, name: []const u8) Error!void {
     assert(cd.grid.dbu_per_um == 1000);
     assert(name.len > 0);
@@ -294,9 +298,11 @@ fn rules(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!vo
         try w.writeAll(",\"kind\":");
         try writeString(w, kind);
         try w.writeAll(",\"keyword\":");
-        try writeString(w, keyword(kind) orelse return error.Unrepresentable);
+        const id = strings.resolve(spec.id);
+        const measured = std.mem.eql(u8, kind, "measure");
+        try writeString(w, if (measured) kind else keyword(kind) orelse return error.Unrepresentable);
         try w.print(",\"domain\":\"{s}\",\"severity\":\"{s}\",\"layers\":", .{
-            if (check.drc.kinds.byName(kind) != null) "drc" else "erc",
+            if (if (measured) !program.isErc(&cd.deck.measures, id) else check.drc.kinds.byName(kind) != null) "drc" else "erc",
             if (severity) "warning" else "error",
         });
         try ids(w, t.layersOf(spec));
@@ -305,7 +311,12 @@ fn rules(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!vo
             if (k > 0) try w.writeByte(',');
             try param(w, strings, kind, p);
         }
-        try w.writeAll("]}");
+        try w.writeByte(']');
+        if (measured) {
+            try w.writeAll(",\"measure\":");
+            try program.writeProgram(w, &cd.deck.measures, id);
+        }
+        try w.writeByte('}');
     }
     try close(w, t.spec.len);
 }
@@ -659,6 +670,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
     // its one spacing 140 at either query, its density row a maximum; via in
     // met1 30 on all sides; nfet's oxide limit 1800 mV and its pair coefficient
     // as stated; the recipe `m1.*` holds the four m1 rules in deck order.
+    // Each rule on a layer is one of its answers, so none is unanswered.
     // Every other answer is null or empty.
     const small_deck =
         \\grid 5nm
@@ -693,7 +705,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
     var out: Writer.Allocating = .init(arena);
     try writeDeck(&out.writer, arena, &cd, &strings, "t.deck");
     const none_layer =
-        \\"min_width_nm":null,"min_area_nm2":null,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":null,"strictest":null},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[],"antenna":[],"em":[]}
+        \\"min_width_nm":null,"min_area_nm2":null,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":null,"strictest":null},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[],"antenna":[],"em":[],"unanswered":[]}
     ;
     const want =
         \\{"format":"gpurify-deck/1","deck":"t.deck","grid_nm":5,
@@ -724,7 +736,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\"lvs":{"default_tolerance":0.02,"tolerance":[],"ignore_parameter":[],"asymmetric":[],"permute":[],"ignore":[],"ignore_shorted":[],"ports_by_name":false,"range":[{"model":"nfet","param":"w","min":{"value":420,"unit":"nm"},"max":null}],"relaxed":false,"connect_implicit":[],"connect_explicit":[],"max_res_ohm":null,"min_caps_af":null,"same_nets":[],"count":[],"lde":[],"recognize_gates":false,"split_gates":false,"blackbox":[],"filter_unused":[],"supply":[],"netlist_scale_nm":null,"netlist_scale_all":false},
         \\"pex":{"temperature_k":null,"nominal_k":null,"extraction":{"kind":"rcc","coupling_threshold_af":0,"coupling_halo":null},"resistance":{"model":"region","cell_nm":0,"plate_ratio":null,"mesh_nets":[]},"stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.125,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40,"sheet_nominal_ohm_sq":null,"tc1_per_k":null,"tc2_per_k2":null}],"corners":[{"name":"slow","stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.15,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40}]}]},
         \\"answers":{"layers":[
-        \\{"layer":0,"min_width_nm":140,"min_area_nm2":83000,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":140,"strictest":140},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[{"rule":"m1.d","window_nm":[700000,70000],"limit":0.77,"sense":"maximum"}],"antenna":[],"em":[]},
+        \\{"layer":0,"min_width_nm":140,"min_area_nm2":83000,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":140,"strictest":140},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[{"rule":"m1.d","window_nm":[700000,70000],"limit":0.77,"sense":"maximum"}],"antenna":[],"em":[],"unanswered":[]},
         \\{"layer":1,
     ++ none_layer ++ ",\n{\"layer\":2," ++ none_layer ++ ",\n{\"layer\":3," ++ none_layer ++ "\n" ++
         \\],"enclosures":[

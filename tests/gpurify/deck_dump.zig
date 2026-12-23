@@ -229,6 +229,93 @@ test "every answer in each shipped deck's dump is its query's return value" {
     }
 }
 
+test "a shipped layer names every rule on it that its answers leave out" {
+    // Oracle: the dump's own `layers` and `rules`, walked here as a reader
+    // would: a rule reaches a layer it lists or one its layers are derived
+    // from. An unanswered rule reaches the layer, and one that reaches it is
+    // unanswered unless it is written on the layer itself, or on shapes
+    // picked from it (`layer not M` and its like, one after another). For gf180mcu the
+    // lists of contact and via1 are read by hand from the deck, and CO.2b,
+    // Vn.2b and CO.6a, whose numbers sit on derived layers, are named.
+    const contact_left = "SB.4 CO.1 CO.3 CO.4 CO.7 CO.8 PRES.7 LRES.7 HRES.7 HRES.8 SB.8 CO.10 CO.11 CO.5a CO.5b LVESD.8b LVESD.8c " ++
+        "S.CO.3_LV S.CO.4_LV S.CO.6_ii_LV S.CO.6_ii_LV.v S.CO.4_MV O.SB.4 O.CO.7 MSLOT1.8 MSLOT1.1 EF.12 EF.13 EF.15 MDN.15b MDP.16b CO.2b CO.9 CO.6a CO.6b CO.6b.v";
+    for (gpurify.pdks.all) |pdk| {
+        var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var strings: geom.StrTable = .empty;
+        var diag: check.deck.compile.Diag = .{};
+        const cd = try check.deck.compile.compile(arena, arena, pdk.text, .{ .dbu_per_um = 1000 }, &strings, &diag);
+        var out: std.Io.Writer.Allocating = .init(arena);
+        try gpurify.@"export".deck.writeDeck(&out.writer, arena, &cd, &strings, pdk.name);
+        const root = (try std.json.parseFromSliceLeaky(Value, arena, out.written(), .{})).object;
+        const layers = root.get("layers").?.array.items;
+        const entries = root.get("answers").?.object.get("layers").?.array.items;
+        // Per layer, the layers it is made from, itself among them.
+        const under = try arena.alloc(std.bit_set.Dynamic, layers.len);
+        // Per layer, those it is picked from alone, itself among them.
+        const picked = try arena.alloc(std.bit_set.Dynamic, layers.len);
+        for (picked, 0..) |*set, i| {
+            set.* = try .initEmpty(arena, layers.len);
+            set.set(i);
+        }
+        for (under, layers, 0..) |*set, l, i| {
+            set.* = try .initEmpty(arena, layers.len);
+            set.set(i);
+            const op = (l.object.get("derived") orelse continue).object;
+            const name = op.get("op").?.string;
+            if (std.mem.eql(u8, name, "extent") or std.mem.eql(u8, name, "placements")) continue;
+            const picks = for ([_][]const u8{ "not", "and", "inside", "outside", "interacting", "not_interacting", "overlapping", "squares" }) |pick| {
+                if (std.mem.eql(u8, name, pick)) break true;
+            } else false;
+            for (op.get("operands").?.array.items) |o| {
+                set.setUnion(under[@intCast(o.integer)]);
+                if (picks) picked[i].setUnion(picked[@intCast(o.integer)]);
+            }
+        }
+        var named: usize = 0;
+        for (entries, 0..) |entry, i| {
+            const left = entry.object.get("unanswered").?.array.items;
+            var at: usize = 0;
+            for (root.get("rules").?.array.items) |rule| {
+                const id = rule.object.get("id").?.string;
+                var reaches = false;
+                var on = false;
+                for (rule.object.get("layers").?.array.items) |l| {
+                    reaches = reaches or under[@intCast(l.integer)].isSet(i);
+                    on = on or picked[@intCast(l.integer)].isSet(i);
+                }
+                const is_left = at < left.len and std.mem.eql(u8, left[at].string, id);
+                at += @intFromBool(is_left);
+                if (is_left != reaches and !(reaches and on)) {
+                    std.debug.print("{s}: {s} on {s}: unanswered {}, reaches {}\n", .{ pdk.name, id, layers[i].object.get("name").?.string, is_left, reaches });
+                    return error.TestUnexpectedResult;
+                }
+            }
+            try testing.expectEqual(left.len, at);
+            named += at;
+        }
+        try testing.expect(named > 0);
+        if (!std.mem.eql(u8, pdk.name, "gf180mcu")) continue;
+        for ([_]struct { []const u8, []const u8 }{
+            .{ "contact", contact_left },
+            .{ "via1", "V1.1 V1.3a MSLOT2.8 MSLOT1.1 MSLOT1.7 MSLOT2.1 V1.3c V1.4b V1.2b V1.3d V1.3d.v V1.4c V1.4c.v V1.2a.corner" },
+        }) |want| {
+            const left = entries[@backingInt(cd.deck.layers.id(&strings, want[0]).?)].object.get("unanswered").?.array.items;
+            var ids = std.mem.tokenizeScalar(u8, want[1], ' ');
+            for (left) |id| try testing.expectEqualStrings(ids.next() orelse "", id.string);
+            try testing.expectEqual(null, ids.next());
+        }
+        for ([_][2][]const u8{ .{ "via2", "V2.2b" }, .{ "via3", "V3.2b" }, .{ "via4", "V4.2b" }, .{ "via5", "V5.2b" }, .{ "metal1", "CO.6a" } }) |want| {
+            const left = entries[@backingInt(cd.deck.layers.id(&strings, want[0]).?)].object.get("unanswered").?.array.items;
+            const held = for (left) |id| {
+                if (std.mem.eql(u8, id.string, want[1])) break true;
+            } else false;
+            try testing.expect(held);
+        }
+    }
+}
+
 test "a dump is the same bytes every time" {
     // Oracle: determinism (the same inputs give the same bytes): two compiles
     // of one deck into fresh tables dump identically.
@@ -283,4 +370,42 @@ test "a derived layer's operation and lengths are in the dump" {
         std.debug.print("the dump misses {s}\n{s}\n", .{ want, out.written() });
         return error.TestUnexpectedResult;
     };
+}
+
+test "a measure rule's source and expressions are in the dump as trees" {
+    // Oracle: by hand from the text (docs/src/how-to/dump-a-deck.md): each
+    // name a column, each literal its engine value and unit (0.01um2 is
+    // 10000 nm2, 50% is 0.5 of `1`), products inside sums, and the rule in
+    // `unanswered` of the layers it reads, for no answer holds it.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: geom.StrTable = .empty;
+    var diag: check.deck.compile.Diag = .{};
+    const cd = try check.deck.compile.compile(arena, arena,
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\layer b = gds(2, 0)
+        \\rule m warning measure(figures(a, b), where: holes == 0, require: covered <= 0.01um2, message: "too much")
+        \\rule p measure(pairs(a; within: 30nm), require: space >= if space > 10nm then 20nm else -1 * 5nm, property: half = space * 50%)
+        \\
+    , .{ .dbu_per_um = 1000 }, &strings, &diag);
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try gpurify.@"export".deck.writeDeck(&out.writer, arena, &cd, &strings, "m");
+    for ([_][]const u8{
+        \\{"id":"m","kind":"measure","keyword":"measure","domain":"drc","severity":"warning","layers":[0,1],"params":[{"name":"warning","value":true}],"measure":{"source":"figures","where":{"op":"==","args":[{"column":"holes"},{"value":0,"unit":"1"}]},"require":{"op":"<=","args":[{"column":"covered"},{"value":10000,"unit":"nm2"}]},"message":"too much","properties":[]}}
+        ,
+        \\{"id":"p","kind":"measure","keyword":"measure","domain":"drc","severity":"error","layers":[0],"params":[{"name":"within","value":30,"unit":"nm"}],"measure":{"source":"pairs","where":null,"require":{"op":">=","args":[{"column":"space"},{"op":"if","args":[{"op":">","args":[{"column":"space"},{"value":10,"unit":"nm"}]},{"value":20,"unit":"nm"},{"op":"*","args":[{"op":"-","args":[{"value":1,"unit":"1"}]},{"value":5,"unit":"nm"}]}]}]},"message":null,"properties":[{"name":"half","value":{"op":"*","args":[{"column":"space"},{"value":0.5,"unit":"1"}]}}]}}
+        ,
+    }) |line| if (std.mem.find(u8, out.written(), line) == null) {
+        std.debug.print("wanted {s}\ngot {s}\n", .{ line, out.written() });
+        return error.TestUnexpectedResult;
+    };
+    const root = (try std.json.parseFromSliceLeaky(Value, arena, out.written(), .{})).object;
+    const entries = root.get("answers").?.object.get("layers").?.array.items;
+    for ([_][]const []const u8{ &.{ "m", "p" }, &.{"m"} }, entries) |want, entry| {
+        const left = entry.object.get("unanswered").?.array.items;
+        try testing.expectEqual(want.len, left.len);
+        for (want, left) |x, y| try testing.expectEqualStrings(x, y.string);
+    }
 }

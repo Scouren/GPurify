@@ -222,6 +222,5 @@ Not expressible, and why:
 
 ## Limits
 
-- `gpurify deck` refuses a deck holding a `measure` rule: the JSON dump has no place for one yet.
 - An ERC measure rule cannot follow a path through a chosen device kind, count devices between
   two nets, or read geometry; see [ERC rules](#erc-rules) for what it cannot say.
