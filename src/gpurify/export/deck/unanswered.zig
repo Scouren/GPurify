@@ -174,3 +174,62 @@ test "a layer's unanswered rules are those on it that no answer reads, removed r
         for (c[2], rules) |want, rule| try testing.expectEqualStrings(want, strings.resolve(c[0].deck.rules.spec[rule].id));
     }
 }
+
+test "a rule its kind's answer passes over is unanswered on the layers it is on" {
+    // Oracle: by hand from query.zig's contracts, a rule an answer reads
+    // beside one of the same kind it passes over. `c.adj` holds a cut with
+    // three neighbours, not every cut; `k.second`, `w.second` and `t.second`
+    // follow the first rule of their kind on the layer; `t.pair` is between two
+    // layers; `mc.thin` holds the thin wires beside a wide one, and `mc` and
+    // `mc.thin` say nothing of `m`, the other metal; `stack` names m, m2 and r
+    // as the metals between its cuts; `enc` is of v's part away from core.
+    const testing = std.testing;
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: StrTable = .empty;
+    var diag: check.deck.compile.Diag = .{};
+    const cd = try check.deck.compile.compile(arena, arena,
+        \\grid 1nm
+        \\layer v = gds(1, 0)
+        \\layer v2 = gds(2, 0)
+        \\layer m = gds(3, 0)
+        \\layer m2 = gds(4, 0)
+        \\layer r = gds(5, 0)
+        \\layer core = gds(6, 0)
+        \\rule c space(v, center) >= 250nm
+        \\rule c.adj adjacent_space(v, center; cuts: 3, within: 300nm) >= 280nm
+        \\rule k size(v; allowed: [150nm x 150nm])
+        \\rule k.second size(v; allowed: [230nm x 150nm])
+        \\rule w width(m; allowed: [350nm, 690nm])
+        \\rule w.second width(m; allowed: [350nm])
+        \\rule t.pair cut_class_space(v2, v; short: [100nm], long: [100nm], space: [[150nm, 150nm], [150nm, 120nm]])
+        \\rule t cut_class_space(v; short: [100nm], long: [100nm], space: [[150nm, 150nm], [150nm, 120nm]])
+        \\rule t.second cut_class_space(v; short: [100nm], long: [100nm], space: [[160nm, 160nm], [160nm, 130nm]])
+        \\rule mc min_cuts(v, m2, m; width: 1000nm) >= 2
+        \\rule mc.thin min_cuts(v, m2, m; width: 1000nm, length: 20000nm, distance: 5000nm) >= 2
+        \\rule stack via_stack(m, v, m2, v2, r, single) <= 2
+        \\rule array via_array_space(v2; array: 3) >= 200nm
+        \\rule whole full_width(v, m)
+        \\rule holds contains(m, v) >= 1
+        \\rule run space(m, r, projection) >= 235nm
+        \\rule cover global_density(m) >= 30%
+        \\rule enc enclosure(v not core, m2) >= 10nm
+        \\
+    , .{ .dbu_per_um = 1000 }, &strings, &diag);
+    const u = try collect(testing.allocator, &cd, &strings);
+    defer u.deinit(testing.allocator);
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ "v", &.{ "c.adj", "k.second", "t.pair", "t.second", "mc.thin" } },
+        .{ "v2", &.{"t.pair"} },
+        .{ "m", &.{ "w.second", "mc", "mc.thin", "stack" } },
+        .{ "m2", &.{ "mc.thin", "stack" } },
+        .{ "r", &.{"stack"} },
+        .{ "core", &.{"enc"} },
+    }) |c| {
+        const rules = u.of(cd.deck.layers.id(&strings, c[0]).?);
+        errdefer for (rules) |rule| std.debug.print("{s}: {s}\n", .{ c[0], strings.resolve(cd.deck.rules.spec[rule].id) });
+        try testing.expectEqual(c[1].len, rules.len);
+        for (c[1], rules) |want, rule| try testing.expectEqualStrings(want, strings.resolve(cd.deck.rules.spec[rule].id));
+    }
+}

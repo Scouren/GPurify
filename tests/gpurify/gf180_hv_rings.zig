@@ -1,15 +1,13 @@
-//! GF180MCU's high-voltage guard rings and ESD-device rules on the shipped
-//! deck, through the engine (catalog ERC-D6, ERC-C11). Each rule gets a
-//! clean and a violating layout drawn by hand:
+//! GF180MCU's high-voltage guard rings on the shipped deck, through the
+//! engine (catalog ERC-D6). Each rule gets a clean and a violating layout
+//! drawn by hand:
 //! - MDN.17 and MDN.17.pcomp: the 10 V LDNMOS (NCOMP source, Poly2 gate
 //!   under Dualgate, MVSD drain, all under LDMOS_XTOR) in the hole of a
 //!   closed PCOMP ring, and its LDMOS region holding a PCOMP;
 //! - MDP.17a and MDP.17c: the LDPMOS's MVPSD (in DNWELL, under LDMOS_XTOR)
 //!   in the hole of an NCOMP ring in DNWELL when an outside NCOMP is
 //!   within 40 um, and a DNWELL ring holding an NCOMP tap;
-//! - LVESD.3a, 3b, 4b, 4c, 8b and 8c: one 3.3 V ESD_MK finger's channel
-//!   length, finger width and drain-contact-to-gate space, each at its
-//!   limit and one grid step past it.
+//! - LDMOS.device: a marker with no LDMOS under it.
 
 const std = @import("std");
 const testing = std.testing;
@@ -94,34 +92,6 @@ fn violations(a: Allocator, id: []const u8, rects: []const Rect) !u32 {
     return found;
 }
 
-/// One 3.3 V ESD_MK NMOS finger: its gate `l` long at x = 2000 across a
-/// COMP 0..`w` tall that runs on 2 um past the drain contact, LVS_Source
-/// over the source, and one 220 nm drain contact `dcgs` from the gate's
-/// drain edge.
-fn finger(a: Allocator, l: i64, w: i64, dcgs: i64) ![]const Rect {
-    std.debug.assert(l > 0 and w > 0 and dcgs > 0);
-    const g = 2000;
-    const right = g + l + dcgs + 2000;
-    const c = g + l + dcgs;
-    return a.dupe(Rect, &.{
-        .{ "comp", 0, 0, right, w },           .{ "nplus", -200, -200, right + 200, w + 200 },
-        .{ "poly2", g, -500, g + l, w + 500 }, .{ "esd_mk", -1000, -1000, right + 1000, w + 1000 },
-        .{ "lvs_source", 0, 0, g, w },         .{ "contact", c, 1000, c + 220, 1220 },
-    });
-}
-
-/// Rule `id` on a finger (L, W, DCGS) `ok`, clean, and on `bad`, flagged
-/// once.
-fn lvesd(id: []const u8, ok: [3]i64, bad: [3]i64) !void {
-    std.debug.assert(std.mem.startsWith(u8, id, "LVESD."));
-    std.debug.assert(!std.mem.eql(i64, &ok, &bad));
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const a = arena.allocator();
-    try testing.expectEqual(0, try violations(a, id, try finger(a, ok[0], ok[1], ok[2])));
-    try testing.expectEqual(1, try violations(a, id, try finger(a, bad[0], bad[1], bad[2])));
-}
-
 // ---- tests ----
 
 test "MDN.17 wants the LDNMOS in the hole of an unbroken PCOMP ring" {
@@ -151,6 +121,57 @@ test "MDN.17.pcomp wants a PCOMP inside the LDNMOS's LDMOS region" {
     try testing.expectEqual(1, try violations(a, "MDN.17.pcomp", &ldnmos));
 }
 
+test "LU.5 wants an unbroken PCOMP ring round a NAT near an Nwell, and nothing between them" {
+    // Oracle: spec definition ([DRM] table Latch-up, LU.5): NAT within 50 um of an Nwell
+    // stands in a PCOMP substrate ring, "No other NCOMP, NWELL in between".
+    // Drawn by hand: an Nwell 14 um off, a ring 1 um wide 4 um out; then the
+    // ring gone, broken, with an NCOMP and with an Nwell in its hole; last no
+    // ring and the Nwell 50.005 um off.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const nat = [_]Rect{.{ "nat", 0, 0, 6000, 6000 }};
+    const near = [_]Rect{.{ "nwell", 20000, 0, 26000, 6000 }};
+    const sides = [_]Rect{
+        .{ "comp", -5000, -5000, 11000, -4000 }, .{ "comp", -5000, 10000, 11000, 11000 },
+        .{ "comp", -5000, -4000, -4000, 10000 }, .{ "pplus", -5300, -5300, 11300, 11300 },
+        .{ "comp", 10000, -4000, 11000, 10000 },
+    };
+    try testing.expectEqual(0, try violations(a, "LU.5", &(nat ++ near ++ sides)));
+    try testing.expectEqual(1, try violations(a, "LU.5", &(nat ++ near)));
+    try testing.expectEqual(1, try violations(a, "LU.5", &(nat ++ near ++ sides[0..4].*)));
+    const ncomp = [_]Rect{ .{ "comp", -2000, 2000, -1000, 3000 }, .{ "nplus", -2300, 1700, -700, 3300 } };
+    try testing.expectEqual(1, try violations(a, "LU.5", &(nat ++ near ++ sides ++ ncomp)));
+    const well = [_]Rect{.{ "nwell", -3000, 2000, -1000, 4000 }};
+    try testing.expectEqual(1, try violations(a, "LU.5", &(nat ++ near ++ sides ++ well)));
+    const far = [_]Rect{.{ "nwell", 56005, 0, 62005, 6000 }};
+    try testing.expectEqual(0, try violations(a, "LU.5", &(nat ++ far)));
+}
+
+test "an LDMOS_XTOR with no gate over MVSD or MVPSD under it is no device, and says so" {
+    // Oracle: spec definition ([DRM] 14.3.3, 14.3.4): COMP, Poly2 and MVSD
+    // (LDNMOS) or MVPSD (LDPMOS) under LDMOS_XTOR and Dualgate. The LDNMOS
+    // whose MVSD reaches 400 nm under the gate is one, and its P-channel twin;
+    // with no MVSD, no Poly2, no Dualgate, or MVSD clear of the gate it is
+    // none.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const body = [_]Rect{ .{ "comp", 0, 0, 6000, 2000 }, .{ "ldmos_xtor", -3000, -3000, 9000, 5000 } };
+    const gate = [_]Rect{.{ "poly2", 2000, -200, 3000, 2200 }};
+    const mark = [_]Rect{.{ "dualgate", -3000, -3000, 9000, 5000 }};
+    const n = [_]Rect{.{ "nplus", -100, -100, 6100, 2100 }};
+    const p = [_]Rect{.{ "pplus", -100, -100, 6100, 2100 }};
+    const drain = [_]Rect{.{ "mvsd", 2600, -500, 6500, 2500 }};
+    const drain_p = [_]Rect{.{ "mvpsd", 2600, -500, 6500, 2500 }};
+    try testing.expectEqual(0, try violations(a, "LDMOS.device", &(body ++ gate ++ mark ++ n ++ drain)));
+    try testing.expectEqual(0, try violations(a, "LDMOS.device", &(body ++ gate ++ mark ++ p ++ drain_p)));
+    try testing.expectEqual(1, try violations(a, "LDMOS.device", &(body ++ gate ++ mark ++ n)));
+    try testing.expectEqual(1, try violations(a, "LDMOS.device", &(body ++ mark ++ n ++ drain)));
+    try testing.expectEqual(1, try violations(a, "LDMOS.device", &(body ++ gate ++ n ++ drain)));
+    try testing.expectEqual(1, try violations(a, "LDMOS.device", &ldnmos));
+}
+
 test "MDP.17a wants the LDPMOS in an NCOMP ring in DNWELL when an outside NCOMP is within 40 um" {
     // Oracle: spec example: ldpmos.rb MDP.17a, MVPSD in DNWELL under
     // LDMOS_XTOR within 40 um of NCOMP outside DNWELL and Nwell, unless in
@@ -178,38 +199,4 @@ test "MDP.17c wants an NCOMP tap in a DNWELL ring" {
     try testing.expectEqual(0, try violations(a, "MDP.17c", &(dn_ring ++ dn_tap)));
     try testing.expectEqual(1, try violations(a, "MDP.17c", &dn_ring));
     try testing.expectEqual(0, try violations(a, "MDP.17c", &.{.{ "dnwell", 0, 0, 20000, 20000 }}));
-}
-
-// The LVESD rows: GF180MCU DRM 14.4.1, table "3.3V LV SAB MOSFET Device
-// Rules". Each takes a finger (L, W, DCGS) at the rule's limit, which must
-// pass, and one 5 nm (one grid step) past it, which must be flagged once.
-
-test "LVESD.3a holds an ESD_MK finger's channel length to 0.3 um at least" {
-    // Oracle: spec value, LVESD.3(a) (recommended), 0.3 um.
-    try lvesd("LVESD.3a", .{ 300, 30000, 1000 }, .{ 295, 30000, 1000 });
-}
-
-test "LVESD.3b holds an ESD_MK finger's channel length to 0.5 um at most" {
-    // Oracle: spec value, LVESD.3(b), 0.5 um.
-    try lvesd("LVESD.3b", .{ 500, 30000, 1000 }, .{ 505, 30000, 1000 });
-}
-
-test "LVESD.4b holds an ESD_MK finger's width to 20 um at least" {
-    // Oracle: spec value, LVESD.4(b), 20 um.
-    try lvesd("LVESD.4b", .{ 300, 20000, 1000 }, .{ 300, 19995, 1000 });
-}
-
-test "LVESD.4c holds an ESD_MK finger's width to 60 um at most" {
-    // Oracle: spec value, LVESD.4(c), 60 um.
-    try lvesd("LVESD.4c", .{ 300, 60000, 1000 }, .{ 300, 60005, 1000 });
-}
-
-test "LVESD.8b holds an ESD_MK finger's drain contact 1 um from the gate at least" {
-    // Oracle: spec value, LVESD.8(b), DCGS 1 um.
-    try lvesd("LVESD.8b", .{ 300, 30000, 1000 }, .{ 300, 30000, 995 });
-}
-
-test "LVESD.8c wants an ESD_MK finger's nearest drain contact 4 um from the gate at most" {
-    // Oracle: spec value, LVESD.8(c), DCGS 4 um for the nearest contact.
-    try lvesd("LVESD.8c", .{ 300, 30000, 4000 }, .{ 300, 30000, 4005 });
 }

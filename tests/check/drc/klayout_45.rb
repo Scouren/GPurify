@@ -20,6 +20,8 @@
 #         apart only over the parts that face each other across the
 #         45-degree angle (KLayout's own condition, which GPurify follows)
 #   w     width_check(50, projection, ignore 1): parallel edges, shapes between
+#         them; two edges 45 degrees apart by width_check(50, euclidian,
+#         ignore 90), as `sp` pairs them
 #   fs    space_check(50, projection, ignore 1): parallel edges, shapes apart
 #   fsp   fs with min_projection 21 (a run of more than 20)
 #   enc   each edge whose strip extended_out(41), KLayout's box on the
@@ -207,7 +209,7 @@ def check(index, layers)
   e.with_length(0, Lim[:len], false).each { |x| out << ['len', floor_len(x.sq_length)] }
   m = RBA::Metrics
   pairwise(list, Lim[:sp]) { |s| both(s).space_check(Lim[:sp], false, m::Euclidian, 90, nil, nil) }.each { |v| out << ['sp', v] }
-  pairwise(list, Lim[:w]) { |s| s.width_check(Lim[:w], false, m::Projection, 1, nil, nil) }.each { |v| out << ['w', v] }
+  pairwise(list, Lim[:w]) { |s| parallel?(*s.each.to_a) ? s.width_check(Lim[:w], false, m::Projection, 1, nil, nil) : s.width_check(Lim[:w], false, m::Euclidian, 90, nil, nil) }.each { |v| out << ['w', v] }
   pairwise(list, Lim[:fs]) { |s| s.space_check(Lim[:fs], false, m::Projection, 1, nil, nil) }.each { |v| out << ['fs', v] }
   pairwise(list, Lim[:fs]) { |s| s.space_check(Lim[:fs], false, m::Projection, 1, Lim[:prl], nil) }.each { |v| out << ['fsp', v] }
   list.each do |x|

@@ -12,18 +12,19 @@
 #            that each lie over several structures and hold no finding of ours
 #   labels   the rule ids the structure tests, / separated (- for several)
 #   box      x1 y1 x2 y2, in the layout's database units (- for several)
-#   cause    why, and which side the manual backs, as far as the foundry
-#            deck's output texts ([KL]) quote it; `untraced` where nobody has
-#            looked yet
+#   cause    why, and which side the manual ([DRM], tests/foundry/pdks.tsv's
+#            gf180mcu_pdk) backs; `untraced` where nobody has looked yet
 CO.3	gpurify	contact	fail	CO.7	300830 536459 303495 536931	the cut lies across Poly2's edge, 0 nm inside; the manual backs ours; CO.7 flags it too, on both sides
 CO.3	gpurify	contact	fail	CO.7	307764 536502 310210 536960	the cut lies across Poly2's edge, 0 nm inside; the manual backs ours; CO.7 flags it too, on both sides
 CO.5a	gpurify	contact	fail	CO.9	330138 536826 330721 538573	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5a	gpurify	contact	fail	CO.9	361507 537696 362090 539443	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5a	gpurify	contact	fail	CO.9	362056 532962 364593 534030	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5a	gpurify	rules	fail	CO.9	507682 -500 511234 1860	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours
+CO.5a	gpurify	rules	fail	CO.9	932420 3242341 934780 3245893	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours
 CO.5b	gpurify	contact	fail	CO.9	330138 536826 330721 538573	the cut lies across the butting edge, 0 nm inside the P+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5b	gpurify	contact	fail	CO.9	361507 537696 362090 539443	the cut lies across the butting edge, 0 nm inside the P+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5b	gpurify	rules	fail	CO.9	507682 -500 511234 1860	the cut lies across the butting edge, 0 nm inside the P+ COMP; the manual backs ours
+CO.5b	gpurify	rules	fail	CO.9	932420 3242341 934780 3245893	the cut lies across the butting edge, 0 nm inside the P+ COMP; the manual backs ours
 CO.6a	foundry	contact	fail	CO.6b	214557 860419 216766 861749	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
 CO.6a	foundry	contact	fail	CO.6b	214657 800419 216866 801749	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
 CO.6a	foundry	contact	fail	CO.6b	83077 1316741 91757 1324971	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
@@ -37,56 +38,52 @@ CO.8	gpurify	contact	fail	CO.10	305142 535598 305738 537020	the cut lies across 
 CO.8	gpurify	contact	fail	CO.10	329461 535935 330044 537682	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.10 flags it too, on both sides
 CO.8	gpurify	contact	fail	CO.7	300830 536459 303495 536931	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.7 flags it too, on both sides
 CO.8	gpurify	contact	fail	CO.7	307764 536502 310210 536960	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.7 flags it too, on both sides
-CO.8	gpurify	rules	fail	O.CO.7	1304323 1489663 1328058 1506497	the cut lies across the gate, 0 nm from COMP; the manual backs ours
-DF.13_3.3V	foundry	rules	fail	MDP.10a	1521071 848899 1574274 871141	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_3.3V	foundry	rules	fail	MDP.10b	1705477 848899 1758680 871141	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_3.3V	foundry	rules	pass	MDP.10a	1428868 848899 1482071 871141	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_3.3V	foundry	rules	pass	MDP.10b	1613274 848899 1666477 871141	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_3.3V	foundry	rules	pass	NP.5ci	420420 1489663 435518 1497490	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_3.3V	foundry	rules	pass	NP.5cii	530471 1489663 545566 1497490	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_3.3V	gpurify	rules	fail	S.DF.4c_MV	772528 2034414 855009 2047307	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.13_3.3V	gpurify	rules	fail	S.DF.7_MV	1277008 2034414 1381608 2049214	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.13_3.3V	gpurify	rules	pass	S.DF.4c_MV	651027 2034414 733528 2047317	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.13_3.3V	gpurify	rules	pass	S.DF.7_MV	1133351 2034414 1238008 2049214	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.13_5V	foundry	rules	fail	MDP.3b	1394631 918743 1409111 934665	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_5V	foundry	rules	fail	MDP.9b	943267 1009663 957751 1024587	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_5V	foundry	rules	fail	MDP.9c	1050435 1009663 1064699 1025587	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_5V	foundry	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_5V	foundry	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.13_5V	foundry	rules	pass	MDP.3b	1342650 918743 1355631 934665	the PCOMP and its tap stand in DNWELL with no Nwell: ours takes the tap, [KL] only one in Nwell; the manual does not say
-DF.14_3.3V	gpurify	rules	fail	S.DF.16_MV	284247 2034414 388847 2049214	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.14_3.3V	gpurify	rules	fail	S.DF.8_MV	1547305 2034414 1635004 2051122	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.14_3.3V	gpurify	rules	pass	S.DF.16_MV	140589 2034414 245247 2049214	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.14_3.3V	gpurify	rules	pass	S.DF.8_MV	1420608 2034414 1508305 2051122	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-DF.7_3.3V	gpurify	rules	fail	S.DF.7_MV	1277008 2034414 1381608 2049214	the 5 V DNWELL is known by its own Dualgate, which the cut-down structure lacks; the manual does not say
+CO.8	gpurify	rules	fail	O.CO.7	1453672 1522664 1477407 1539498	the cut lies across the gate, 0 nm from COMP; the manual backs ours
+DF.13_3.3V	foundry	rules	fail	MDP.10a	1590294 848899 1643497 871141	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_3.3V	foundry	rules	fail	MDP.10b	1774700 848899 1827903 871141	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_3.3V	foundry	rules	pass	MDP.10a	1498091 848899 1551294 871141	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_3.3V	foundry	rules	pass	MDP.10b	1682497 848899 1735700 871141	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_3.3V	foundry	rules	pass	NP.5ci	569769 1522664 584867 1530491	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_3.3V	foundry	rules	pass	NP.5cii	679820 1522664 694915 1530491	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_3.3V	gpurify	rules	fail	S.DF.4c_MV	772528 2067415 855009 2080308	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.13_3.3V	gpurify	rules	fail	S.DF.7_MV	1277008 2067415 1381608 2082215	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.13_3.3V	gpurify	rules	pass	S.DF.4c_MV	651027 2067415 733528 2080318	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.13_3.3V	gpurify	rules	pass	S.DF.7_MV	1133351 2067415 1238008 2082215	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.13_5V	foundry	rules	fail	MDP.3b	1446391 951744 1460871 967666	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_5V	foundry	rules	fail	MDP.9b	1021747 1042664 1036231 1057588	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_5V	foundry	rules	fail	MDP.9c	1128915 1042664 1143179 1058588	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_5V	foundry	rules	fail	MDP.9ei	1396314 1042664 1410798 1057387	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_5V	foundry	rules	fail	MDP.9eii	1503278 1042664 1517759 1057387	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.13_5V	foundry	rules	pass	MDP.3b	1394410 951744 1407391 967666	the PCOMP and its tap stand in DNWELL with no Nwell, and the row is on taps and PCOMP inside Nwell; [KL] finds no tap, ours takes the one drawn; the manual backs ours
+DF.14_3.3V	gpurify	rules	fail	NAT.5	581720 3242341 594720 3251341	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
+DF.14_3.3V	gpurify	rules	fail	S.DF.16_MV	284247 2067415 388847 2082215	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.14_3.3V	gpurify	rules	fail	S.DF.8_MV	1547305 2067415 1635004 2084123	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.14_3.3V	gpurify	rules	pass	NAT.5	633720 3242341 646720 3251341	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
+DF.14_3.3V	gpurify	rules	pass	S.DF.16_MV	140589 2067415 245247 2082215	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.14_3.3V	gpurify	rules	pass	S.DF.8_MV	1420608 2067415 1508305 2084123	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+DF.7_3.3V	gpurify	rules	fail	S.DF.7_MV	1277008 2067415 1381608 2082215	the 5 V DNWELL is known by its own Dualgate, which the cut-down structure lacks; the manual does not say
 DN.2a	gpurify	dnwell	fail	DN.3	-1195020 284215 -1170900 306335	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
 DN.2a	gpurify	dnwell	fail	DN.3	-1195020 344225 -1170900 366345	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
 DN.2a	gpurify	dnwell	fail	DN.3	-1195020 404235 -1170900 426355	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
 DN.2a	gpurify	dnwell	fail	DN.3	-1195020 464245 -1170900 486365	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
-DN.2a	gpurify	rules	fail	DN.2b	1288663 2197940 1299663 2203940	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
-DN.2a	gpurify	rules	fail	DN.2b	1338663 2197940 1349663 2208940	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
-DN.2a	gpurify	rules	fail	DN.2b	1388663 2197940 1399663 2208940	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
-DN.2a	gpurify	rules	fail	DN.2b	1438663 2197940 1449663 2208940	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
-DN.2a	gpurify	rules	fail	DN.2b	1488663 2197940 1499663 2205940	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
-DN.2b	foundry	dnwell	fail	DN.1	-169709 20719 -156109 27519	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; DN.1 flags it too, on both sides
-DN.2b	foundry	dnwell	fail	DN.2a	-222104 105078 -213304 115818	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; DN.2a flags it too, on both sides
-DN.2b	foundry	dnwell	fail	DN.2a	-328652 105103 -319852 114143	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; DN.2a flags it too, on both sides
-DN.2b	foundry	rules	fail	DN.2a	1033663 2197940 1054663 2218940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-DN.2b	foundry	rules	fail	DN.2a	1093663 2197940 1104663 2208940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-DN.2b	foundry	rules	fail	DN.2a	1143663 2197940 1149663 2208940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-DN.2b	foundry	rules	fail	DN.2a	1188663 2197940 1199663 2206940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-DN.2b	foundry	rules	fail	DN.2a	1238663 2197940 1249663 2208940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-DV.6	gpurify	dualgate	fail	DV.3	-227251 78403 -221455 85882	COMP crosses the Dualgate edge, 0 nm inside; the manual backs ours; DV.3 flags it too, on both sides
+DN.2a	gpurify	rules	fail	DN.2b	1288663 2230941 1299663 2236941	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
+DN.2a	gpurify	rules	fail	DN.2b	1338663 2230941 1349663 2241941	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
+DN.2a	gpurify	rules	fail	DN.2b	1388663 2230941 1399663 2241941	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
+DN.2a	gpurify	rules	fail	DN.2b	1438663 2230941 1449663 2241941	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
+DN.2a	gpurify	rules	fail	DN.2b	1488663 2230941 1499663 2238941	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say
+DN.2b	foundry	dnwell	fail	DN.1	-169709 20719 -156109 27519	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours; DN.1 flags it too, on both sides
+DN.2b	foundry	dnwell	fail	DN.2a	-222104 105078 -213304 115818	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours; DN.2a flags it too, on both sides
+DN.2b	foundry	dnwell	fail	DN.2a	-328652 105103 -319852 114143	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours; DN.2a flags it too, on both sides
+DN.2b	foundry	rules	fail	DN.2a	1033663 2230941 1054663 2251941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours
+DN.2b	foundry	rules	fail	DN.2a	1093663 2230941 1104663 2241941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours
+DN.2b	foundry	rules	fail	DN.2a	1143663 2230941 1149663 2241941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours
+DN.2b	foundry	rules	fail	DN.2a	1188663 2230941 1199663 2239941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours
+DN.2b	foundry	rules	fail	DN.2a	1238663 2230941 1249663 2241941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our DN.2a.corner flags the corner; the manual backs ours
 EF.07	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
 EF.10	foundry	efuse	fail	EF.13	-504301 1065280 -501448 1067773	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say; EF.13 flags it too, on both sides
 EF.10	foundry	efuse	fail	EF.13	-520711 1065060 -518421 1067600	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say; EF.13 flags it too, on both sides
 EF.10	foundry	efuse	fail	EF.13	-526111 1065060 -523711 1067600	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say; EF.13 flags it too, on both sides
 EF.10	foundry	efuse	pass	EF.13	-204302 1065280 -201442 1067780	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say
-EF.12	foundry	efuse	fail	EF.13	-520711 1065060 -518421 1067600	the cut lies across the fuse; the manual backs [KL]; EF.13 flags it too, on both sides
-EF.13	foundry	efuse	fail	EF.12	-521709 1012045 -517419 1016585	the cut lies across the fuse; the manual backs [KL]; EF.12 flags it too, on both sides
-EF.13	foundry	efuse	fail	EF.15	-499322 1168295 -494568 1172689	the cut lies across the fuse; the manual backs [KL]; EF.15 flags it too, on both sides
-EF.13	foundry	efuse	fail	EF.15	-521732 1168075 -517442 1172615	the cut lies across the fuse; the manual backs [KL]; EF.15 flags it too, on both sides
-EF.13	foundry	efuse	fail	EF.15	-536527 1168075 -532132 1172615	the cut lies across the fuse; the manual backs [KL]; EF.15 flags it too, on both sides
 EF.21	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
 EF.21	gpurify	efuse	fail	EF.04a	-585977 542475 -571037 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
 ESD.4b	gpurify	esd	fail	ESD.2	-57335 262294 -56246 265480	the overlap drawn is 438 nm against 450 nm; [KL] reads only edges that face; the manual backs ours; ESD.2 flags it too, on both sides
@@ -94,55 +91,58 @@ ESD.4b	gpurify	esd	pass	ESD.2	-70677 277377 -40988 298277	the overlap drawn is 4
 HRES.10	gpurify	hres	fail	HRES.9	-224224 498659 -220664 503219	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours; HRES.9 flags it too, on both sides
 HRES.10	gpurify	hres	fail	HRES.9	-243894 498566 -240344 503126	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours; HRES.9 flags it too, on both sides
 HRES.10	gpurify	rules	fail	HRES.1	1456560 396010 1551051 413010	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1028765 2565940 1041765 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1080765 2565940 1088765 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1127765 2565940 1140765 2576940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1179765 2565940 1192765 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1231765 2565940 1244765 2573940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1283765 2565940 1296765 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1335765 2565940 1348765 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1387765 2565940 1400765 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	1439765 2565940 1452765 2575940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1028765 2598941 1041765 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1080765 2598941 1088765 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1127765 2598941 1140765 2609941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1179765 2598941 1192765 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1231765 2598941 1244765 2606941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1283765 2598941 1296765 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1335765 2598941 1348765 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1387765 2598941 1400765 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	1439765 2598941 1452765 2608941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
 HRES.10	gpurify	rules	fail	HRES.3	373032 536110 467522 553113	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	fail	HRES.3	966765 2565940 989765 2588940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	fail	HRES.3	966765 2598941 989765 2621941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
 HRES.10	gpurify	rules	fail	HRES.9	588883 536110 632234 547671	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
 HRES.10	gpurify	rules	pass	HRES.1	1323031 396010 1417560 413010	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
 HRES.10	gpurify	rules	pass	HRES.3	239504 536110 334032 553113	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	462500 2565940 475500 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	514500 2565940 527500 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	566500 2565940 579500 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	618500 2565940 631500 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	670500 2565940 673760 2569200	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	712760 2565940 725760 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	764760 2565940 777760 2578940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	816760 2565940 830760 2572940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	869760 2565940 873765 2569940	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
-HRES.10	gpurify	rules	pass	HRES.3	912765 2565940 927765 2574945	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	462500 2598941 475500 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	514500 2598941 527500 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	566500 2598941 579500 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	618500 2598941 631500 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	670500 2598941 673760 2602201	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	712760 2598941 725760 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	764760 2598941 777760 2611941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	816760 2598941 830760 2605941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	869760 2598941 873765 2602941	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
+HRES.10	gpurify	rules	pass	HRES.3	912765 2598941 927765 2607946	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
 LPW.1_3.3V	gpurify	lvpwell	fail	LPW.12	-2097150 1433768 -2083670 1447988	an LVPWELL outside DNWELL, 370 nm wide at a corner cut; [KL] measures only the ones inside; the manual backs ours; LPW.12 flags it too, on both sides
-LPW.2a_3.3V	foundry	lvpwell	fail	LPW.1_LV	-1297292 144039 -1292492 146439	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.1_LV flags it too, on both sides
-LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1365261 775736 -1356861 784976	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_LV flags it too, on both sides
-LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1461584 775761 -1453184 784401	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_LV flags it too, on both sides
-LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	-500 2257940 22500 2280940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	113500 2257940 121500 2270940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	160500 2257940 173500 2268940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	212500 2257940 225500 2270940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	61500 2257940 74500 2270940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298098 23599 -1292178 26559	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.1_MV flags it too, on both sides
-LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298278 83609 -1292358 86569	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.1_MV flags it too, on both sides
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363200 555488 -1354240 565428	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363219 665498 -1354259 675438	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462596 555513 -1453636 564713	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462615 665523 -1453655 674723	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
-LPW.2b	gpurify	rules	fail	LPW.2a_LV	264500 2257940 277500 2265940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-LPW.2b	gpurify	rules	fail	LPW.2a_LV	316500 2257940 329500 2270940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-LPW.2b	gpurify	rules	fail	LPW.2a_LV	368500 2257940 381500 2270940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-LPW.2b	gpurify	rules	fail	LPW.2a_LV	420500 2257940 433500 2270940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-LPW.2b	gpurify	rules	fail	LPW.2a_LV	472500 2257940 485500 2267940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+LPW.2a_3.3V	foundry	lvpwell	fail	LPW.1_LV	-1297292 144039 -1292492 146439	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.1_LV flags it too, on both sides
+LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1365261 775736 -1356861 784976	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.2b_LV flags it too, on both sides
+LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1461584 775761 -1453184 784401	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.2b_LV flags it too, on both sides
+LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	-500 2290941 22500 2313941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours
+LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	113500 2290941 121500 2303941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours
+LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	160500 2290941 173500 2301941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours
+LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	212500 2290941 225500 2303941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours
+LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	61500 2290941 74500 2303941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours
+LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298098 23599 -1292178 26559	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.1_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298278 83609 -1292358 86569	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.1_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363200 555488 -1354240 565428	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363219 665498 -1354259 675438	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462596 555513 -1453636 564713	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462615 665523 -1453655 674723	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our LPW.2b.corner flags the corner; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2b	gpurify	rules	fail	LPW.2a_LV	264500 2290941 277500 2298941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+LPW.2b	gpurify	rules	fail	LPW.2a_LV	316500 2290941 329500 2303941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+LPW.2b	gpurify	rules	fail	LPW.2a_LV	368500 2290941 381500 2303941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+LPW.2b	gpurify	rules	fail	LPW.2a_LV	420500 2290941 433500 2303941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+LPW.2b	gpurify	rules	fail	LPW.2a_LV	472500 2290941 485500 2300941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
 MC.2	foundry	mcell	fail	MC.4	-271623 231836 -270873 233234	one finding per figure: its narrowest gap lies in the structure beside this one; both flag the figure; MC.4 flags it too, on both sides
-MDN.10c	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.10c	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.10c	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
-MDN.10c	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours; MDN.6 flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours; MDN.6a flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours; MDN.7 flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours; MDN.7a flags it too, on both sides
+MDN.10c	foundry	rules	fail	MDN.10b	88500 3773341 104021 3791183	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours
+MDN.10c	foundry	rules	fail	MDN.5b	682494 3773341 698017 3791181	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours
+MDN.10c	foundry	rules	pass	MDN.5b	627971 3773341 643494 3791181	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours
 MDN.10c	gpurify	ldnmos	fail	MDN.10d	-3527153 2762498 -3508398 2784338	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10d flags it too, on both sides
 MDN.10c	gpurify	ldnmos	fail	MDN.10d	-3555913 2762498 -3537153 2784338	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10d flags it too, on both sides
 MDN.10c	gpurify	ldnmos	fail	MDN.10f	-3682757 2595201 -3624999 2629041	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10f flags it too, on both sides
@@ -151,258 +151,227 @@ MDN.10c	gpurify	ldnmos	fail	MDN.11	-3396319 2340027 -3377399 2361867	Poly2 goes 
 MDN.10c	gpurify	ldnmos	fail	MDN.13b	-3612965 2068760 -3596445 2087600	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.13b flags it too, on both sides
 MDN.10c	gpurify	ldnmos	pass	MDN.10f	-3583380 2595201 -3553360 2629041	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours
 MDN.10c	gpurify	rules	fail	MDN.10d	1835406 676210 1853163 697053	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours
-MDN.10d	foundry	ldnmos	fail	MDN.12	-3502791 2216298 -3486271 2235138	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.12 flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.12	-3587850 2216298 -3571330 2235138	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.12 flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.6	-3584517 3734304 -3567997 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.6a	-3267586 3705464 -3251066 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.7	-3584517 3676624 -3567997 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.7a	-3353056 3647784 -3336536 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
-MDN.10d	foundry	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
-MDN.10d	foundry	rules	fail	MDN.12	361539 746050 377059 763893	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.10d	foundry	rules	fail	MDN.6	495711 848899 511234 866743	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.10d	foundry	rules	fail	MDN.7	713801 848899 729324 866743	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.10d	gpurify	ldnmos	fail	MDN.10c	-3516922 2899385 -3498002 2921225	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.10c flags it too, on both sides
-MDN.10d	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.10d	gpurify	ldnmos	fail	MDN.5b	-3307705 4075700 -3291185 4094540	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.5b flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.12	-3502791 2216298 -3486271 2235138	the drain stands 160 nm from Poly2, the limit; [KL] leaves out a drain that crosses the edge of MVSD; the manual backs ours; MDN.12 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.12	-3587850 2216298 -3571330 2235138	the drain stands 160 nm from Poly2, the limit; [KL] leaves out a drain that crosses the edge of MVSD; the manual backs ours; MDN.12 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6	-3584517 3734304 -3567997 3753144	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.6 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.6 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6a	-3267586 3705464 -3251066 3724304	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.6a flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.6a flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7	-3584517 3676624 -3567997 3695464	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.7 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.7 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7a	-3353056 3647784 -3336536 3666624	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.7a flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours; MDN.7a flags it too, on both sides
+MDN.10d	foundry	rules	fail	MDN.12	416059 746050 431579 763893	the drain stands 160 nm from Poly2, the limit; [KL] leaves out a drain that crosses the edge of MVSD; the manual backs ours
+MDN.10d	foundry	rules	fail	MDN.6	564934 848899 580457 866743	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours
+MDN.10d	foundry	rules	fail	MDN.7	783024 848899 798547 866743	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn the drain stands 160 nm from Poly2, the limit; the manual backs ours
+MDN.10d	foundry	rules	pass	MDN.11	307016 746050 322536 763890	the Dualgate has a hole over the drain COMP, and [KL] measures the part under Dualgate alone; the drain stands 160 nm from Poly2, the limit; the manual backs ours
+MDN.10d	gpurify	ldnmos	fail	MDN.10c	-3516922 2899385 -3498002 2921225	Poly2 ends 5 nm short of COMP, and ours takes the strip of COMP past it for drain; the drain itself stands 160 nm away; the manual backs [KL]; MDN.10c flags it too, on both sides
+MDN.10d	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	COMP ends at the edge of MVSD, and ours finds no drain apart from the channel; the drain stands 160 nm away as drawn; the manual backs [KL]; MDN.11 flags it too, on both sides
+MDN.10d	gpurify	ldnmos	fail	MDN.5b	-3307705 4075700 -3291185 4094540	COMP runs into the tap ring, and ours takes the ring for drain; the drain itself stands 160 nm away; the manual backs [KL]; MDN.5b flags it too, on both sides
 MDN.10eii	gpurify	ldnmos	fail	MDN.13a	-3624964 1892014 -3597564 1956859	a strip of the P+ tap 82 nm high touches the gate's side; the manual backs ours; MDN.13a flags it too, on both sides
 MDN.10eii	gpurify	ldnmos	pass	MDN.13a	-3276768 1892014 -3249368 1956854	a strip of the P+ tap 82 nm high touches the gate's side; the manual backs ours
-MDN.11	gpurify	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.11	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.11	gpurify	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.11	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.11	gpurify	ldnmos	fail	MDN.6a	-3567270 3705464 -3550750 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.11	gpurify	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
-MDN.11	gpurify	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
-MDN.12	foundry	rules	fail	MDN.15b	1239444 746050 1254966 763893	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	fail	MDN.5ai	46481 848899 54461 879743	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	fail	MDN.5aii	140443 848899 148427 879743	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	fail	MDN.5c	368825 848899 402190 869899	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	fail	MDN.9	1136959 848899 1177045 871901	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	pass	MDN.15b	1184923 746050 1200444 763893	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	pass	MDN.5ai	-500 848899 7481 879743	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	pass	MDN.5aii	93461 848899 101443 879743	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	pass	MDN.5c	296465 848899 329825 869899	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	foundry	rules	pass	MDN.9	1057873 848899 1097959 871901	the cut-down structure draws its drain with no implant; the manual does not say
-MDN.12	gpurify	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.12	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.12	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.12	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.12	gpurify	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
-MDN.12	gpurify	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
-MDN.2a	foundry	ldnmos	fail	MDN.1	-3391138 5281698 -3383138 5285698	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.1 flags it too, on both sides
-MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5281698 -3683138 5285698	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.1 flags it too, on both sides
-MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5341708 -3683138 5345708	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.1 flags it too, on both sides
-MDN.2a	foundry	ldnmos	fail	MDN.2b	-3151400 4709990 -3145984 4717406	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.2b flags it too, on both sides
-MDN.2a	foundry	ldnmos	fail	MDN.2b	-3157174 4955397 -3151758 4962813	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.2b flags it too, on both sides
-MDN.3b	gpurify	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.10a	-3659125 3056407 -3642605 3075247	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.10a flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3367399 2340027 -3348984 2360857	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3454169 2340027 -3435244 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3569044 2340027 -3550124 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3640352 2068760 -3623832 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3700851 2068760 -3684331 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3732286 2068760 -3715766 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.3a	-3584683 4564938 -3568163 4583778	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.3a flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.3a	-3611203 4564938 -3594683 4583778	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.3a flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
-MDN.4a	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
-MDN.4a	foundry	rules	fail	MDN.11	250600 746050 268016 765882	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.4a	foundry	rules	fail	MDN.13b	579623 746050 595147 763890	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.4a	foundry	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.4a	foundry	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDN.5b	gpurify	ldnmos	fail	MDN.3b	-3620440 4474513 -3584520 4539353	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.3b flags it too, on both sides
+MDN.12	foundry	rules	fail	MDN.15b	1293964 746050 1309486 763893	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	fail	MDN.5ai	115704 848899 123684 879743	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	fail	MDN.5aii	209666 848899 217650 879743	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	fail	MDN.5c	438048 848899 471413 869899	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	fail	MDN.9	1206182 848899 1246268 871901	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	pass	MDN.15b	1239443 746050 1254964 763893	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	pass	MDN.5ai	68723 848899 76704 879743	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	pass	MDN.5aii	162684 848899 170666 879743	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	pass	MDN.5c	365688 848899 399048 869899	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	foundry	rules	pass	MDN.9	1127096 848899 1167182 871901	a structure with no Poly2, so no LDNMOS by the manual's own definition: [KL] holds the COMP of the channel, which runs out of MVSD; our MDN.11.out flags the place; the manual backs ours
+MDN.12	gpurify	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	the drain stands 355 or 360 nm inside MVSD against 500 nm; [KL] drops the gap where Poly2 crosses it; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	the drain stands 355 or 360 nm inside MVSD against 500 nm; [KL] drops the gap where Poly2 crosses it; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	ours measures to an MVSD cut by the marker, 435 nm; as drawn it is 500 nm, the limit; the manual backs [KL]; MDN.6 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	ours measures to an MVSD cut by the marker, 435 nm; as drawn it is 500 nm, the limit; the manual backs [KL]; MDN.6a flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	ours measures to an MVSD cut by the marker, 435 nm; as drawn it is 500 nm, the limit; the manual backs [KL]; MDN.7 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	ours measures to an MVSD cut by the marker, 435 nm; as drawn it is 500 nm, the limit; the manual backs [KL]; MDN.7a flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.1	-3391138 5281698 -3383138 5285698	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our MDN.1 flags the corner; the manual backs ours; MDN.1 flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5281698 -3683138 5285698	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our MDN.1 flags the corner; the manual backs ours; MDN.1 flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5341708 -3683138 5345708	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our MDN.1 flags the corner; the manual backs ours; MDN.1 flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.2b	-3151400 4709990 -3145984 4717406	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our MDN.1 flags the corner; the manual backs ours; MDN.2b flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.2b	-3157174 4955397 -3151758 4962813	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our MDN.1 flags the corner; the manual backs ours; MDN.2b flags it too, on both sides
+MDN.3b	gpurify	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	a slot in COMP leaves a strip of channel with no source, and ours takes it for a channel longer than 20 um; the manual backs [KL]; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.10a	-3659125 3056407 -3642605 3075247	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.10a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3367399 2340027 -3348984 2360857	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3454169 2340027 -3435244 2361867	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3569044 2340027 -3550124 2361867	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3640352 2068760 -3623832 2087600	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3700851 2068760 -3684331 2087600	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3732286 2068760 -3715766 2087600	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.3a	-3584683 4564938 -3568163 4583778	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.3a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.3a	-3611203 4564938 -3594683 4583778	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.3a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.6 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.6a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.7 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDN.7a flags it too, on both sides
+MDN.4a	foundry	rules	fail	MDN.11	250600 746050 268016 765882	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours
+MDN.4a	foundry	rules	fail	MDN.13b	634143 746050 649667 763890	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours
+MDN.4a	foundry	rules	fail	MDP.9ei	1396314 1042664 1410798 1057387	Poly2 crosses the N+ tap ring of an LDPMOS: no MVSD, so no LDNMOS and no channel of one; the manual backs ours
+MDN.4a	foundry	rules	fail	MDP.9eii	1503278 1042664 1517759 1057387	Poly2 crosses the N+ tap ring of an LDPMOS: no MVSD, so no LDNMOS and no channel of one; the manual backs ours
+MDN.5b	gpurify	ldnmos	fail	MDN.3b	-3620440 4474513 -3584520 4539353	Poly2 jogs by 10 nm at the gate, and ours takes the jog for a gap between source and tap; the manual backs [KL]; MDN.3b flags it too, on both sides
 MDN.8a	gpurify	ldnmos	fail	MDN.8b	-3191443 3354219 -3186027 3361635	MVSD touches the Nwell; ours holds 1 um at any net, [KL] names the other-net row; the manual backs [KL]; MDN.8b flags it too, on both sides
 MDN.8a	gpurify	ldnmos	fail	MDN.8b	-3221422 3354219 -3216006 3360635	MVSD touches the Nwell; ours holds 1 um at any net, [KL] names the other-net row; the manual backs [KL]; MDN.8b flags it too, on both sides
-MDP.10	gpurify	ldpmos	fail	MDP.9d	-679050 160440 -662990 180129	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9d flags it too, on both sides
-MDP.10	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9ei flags it too, on both sides
-MDP.10	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
-MDP.10	gpurify	rules	fail	MDP.9d	1157353 1009663 1171667 1025586	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.10	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.10	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.11	gpurify	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.1a	gpurify	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.10	-644560 256930 -627790 275220	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.10 flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.10	-662530 257010 -645990 275060	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.10 flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.10	-680010 257250 -663720 275060	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.10 flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.11 flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.13b	-1000971 368846 -979064 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.13b	-949753 368846 -927846 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.2	foundry	ldpmos	fail	MDP.9eii	-726263 182026 -708641 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
-MDP.2	foundry	rules	fail	MDP.10	1376086 848899 1389868 864822	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.2	foundry	rules	fail	MDP.13b	254826 918743 269306 934664	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.2	foundry	rules	pass	MDP.9b	889783 1009663 904267 1024587	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.3c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say; MDP.9a flags it too, on both sides
-MDP.3c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say
-MDP.3c	foundry	rules	pass	MDP.12	1901482 848899 1915960 864821	no LDMOS: no P+ COMP stands at the gate; the manual does not say
+MDP.10	gpurify	ldpmos	fail	MDP.9d	-679050 160440 -662990 180129	Poly2 overlaps the drain COMP by 10 nm, so the drain lies in the channel, 0 nm from it; the manual backs ours; MDP.9d flags it too, on both sides
+MDP.10	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]; MDP.9ei flags it too, on both sides
+MDP.10	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]; MDP.9eii flags it too, on both sides
+MDP.10	gpurify	rules	fail	MDP.9d	1235833 1042664 1250147 1058587	Poly2 overlaps the drain COMP by 10 nm, so the drain lies in the channel, 0 nm from it; the manual backs ours
+MDP.10	gpurify	rules	fail	MDP.9ei	1396314 1042664 1410798 1057387	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.10	gpurify	rules	fail	MDP.9eii	1503278 1042664 1517759 1057387	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.10b	foundry	rules	fail	MDP.10a	657490 3491341 664490 3498341	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our MDP.10a.corner flags the corner; the manual backs ours
+MDP.11	gpurify	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	ours measures 760 nm to the edge of MVPSD that faces the channel, a side the row does not hold; the manual backs [KL]; MDP.13b flags it too, on both sides
+MDP.1a	gpurify	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	a slot in COMP leaves a strip of channel with no source, and ours takes it for a channel longer than 20 um; the manual backs [KL]; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.10	-644560 256930 -627790 275220	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.10 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.10	-662530 257010 -645990 275060	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.10 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.10	-680010 257250 -663720 275060	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.10 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.11 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-1000971 368846 -979064 388535	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-949753 368846 -927846 388535	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.9eii	-726263 182026 -708641 201715	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours; MDP.9eii flags it too, on both sides
+MDP.2	foundry	rules	fail	MDP.10	1445309 848899 1459091 864822	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours
+MDP.2	foundry	rules	fail	MDP.13b	306586 951744 321066 967665	the channel is drawn 4 um wide, the limit; [KL] takes a cut side or the edge of COMP for a gate end and reads the length there; the manual backs ours
+MDP.2	foundry	rules	pass	MDP.9b	968263 1042664 982747 1057588	a structure with no MVPSD, so no LDPMOS and no channel of one; the manual backs ours
+MDP.3c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours; MDP.9a flags it too, on both sides
+MDP.3c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours
+MDP.3c	foundry	rules	pass	MDP.12	1970705 848899 1985183 864821	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours
 MDP.5a	gpurify	ldpmos	fail	MDP.5	-677800 2436 -660090 22125	COMP outside Dualgate; the manual backs ours; MDP.5 flags it too, on both sides
-MDP.5a	gpurify	rules	fail	MDP.5	131465 1009663 145946 1025584	COMP outside Dualgate; the manual backs ours
-MDP.9b	foundry	ldpmos	fail	MDP.11	-660420 309370 -643630 329980	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.11 flags it too, on both sides
-MDP.9b	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.11 flags it too, on both sides
-MDP.9b	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.9b	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9ei flags it too, on both sides
-MDP.9b	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
-MDP.9b	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.9b	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.9c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9a flags it too, on both sides
-MDP.9c	foundry	ldpmos	fail	MDP.9d	-660910 160270 -643180 180000	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9d flags it too, on both sides
-MDP.9c	foundry	ldpmos	fail	MDP.9f	-679050 204769 -647930 230380	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9f flags it too, on both sides
-MDP.9c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.9c	gpurify	ldpmos	fail	MDP.13b	-1024843 368846 -1002936 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
-MDP.9c	gpurify	ldpmos	fail	MDP.9b	-641340 115290 -624470 135130	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9b flags it too, on both sides
-MDP.9c	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9ei flags it too, on both sides
-MDP.9c	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
-MDP.9c	gpurify	rules	fail	MDP.9b	943267 1009663 957751 1024587	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.9c	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.9c	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	no LDMOS: the structure breaks the device itself; the manual does not say
-MDP.9d	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say; MDP.9a flags it too, on both sides
-MDP.9d	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say
-MDP.9d	foundry	rules	pass	MDP.9c	996751 1009663 1011435 1025587	no LDMOS: no P+ COMP stands at the gate; the manual does not say
-MDP.9d	gpurify	ldpmos	pass	MDP.16b	-743984 415445 -684964 435134	Poly2 ends inside the notch of a drain COMP that wraps it; the manual does not say
+MDP.5a	gpurify	rules	fail	MDP.5	209945 1042664 224426 1058585	COMP outside Dualgate; the manual backs ours
+MDP.9b	foundry	ldpmos	fail	MDP.11	-660420 309370 -643630 329980	Poly2 goes 400 nm past COMP, the limit; [KL] takes the side of the gate off MVPSD for its end; the manual backs ours; MDP.11 flags it too, on both sides
+MDP.9b	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	Poly2 goes 400 nm past COMP, the limit; [KL] takes the side of the gate off MVPSD for its end; the manual backs ours; MDP.11 flags it too, on both sides
+MDP.9b	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	Poly2 goes 400 nm past COMP, the limit; [KL] takes the side of the gate off MVPSD for its end; the manual backs ours; MDP.13b flags it too, on both sides
+MDP.9b	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]; MDP.9ei flags it too, on both sides
+MDP.9b	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]; MDP.9eii flags it too, on both sides
+MDP.9b	gpurify	rules	fail	MDP.9ei	1396314 1042664 1410798 1057387	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.9b	gpurify	rules	fail	MDP.9eii	1503278 1042664 1517759 1057387	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.9b	gpurify	rules	pass	MDP.9ei	1342831 1042664 1357314 1058586	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.9c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours; MDP.9a flags it too, on both sides
+MDP.9c	foundry	ldpmos	fail	MDP.9d	-660910 160270 -643180 180000	Poly2 goes 200 nm past COMP over the field as drawn, the limit; the manual backs ours; MDP.9d flags it too, on both sides
+MDP.9c	foundry	ldpmos	fail	MDP.9f	-679050 204769 -647930 230380	a Poly2 wire that joins two gates runs over MVPSD, and [KL] holds its edge to the 200 nm of a gate; the manual backs ours; MDP.9f flags it too, on both sides
+MDP.9c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours
+MDP.9c	gpurify	ldpmos	fail	MDP.13b	-1024843 368846 -1002936 388535	a second MVPSD lies over the source end, which makes that end a drain by the manual's own formula, and Poly2 stops short over it; the manual backs ours; MDP.13b flags it too, on both sides
+MDP.9c	gpurify	ldpmos	fail	MDP.9b	-641340 115290 -624470 135130	Poly2 ends 100 nm short of COMP, so it goes 0 nm past it; [KL] measures only where it goes past; the manual backs ours; MDP.9b flags it too, on both sides
+MDP.9c	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]; MDP.9ei flags it too, on both sides
+MDP.9c	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]; MDP.9eii flags it too, on both sides
+MDP.9c	gpurify	rules	fail	MDP.9b	1021747 1042664 1036231 1057588	Poly2 ends 100 nm short of COMP, so it goes 0 nm past it; [KL] measures only where it goes past; the manual backs ours
+MDP.9c	gpurify	rules	fail	MDP.9d	1235833 1042664 1250147 1058587	with no DNWELL drawn [KL] measures no Poly2; it laps the drain COMP by 10 nm; the manual backs ours
+MDP.9c	gpurify	rules	fail	MDP.9ei	1396314 1042664 1410798 1057387	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.9c	gpurify	rules	fail	MDP.9eii	1503278 1042664 1517759 1057387	P+ overlaps the tap ring by 30 nm under Poly2, and ours takes that strip for a second channel; the manual backs [KL]
+MDP.9c	gpurify	rules	pass	MDP.9d	1182179 1042664 1196833 1058587	with no DNWELL drawn [KL] measures no Poly2; it goes 370 nm past the channel's COMP against 200 nm; the manual backs ours
+MDP.9d	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours; MDP.9a flags it too, on both sides
+MDP.9d	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	a structure with no P+ COMP at its gate, and the row measures from the P+ source or drain; [KL] takes any COMP; the manual backs ours
+MDP.9d	gpurify	ldpmos	pass	MDP.16b	-743984 415445 -684964 435134	Poly2 ends inside the notch of a drain COMP that wraps it, nearer than the limit; the manual backs ours
 NP.1	foundry	nplus	fail	NP.5ci	-415934 1130519 -415743 1130938	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; NP.5ci flags it too, on both sides
 NP.1	foundry	nplus	fail	NP.5dii	-420683 1063521 -420342 1063863	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; NP.5dii flags it too, on both sides
 NP.1	foundry	nplus	several	-	-	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure
 NP.4b	gpurify	nplus	fail	NP.12	-428465 767113 -424545 770176	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours; NP.12 flags it too, on both sides
-NP.4b	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
-NP.4b	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
-NP.4b	gpurify	rules	fail	NP.12	1194594 1389663 1197514 1392469	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
-NP.5ci	gpurify	nplus	pass	NP.5cii	-348027 1127275 -330531 1136728	the implant ends 20 nm past COMP; [KL] leaves out a part that butts, which NP.5cii holds; the manual backs [KL]
-NP.5ci	gpurify	rules	pass	NP.5cii	530471 1489663 545566 1497490	the implant ends 20 nm past COMP; [KL] leaves out a part that butts, which NP.5cii holds; the manual backs [KL]
+NP.4b	gpurify	rules	fail	MDP.9ei	1396314 1042664 1410798 1057387	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
+NP.4b	gpurify	rules	fail	MDP.9eii	1503278 1042664 1517759 1057387	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
+NP.4b	gpurify	rules	fail	NP.12	1340589 1422664 1343509 1425470	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
+NP.4b	gpurify	rules	fail	SB.14b	1929490 3632341 1938490 3642341	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours
+NP.5b	foundry	rules	pass	Y.DF.16_LV	1189745 3491341 1214745 3516341	the COMP stands in DNWELL, which the row leaves out, and its Nplus reaches past the well; [KL] goes by where the Nplus edge lies; the manual backs ours
+NP.5b	foundry	rules	pass	Y.DF.16_MV	1253745 3491341 1284745 3520341	the COMP stands in DNWELL, which the row leaves out, and its Nplus reaches past the well; [KL] goes by where the Nplus edge lies; the manual backs ours
+NP.5ci	gpurify	nplus	pass	NP.5cii	-348027 1127275 -330531 1136728	the Nplus steps from 160 to 20 nm past COMP 1 nm inside the 0.43 um from LVPWELL, off the 5 nm grid; [KL] grows LVPWELL by 0.429 um and skips that nanometre; the manual backs ours
+NP.5ci	gpurify	rules	pass	NP.5cii	679820 1522664 694915 1530491	the Nplus steps from 160 to 20 nm past COMP 1 nm inside the 0.43 um from LVPWELL, off the 5 nm grid; [KL] grows LVPWELL by 0.429 um and skips that nanometre; the manual backs ours
 NP.5dii	foundry	nplus	fail	NP.3d	-378415 819955 -374595 823355	a P+ COMP that butts the tap: ours holds its edge to NP.5di or NP.6; the manual does not say; NP.3d flags it too, on both sides
 NP.5dii	foundry	nplus	fail	NP.3d	-428415 820124 -424595 823186	a P+ COMP that butts the tap: ours holds its edge to NP.5di or NP.6; the manual does not say; NP.3d flags it too, on both sides
 NP.5dii	foundry	nplus	fail	NP.5di	-422943 1064870 -422693 1064929	a P+ COMP that butts the tap: ours holds its edge to NP.5di or NP.6; the manual does not say; NP.5di flags it too, on both sides
 NP.9	gpurify	nplus	fail	NP.7	-347896 660400 -345096 663200	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours; NP.7 flags it too, on both sides
 NP.9	gpurify	nplus	fail	NP.7	-388136 660425 -384536 663625	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours; NP.7 flags it too, on both sides
 NP.9	gpurify	nplus	fail	NP.7	-401136 660425 -397536 663625	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours; NP.7 flags it too, on both sides
-NP.9	gpurify	rules	fail	SB.15a	415269 2092414 418705 2098020	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours
-NW.1a	gpurify	rules	fail	S.DF.16_MV	284247 2034414 388847 2049214	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-NW.1a	gpurify	rules	pass	S.DF.16_MV	140589 2034414 245247 2049214	the 5 V shape is marked by V5_XTOR alone: ours reads Dualgate and takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual does not say
-NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1263765 2257940 1274765 2263940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1313765 2257940 1324765 2268940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1363765 2257940 1374765 2268940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1413765 2257940 1424765 2268940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1463765 2257940 1474765 2265940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_5V	gpurify	rules	fail	NW.2b_MV	264500 2319940 277500 2327940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_5V	gpurify	rules	fail	NW.2b_MV	316500 2319940 329500 2332940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_5V	gpurify	rules	fail	NW.2b_MV	368500 2319940 381500 2332940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_5V	gpurify	rules	fail	NW.2b_MV	420500 2319940 433500 2332940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2a_5V	gpurify	rules	fail	NW.2b_MV	472500 2319940 485500 2329940	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
-NW.2b_3.3V	foundry	nwell	fail	NW.1a_LV	-162446 143259 -155566 146699	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.1a_LV flags it too, on both sides
-NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-242773 1107858 -238373 1113098	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_LV flags it too, on both sides
-NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-318132 1107883 -313732 1112523	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_LV flags it too, on both sides
-NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1008765 2257940 1029765 2278940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1068765 2257940 1079765 2268940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1118765 2257940 1124765 2268940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1163765 2257940 1174765 2266940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1213765 2257940 1224765 2268940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	264500 2319940 277500 2327940	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	316500 2319940 329500 2332940	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	368500 2319940 381500 2332940	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	420500 2319940 433500 2332940	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	472500 2319940 485500 2329940	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_3.3V	gpurify	rules	fail	Y.NW.2b_MV	815704 2141894 837771 2158940	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_3.3V	gpurify	rules	pass	NW.2a_MV	902267 1489663 1033465 1496689	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
-NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 23239 -155566 26679	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.1a_MV flags it too, on both sides
-NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 83249 -155566 86689	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.1a_MV flags it too, on both sides
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
-NW.2b_5V	foundry	rules	fail	NW.2a_MV	-500 2319940 22500 2342940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_5V	foundry	rules	fail	NW.2a_MV	113500 2319940 121500 2332940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_5V	foundry	rules	fail	NW.2a_MV	160500 2319940 173500 2330940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_5V	foundry	rules	fail	NW.2a_MV	212500 2319940 225500 2332940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
-NW.2b_5V	foundry	rules	fail	NW.2a_MV	61500 2319940 74500 2332940	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours
+NP.9	gpurify	rules	fail	SB.15a	415269 2125415 418705 2131021	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours
+NW.1a	gpurify	rules	fail	S.DF.16_MV	284247 2067415 388847 2082215	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+NW.1a	gpurify	rules	pass	S.DF.16_MV	140589 2067415 245247 2082215	the 5 V shape is marked by V5_XTOR alone, and Dualgate alone makes a circuit 5 V/6 V (DV.4): ours takes it for 3.3 V, [KL] holds it to no row; PL.11 flags the missing Dualgate on both sides; the manual backs ours
+NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1263765 2290941 1274765 2296941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1313765 2290941 1324765 2301941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1363765 2290941 1374765 2301941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1413765 2290941 1424765 2301941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_3.3V	gpurify	rules	fail	NW.2b_LV	1463765 2290941 1474765 2298941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_3.3V	gpurify	rules	fail	Y.NW.2b_LV	295235 3327341 307235 3339341	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	fail	NW.2b_MV	264500 2352941 277500 2360941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	fail	NW.2b_MV	316500 2352941 329500 2365941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	fail	NW.2b_MV	368500 2352941 381500 2365941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	fail	NW.2b_MV	420500 2352941 433500 2365941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	fail	NW.2b_MV	472500 2352941 485500 2362941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	fail	Y.NW.2b_MV	450235 3327341 463235 3340341	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2a_5V	gpurify	rules	pass	Y.DF.16_MV	-500 3391341 30500 3420341	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+NW.2b_3.3V	foundry	nwell	fail	NW.1a_LV	-162446 143259 -155566 146699	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours; NW.1a_LV flags it too, on both sides
+NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-242773 1107858 -238373 1113098	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours; NW.2a_LV flags it too, on both sides
+NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-318132 1107883 -313732 1112523	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours; NW.2a_LV flags it too, on both sides
+NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1008765 2290941 1029765 2311941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours
+NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1068765 2290941 1079765 2301941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours
+NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1118765 2290941 1124765 2301941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours
+NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1163765 2290941 1174765 2299941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours
+NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	1213765 2290941 1224765 2301941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours
+NW.2b_3.3V	foundry	rules	fail	Y.NW.2b_LV	295235 3327341 307235 3339341	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_3.3V.corner flags the corner; the manual backs ours
+NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 23239 -155566 26679	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours; NW.1a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 83249 -155566 86689	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours; NW.1a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	rules	fail	NW.2a_MV	-500 2352941 22500 2375941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours
+NW.2b_5V	foundry	rules	fail	NW.2a_MV	113500 2352941 121500 2365941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours
+NW.2b_5V	foundry	rules	fail	NW.2a_MV	160500 2352941 173500 2363941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours
+NW.2b_5V	foundry	rules	fail	NW.2a_MV	212500 2352941 225500 2365941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours
+NW.2b_5V	foundry	rules	fail	NW.2a_MV	61500 2352941 74500 2365941	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours
+NW.2b_5V	foundry	rules	fail	Y.NW.2b_MV	450235 3327341 463235 3340341	two shapes that meet at a corner alone, one figure and one net to us, on both net rows to [KL]; our NW.2a_5V.corner flags the corner; the manual backs ours
 NW.5	gpurify	nwell	fail	NW.3	-905868 1543212 -898902 1552738	the Nwell meets DNWELL along an edge, 0 nm inside; the manual backs ours; NW.3 flags it too, on both sides
 NW.5	gpurify	nwell	fail	NW.3	-939066 1543212 -932100 1551878	the Nwell meets DNWELL along an edge, 0 nm inside; the manual backs ours; NW.3 flags it too, on both sides
-O.DF.6	foundry	otp_mk	fail	O.PL.4	-397760 338751 -394440 341191	Poly2 ends flush with COMP, 0 nm either way: O.PL.4 holds the pair; the manual backs [KL]; O.PL.4 flags it too, on both sides
-O.DF.6	foundry	otp_mk	fail	O.PL.4	-398960 360748 -395160 363668	Poly2 ends flush with COMP, 0 nm either way: O.PL.4 holds the pair; the manual backs [KL]; O.PL.4 flags it too, on both sides
 O.PL.2	foundry	otp_mk	fail	O.PL.3a	-347301 302814 -343701 306414	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
 O.PL.2	foundry	otp_mk	fail	O.PL.3a	-348639 283664 -345199 287104	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
 O.PL.2	foundry	otp_mk	fail	O.PL.3a	-396543 283689 -391663 287849	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
 O.PL.2	foundry	otp_mk	fail	O.PL.3a	-397121 302839 -391921 307239	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
-O.SB.11	foundry	otp_mk	fail	O.SB.3	-349285 574310 -346445 577150	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours; O.SB.3 flags it too, on both sides
-O.SB.11	foundry	otp_mk	fail	O.SB.3	-389671 574335 -385991 577595	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours; O.SB.3 flags it too, on both sides
-O.SB.11	foundry	otp_mk	fail	O.SB.3	-402821 574335 -399141 577595	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours; O.SB.3 flags it too, on both sides
-O.SB.11	foundry	rules	fail	O.SB.3	1753832 1665404 1767672 1679244	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours
+O.SB.11	foundry	otp_mk	fail	O.SB.3	-349285 574310 -346445 577150	SAB meets COMP at a corner or an edge and covers none of it, so there is no overlap to measure; our O.SB.3 flags the place; the manual backs ours; O.SB.3 flags it too, on both sides
+O.SB.11	foundry	otp_mk	fail	O.SB.3	-389671 574335 -385991 577595	SAB meets COMP at a corner or an edge and covers none of it, so there is no overlap to measure; our O.SB.3 flags the place; the manual backs ours; O.SB.3 flags it too, on both sides
+O.SB.11	foundry	otp_mk	fail	O.SB.3	-402821 574335 -399141 577595	SAB meets COMP at a corner or an edge and covers none of it, so there is no overlap to measure; our O.SB.3 flags the place; the manual backs ours; O.SB.3 flags it too, on both sides
+O.SB.11	foundry	rules	fail	O.SB.3	1753832 1698405 1767672 1712245	SAB meets COMP at a corner or an edge and covers none of it, so there is no overlap to measure; our O.SB.3 flags the place; the manual backs ours
 PL.2_3.3V	foundry	poly2	fail	PL.3a	-3022385 644905 -3015281 652009	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; PL.3a flags it too, on both sides
-PL.6	foundry	poly2	fail	PL.3a	-2990506 696854 -2982681 704962	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]; PL.3a flags it too, on both sides
-PL.6	foundry	poly2	fail	PL.3a	-2991372 644905 -2983617 652915	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]; PL.3a flags it too, on both sides
-PL.6	foundry	poly2	pass	PL.3a	-2590391 696841 -2582551 704964	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]
-PL.6	foundry	poly2	pass	PL.3a	-2591257 644892 -2583487 652917	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]
-PL.6	gpurify	poly2	pass	PL.2_MV	-2579241 491031 -2573442 494138	the bend is cut by 7 nm; ours reads a cut under two grid steps as a corner; the manual backs [KL]
-PL.6	gpurify	poly2	pass	PL.2_MV	-2585540 491031 -2579741 494138	the bend is cut by 7 nm; ours reads a cut under two grid steps as a corner; the manual backs [KL]
-PL.6	gpurify	rules	fail	MDP.9b	943267 1009663 957751 1024587	the bend is cut by 7 nm; ours reads a cut under two grid steps as a corner; the manual backs [KL]
+PL.6	gpurify	rules	fail	MDP.9b	1021747 1042664 1036231 1057588	Poly2 ends on COMP with its right-angle corners 100 nm inside; [KL] asks for 1 nm more than that, and the manual allows no such corner at all; the manual backs ours
 PL.7_3.3V	foundry	poly2	fail	PL.3a	-2991372 644905 -2983617 652915	two gates turned 45 degrees nearly meet; [KL] reads across the gap; the manual backs ours; PL.3a flags it too, on both sides
 PP.1	foundry	pplus	fail	PP.5ci	-213695 746961 -213354 747303	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; PP.5ci flags it too, on both sides
 PP.1	foundry	pplus	fail	PP.5dii	-208946 813959 -208755 814378	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; PP.5dii flags it too, on both sides
 PP.1	foundry	pplus	several	-	-	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure
 PP.4b	gpurify	pplus	fail	PP.12	-474487 768613 -470567 771676	PP.4b and PP.12 name one place: Pplus over the gate's Poly2; the manual backs ours; PP.12 flags it too, on both sides
-PP.4b	gpurify	rules	fail	PP.12	857058 1841145 859671 1843951	PP.4b and PP.12 name one place: Pplus over the gate's Poly2; the manual backs ours
-PP.5dii	gpurify	pplus	pass	PP.5di	-141039 810715 -123543 820168	the implant ends 20 nm past COMP; [KL] leaves out a part that butts, which PP.5di holds; the manual backs [KL]
-PP.5dii	gpurify	rules	pass	PP.5di	272180 1894406 283932 1898337	the implant ends 20 nm past COMP; [KL] leaves out a part that butts, which PP.5di holds; the manual backs [KL]
+PP.4b	gpurify	rules	fail	PP.12	857058 1874146 859671 1876952	PP.4b and PP.12 name one place: Pplus over the gate's Poly2; the manual backs ours
+PP.5dii	gpurify	pplus	pass	PP.5di	-141039 810715 -123543 820168	the Pplus steps from 160 to 20 nm past COMP 1 nm inside the 0.43 um from Nwell, off the 5 nm grid; [KL] grows Nwell by 0.429 um and skips that nanometre; the manual backs ours
+PP.5dii	gpurify	rules	pass	PP.5di	272180 1927407 283932 1931338	the Pplus steps from 160 to 20 nm past COMP 1 nm inside the 0.43 um from Nwell, off the 5 nm grid; [KL] grows Nwell by 0.429 um and skips that nanometre; the manual backs ours
 PP.9	gpurify	pplus	fail	PP.7	-393918 661900 -391118 664700	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours; PP.7 flags it too, on both sides
 PP.9	gpurify	pplus	fail	PP.7	-434158 661925 -430558 665125	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours; PP.7 flags it too, on both sides
 PP.9	gpurify	pplus	fail	PP.7	-447158 661925 -443558 665125	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours; PP.7 flags it too, on both sides
+PP.9	gpurify	rules	fail	SB.14b	1881490 3632341 1890490 3642341	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours
+PP.9	gpurify	rules	fail	SB.14b	1929490 3632341 1938490 3642341	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours
+PP.9	gpurify	rules	pass	SB.14b	40500 3773341 49500 3783341	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours
 SB.7	gpurify	sab	fail	SB.6	-380040 1064099 -373180 1070959	SAB flush with COMP, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours; SB.6 flags it too, on both sides
 SB.7	gpurify	sab	fail	SB.6	-399320 1064099 -392900 1070959	SAB flush with COMP, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours; SB.6 flags it too, on both sides
-SB.9	gpurify	rules	fail	HRES.1	-500 2565940 12500 2578940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	150500 2565940 163500 2578940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	1938030 2503940 1961030 2526940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	202500 2565940 215500 2573940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	254500 2565940 267500 2578940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	306500 2565940 319500 2578940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	358500 2565940 371500 2578940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	410500 2565940 423500 2575940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	51500 2565940 59500 2578940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	fail	HRES.1	98500 2565940 111500 2576940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1433765 2503940 1446765 2516940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1485765 2503940 1498765 2516940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1537765 2503940 1550765 2516940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1589765 2503940 1602765 2516940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1641765 2503940 1645025 2507200	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1684025 2503940 1697025 2516940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1736025 2503940 1749025 2516940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1788025 2503940 1802025 2510940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1841025 2503940 1845030 2507940	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
-SB.9	gpurify	rules	pass	HRES.1	1884030 2503940 1899030 2512945	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	-500 2598941 12500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	1012235 3327341 1023235 3338341	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	150500 2598941 163500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	1938030 2536941 1961030 2559941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	202500 2598941 215500 2606941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	254500 2598941 267500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	306500 2598941 319500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	358500 2598941 371500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	410500 2598941 423500 2608941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	51500 2598941 59500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	HRES.1	98500 2598941 111500 2609941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1433765 2536941 1446765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1485765 2536941 1498765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1537765 2536941 1550765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1589765 2536941 1602765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1641765 2536941 1645025 2540201	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1684025 2536941 1697025 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1736025 2536941 1749025 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1788025 2536941 1802025 2543941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1841025 2536941 1845030 2540941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	pass	HRES.1	1884030 2536941 1899030 2545946	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
 SB.9	gpurify	sab	fail	SB.10	-398815 75909 -391975 82769	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours; SB.10 flags it too, on both sides
-V1.1	gpurify	via1	fail	V1.2a	210373 50767 211778 51836	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V1.2a flags it too, on both sides
-V1.2b	gpurify	rules	fail	V1.2a	1103765 2747940 1115765 2754940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V1.2b	gpurify	rules	fail	V1.2a	1154765 2747940 1166765 2759940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V1.2b	gpurify	rules	fail	V1.2a	1205765 2747940 1217765 2759940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V1.2b	gpurify	rules	fail	V1.2a	1256765 2747940 1268765 2759940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V1.2b	gpurify	rules	fail	V1.2a	1307765 2747940 1319765 2756940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V2.1	gpurify	via2	fail	V2.2a	-243089 106887 -241684 107956	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V2.2a flags it too, on both sides
-V2.2b	gpurify	rules	fail	V2.2a	101500 2808940 113500 2815940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V2.2b	gpurify	rules	fail	V2.2a	152500 2808940 164500 2820940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V2.2b	gpurify	rules	fail	V2.2a	203500 2808940 215500 2820940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V2.2b	gpurify	rules	fail	V2.2a	254500 2808940 266500 2820940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V2.2b	gpurify	rules	fail	V2.2a	305500 2808940 317500 2817940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V3.1	gpurify	via3	fail	V3.2a	-304037 50767 -302632 51836	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V3.2a flags it too, on both sides
-V3.2b	gpurify	rules	fail	V3.2a	1110765 2808940 1122765 2815940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V3.2b	gpurify	rules	fail	V3.2a	1161765 2808940 1173765 2820940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V3.2b	gpurify	rules	fail	V3.2a	1212765 2808940 1224765 2820940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V3.2b	gpurify	rules	fail	V3.2a	1263765 2808940 1275765 2820940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V3.2b	gpurify	rules	fail	V3.2a	1314765 2808940 1326765 2817940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V4.1	gpurify	via4	fail	V4.2a	-235455 50767 -234050 51836	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V4.2a flags it too, on both sides
-V4.2b	gpurify	rules	fail	V4.2a	101500 2869940 113500 2876940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V4.2b	gpurify	rules	fail	V4.2a	152500 2869940 164500 2881940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V4.2b	gpurify	rules	fail	V4.2a	203500 2869940 215500 2881940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V4.2b	gpurify	rules	fail	V4.2a	254500 2869940 266500 2881940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V4.2b	gpurify	rules	fail	V4.2a	305500 2869940 317500 2878940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V5.1	gpurify	via5	fail	V5.2a	-215788 43297 -214383 44366	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V5.2a flags it too, on both sides
-V5.2b	gpurify	rules	fail	V5.2a	1110765 2869940 1122765 2876940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V5.2b	gpurify	rules	fail	V5.2a	1161765 2869940 1173765 2881940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V5.2b	gpurify	rules	fail	V5.2a	1212765 2869940 1224765 2881940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V5.2b	gpurify	rules	fail	V5.2a	1263765 2869940 1275765 2881940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
-V5.2b	gpurify	rules	fail	V5.2a	1314765 2869940 1326765 2878940	a 5 um block is no cut; ours takes each for a field of cuts; the manual does not say
+V1.1	gpurify	via1	fail	V1.2a	210373 50767 211778 51836	two cuts of the right size meet at a corner, and ours reads them as one figure, larger than a cut; the manual backs [KL]; V1.2a flags it too, on both sides
+V2.1	gpurify	via2	fail	V2.2a	-243089 106887 -241684 107956	two cuts of the right size meet at a corner, and ours reads them as one figure, larger than a cut; the manual backs [KL]; V2.2a flags it too, on both sides
+V3.1	gpurify	via3	fail	V3.2a	-304037 50767 -302632 51836	two cuts of the right size meet at a corner, and ours reads them as one figure, larger than a cut; the manual backs [KL]; V3.2a flags it too, on both sides
+V4.1	gpurify	via4	fail	V4.2a	-235455 50767 -234050 51836	two cuts of the right size meet at a corner, and ours reads them as one figure, larger than a cut; the manual backs [KL]; V4.2a flags it too, on both sides
+V5.1	gpurify	via5	fail	V5.2a	-215788 43297 -214383 44366	two cuts of the right size meet at a corner, and ours reads them as one figure, larger than a cut; the manual backs [KL]; V5.2a flags it too, on both sides

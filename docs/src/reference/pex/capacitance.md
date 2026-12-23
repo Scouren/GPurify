@@ -89,8 +89,10 @@ total, 1.994441 fF, adds the coupling to `b` and `c`.
 | `fringe_cap` | capacitance per length (`aF/um`) | Fringe capacitance to the substrate per µm of the region's perimeter. Zero or more. |
 
 **Status and limits.** Implemented. The coefficients are the deck's, one pair per layer. A layer
-whose `fringe_cap` is 0 has no fringe to share: its sidewalls couple as plates (PEX-003). The shipped
-IHP deck states 0 on every metal. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
+whose `fringe_cap` is 0 has no fringe to share: its sidewalls couple as plates (PEX-003).
+`fringe_cap` is one number for every width, though a wider wire has more: by FastCap a lone gf180mcu
+wire of four times the least width has 8 % (MetalTop) to 12 % more fringe a side than one of the
+least. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
 `fringe_cap` are its junction capacitance. For the field-solved value, see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets).
 

@@ -113,7 +113,7 @@ E16	closed		Finger-count, total-finger-width and ballast rules
 E17	open	3D-REST	Package, 2.5D and 3D ESD with resistance, current, clamp size and CDM level	
 E18	open	3D-REST	System-level	system simulation beyond path existence
 E19	partial	ERC-REST	Latch-up	the ESDA checks the package left out
-E20	open	DECKS-*	Shipped-deck repairs	no sky130 or ihp_sg13g2 foundry check is without a rule and 8 of gf180mcu's are; the rows that differ (F28) are being sorted
+E20	open	DECKS-*	Shipped-deck repairs	no sky130 or ihp_sg13g2 foundry check is without a rule and 7 of gf180mcu's are, five with no such place or no such finding in the shipped 6-metal stack, one with no layer above MetalTop and one because FuseTop is no conductor of the deck yet; the rows that differ (F28) are being sorted
 E21	closed		Multiple pads or bumps feeding one supply net	
 E22	closed		Dynamic IR with phased loads, vector-driven activity	FSDB is a closed format
 E23	partial	ERC-EM	Package, bump and wire inductance	via and mutual inductance; larger package models
@@ -132,7 +132,7 @@ E35	closed		Fix hints where the ratio moves with the diode or the router places 
 E36	closed		Path-based plasma-damage checks	
 E37	closed		SOI- and FinFET-specific plasma-damage rules	values are the deck's
 E38	partial	ENH	Automatic antenna repair	the command, and a full DRC re-check of the edits
-E39	partial	DECKS-GF	Own kinds or shipped rows for expressible checks	the remaining LVESD rows
+E39	closed	DECKS-GF	Own kinds or shipped rows for expressible checks	every row of the manual's section 14.4 that states a value is a rule with a flagged and a passing drawing, off by default (esd_recommended); row .2 states none and two rows of contact names no measure
 E40	partial	ERC-REST	Least-resistive-path highlight, per-layer resistance breakdown, P2P heat map, ...	esd_pin_pair and esd_path are refused
 E41	closed		Net-, device- and path-keyed waivers for ERC results	
 E42	closed		What-if and floorplan-stage analysis	
@@ -234,9 +234,9 @@ F24	open	ENH	Enhancement
 F25	open	ENH	Filler and decap insertion	
 F26	open	SOC	SoC integration	
 F27	open	SOC	Inter-die DRC beyond bump alignment	
-F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 171 rows differ on some structure (91 gf180mcu, 63 ihp_sg13g2, 17 sky130), tests/xcheck/*.cross.tsv, and 8 gf180mcu checks have no rule
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 163 rows differ on some structure (83 gf180mcu, 63 ihp_sg13g2, 17 sky130), tests/xcheck/*.cross.tsv, and 8 gf180mcu checks have no rule
 F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
-F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 8 foundry checks without a rule, all gf180mcu, each with its reason
+F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 7 foundry checks without a rule, all gf180mcu, each with its reason
 F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
 F32	open	TRIAGE	Importer for a licensed tool's results, so a user can difference a private signoff run ...	
 F33	external		A silicon tape-out reference and independent validation	a tape-out record
