@@ -259,6 +259,8 @@ pub fn collectInto(gpa: Allocator, rects: Rects, t: Table, stack: Stack, grid: G
     const c: Ctx = .{ .rects = rects, .t = t, .grid = grid, .levels = levels, .near = &near };
     for (0..store.layerCount()) |l| {
         const layer: LayerId = @fromBackingInt(@intCast(l));
+        // One no reader names is no conductor, so none of it is on a net.
+        if (store.isSkipped(layer)) continue;
         const row = table_mod.rowOf(t, layer);
         const span = store.polysOnLayer(layer);
         for (span.start..span.end) |r| {

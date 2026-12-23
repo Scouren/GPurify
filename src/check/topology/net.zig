@@ -263,10 +263,7 @@ pub fn viaCutsInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, co
 /// `extractNetsInto` with every table in `gpa`, into an empty `out`.
 fn trace(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void {
     const rows = store.polyCount();
-    const all_layers = try gpa.alloc(LayerId, store.layerCount());
-    defer gpa.free(all_layers);
-    for (all_layers, 0..) |*l, i| l.* = @fromBackingInt(@intCast(i));
-    try out.holes.build(gpa, store, all_layers);
+    try out.holes.buildAll(gpa, store);
     var edges: EdgeScratch = .{};
     defer edges.deinit(gpa);
     var labels: std.ArrayList(u32) = .empty;

@@ -273,9 +273,12 @@ pub fn stageNetsInto(gpa: Allocator, design: Design, stack: Stack, stage: ?usize
     defer found.deinit(gpa);
     const conductors: []const LayerId = if (stage != null) st.conductors else blk: {
         for (0..store.layerCount()) |l| {
-            const r = store.polysOnLayer(@fromBackingInt(@as(u16, @intCast(l))));
+            const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
+            // Nothing reads it, connectivity included: it carries no net.
+            if (store.isSkipped(layer)) continue;
+            const r = store.polysOnLayer(layer);
             for (r.start..r.end) |row| if (nets.netOf(@fromBackingInt(@as(u32, @intCast(row)))) != .none) {
-                try found.append(gpa, @fromBackingInt(@as(u16, @intCast(l))));
+                try found.append(gpa, layer);
                 break;
             };
         }

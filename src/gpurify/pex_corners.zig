@@ -94,6 +94,7 @@ pub fn editedInto(gpa: Allocator, store: *const GeometryStore, poly_net: []const
     const layer_count = store.layerCount();
     for (0..layer_count) |l| {
         const layer: LayerId = @fromBackingInt(@intCast(l));
+        if (store.isSkipped(layer)) continue;
         const rows = store.polysOnLayer(layer);
         const edit = for (edits) |e| (if (e.layer == layer) break e) else null;
         if (edit) |e| {
@@ -109,6 +110,7 @@ pub fn editedInto(gpa: Allocator, store: *const GeometryStore, poly_net: []const
     var permutation: std.ArrayList(u32) = .empty;
     defer permutation.deinit(gpa);
     try builder.finish(gpa, @intCast(layer_count), &out.store, &permutation);
+    try out.store.skipAs(gpa, store);
     try out.poly_net.resize(gpa, permutation.items.len);
     for (out.poly_net.items, permutation.items) |*n, old| n.* = nets.items[old];
     try out.nets.buildInto(gpa, out.poly_net.items, net_count);
@@ -391,6 +393,25 @@ test "a bias widens a wire by twice itself both ways, and a shift moves it" {
     const shifted = [_]CornerEdit{.{ .layer = @fromBackingInt(0), .shift = .{ 5, -7 } }};
     try testing.expectEqual(null, try editedInto(gpa, &store, &.{ 0, 0 }, 1, &shifted, &out));
     try testing.expectEqual(Bbox{ .xlo = 5, .ylo = -7, .xhi = 105, .yhi = 993 }, out.store.polyBbox(@fromBackingInt(0)));
+}
+
+test "a layer the load left out is left out of the corner's shapes" {
+    // Oracle: `GeometryStore.skip`: an empty layer in the copy would read
+    // as one with no shapes.
+    const gpa = testing.allocator;
+    var store: GeometryStore = .empty;
+    defer store.deinit(gpa);
+    try rectStore(gpa, &.{.{ 0, .{ .xlo = 0, .ylo = 0, .xhi = 100, .yhi = 1000 } }}, 3, &store);
+    try store.skip(gpa, @fromBackingInt(1));
+    var out: Shapes = .{};
+    defer {
+        out.store.deinit(gpa);
+        out.poly_net.deinit(gpa);
+        out.nets.deinit(gpa);
+    }
+    const biased = [_]CornerEdit{.{ .layer = @fromBackingInt(0), .bias = 10 }};
+    try testing.expectEqual(null, try editedInto(gpa, &store, &.{0}, 1, &biased, &out));
+    for ([_]bool{ false, true, false }, 0..) |left_out, l| try testing.expectEqual(left_out, out.store.isSkipped(@fromBackingInt(@as(u16, @intCast(l)))));
 }
 
 test "a bias that joins two nets is refused at the join" {

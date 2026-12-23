@@ -47,6 +47,7 @@ pub const LayerForms = struct {
         @memset(last_reader, 0);
         for (from..to) |i| {
             const reader: u16 = @intCast(i);
+            if (layers.isUnread(@fromBackingInt(reader))) continue;
             for (layers.operands(@fromBackingInt(reader))) |id| last_reader[@backingInt(id)] = reader;
         }
         return .{ .store = store, .kept = kept, .last_reader = last_reader };

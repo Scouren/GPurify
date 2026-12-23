@@ -213,7 +213,7 @@ pub fn clusterInto(gpa: Allocator, store: *const GeometryStore, layers: []const 
 }
 
 /// A store holding `rows` of `store` and nothing else, in the same order,
-/// on the same layer ids, the same layers uncomputed: row `k` of `out` is
+/// on the same layer ids, the same layers uncomputed or left out: row `k` of `out` is
 /// `rows[k]`. Asserts `rows` ascending.
 pub fn subStore(gpa: Allocator, store: *const GeometryStore, rows: []const PolyId, out: *GeometryStore) Allocator.Error!void {
     out.* = .empty;
@@ -233,6 +233,7 @@ pub fn subStore(gpa: Allocator, store: *const GeometryStore, rows: []const PolyI
     try out.layer_start.appendNTimes(gpa, 0, layer_count + 1);
     try out.edge_layer_start.appendNTimes(gpa, 0, layer_count + 1);
     try out.uncomputed.appendSlice(gpa, store.uncomputed.items);
+    try out.skipped.appendSlice(gpa, store.skipped.items);
     for (rows) |r| {
         const ring = store.polyVerts(r);
         out.poly_layer.appendAssumeCapacity(store.polyLayer(r));
