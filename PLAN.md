@@ -15,8 +15,8 @@ Rewritten 22 Dec 2026. It replaces the wave plan, which stays readable with
 |---|---|---|---|---|---|---|
 | DRC (D) | 14 | 17 | 25 | 1 | 2 | 59 |
 | LVS (L) | 13 | 3 | 16 | 3 | 1 | 36 |
-| ERC (E) | 16 | 1 | 18 | 8 | 2 | 45 |
-| PEX (P) | 23 | 0 | 13 | 6 | 2 | 44 |
+| ERC (E) | 17 | 1 | 17 | 8 | 2 | 45 |
+| PEX (P) | 22 | 0 | 14 | 6 | 2 | 44 |
 | Scale (S) | 5 | 0 | 11 | 8 | 0 | 24 |
 | Flow (F) | 7 | 0 | 11 | 13 | 2 | 33 |
 | Total | 78 | 21 | 94 | 39 | 9 | 241 |
@@ -48,14 +48,15 @@ Measured on 22 Dec 2026:
    its CI has never run on a hosted runner, and there is no release.
 
 Since then: the decks load every pinned standard cell (1 done), the suite runs
-in 17 to 32 minutes on the same shared machine (4 done), and 8 foundry checks
-are still without a rule of ours, all in gf180mcu (2). Of gf180mcu's 8, five name a place the shipped 6-metal stack does not
-have or cannot reach, one reads an empty layer in the foundry's own deck, one
-needs a rule kind and one a sheet resistance no source states.
+in 17 to 32 minutes on the same shared machine (4 done), and 7 foundry checks
+are still without a rule of ours, all in gf180mcu (2). Of the 7, five name a
+place the shipped 6-metal stack does not have or cannot reach, one reads an
+empty layer in the foundry's own deck, and one needs the MIM top plate as a
+conductor.
 
 The rows that differ are the larger job. tests/foundry now compares every row on
 every structure, not only on those drawn for its rule, and tests/xcheck/*.cross.tsv
-has a line per crossing: 147 rows agree and 17 differ in sky130, 484 and 91 in
+has a line per crossing: 149 rows agree and 15 differ in sky130, 493 and 83 in
 gf180mcu, 417 and 63 in ihp_sg13g2. Every crossing of the three has a cause but
 one of gf180mcu's.
 
@@ -93,10 +94,10 @@ out where it finds no NVIDIA card. The audits and test.yml name -Dcuda-arch now.
 | TEST-FAST | the suite budget | merged: 17 to 19 minutes on the shared machine, slow cases in the nightly tier, no test name lost; under 15 minutes on 4 idle cores is not measured |
 | LAYERS | the layer refusals (part of F30) | merged: every layer in each PDK's own layer map is declared, ignored with a reason, or refused with the names of the rules not written; a default-suite test holds a pinned sample of the cells |
 | LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
-| DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | round 2 merged: 817 rows, 8 foundry checks without a rule, each with its reason in the ledger; left: the 91 rows that differ, E39's comparison |
-| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 4 merged: 645 rows, no foundry check without a rule; the 63 rows that differ are read one by one, none a miss the manual backs; left: fringe capacitances |
-| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | rounds 1 to 4 merged: 415 rows, no foundry check without a rule, every manual line written or named; left: a notch between two corners of one shape (every deck misses it), asap7's recognisers |
-| BOOL-SCALE | the blocker of V-REAL | parts 1 to 3 merged: the neighbour search keeps one grid per shape size, and a rectilinear boolean sweeps what each edge spans, so a routed sky130 block runs the whole DRC deck with nothing found, as KLayout with the foundry deck: 24 s and 1.6 GB on 1 thread, a shared machine, against 28 s and 0.5 GB on 2; left: enclosure by cut (m1.4, m1.5), the scratch that extraction leaves in memory, work side by side (more threads gain nothing yet), and a routed block of 25,422 cells (398 um square), which runs out of memory where KLayout with the foundry deck takes 172 s and 867 MB; done when that block's flat DRC beats KLayout's time under 2 GB, and time and peak grow as the area |
+| DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | round 3 merged: 882 rows, 7 foundry checks without a rule, each with its reason in the ledger; left: the 83 rows that differ, the MIM plate as a conductor |
+| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 4 merged: 645 rows, no foundry check without a rule; the 63 rows that differ are read one by one, none a miss the manual backs; fringe capacitances merged |
+| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | rounds 1 to 4 merged: 415 rows, no foundry check without a rule, every manual line written or named; notches between two corners of one shape are measured; left: asap7's recognisers |
+| BOOL-SCALE | the blocker of V-REAL | parts 1 to 4 merged: the neighbour search keeps one grid per shape size, and a rectilinear boolean sweeps what each edge spans, so a routed sky130 block runs the whole DRC deck with nothing found, as KLayout with the foundry deck: 24 s and 1.6 GB on 1 thread, a shared machine, against 28 s and 0.5 GB on 2; left: enclosure by cut (m1.4, m1.5), the scratch that extraction leaves in memory, work side by side (more threads gain nothing yet), and a routed block of 25,422 cells (398 um square), which now finishes at a peak of 2.2 GB (it ran out of memory before) where KLayout with the foundry deck takes 172 s and 867 MB; done when that block's flat DRC beats KLayout's time under 2 GB, and time and peak grow as the area |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured; begun on that sky130 block: the foundry deck finds nothing on it, and on a 100 um window of it GPurify reports nothing away from the cut edges |
 | X-KL | F09 | rounds 1 to 3 merged: KLayout and Magic decks translated, what an unread statement could change is refused, a Magic rule that can report fewer places says so; paused; left: the gf180mcu and IHP decks as shipped give no rule, one note per deck for the corner reach, then sizing, universal DRC and the rules that differ from Magic |
 | P-HIER | P35 S02 | round 1 merged, with net names that agree across SPEF, DSPF and SPICE and a compare that checks them by terminals; no gain yet on abutted cells; `subckt` cards merged; one extraction per abutment context measured and dropped: 25,357 of 25,565 placed cells of a sky130 block have surroundings of their own; SPEF without empty sections merged; left: a simulator and a timer read the netlists, nested levels |

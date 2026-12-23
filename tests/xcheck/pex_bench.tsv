@@ -13,8 +13,8 @@
 #   note    why ours differs. A capacitance row states the field's value too:
 #           the 2D field over the run, no ends (tools/wire_fringe_fit.py pair)
 #           for table C, FastCap 2.0 on the bench's cell for table B, so a
-#           reader sees which of the two is off. ihp_sg13g2's deck states no
-#           fringe_cap, so its rows are plates alone
+#           reader sees which of the two is off. The ihp_sg13g2 rows of
+#           tables B and C state no field value yet
 pdk	table	key	status	ours	note
 sky130A	A	li1_plate	agrees	-	
 sky130A	A	li1_wire	agrees	-	
