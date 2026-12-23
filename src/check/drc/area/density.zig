@@ -1,7 +1,8 @@
 //! Windowed density: a square window swept over the die in steps, each
 //! window's covered area inside the die over the whole window (a window
 //! hanging past the die counts the outside as empty, KLayout's
-//! `padding_zero`); the balance of two masks per window; a layer's density
+//! `padding_zero`; none hangs when the rule's end windows are moved back
+//! `inside`); the balance of two masks per window; a layer's density
 //! held to the band its coverage by another falls in. In: the merged layers
 //! clipped to the die, and the window areas from `density.zig`'s row kernel.
 //! Out: one violation per offending window, at its centre. Ported from
@@ -67,19 +68,20 @@ pub const Owners = struct {
 };
 
 /// A `window` square swept over the die in `step`s, each window's covered
-/// area over the whole window, held to `limit` by `sense`; one violation
-/// per offending window, at its centre, on the lowest outer row it holds.
+/// area over the whole window, held to `limit` by `sense`, the end windows
+/// placed by `edge` (a die no window fits `inside` has none to judge); one
+/// violation per offending window, at its centre, on the lowest outer row it holds.
 /// `examined` counts windows; an empty die is skipped.
 pub fn density(c: *const Ctx, r: rows.Density) Error!Verdict {
     const gpa = c.gpa;
     const die = area.dieOf(c.store, r.boundary, c.drawn);
     if (die.isEmpty()) return skipped();
     if (!try area.mergeWithin(c, r.layer, die)) return report.refused;
-    const grid = Grid.over(die, r.window, r.step) orelse return report.refused;
+    const grid = Grid.over(die, r.window, r.step, r.edge) orelse return report.refused;
     var areas: std.ArrayList(i64) = .empty;
     defer areas.deinit(gpa);
     try density_kernel.windowAreasInto(gpa, c.s.p.device, grid, c.s.rects.items, &areas);
-    const denominator = toF64(geom.mulWide(grid.side, grid.side));
+    const denominator = toF64(geom.mulWide(grid.x.side, grid.y.side));
     var owners: Owners = .{ .store = c.store, .layer = (try c.s.p.validated.get(gpa, c.store, r.layer)).? };
     defer owners.deinit(gpa);
     for (areas.items, 0..) |covered, w| {
@@ -99,7 +101,7 @@ pub fn densityBalance(c: *const Ctx, r: rows.DensityBalance) Error!Verdict {
     const gpa = c.gpa;
     const die = area.dieOf(c.store, r.boundary, c.drawn);
     if (die.isEmpty()) return skipped();
-    const grid = Grid.over(die, r.window, r.step) orelse return report.refused;
+    const grid = Grid.over(die, r.window, r.step, .over) orelse return report.refused;
     var first: std.ArrayList(i64) = .empty;
     defer first.deinit(gpa);
     var second: std.ArrayList(i64) = .empty;
@@ -126,9 +128,9 @@ pub fn coverDensity(c: *const Ctx, r: rows.CoverDensity) Error!Verdict {
     const gpa = c.gpa;
     const die = area.dieOf(c.store, r.boundary, c.drawn);
     if (die.isEmpty()) return skipped();
-    const grid = Grid.over(die, r.window, r.step) orelse return report.refused;
+    const grid = Grid.over(die, r.window, r.step, .over) orelse return report.refused;
     const bands = c.rs.coverBands(r.bands);
-    const whole = toF64(geom.mulWide(grid.side, grid.side));
+    const whole = toF64(geom.mulWide(grid.x.side, grid.y.side));
     var covers: std.ArrayList(i64) = .empty;
     defer covers.deinit(gpa);
     var held: std.ArrayList(i64) = .empty;

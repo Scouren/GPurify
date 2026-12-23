@@ -60,6 +60,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("MDN.8a", row(.min_spacing_diff, .{ .a = l("mvsd"), .b = l("nwell") }, .{ .limit = 1000 }));
     try b.rule("MDN.8b", row(.net_spacing, .{ .layer = l("mvsd_net"), .other = l("nwell_con") }, .{ .same_net = false, .limit = 2000 }));
     try b.rule("MDN.8b.own", row(.min_spacing_diff, .{ .a = l("mvsd").not(l("mvsd_net")), .b = l("nwell") }, .{ .limit = 2000 }));
+    try b.rule("MDN.8b.on", row(.forbidden, .{ .layer = l("mvsd").@"and"(l("nwell")) }, .{}));
     try b.rule("MDN.9", row(.min_spacing_diff, .{ .a = l("mdn_mvsd"), .b = l("ncomp").notInteracting(l("mvsd")) }, .{ .limit = 4000 }));
     try b.rule("MDN.10a", row(.min_width, .{ .layer = l("mdn_poly") }, .{ .limit = 1200 }));
     try b.rule("MDN.10b", row(.edge_enclosure, .{ .edges = l("mdn_long").insidePart(l("mdn_poly")), .outer = l("mdn_poly") }, .{ .limit = 400 }));
@@ -100,7 +101,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("mvpsd_sd", l("sd").@"and"(l("pplus")).@"and"(l("mvpsd")));
     try b.derived("mvpsd_one", l("mvpsd").interactingCount(l("mvpsd_sd"), 1, 1));
     try b.derived("mvpsd_net", l("mvpsd_one").@"or"(l("mvpsd_sd").@"and"(l("mvpsd_one")).group()));
-    try b.derived("mdp_comp", l("pcomp").interacting(l("mdp_gate")));
+    try b.derived("mdp_comp", l("pcomp").interacting(l("mdp_gate")).interacting(l("mdp_poly")));
     try b.derived("mdp_far", l("mdp_comp").edges().interacting(l("mvpsd")).notInteracting(l("mdp_comp").not(l("mvpsd"))));
     try b.derived("mdp_end", l("mdp_comp").edges().notInteracting(l("poly2")).extended(0, 0, 5, 5));
     try b.derived("mdp_src_side", l("mdp_ch").edges().insidePart(l("pcomp")).notInteracting(l("mvpsd")).extended(0, 0, 0, 20000));
@@ -136,7 +137,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("MDP.9b.on", row(.forbidden, .{ .layer = l("mdp_long").@"and"(l("poly2").edges()) }, .{}));
     try b.rule("MDP.9c", row(.edge_enclosure, .{ .edges = l("mdp_far"), .outer = l("poly2") }, .{ .limit = 200 }));
     try b.rule("MDP.9c.max", row(.forbidden, .{ .layer = l("mdp_far").extended(0, 0, 300, 0).@"and"(l("poly2")).group().not(l("mdp_far").extended(0, 0, 200, 0)) }, .{}));
-    try b.rule("MDP.9d", row(.forbidden, .{ .layer = l("mdp_group").not(l("pcomp")).not(l("poly2")).not(l("mdp_field").@"and"(l("mdp_far").extended(0, 0, 1000, 0)).group()).group().inside(l("mvpsd")) }, .{}));
+    try b.rule("MDP.9d", row(.forbidden, .{ .layer = l("mdp_group").interacting(l("mdp_comp")).not(l("pcomp")).not(l("poly2")).not(l("mdp_field").@"and"(l("mdp_far").extended(0, 0, 1000, 0)).group()).group().inside(l("mvpsd")) }, .{}));
     try b.rule("MDP.9d.min", row(.min_spacing_diff, .{ .a = l("mdp_drain"), .b = l("poly2").@"and"(l("mdp_mk")) }, .{ .limit = 160 }));
     try b.rule("MDP.9ei", row(.min_spacing_diff, .{ .a = l("mdp_ldpoly").inside(l("mdp_mk")), .b = l("ncomp").not(l("pplus")).group().notInteracting(l("pcomp").not(l("nplus"))).@"or"(l("ncomp").overlapping(l("pcomp"))) }, .{ .limit = 400 }));
     try b.rule("MDP.9eii", row(.min_spacing_diff, .{ .a = l("mdp_ldpoly").@"and"(l("mdp_mk")), .b = l("ncomp").interacting(l("pcomp")) }, .{ .limit = 320 }));

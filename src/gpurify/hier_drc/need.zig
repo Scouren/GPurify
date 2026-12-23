@@ -13,7 +13,8 @@
 //!   (its own mode, `Request.erc_mode`), reads no side input (intent,
 //!   currents, power, switching activity bind to flat nets), and every
 //!   rule of its deck routes per cell (`hier_erc.kinds.allCell`); load then
-//!   checks those rules cell by cell before it settles (`erc_cells`);
+//!   checks those rules cell by cell before it settles (`erc_cells`); and no
+//!   `unwritten .. devices` line, which an ERC run reports, names a derived layer;
 //! - the caller reads no flat layout after the run: a heat map takes the
 //!   die from it (`designExtent`), a derived-layer dump copies it;
 //! - no temporary short labels are given: they bind to the flat layout's
@@ -74,6 +75,7 @@ const HierStore = geom.hier.HierStore;
 const check = @import("check");
 const CompiledDeck = check.deck.compile.CompiledDeck;
 const LayerTable = @import("ingest").deck.LayerTable;
+const onDerived = @import("ingest").deck.unwritten.onDerived;
 const RuleSet = check.drc.RuleSet;
 const layersOf = check.drc.rule_layers.layersOf;
 const kinds = @import("kinds.zig");
@@ -134,6 +136,7 @@ pub const Why = enum(u8) {
     erc_rule,
     erc_inputs,
     erc_cells,
+    unwritten_part,
 
     /// The reason, as the run prints it after "flattening: ".
     fn text(why: Why) []const u8 {
@@ -158,6 +161,7 @@ pub const Why = enum(u8) {
             .erc_rule => "an ERC rule's kind, or a `measure` rule, runs on the flat extraction",
             .erc_inputs => "ERC reads design intent, currents, power or switching activity, which bind to the flat layout's nets",
             .erc_cells => "ERC's rules could not be checked cell by cell without it",
+            .unwritten_part => "an `unwritten .. devices` line names a derived layer, which only the flat layout holds",
         };
     }
 };
@@ -236,6 +240,7 @@ pub fn deckNeed(request: Request, deck: *const CompiledDeck, def: bool) ?Need {
         if (root.modeOf(request.erc_mode, &d.hierarchy) != .hierarchical) return .{ .why = .other_checks };
         if (request.erc_inputs) return .{ .why = .erc_inputs };
         if (!erc_kinds.allCell(&deck.erc)) return .{ .why = .erc_rule };
+        if (onDerived(d.unwritten, &d.layers)) return .{ .why = .unwritten_part };
     }
     if (request.layout_out) return .{ .why = .layout_output };
     if (request.short_labels) return .{ .why = .short_labels };

@@ -27,7 +27,7 @@
 //!   `CutClassSpacing`, `CutOrthogonalSpacing`,
 //!   `ConvexCornerSpacing`, `ExactPitch`, `CutClass`, `PatternMatch`, `InfluenceSpacing`, `CornerSpacing`, `OnTrack`, `MaxWireSpacing`, `WidthTable`,
 //!   `CutMask`, `LeleConflict`, `DefectArea`
-//! - `pub const DfmCheck`, `Fault`, `DefectPer`, `DefectMeasure`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
+//! - `pub const DfmCheck`, `WindowEdge`, `Fault`, `DefectPer`, `DefectMeasure`, `StepKind`, `StepNeighbour`, `AreaExcept`, `AreaExcept.none`,
 //!   `AreaExcept.any(e: AreaExcept) bool`, `WireBand`, `WireBand.any`,
 //!   `WireBand.widthsOnly(b: WireBand) bool`, `ExtraCut`, `EolParallel`, `SideLength`,
 //!   `EncloseCut`, `Eol58`, `Eol58.none`, `EolExtension`, `InfluenceRow`, `CornerRow`, `ExceptSame`,
@@ -80,7 +80,7 @@ pub const WideSpacing = struct { layer: LayerId, width_threshold: Dbu, limit: Db
 /// null holds every stub.
 pub const AttachedWideSpacing = struct { layer: LayerId, width_threshold: Dbu, attached: Dbu, limit: Dbu, stub: ?Pair = null };
 pub const Cheesing = struct { layer: LayerId, max_unslotted: DbuArea };
-pub const Density = struct { layer: LayerId, boundary: ?LayerId, window: Dbu, step: Dbu, limit: f64, sense: LimitSense };
+pub const Density = struct { layer: LayerId, boundary: ?LayerId, window: Dbu, step: Dbu, limit: f64, sense: LimitSense, edge: WindowEdge = .over };
 pub const GlobalDensity = struct { layer: LayerId, boundary: ?LayerId, limit: f64, sense: LimitSense };
 pub const CriticalArea = struct { layer: LayerId, radius: Dbu, limit: DbuArea };
 pub const DensityBalance = struct { a: LayerId, b: LayerId, boundary: ?LayerId, window: Dbu, step: Dbu, limit: f64 };
@@ -228,6 +228,10 @@ pub const WidthTable = struct { layer: LayerId, widths: u32, vertical: bool, lis
 
 /// Which check a DFM score reads.
 pub const DfmCheck = enum(u8) { space, width, enclosure, notch, corner };
+
+/// A window sweep's end window at the die's far edge: over it, the part
+/// outside empty, or moved back to end at it, none on a die too short for one.
+pub const WindowEdge = enum(u8) { over, inside };
 
 /// What a defect does: joins two nets, or cuts a figure in two.
 pub const Fault = enum(u8) { shorts, opens };

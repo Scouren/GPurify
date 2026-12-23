@@ -15,7 +15,9 @@
 //!
 //! Contents:
 //! - `pub const max_side: i64`
-//! - `pub const Grid = struct`, `Grid.over(die: Bbox, window: Dbu, step: Dbu) ?Grid`, `Grid.count(g) u64`,
+//! - `pub const Axis = struct`, `Axis.over(lo, hi, side, step: i64, edge: WindowEdge) ?Axis`, `Axis.at(a, i: u32) i64`,
+//!   `Axis.hit(a, lo, hi: i64) [2]u32`
+//! - `pub const Grid = struct`, `Grid.over(die: Bbox, side: Dbu, step: Dbu, edge: WindowEdge) ?Grid`, `Grid.count(g) u64`,
 //!   `Grid.window(g, w: u64) Bbox`
 //! - `pub const Bins = struct`, `Bins.deinit`, `Bins.fill(b, gpa: Allocator, g: Grid, rects: []const Bbox) Allocator.Error!void`
 //! - `pub const Error`, `pub const GpuError`
@@ -23,7 +25,7 @@
 //! - `pub fn visits(g: Grid, bins: *const Bins) u64`
 //! - `pub fn windowAreasCpu(g: Grid, bins: *const Bins, threads: u16, out: []i64) std.Thread.SpawnError!void`
 //! - `pub fn windowAreasGpu(gpa: Allocator, backend: Device.Backend, g: Grid, bins: *const Bins, out: []i64) GpuError!void`
-//! - `pub fn windowArea(w: u64, cols: u64, x0: i64, y0: i64, side: i64, stride: i64, row_start: anytype, reach: anytype, xlo: anytype, ylo: anytype, xhi: anytype, yhi: anytype) i64`
+//! - `pub fn windowArea(w: u64, cols: u64, x0: i64, y0: i64, x1: i64, y1: i64, wide: i64, high: i64, stride: i64, row_start: anytype, reach: anytype, xlo: anytype, ylo: anytype, xhi: anytype, yhi: anytype) i64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -33,6 +35,7 @@ const geom = @import("geom");
 const Dbu = geom.Dbu;
 const Bbox = geom.Bbox;
 const Device = geom.Device;
+const WindowEdge = @import("rows.zig").WindowEdge;
 
 /// A window side at or past this is refused: below it every window area is
 /// under 2^62, exact in an `i64`. Spelled without `geom` (device compile).
@@ -45,40 +48,76 @@ pub const GpuError = Allocator.Error || g_.Error || error{
     NotBuilt,
 };
 
-/// A density sweep: `cols x ways` windows of `side`, origins `stride`
-/// apart from `(x0, y0)`.
-pub const Grid = struct {
-    x0: i64,
-    y0: i64,
+/// A window's place along one axis: `n` of `side`, origins `stride` apart
+/// from `lo`, none past `last` (the end one is moved back to it).
+pub const Axis = struct {
+    lo: i64,
+    last: i64,
     side: i64,
     stride: i64,
-    cols: u32,
-    ways: u32,
+    n: u32,
 
-    /// The windows of side `window`, origins `step` apart from `die`'s lower
-    /// left corner, covering it; null (refused) when the sweep leaves the
-    /// coordinate domain, the side reaches `max_side`, or the count passes
-    /// `u32` per axis.
-    pub fn over(die: Bbox, side: Dbu, step: Dbu) ?Grid {
+    /// The windows of side `side`, origins `step` apart, that cover
+    /// `lo..hi`. `edge` places the end one: `over` lets it pass `hi`;
+    /// `inside` ends it at `hi`, and a span shorter than `side` holds none.
+    /// Null past `u32` windows. Asserts a positive side and step.
+    pub fn over(lo: i64, hi: i64, side: i64, step: i64, edge: WindowEdge) ?Axis {
+        assert(hi >= lo and side > 0 and step > 0);
+        const n: i64 = if (edge == .inside and hi - lo < side) 0 else @divTrunc(@max(hi - lo - side, 0) + step - 1, step) + 1;
+        if (n > std.math.maxInt(u32)) return null;
+        return .{
+            .lo = lo,
+            .last = switch (edge) {
+                .over => lo + (n - 1) * step,
+                .inside => @max(hi - side, lo),
+            },
+            .side = side,
+            .stride = step,
+            .n = @intCast(n),
+        };
+    }
+
+    pub fn at(a: Axis, i: u32) i64 {
+        assert(i < a.n);
+        return origin(i, a.lo, a.last, a.stride);
+    }
+
+    /// The windows `lo..hi` overlaps with positive length, `[first, end)`.
+    pub fn hit(a: Axis, lo: i64, hi: i64) [2]u32 {
+        const n: i64 = a.n;
+        var first = std.math.clamp(@divFloor(lo - a.lo - a.side, a.stride) + 1, 0, n);
+        // The end window alone may lie short of its stride.
+        if (first == n - 1 and a.last + a.side <= lo) first = n;
+        const end = if (a.last < hi) n else @min(@divFloor(hi - a.lo - 1, a.stride) + 1, n);
+        return .{ @intCast(first), @intCast(@max(end, first)) };
+    }
+};
+
+/// A density sweep: the windows of `x` in each row, a row per window of `y`.
+pub const Grid = struct {
+    x: Axis,
+    y: Axis,
+
+    /// The windows of side `side`, origins `step` apart from `die`'s lower
+    /// left corner, covering it, the end ones placed by `edge`; null
+    /// (refused) when the sweep leaves the coordinate domain, the side
+    /// reaches `max_side`, or the count passes `u32` per axis.
+    pub fn over(die: Bbox, side: Dbu, step: Dbu, edge: WindowEdge) ?Grid {
         if (side >= max_side) return null;
-        const cols = positions(die.xhi - die.xlo, side, step);
-        const ways = positions(die.yhi - die.ylo, side, step);
-        if (cols > std.math.maxInt(u32) or ways > std.math.maxInt(u32)) return null;
-        if (!geom.inDomain(die.xlo + (cols - 1) * step + side) or !geom.inDomain(die.ylo + (ways - 1) * step + side)) return null;
-        return .{ .x0 = die.xlo, .y0 = die.ylo, .side = side, .stride = step, .cols = @intCast(cols), .ways = @intCast(ways) };
+        const g: Grid = .{ .x = Axis.over(die.xlo, die.xhi, side, step, edge) orelse return null, .y = Axis.over(die.ylo, die.yhi, side, step, edge) orelse return null };
+        if (!geom.inDomain(g.x.last + g.x.side) or !geom.inDomain(g.y.last + g.y.side)) return null;
+        return g;
     }
 
     pub fn count(g: Grid) u64 {
-        return @as(u64, g.cols) * g.ways;
+        return @as(u64, g.x.n) * g.y.n;
     }
 
     /// Window `w`, in row order.
     pub fn window(g: Grid, w: u64) Bbox {
-        const iy: i64 = @intCast(w / g.cols);
-        const ix: i64 = @intCast(w % g.cols);
-        const x = g.x0 + ix * g.stride;
-        const y = g.y0 + iy * g.stride;
-        return .{ .xlo = x, .ylo = y, .xhi = x + g.side, .yhi = y + g.side };
+        const x = g.x.at(@intCast(w % g.x.n));
+        const y = g.y.at(@intCast(w / g.x.n));
+        return .{ .xlo = x, .ylo = y, .xhi = x + g.x.side, .yhi = y + g.y.side };
     }
 };
 
@@ -98,28 +137,28 @@ pub const Bins = struct {
 
     /// Refills from disjoint `rects` over grid `g`.
     pub fn fill(b: *Bins, gpa: Allocator, g: Grid, rects: []const Bbox) Allocator.Error!void {
-        try b.row_start.resize(gpa, @as(usize, g.ways) + 1);
+        try b.row_start.resize(gpa, @as(usize, g.y.n) + 1);
         @memset(b.row_start.items, 0);
         for (rects) |r| {
-            const rows = hit(g, r.ylo, r.yhi, g.y0, g.ways);
+            const rows = g.y.hit(r.ylo, r.yhi);
             for (rows[0]..rows[1]) |iy| b.row_start.items[iy + 1] += 1;
         }
         for (1..b.row_start.items.len) |i| b.row_start.items[i] += b.row_start.items[i - 1];
-        const total = b.row_start.items[g.ways];
+        const total = b.row_start.items[g.y.n];
         const order = try gpa.alloc(Bbox, total);
         defer gpa.free(order);
-        const next = try gpa.dupe(u32, b.row_start.items[0..g.ways]);
+        const next = try gpa.dupe(u32, b.row_start.items[0..g.y.n]);
         defer gpa.free(next);
         for (rects) |r| {
-            const rows = hit(g, r.ylo, r.yhi, g.y0, g.ways);
+            const rows = g.y.hit(r.ylo, r.yhi);
             for (rows[0]..rows[1]) |iy| {
                 order[next[iy]] = r;
                 next[iy] += 1;
             }
         }
-        try b.reach.resize(gpa, g.ways);
+        try b.reach.resize(gpa, g.y.n);
         inline for (.{ "xlo", "ylo", "xhi", "yhi" }) |name| try @field(b, name).resize(gpa, total);
-        for (0..g.ways) |iy| {
+        for (0..g.y.n) |iy| {
             const row = order[b.row_start.items[iy]..b.row_start.items[iy + 1]];
             std.mem.sortUnstable(Bbox, row, {}, lessXlo);
             var reach: i64 = 0;
@@ -164,7 +203,7 @@ pub fn windowAreasInto(gpa: Allocator, device: Device, g: Grid, rects: []const B
 pub fn visits(g: Grid, bins: *const Bins) u64 {
     var work: u64 = g.count();
     for (bins.xlo.items, bins.xhi.items) |lo, hi| {
-        const cols = hit(g, lo, hi, g.x0, g.cols);
+        const cols = g.x.hit(lo, hi);
         work += cols[1] - cols[0];
     }
     return work;
@@ -201,17 +240,18 @@ pub fn windowAreasGpu(gpa: Allocator, backend: Device.Backend, g: Grid, bins: *c
     };
 }
 
-/// The covered area of window `w` (row order, `cols` per row): the clipped
-/// areas of the rectangles binned to its row (`row_start` CSR over `xlo`,
-/// `ylo`, `xhi`, `yhi`, each row ascending by `xlo`, `reach` its widest),
-/// summed. Host slices or device pointers alike.
-pub fn windowArea(w: u64, cols: u64, x0: i64, y0: i64, side: i64, stride: i64, row_start: anytype, reach: anytype, xlo: anytype, ylo: anytype, xhi: anytype, yhi: anytype) i64 {
+/// The covered area of window `w` (row order, `cols` per row), `wide` by
+/// `high`, its origin `stride` times its place from `(x0, y0)` and at most
+/// `(x1, y1)`: the clipped areas of the rectangles binned to its row
+/// (`row_start` CSR over `xlo`, `ylo`, `xhi`, `yhi`, each row ascending by
+/// `xlo`, `reach` its widest), summed. Host slices or device pointers alike.
+pub fn windowArea(w: u64, cols: u64, x0: i64, y0: i64, x1: i64, y1: i64, wide: i64, high: i64, stride: i64, row_start: anytype, reach: anytype, xlo: anytype, ylo: anytype, xhi: anytype, yhi: anytype) i64 {
     const iy = w / cols;
     const ix = w - iy * cols;
-    const wx = x0 + @as(i64, @intCast(ix)) * stride;
-    const wy = y0 + @as(i64, @intCast(iy)) * stride;
-    const wxh = wx + side;
-    const wyh = wy + side;
+    const wx = origin(ix, x0, x1, stride);
+    const wy = origin(iy, y0, y1, stride);
+    const wxh = wx + wide;
+    const wyh = wy + high;
     var lo: u32 = row_start[iy];
     var hi: u32 = row_start[iy + 1];
     const end = hi;
@@ -234,10 +274,10 @@ pub fn windowArea(w: u64, cols: u64, x0: i64, y0: i64, side: i64, stride: i64, r
 // ---- private ----
 
 /// The device entry: one lane per window.
-fn kernel(n: u64, cols: u64, x0: i64, y0: i64, side: i64, stride: i64, row_start: g_.GlobalPtr(u32), reach: g_.GlobalPtr(i64), xlo: g_.GlobalPtr(i64), ylo: g_.GlobalPtr(i64), xhi: g_.GlobalPtr(i64), yhi: g_.GlobalPtr(i64), out: g_.GlobalPtr(i64)) callconv(g_.kernel_callconv) void {
+fn kernel(n: u64, cols: u64, x0: i64, y0: i64, x1: i64, y1: i64, wide: i64, high: i64, stride: i64, row_start: g_.GlobalPtr(u32), reach: g_.GlobalPtr(i64), xlo: g_.GlobalPtr(i64), ylo: g_.GlobalPtr(i64), xhi: g_.GlobalPtr(i64), yhi: g_.GlobalPtr(i64), out: g_.GlobalPtr(i64)) callconv(g_.kernel_callconv) void {
     const i = g_.globalIdX(block);
     if (i >= n) return;
-    out[i] = windowArea(i, cols, x0, y0, side, stride, row_start, reach, xlo, ylo, xhi, yhi);
+    out[i] = windowArea(i, cols, x0, y0, x1, y1, wide, high, stride, row_start, reach, xlo, ylo, xhi, yhi);
 }
 
 comptime {
@@ -245,22 +285,12 @@ comptime {
 }
 
 fn runBlock(g: Grid, bins: *const Bins, first: usize, out: []i64) void {
-    for (out, first..) |*o, w| o.* = windowArea(w, g.cols, g.x0, g.y0, g.side, g.stride, bins.row_start.items, bins.reach.items, bins.xlo.items, bins.ylo.items, bins.xhi.items, bins.yhi.items);
+    for (out, first..) |*o, w| o.* = windowArea(w, g.x.n, g.x.lo, g.y.lo, g.x.last, g.y.last, g.x.side, g.y.side, g.x.stride, bins.row_start.items, bins.reach.items, bins.xlo.items, bins.ylo.items, bins.xhi.items, bins.yhi.items);
 }
 
-/// Window origins a sweep of `span` takes, rounded up so the far edge is
-/// covered; at least one.
-fn positions(span: i64, window: i64, step: i64) i64 {
-    return @divTrunc(@max(span - window, 0) + step - 1, step) + 1;
-}
-
-/// The window indices along one axis that `lo..hi` overlaps with positive
-/// length, `[first, end)`.
-fn hit(g: Grid, lo: i64, hi: i64, origin: i64, n: u32) [2]usize {
-    const nn: i64 = n;
-    const first = std.math.clamp(@divFloor(lo - origin - g.side, g.stride) + 1, 0, nn);
-    const last = @min(@divFloor(hi - origin - 1, g.stride), nn - 1);
-    return .{ @intCast(first), @intCast(@max(last + 1, first)) };
+/// The `i`th origin along an axis.
+fn origin(i: u64, lo: i64, last: i64, stride: i64) i64 {
+    return @min(lo + @as(i64, @intCast(i)) * stride, last);
 }
 
 fn lessXlo(_: void, a: Bbox, b: Bbox) bool {
@@ -294,19 +324,15 @@ fn runGpu(comptime backend: Device.Backend, gpa: Allocator, g: Grid, bins: *cons
     var buffer = try geom.bulk.upload(@TypeOf(k), &k, gpa, &columns, &.{out.len * @sizeOf(i64)}, &offsets, &addresses);
     defer buffer.free();
     var n: u64 = out.len;
-    var cols: u64 = g.cols;
-    var x0 = g.x0;
-    var y0 = g.y0;
-    var side = g.side;
-    var stride = g.stride;
-    var args: [13]g_.interface.Arg = undefined;
+    var cols: u64 = g.x.n;
+    // The body's scalars, in its order; one stride serves both axes.
+    assert(g.x.stride == g.y.stride);
+    var scalars = [_]i64{ g.x.lo, g.y.lo, g.x.last, g.y.last, g.x.side, g.y.side, g.x.stride };
+    var args: [16]g_.interface.Arg = undefined;
     args[0] = g_.interface.arg(&n);
     args[1] = g_.interface.arg(&cols);
-    args[2] = g_.interface.arg(&x0);
-    args[3] = g_.interface.arg(&y0);
-    args[4] = g_.interface.arg(&side);
-    args[5] = g_.interface.arg(&stride);
-    for (args[6..], &addresses) |*a, *address| a.* = g_.interface.arg(address);
+    for (args[2..9], &scalars) |*a, *scalar| a.* = g_.interface.arg(scalar);
+    for (args[9..], &addresses) |*a, *address| a.* = g_.interface.arg(address);
     try k.launch(g_.Dim3.linear(out.len, block), .{ .x = block }, 0, &args);
     try k.synchronize();
     try buffer.downloadAt(out.ptr, offsets[6], out.len * @sizeOf(i64));
@@ -320,6 +346,59 @@ fn rand(seed: *u64, n: i64) i64 {
     seed.* ^= seed.* >> 7;
     seed.* ^= seed.* << 17;
     return @intCast(seed.* % @as(u64, @intCast(n)));
+}
+
+/// A die of up to 600 a side, swept either way at its edge.
+fn randomGrid(seed: *u64) Grid {
+    const x = rand(seed, 40) - 60;
+    const y = rand(seed, 40) - 60;
+    const edge: WindowEdge = if (rand(seed, 2) == 0) .over else .inside;
+    return Grid.over(.{ .xlo = x, .ylo = y, .xhi = x + 1 + rand(seed, 600), .yhi = y + 1 + rand(seed, 600) }, 1 + rand(seed, 120), 30 + rand(seed, 90), edge).?;
+}
+
+test "windows along an axis: over the edge, or the last moved back inside" {
+    // Oracle: hand numbers, an 800 window stepped 400 over 1500 (between two
+    // steps), 1600 (800 + 2 * 400), and a die one window long, one unit
+    // longer (two windows a unit apart) and one shorter, from 100 up; IHP's
+    // density.drc reports the same three windows on 1500. Fault: an end
+    // window not moved back reads 800 for 700.
+    const Case = struct { span: i64, edge: WindowEdge, at: []const i64 };
+    for ([_]Case{
+        .{ .span = 1500, .edge = .over, .at = &.{ 0, 400, 800 } },
+        .{ .span = 1500, .edge = .inside, .at = &.{ 0, 400, 700 } },
+        .{ .span = 1600, .edge = .over, .at = &.{ 0, 400, 800 } },
+        .{ .span = 1600, .edge = .inside, .at = &.{ 0, 400, 800 } },
+        .{ .span = 800, .edge = .inside, .at = &.{0} },
+        .{ .span = 801, .edge = .inside, .at = &.{ 0, 1 } },
+        .{ .span = 799, .edge = .over, .at = &.{0} },
+        .{ .span = 799, .edge = .inside, .at = &.{} },
+    }) |c| {
+        const a = Axis.over(100, 100 + c.span, 800, 400, c.edge).?;
+        try std.testing.expectEqual(c.at.len, a.n);
+        for (c.at, 0..) |want, i| try std.testing.expectEqual(100 + want, a.at(@intCast(i)));
+    }
+}
+
+test "the windows an interval hits are those it overlaps" {
+    // Oracle: brute force, every window against every interval of a small
+    // range, over 300 random axes swept either way.
+    var seed: u64 = 0x1234_5678_9abc_def1;
+    for (0..300) |_| {
+        const edge: WindowEdge = if (rand(&seed, 2) == 0) .over else .inside;
+        const span = 1 + rand(&seed, 40);
+        const a = Axis.over(0, span, 1 + rand(&seed, 20), 1 + rand(&seed, 25), edge).?;
+        var lo: i64 = 0;
+        while (lo < span) : (lo += 1) {
+            var hi = lo + 1;
+            while (hi <= span) : (hi += 1) {
+                const got = a.hit(lo, hi);
+                for (0..a.n) |i| {
+                    const from = a.at(@intCast(i));
+                    try std.testing.expectEqual(from < hi and from + a.side > lo, i >= got[0] and i < got[1]);
+                }
+            }
+        }
+    }
 }
 
 test "window areas match clipping every rectangle" {
@@ -341,7 +420,7 @@ test "window areas match clipping every rectangle" {
             const y = @as(i64, @intCast(k)) * 40 - 30 + rand(&seed, 10);
             try rects.append(gpa, .{ .xlo = x, .ylo = y, .xhi = x + 1 + rand(&seed, 150), .yhi = y + 1 + rand(&seed, 29) });
         }
-        const g: Grid = .{ .x0 = rand(&seed, 40) - 60, .y0 = rand(&seed, 40) - 60, .side = 1 + rand(&seed, 120), .stride = 1 + rand(&seed, 90), .cols = @intCast(1 + rand(&seed, 8)), .ways = @intCast(1 + rand(&seed, 8)) };
+        const g = randomGrid(&seed);
         try windowAreasInto(gpa, .cpu, g, rects.items, &out);
         for (out.items, 0..) |got, w| try std.testing.expectEqual(@as(i128, got), geom.rects.clippedArea(rects.items, g.window(w)));
     }
@@ -364,12 +443,12 @@ test "visits counts each binned rectangle once per window it overlaps along x" {
             const y = @as(i64, @intCast(k)) * 40 - 30 + rand(&seed, 10);
             try rects.append(gpa, .{ .xlo = x, .ylo = y, .xhi = x + 1 + rand(&seed, 150), .yhi = y + 1 + rand(&seed, 29) });
         }
-        const g: Grid = .{ .x0 = rand(&seed, 40) - 60, .y0 = rand(&seed, 40) - 60, .side = 1 + rand(&seed, 120), .stride = 1 + rand(&seed, 90), .cols = @intCast(1 + rand(&seed, 8)), .ways = @intCast(1 + rand(&seed, 8)) };
+        const g = randomGrid(&seed);
         try bins.fill(gpa, g, rects.items);
         var want: u64 = 0;
         for (0..g.count()) |w| {
             const win = g.window(w);
-            const iy = w / g.cols;
+            const iy = w / g.x.n;
             want += 1;
             for (bins.row_start.items[iy]..bins.row_start.items[iy + 1]) |k| {
                 want += @intFromBool(@min(bins.xhi.items[k], win.xhi) > @max(bins.xlo.items[k], win.xlo));

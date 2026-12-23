@@ -219,7 +219,7 @@ fn streamedFit(gpa: Allocator, io: std.Io, backend: Device.Backend, threads: u16
             const y: i64 = @intCast(i / per * 2000);
             r.* = .{ .xlo = x, .ylo = y, .xhi = x + 1000, .yhi = y + 1000 };
         }
-        const grid = density.Grid.over(.{ .xlo = 0, .ylo = 0, .xhi = side, .yhi = side }, 20_000, 10_000).?;
+        const grid = density.Grid.over(.{ .xlo = 0, .ylo = 0, .xhi = side, .yhi = side }, 20_000, 10_000, .over).?;
         var bins: density.Bins = .{};
         defer bins.deinit(gpa);
         try bins.fill(gpa, grid, rects);

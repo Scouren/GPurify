@@ -171,10 +171,22 @@ layer pcomp = comp and pplus
 layer gate = poly2 and comp
 layer ngate = gate and nplus
 layer pgate = gate and pplus
+# A transistor's channel [PV generic_layers.rb]: Poly2 on NCOMP outside every
+# n-type well, or on PCOMP inside one, and not a resistor. Poly2 on NCOMP in
+# Nwell or on PCOMP outside it is a MOS capacitor's plate.
+layer tgate = gate not res_mk
+layer all_nwell = (dnwell not lvpwell) or nwell
+layer nactive = ncomp not all_nwell
+layer pactive = pcomp and all_nwell
+layer nchan = tgate and nactive
+layer ntap_any = ncomp and all_nwell not res_mk
+layer ptap_any = pcomp not all_nwell not res_mk
+layer pchan = tgate and pactive
 layer gate_hv = gate and dualgate
 layer comp_hv = comp.interacting(dualgate)
 layer poly2_hv = poly2.interacting(dualgate).outside(plfuse)
 layer nwell_hv = nwell.interacting(dualgate)
+layer nwell_lv = nwell.not_interacting(dualgate)
 layer lvpwell_hv = lvpwell.interacting(dualgate)
 layer dnwell_hv = dnwell.interacting(dualgate)
 layer nwell_out_dn = nwell.outside(dnwell)
@@ -192,6 +204,7 @@ layer comp_moscap = comp and mos_cap_mk
 layer comp_in_moscap = comp.inside(mos_cap_mk)
 layer comp_nocap = comp not comp_in_moscap
 layer comp_bjt = comp.inside(drc_bjt)
+layer comp_bjt_lv = comp_bjt.not_interacting(dualgate)
 
 # Well taps (LVS ntap / ptap), and the rest of COMP as source/drain [KL gf180mcu.lvs]
 layer ntap = ncomp.inside(nwell) not res_mk
@@ -223,27 +236,16 @@ layer via5_nomim = via5 not fusetop
 
 # COMP classes for the DF rules [KL]
 layer ntap_dn = ncomp.outside(lvpwell).inside(dnwell)
-layer ntap_dn_hv = ntap_dn.interacting(dualgate)
-layer ncomp_notgate = ncomp.not_interacting(gate)
-layer ncomp_dn = ncomp_notgate.interacting(dnwell)
-layer ncomp_dn_hv = ncomp_dn.interacting(dualgate)
 layer pcomp_out_dn = pcomp.outside(dnwell)
 layer pcomp_nw = pcomp_out_dn.interacting(nwell)
-layer pcomp_nw_hv = pcomp_nw.interacting(dualgate)
-layer ncomp_out_dn = ncomp.outside(dnwell)
-layer ncomp_nw = ncomp_out_dn.interacting(nwell)
-layer ncomp_nw_hv = ncomp_nw.interacting(dualgate)
-layer pcomp_dn = pcomp.interacting(dnwell)
-layer pcomp_dn_hv = pcomp_dn.interacting(dualgate)
 layer pcomp_out_nw = pcomp.outside(nwell)
 layer pcomp_lvp = pcomp_out_nw.interacting(lvpwell_in_dn)
-layer pcomp_lvp_hv = pcomp_lvp.interacting(dualgate)
 layer pcomp_in_dn = pcomp.inside(dnwell)
 layer pcomp_dn_nolvp = pcomp_in_dn.outside(lvpwell)
-layer pcomp_dn_nolvp_hv = pcomp_dn_nolvp.interacting(dualgate)
+layer pcomp_dn_nolvp_hv = pcomp_dn_nolvp.interacting(dnwell_hv)
 layer ncomp_in_dn = ncomp.inside(dnwell)
 layer ncomp_lvp = ncomp_in_dn.interacting(lvpwell)
-layer ncomp_lvp_hv = ncomp_lvp.interacting(dualgate)
+layer ncomp_lvp_hv = ncomp_lvp.interacting(dnwell_hv)
 layer ncomp_psub = ncomp.outside(nwell).outside(dnwell)
 layer ncomp_psub_hv = ncomp_psub.interacting(dualgate)
 layer pcomp_psub = pcomp.outside(nwell).outside(dnwell)
@@ -257,7 +259,23 @@ layer comp_dv = comp_hv not ptap
 # Poly2 sharing no area with COMP; one touching COMP only at a corner is
 # field poly 0 um from it [DRM PL.5a; PV poly2.rb].
 layer poly2_field = poly2.outside(comp)
-layer comp_hv_noext = comp_hv.outside(mvsd).outside(mvpsd)
+# What a general rule leaves to another section. The OTP, YMTP and SRAM
+# sections state their own values for the rules below, and the LDMOS sections
+# theirs [KL df6_exclude, poly_pl, comp_pl and the like]; a layer named after
+# the rule it serves is the part that rule still holds. SRAM differs from
+# rule to rule, so each says so.
+layer drift = mvsd or mvpsd
+layer comp_notp = comp not otp_mk
+layer comp_lv_notp = comp.not_interacting(dualgate) not otp_mk
+layer comp_hv_notp = comp_hv not otp_mk
+layer poly2_notp = poly2 not otp_mk
+layer df6_other = otp_mk or ymtp_mk or sramcore or mvsd or mvpsd
+layer pl_poly = poly2 not otp_mk not ymtp_mk not mvsd not mvpsd
+layer pl_comp = comp not otp_mk not ymtp_mk not mvsd not mvpsd
+layer pl_field = pl_poly.outside(comp)
+layer contact_main = contact not sramcore
+layer sram_lv = sramcore.not_interacting(v5_xtor).not_interacting(dualgate)
+layer metal1_main = metal1 not sram_lv
 
 # Implant, SAB and ESD classes [KL]
 layer poly_sab = poly2 and sab
@@ -322,33 +340,8 @@ layer metal4_fill = metal4 or metal4_dummy
 layer metal5_fill = metal5 or metal5_dummy
 layer metaltop_fill = metaltop or metaltop_dummy
 
-# Device markers, mutually exclusive [KL gf180mcu.lvs; model names DRM 69 / SPEC LV 03, 06, 07]
-layer ng = (ngate not sab not esd_mk).not_interacting(mos_cap_mk)
-layer pg = (pgate not sab not esd_mk).not_interacting(mos_cap_mk)
-layer nfet_03v3_g = ng not dualgate
-layer pfet_03v3_g = pg not dualgate
-# V5_XTOR over DUALGATE makes a 5 V transistor, a device of its own
-# [KL rule_decks/general_derivations.lvs:45-63; open_pdks gf180mcu_setup.tcl:140-144].
-layer nfet_06v0_g = ng and dualgate not nat not ldmos_xtor not v5_xtor
-layer pfet_06v0_g = pg and dualgate not ldmos_xtor not v5_xtor
-layer nfet_05v0_g = ng and dualgate and v5_xtor not nat not ldmos_xtor
-layer pfet_05v0_g = pg and dualgate and v5_xtor not ldmos_xtor
-layer nfet_06v0_nvt_g = ng and dualgate and nat
-layer nfet_03v3_dss_g = (ngate and esd_mk not dualgate).interacting(sab)
-layer pfet_03v3_dss_g = (pgate and esd_mk not dualgate).interacting(sab)
-layer nfet_06v0_dss_g = (ngate and esd_mk and dualgate).interacting(sab)
-layer pfet_06v0_dss_g = (pgate and esd_mk and dualgate).interacting(sab)
-layer cap_nmos_03v3_b_g = (ngate not dualgate).interacting(mos_cap_mk).inside(nwell)
-layer cap_pmos_03v3_b_g = (pgate not dualgate).interacting(mos_cap_mk).outside(nwell)
-layer cap_nmos_06v0_b_g = (ngate and dualgate).interacting(mos_cap_mk).inside(nwell)
-layer cap_pmos_06v0_b_g = (pgate and dualgate).interacting(mos_cap_mk).outside(nwell)
-# The inversion-mode MOS capacitors (no `_b`): an NMOS gate outside the Nwell,
-# a PMOS gate inside it, joined on Poly2 and the S/D COMP (tA, tB) [KL
-# rule_decks/moscap_derivations.lvs, moscap_extraction.lvs]
-layer cap_nmos_03v3_g = (ngate not dualgate).interacting(mos_cap_mk).outside(nwell)
-layer cap_pmos_03v3_g = (pgate not dualgate).interacting(mos_cap_mk).inside(nwell)
-layer cap_nmos_06v0_g = (ngate and dualgate).interacting(mos_cap_mk).outside(nwell)
-layer cap_pmos_06v0_g = (pgate and dualgate).interacting(mos_cap_mk).inside(nwell)
+# Resistor and diode markers [KL gf180mcu.lvs]; the transistors' and the gate
+# capacitors' are after the last rule.
 layer npolyf_u_r = poly2 and nplus and sab and res_mk
 layer ppolyf_u_r = (poly2 and pplus and sab and res_mk).not_interacting(resistor)
 layer npolyf_s_r = (poly2 and nplus and res_mk).not_interacting(sab)
@@ -385,8 +378,9 @@ rule LPW.11 space(lvpwell_out_dn, dnwell) >= 1.5um
 # --- Nwell [DRM 13, KL] ---
 rule NW.1a width(nwell) >= 860nm
 rule NW.1b width(nwell_res) >= 2um
-rule NW.2a_3.3V space(nwell) >= 600nm
-rule NW.2a_3.3V.notch notch(nwell) >= 600nm
+rule NW.2a_3.3V space(nwell_lv) >= 600nm
+rule NW.2a_3.3V.mixed space(nwell_lv, nwell_hv) >= 600nm
+rule NW.2a_3.3V.notch notch(nwell_lv) >= 600nm
 rule NW.2a_5V space(nwell_hv) >= 740nm
 rule NW.2a_5V.notch notch(nwell_hv) >= 740nm
 rule NW.2b_3.3V space(nwell_con; nets: different) >= 1.4um
@@ -395,57 +389,67 @@ rule NW.3 space(nwell_out_dn, dnwell) >= 3.1um
 rule NW.5 enclosure(nwell_in_dn, dnwell) >= 500nm
 
 # --- COMP [DRM 14, KL] ---
-rule DF.1a_3.3V width(comp) >= 220nm
-rule DF.1a_5V width(comp_hv) >= 300nm
+rule DF.1a_3.3V width(comp.not_interacting(dualgate)) >= 220nm
+rule DF.1a_5V width(comp_hv not drift) >= 300nm
 rule DF.1c width(comp_moscap) >= 1um
 # DF.2a is channel width W: a gate's edges on Poly2's edges run across the
 # channel, so their length is W (its edges on COMP's are L, PL.2). The gate's
 # narrowest width would read a 0.11 um L as W [PV comp.rb DF.2a: COMP not
 # Poly2 edges on the gate's].
-rule DF.2a_3.3V length(gate.edges() and poly2.edges()) >= 220nm
+rule DF.2a_3.3V length(gate.not_interacting(dualgate).edges() and poly2.edges()) >= 220nm
 rule DF.2a_5V length(gate_hv.edges() and poly2.edges()) >= 300nm
 rule DF.2b width(comp_nocap) <= 100um
-rule DF.3a_3.3V space(comp) >= 280nm
-rule DF.3a_3.3V.notch notch(comp) >= 280nm
-rule DF.3a_5V space(comp_hv) >= 360nm
-rule DF.3a_5V.notch notch(comp_hv) >= 360nm
-rule DF.3c_3.3V space(comp_bjt) >= 320nm
-rule DF.3c_3.3V.notch notch(comp_bjt) >= 320nm
-rule DF.4a_3.3V space(ntap_dn, lvpwell_in_dn) >= 120nm
-rule DF.4a_5V space(ntap_dn_hv, lvpwell_in_dn) >= 160nm
-rule DF.4b_3.3V enclosure(ncomp_dn, dnwell) >= 620nm
-rule DF.4b_5V enclosure(ncomp_dn_hv, dnwell) >= 660nm
-rule DF.4c_3.3V enclosure(pcomp_nw, nwell) >= 430nm
-rule DF.4c_5V enclosure(pcomp_nw_hv, nwell) >= 600nm
-rule DF.4d_3.3V enclosure(ncomp_nw, nwell) >= 120nm
-rule DF.4d_5V enclosure(ncomp_nw_hv, nwell) >= 160nm
-rule DF.4e_3.3V enclosure(pcomp_dn, dnwell) >= 930nm
-rule DF.4e_5V enclosure(pcomp_dn_hv, dnwell) >= 1.1um
-rule DF.5_3.3V enclosure(pcomp_lvp, lvpwell_in_dn) >= 120nm
-rule DF.5_5V enclosure(pcomp_lvp_hv, lvpwell_in_dn) >= 160nm
+rule DF.3a_3.3V space(comp_lv_notp) >= 280nm
+rule DF.3a_3.3V.notch notch(comp_lv_notp) >= 280nm
+rule DF.3a_5V space(comp_hv_notp) >= 360nm
+rule DF.3a_5V.notch notch(comp_hv_notp) >= 360nm
+rule DF.3c_3.3V space(comp_bjt_lv) >= 320nm
+rule DF.3c_3.3V.notch notch(comp_bjt_lv) >= 320nm
+# A COMP is divided at a well's edge [KL comp.rb]: DF.4 to DF.8 hold the part
+# in the well to its overlap, DF.16 to DF.19 the part outside to its space.
+layer df_n_nw = ncomp and nwell_out_dn
+layer df_p_nw = pcomp and nwell_out_dn
+layer df_n_dn = (ntap_any and dnwell) not lvpwell
+layer df_p_dn = pcomp and dnwell
+layer df_n_lvp = ncomp and lvpwell_in_dn
+layer df_p_lvp = ptap_any and lvpwell_in_dn
+layer df_n_psub = ncomp not nwell not dnwell
+layer df_p_psub = pcomp not nwell not dnwell
+rule DF.4a_3.3V space(df_n_dn.not_interacting(dnwell_hv), lvpwell_in_dn) >= 120nm
+rule DF.4a_5V space(df_n_dn.interacting(dnwell_hv), lvpwell_in_dn) >= 160nm
+rule DF.4b_3.3V enclosure(df_n_dn.not_interacting(dnwell_hv), dnwell) >= 620nm
+rule DF.4b_5V enclosure(df_n_dn.interacting(dnwell_hv), dnwell) >= 660nm
+rule DF.4c_3.3V enclosure(df_p_nw.not_interacting(nwell_hv) not sramcore, nwell) >= 430nm
+rule DF.4c_5V enclosure(df_p_nw.interacting(nwell_hv) not sramcore, nwell) >= 600nm
+rule DF.4d_3.3V enclosure(df_n_nw.not_interacting(dualgate) not ymtp_mk not neo_ee_mk, nwell) >= 120nm
+rule DF.4d_5V enclosure(df_n_nw.interacting(dualgate) not ymtp_mk not neo_ee_mk, nwell) >= 160nm
+rule DF.4e_3.3V enclosure(df_p_dn.not_interacting(dnwell_hv), dnwell) >= 930nm
+rule DF.4e_5V enclosure(df_p_dn.interacting(dnwell_hv), dnwell) >= 1.1um
+rule DF.5_3.3V enclosure(df_p_lvp.not_interacting(dnwell_hv), lvpwell_in_dn) >= 120nm
+rule DF.5_5V enclosure(df_p_lvp.interacting(dnwell_hv), lvpwell_in_dn) >= 160nm
 # DF.6, PL.4, SB.6 and SB.7 are the foundry's enclosing/enclosed(euclidian):
 # pairs of edges, taken shape by shape and shielded (KLayout's region check).
-rule DF.6_3.3V enclosure(poly2, comp.interacting(gate), euclidean_outer) >= 240nm
-rule DF.6_5V enclosure(poly2, comp_hv_noext.interacting(gate), euclidean_outer) >= 400nm
-rule DF.7_3.3V space(pcomp_dn_nolvp, lvpwell_in_dn) >= 430nm
-rule DF.7_5V space(pcomp_dn_nolvp_hv, lvpwell_in_dn) >= 600nm
-rule DF.8_3.3V enclosure(ncomp_lvp, lvpwell_in_dn) >= 430nm
-rule DF.8_5V enclosure(ncomp_lvp_hv, lvpwell_in_dn) >= 600nm
-rule DF.9 area(comp) >= 0.2025um2
+rule DF.6_3.3V enclosure(poly2 not df6_other, comp.interacting(gate).not_interacting(dualgate) not df6_other, euclidean_outer) >= 240nm
+rule DF.6_5V enclosure(poly2 not df6_other, comp_hv.interacting(gate) not df6_other, euclidean_outer) >= 400nm
+rule DF.7_3.3V space(df_p_dn.not_interacting(dnwell_hv).outside(lvpwell), lvpwell_in_dn) >= 430nm
+rule DF.7_5V space(df_p_dn.interacting(dnwell_hv).outside(lvpwell) not sramcore, lvpwell_in_dn) >= 600nm
+rule DF.8_3.3V enclosure(df_n_lvp.not_interacting(dnwell_hv), lvpwell_in_dn) >= 430nm
+rule DF.8_5V enclosure(df_n_lvp.interacting(dnwell_hv) not sramcore, lvpwell_in_dn) >= 600nm
+rule DF.9 area(comp_notp) >= 0.2025um2
 # Field area: the empty area a COMP encloses, less any COMP island in it
 # [PV comp.rb DF.10 comp.holes.not(comp)]; hole_area counts the island.
 rule DF.10 area(comp.holes() not comp) >= 0.26um2
-rule DF.13_3.3V tap_distance(pcomp_in_nw, ntap) <= 20um
-rule DF.13_5V tap_distance(pcomp_in_nw_hv, ntap) <= 15um
-rule DF.14_3.3V tap_distance(ncomp_out_nw, ptap) <= 20um
-rule DF.14_5V tap_distance(ncomp_out_nw_hv, ptap) <= 15um
-rule DF.16_3.3V space(ncomp_psub, nwell_out_dn) >= 430nm
-rule DF.16_5V space(ncomp_psub_hv, nwell_out_dn) >= 600nm
-rule DF.17_3.3V space(pcomp_psub, nwell_out_dn) >= 120nm
-rule DF.17_5V space(pcomp_psub_hv, nwell_out_dn) >= 160nm
-rule DF.18 space(pcomp_psub, dnwell) >= 2.5um
-rule DF.19_3.3V space(ncomp_psub, dnwell) >= 3.2um
-rule DF.19_5V space(ncomp_psub_hv, dnwell) >= 3.28um
+rule DF.13_3.3V tap_distance(pactive.not_interacting(dualgate), ntap_any) <= 20um
+rule DF.13_5V tap_distance(pactive.interacting(dualgate), ntap_any) <= 15um
+rule DF.14_3.3V tap_distance(nactive.not_interacting(dualgate), ptap_any) <= 20um
+rule DF.14_5V tap_distance(nactive.interacting(dualgate), ptap_any) <= 15um
+rule DF.16_3.3V space(df_n_psub.not_interacting(dualgate) not ymtp_mk not sramcore, nwell_out_dn not ymtp_mk) >= 430nm
+rule DF.16_5V space(df_n_psub.interacting(dualgate) not (ymtp_mk or sramcore), nwell_out_dn not ymtp_mk) >= 600nm
+rule DF.17_3.3V space(df_p_psub.not_interacting(dualgate), nwell_out_dn) >= 120nm
+rule DF.17_5V space(df_p_psub.interacting(dualgate), nwell_out_dn) >= 160nm
+rule DF.18 space(df_p_psub, dnwell) >= 2.5um
+rule DF.19_3.3V space(df_n_psub.not_interacting(dualgate), dnwell) >= 3.2um
+rule DF.19_5V space(df_n_psub.interacting(dualgate), dnwell) >= 3.28um
 
 # --- Dualgate [DRM 15, KL] ---
 rule DV.1 enclosure(dnwell_hv, dualgate) >= 500nm
@@ -457,35 +461,35 @@ rule DV.6 enclosure(comp_dv, dualgate) >= 240nm
 rule DV.8 enclosure(poly2_hv, dualgate) >= 400nm
 
 # --- Poly2 [DRM 16, KL; PL.8 from gf180mcu_density.drc] ---
-rule PL.1_3.3V width(poly2) >= 180nm
-rule PL.1_5V width(poly2_hv) >= 200nm
-rule PL.3a space(poly2) >= 240nm
-rule PL.3a.notch notch(poly2) >= 240nm
-rule PL.4 enclosure(comp, poly2, euclidean) >= 220nm
+rule PL.1_3.3V width((poly2.not_interacting(dualgate) not ymtp_mk) or poly2.inside(plfuse)) >= 180nm
+rule PL.1_5V width(poly2_hv.outside(plfuse) not ymtp_mk) >= 200nm
+rule PL.3a space(poly2_notp) >= 240nm
+rule PL.3a.notch notch(poly2_notp) >= 240nm
+rule PL.4 enclosure(pl_comp, pl_poly, euclidean) >= 220nm
 # PL.5a/5b hold field poly to COMP; this covers poly shapes with no gate at all.
-rule PL.5a_3.3V space(poly2_field, comp) >= 100nm
-rule PL.5a_5V space(poly2_field, comp_hv) >= 300nm
+rule PL.5a_3.3V space(pl_field.not_interacting(dualgate), pl_comp) >= 100nm
+rule PL.5a_5V space(pl_field.outside(sramcore), comp_hv and pl_comp) >= 300nm
 rule PL.8 global_density(poly2_fill) >= 14%
 
 # --- Nplus / Pplus [DRM 17, 18, KL] ---
 rule NP.1 width(nplus) >= 400nm
 rule NP.2 space(nplus) >= 400nm
 rule NP.2.notch notch(nplus) >= 400nm
-rule NP.5a enclosure(ngate, nplus) >= 230nm
+rule NP.5a enclosure(nchan, nplus) >= 230nm
 rule NP.7 space(nplus, poly_sab_nonp) >= 180nm
 rule NP.8a area(nplus) >= 0.35um2
 rule NP.8b hole_area(nplus) >= 0.35um2
 rule NP.9 enclosure(poly_sab_np, nplus) >= 180nm
-rule NP.10 enclosure(comp_sab_np, nplus) >= 180nm
+rule NP.10 enclosure(comp_sab_np, nplus, euclidean) >= 180nm
 rule PP.1 width(pplus) >= 400nm
 rule PP.2 space(pplus) >= 400nm
 rule PP.2.notch notch(pplus) >= 400nm
-rule PP.5a enclosure(pgate, pplus) >= 230nm
+rule PP.5a enclosure(pchan, pplus) >= 230nm
 rule PP.7 space(pplus, poly_sab_nopp) >= 180nm
 rule PP.8a area(pplus) >= 0.35um2
 rule PP.8b hole_area(pplus) >= 0.35um2
 rule PP.9 enclosure(poly_sab_pp, pplus) >= 180nm
-rule PP.10 enclosure(comp_sab_pp, pplus) >= 180nm
+rule PP.10 enclosure(comp_sab_pp, pplus, euclidean) >= 180nm
 
 # --- SAB [DRM 19, KL] ---
 rule SB.1 width(sab) >= 420nm
@@ -493,14 +497,14 @@ rule SB.2 space(sab_main) >= 420nm
 rule SB.2.notch notch(sab_main) >= 420nm
 rule SB.3 space(sab_field, comp_nosab) >= 220nm
 rule SB.4 space(sab_main, contact) >= 150nm
-rule SB.5a space(sab_off_pf, pf_nosab) >= 300nm
-rule SB.5b space(sab_off_gate, gate_nosab) >= 280nm
+rule SB.5a space(sab_main, pf_nosab, euclidean) >= 300nm
+rule SB.5b space(sab_main, gate_nosab, euclidean) >= 280nm
 rule SB.6 enclosure(comp.interacting(sab), sab, euclidean) >= 220nm
 rule SB.7 enclosure(sab, comp.interacting(sab), euclidean) >= 220nm
-rule SB.9 extension(sab_main, poly2) >= 220nm
-rule SB.10 extension(poly2, sab) >= 220nm
-rule SB.11 overlap(sab_main, comp) >= 220nm
-rule SB.12 overlap(sab_noesd, poly2_noesd) >= 220nm
+rule SB.9 enclosure(poly2.interacting(sab), sab_main, euclidean) >= 220nm
+rule SB.10 enclosure(sab, poly2.interacting(sab), euclidean) >= 220nm
+rule SB.11 enclosure((sab_main not comp).edges() not sab_main.edges(), sab_main, euclidean) >= 220nm
+rule SB.12 enclosure((sab_noesd not poly2).edges() not sab_noesd.edges(), sab_noesd, euclidean) >= 220nm
 rule SB.13 area(sab_main) >= 2um2
 
 # --- ESD implant [DRM 20, KL] ---
@@ -508,7 +512,7 @@ rule ESD.1 width(esd) >= 600nm
 rule ESD.2 space(esd) >= 600nm
 rule ESD.2.notch notch(esd) >= 600nm
 rule ESD.3a space(esd, ncomp_out_esd) >= 600nm
-rule ESD.4b overlap(esd, comp) >= 450nm
+rule ESD.4b enclosure((esd not comp).edges() not esd.edges(), esd, euclidean) >= 450nm
 rule ESD.5a area(esd) >= 0.49um2
 rule ESD.5b hole_area(esd) >= 0.49um2
 rule ESD.8 space(esd, implant_out_esd) >= 300nm
@@ -516,18 +520,18 @@ rule ESD.8 space(esd, implant_out_esd) >= 300nm
 # --- Contact [DRM 21, KL] ---
 rule CO.1 size(contact) == 220nm x 220nm
 rule CO.2a space(contact) >= 250nm
-rule CO.3 enclosure(contact_poly, poly2) >= 70nm
-rule CO.4 enclosure(contact_comp, comp) >= 70nm
+rule CO.3 enclosure(contact_poly not sramcore, poly2) >= 70nm
+rule CO.4 enclosure(contact_comp not sramcore, comp) >= 70nm
 rule CO.6 enclosure(contact, metal1) >= 5nm
-rule CO.7 space(contact_comp, gate) >= 150nm
+rule CO.7 space(contact_comp not otp_mk, gate not otp_mk) >= 150nm
 rule CO.8 space(contact_poly, comp) >= 170nm
 
 # --- Metaln, n = 1..5 [DRM 22, KL; Mn.4 from gf180mcu_density.drc] ---
-let metals = [(M1, metal1, metal1_fill, 230nm), (M2, metal2, metal2_fill, 280nm),
-              (M3, metal3, metal3_fill, 280nm), (M4, metal4, metal4_fill, 280nm),
-              (M5, metal5, metal5_fill, 280nm)]
-for (id, m, fill, w) in metals {
-    rule {id}.1 width(m) >= w
+let metals = [(M1, metal1, metal1_main, metal1_fill, 230nm), (M2, metal2, metal2, metal2_fill, 280nm),
+              (M3, metal3, metal3, metal3_fill, 280nm), (M4, metal4, metal4, metal4_fill, 280nm),
+              (M5, metal5, metal5, metal5_fill, 280nm)]
+for (id, m, main, fill, w) in metals {
+    rule {id}.1 width(main) >= w
     rule {id}.2a space(m) >= w
     rule {id}.2a.notch notch(m) >= w
     rule {id}.2b wide_space(m; width: 10um) >= 300nm
@@ -573,7 +577,7 @@ rule MIMTM.9 space(via5_in_top) >= 500nm
 # --- Native Vt NMOS [DRM 36, KL] ---
 rule NAT.1 enclosure(ncomp_nat, nat) >= 2um
 rule NAT.2 space(nat, comp_out_nat) >= 300nm
-rule NAT.3 space(nat, nwell) >= 500nm
+rule NAT.3 space(nat, nwell, euclidean) >= 500nm
 rule NAT.7 space(nat) >= 740nm
 rule NAT.7.notch notch(nat) >= 740nm
 
@@ -717,11 +721,8 @@ connect label metaltop_label names metaltop_con
 lvs tolerance default relative 2%
 
 # --- Devices [KL gf180mcu.lvs; model names DRM 69, SPEC LV 03/06/07] ---
-# An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
-# its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
-# sits on binds.
-# Each is measured by its gate's edges, as KLayout's MOS extractor measures it, so
-# a bent gate has a W and an L.
+# The transistors' and the gate capacitors' rows are after the last rule, with
+# their markers.
 # `subckt`: a simulator calls the model by an X card. A row says it when the
 # PDK's library has the model as a subcircuit that takes the sizes our card
 # writes: a size a subcircuit does not declare is dropped without a word and
@@ -730,38 +731,6 @@ lvs tolerance default relative 2%
 # [gf180mcu_fd_pr models/ngspice/sm141064.spice]: all but the capacitors, which
 # take `c_width` and `c_length`; the resistors, `r_width` and `r_length`; and the
 # COMP diodes, which are `.model`s.
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub] measure edges subckt
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
-# The 5 V devices (V5_XTOR) are simulated with the 6 V models [DRM 69] and
-# named by their own.
-device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, psub] measure edges subckt
-device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
-device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
-device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub] measure edges subckt
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub] measure edges subckt
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub] measure edges subckt
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub] measure edges subckt
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
-device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
-device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
-device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
-device capacitor cap_pmos_06v0_b_g model "cap_pmos_06v0_b" terminals [poly2_con, ptap]
-device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
-device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
-device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
-device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
 device resistor npolyf_u_r model "npolyf_u" terminals [poly2_con, poly2_con]
 device resistor ppolyf_u_r model "ppolyf_u" terminals [poly2_con, poly2_con]
 device resistor npolyf_s_r model "npolyf_s" terminals [poly2_con, poly2_con]
@@ -836,18 +805,18 @@ rule LPW.12 forbidden(lvpwell and nwell)
 rule NW.4 forbidden(nwell and lvpwell)
 # An Nwell inside RES_MK and over DNWELL [PV nwell.rb NW.6]; nwell_res is outside DNWELL by construction.
 rule NW.6 forbidden(nwell.inside(res_mk) and dnwell)
-rule DV.7 forbidden(comp_dv not dualgate)
+rule DV.7 forbidden(comp_dv.overlapping(dualgate) not dualgate)
 rule PL.9 forbidden((poly2 and dualgate).interacting(poly2 not dualgate))
-rule PL.11 forbidden(v5_xtor.not_interacting(dualgate))
+rule PL.11 forbidden(v5_xtor.not_interacting(dualgate or otp_mk))
 rule PL.12 forbidden(comp.interacting(v5_xtor) not v5_xtor)
-rule SB.8 forbidden(contact.inside(sab))
+rule SB.8 forbidden(contact and sab)
 rule ESD.3b forbidden(esd and pcomp)
 rule ESD.7 forbidden(esd and pcomp)
 rule ESD.9 inside(esd, dualgate)
 rule CO.10 forbidden(contact and gate)
 rule CO.11 forbidden(contact not (comp or poly2))
 rule MIMTM.10 forbidden(via4.interacting(metal5_mim))
-rule NAT.10 forbidden(nwell.inside(nat))
+rule NAT.10 forbidden(nwell and nat)
 rule NAT.11 forbidden((ncomp and nat).outside(poly2))
 # Poly2 inside NAT, not poly that only touches it [PV nat.rb NAT.12].
 rule NAT.12 forbidden((poly2 and nat).not_interacting(comp) or (poly2 and nat and res_mk))
@@ -869,8 +838,8 @@ rule PP.3e forbidden(pplus and ncomp)
 # to the COMP's own far edges, coincident edges (the butted COMP's shared
 # outline) not measured [PV: comp.interacting(nplus).enclosing(pcomp
 # .interacting(nplus), 0.22, projection)].
-rule NP.6 enclosure(pcomp.interacting(nplus), comp.interacting(nplus), noncoincident) >= 220nm
-rule PP.6 enclosure(ncomp.interacting(pplus), comp.interacting(pplus), noncoincident) >= 220nm
+rule NP.6 enclosure(pcomp.interacting(nplus).edges() not comp.edges(), comp.interacting(nplus)) >= 220nm
+rule PP.6 enclosure(ncomp.interacting(pplus).edges() not comp.edges(), comp.interacting(pplus)) >= 220nm
 # CO.5a/b: a contact on butted COMP is inside its own implant's COMP by 0.1 um;
 # a butted COMP is one touching the other type and sharing no area with it
 # [PV: ncomp.interacting(pcomp).not_overlapping(pcomp)].
@@ -878,18 +847,6 @@ layer ncomp_butted = ncomp.interacting(pcomp).outside(pcomp)
 layer pcomp_butted = pcomp.interacting(ncomp).outside(ncomp)
 rule CO.5a enclosure(contact.interacting(ncomp_butted), ncomp_butted) >= 100nm
 rule CO.5b enclosure(contact.interacting(pcomp_butted), pcomp_butted) >= 100nm
-# Vn.3c, Vn.4b "Metal (< 0.34 um) end-of-line overlap: 0.06": a cut on
-# metal narrower than 0.34 um needs 0.06 um on both ends of one axis. On a
-# narrow wire that is its end of line; at a narrow L-shaped corner it is
-# stricter than [PV], which reads only an edge shorter than 0.34 um between
-# two edges at least 0.28 um long.
-let via_eol = [(V1.3c, V1.4b, via1, metal1, metal2), (V2.3c, V2.4b, via2, metal2, metal3),
-               (V3.3c, V3.4b, via3, metal3, metal4), (V4.3c, V4.4b, via4, metal4, metal5),
-               (V5.3c, V5.4b, via5, metal5, metaltop)]
-for (lo_id, hi_id, v, below, above) in via_eol {
-    rule {lo_id} enclosure(v, below, opposite; below: 340nm) >= 60nm
-    rule {hi_id} enclosure(v, above, opposite; below: 340nm) >= 60nm
-}
 # ESD.4a "extension beyond NCOMP: 0.24", except where the NCOMP butts PCOMP
 # [PV: esd edges not interacting pcomp], Euclidean as [PV] measures it
 # (`enclosed(..., euclidian)`: a 45-degree ESD chamfer past an NCOMP corner
@@ -988,9 +945,7 @@ rule LVESD.8b space(lvesd_dcont, lvesd_gate) >= 1um
 rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 
 # --- Shared with the sections below [KL generic_layers.rb] ---
-layer tgate = gate not res_mk
 layer nwell_n_dn = nwell.not_interacting(dnwell)
-layer all_nwell = (dnwell not lvpwell) or nwell
 
 # --- MCELL [KL mcell.rb] ---
 rule MC.1 width(mcell_feol_mk) >= 400nm
@@ -1015,12 +970,11 @@ layer npn_mk = drc_bjt.interacting(ncomp and lvs_bjt and dnwell).interacting(pco
 # may leave the marker. [KL]'s not_covering also reports a marker with no
 # PCOMP on the substrate at all (an NPN's), which the rule does not name.
 rule BJT.1 forbidden(dnwell.interacting(npn_mk) not npn_mk)
-rule BJT.2 forbidden(pcomp.outside(all_nwell).interacting(drc_bjt) not drc_bjt)
+rule BJT.2 forbidden((pcomp.outside(all_nwell).interacting(drc_bjt) not drc_bjt) or drc_bjt.not_interacting(pcomp.outside(all_nwell)))
 rule BJT.3 space(comp.outside(drc_bjt), drc_bjt) >= 100nm
 rule LVS_BJT.1 forbidden((ncomp.interacting(lvs_bjt).inside(dnwell) or pcomp.interacting(lvs_bjt).inside(nwell)) not lvs_bjt)
 
 # --- 3.3V SRAM [KL sram_3p3.rb] ---
-layer sram_lv = sramcore.not_interacting(v5_xtor).not_interacting(dualgate)
 layer nw_sram_lv = nwell_n_dn and sram_lv
 layer co_sram_lv = contact and sram_lv
 rule S.DF.4c_LV enclosure((pcomp_out_dn and sram_lv).interacting(nw_sram_lv), nw_sram_lv) >= 400nm
@@ -1032,10 +986,10 @@ rule S.M1.1_LV width(metal1 and sram_lv) >= 220nm
 # S.CO.6_ii_LV: the end of a line, [KL]'s thresholds: an edge of the cut with
 # under 20 nm of Metal1 asks for 40 nm past each edge beside it.
 layer m1_sram_lv = metal1 and sram_lv
-layer sco_h20 = co_sram_lv.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 20nm, in: 0nm)
-layer sco_h40 = co_sram_lv.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
-layer sco_v20 = co_sram_lv.edges().vertical().extended(begin: 0nm, end: 0nm, out: 20nm, in: 0nm)
-layer sco_v40 = co_sram_lv.edges().vertical().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
+layer sco_h20 = co_sram_lv.interacting(metal1).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 20nm, in: 0nm)
+layer sco_h40 = co_sram_lv.interacting(metal1).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
+layer sco_v20 = co_sram_lv.interacting(metal1).edges().vertical().extended(begin: 0nm, end: 0nm, out: 20nm, in: 0nm)
+layer sco_v40 = co_sram_lv.interacting(metal1).edges().vertical().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
 rule S.CO.6_ii_LV forbidden((sco_v40 not sco_v40.inside(m1_sram_lv)).interacting(sco_h20 not sco_h20.inside(m1_sram_lv)))
 rule S.CO.6_ii_LV.v forbidden((sco_h40 not sco_h40.inside(m1_sram_lv)).interacting(sco_v20 not sco_v20.inside(m1_sram_lv)))
 # --- 5V SRAM [KL sram_5p0.rb] ---
@@ -1101,7 +1055,7 @@ rule O.SB.3 space(sab.outside(comp) and otp_mk, comp.outside(sab)) >= 90nm
 rule O.SB.4 space(sab_otp, contact) >= 30nm
 rule O.SB.5b_LV space(sab_otp_lv.outside(tgate), tgate.outside(sab)) >= 100nm
 rule O.SB.9 enclosure(poly_otp, sab_otp, euclidean) >= 100nm
-rule O.SB.11 overlap(sab_otp, comp) >= 40nm
+rule O.SB.11 enclosure((sab_otp not comp).edges() not sab_otp.edges(), sab_otp, euclidean) >= 40nm
 rule O.SB.13_LV area(sab_otp_lv) >= 1.488um2
 rule O.SB.13_MV area(sab_otp and v5_xtor) >= 2um2
 rule O.CO.7 space(contact.interacting(comp_otp), tgate_otp) >= 130nm
@@ -1218,12 +1172,16 @@ layer ef_cat_end = ef_cathode.edges().interacting(plfuse)
 layer ef_an_end = ef_anode.edges().interacting(plfuse)
 layer ef_cat_side = ef_cathode.edges().interacting(ef_cat_end.extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)).not_interacting(plfuse)
 layer ef_an_side = ef_anode.edges().interacting(ef_an_end.extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)).not_interacting(plfuse)
+layer ef_long_h = plfuse.edges().horizontal().interacting((plfuse.edges().horizontal() and poly2.edges()).extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm))
+layer ef_long_v = plfuse.edges().vertical().interacting((plfuse.edges().vertical() and poly2.edges()).extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm))
+layer ef_cat_w = ef_cathode.edges() not ef_cat_side
+layer ef_an_w = ef_anode.edges() not ef_an_side
 layer ef_fuse = poly2.interacting(plfuse).inside(efuse_mk and pplus).extents()
 layer ef_keepout = comp or nplus or esd or sab or resistor
 rule EF.01 forbidden((poly2 or plfuse).interacting(efuse_mk) not (efuse_mk and pplus))
 rule EF.02 width(plfuse) >= 180nm
 rule EF.02.max forbidden(plfuse.with_bbox_min(> 180nm))
-rule EF.03 forbidden(plfuse.interacting(poly2) not plfuse.with_bbox_max(== 1.26um))
+rule EF.03 forbidden((ef_long_h not ef_long_h.with_length(== 1.26um)) or (ef_long_v not ef_long_v.with_length(== 1.26um)))
 rule EF.04a forbidden(plfuse.inside(efuse_mk).not_interacting(poly2 not plfuse, 2, 2))
 rule EF.04a.out forbidden(plfuse.inside(efuse_mk) not poly2)
 rule EF.04b forbidden(plfuse.non_rectangles())
@@ -1231,9 +1189,9 @@ rule EF.04c forbidden(ef_cathode.non_rectangles())
 rule EF.04d forbidden(ef_anode.non_rectangles())
 rule EF.05 forbidden((ef_poly not plfuse).interacting(lvs_source) not lvs_source)
 rule EF.05.out forbidden((lvs_source not poly2) and efuse_mk)
-rule EF.06 forbidden(ef_cat_end not ef_cat_end.with_length(== 2.26um))
+rule EF.06 forbidden(ef_cat_w not ef_cat_w.with_length(== 2.26um))
 rule EF.07 forbidden(ef_cat_side not ef_cat_side.with_length(== 1.84um))
-rule EF.08 forbidden(ef_an_end not ef_an_end.with_length(== 1.06um))
+rule EF.08 forbidden(ef_an_w not ef_an_w.with_length(== 1.06um))
 rule EF.09 forbidden(ef_an_side not ef_an_side.with_length(== 2.43um))
 rule EF.10 space(ef_cathode) >= 260nm
 rule EF.10.notch notch(ef_cathode) >= 260nm
@@ -1252,7 +1210,7 @@ rule EF.17.notch notch(efuse_mk) >= 260nm
 rule EF.17.corner width(efuse_mk.interacting((efuse_mk.sized(5nm) not efuse_mk).with_width(< 5nm)).sized(10nm) not efuse_mk) >= 5nm
 rule EF.18 forbidden(plfuse.overlapping(ef_keepout or metal1_fill or metal2_fill))
 rule EF.19 forbidden(plfuse.overlapping(metal1_fill or metal2_fill))
-rule EF.20 space(plfuse, ef_keepout) >= 2.73um
+rule EF.20 space(plfuse, ef_keepout, euclidean) >= 2.73um
 rule EF.21 forbidden(ef_fuse not ef_fuse.with_bbox_max(== 5.53um))
 rule EF.22a forbidden((ef_cat_end not plfuse.edges()) not (ef_cat_end not plfuse.edges()).with_length(== 1.04um))
 rule EF.22b forbidden((ef_an_end not plfuse.edges()) not (ef_an_end not plfuse.edges()).with_length(== 440nm))
@@ -1309,6 +1267,7 @@ rule MDN.7a forbidden((dualgate.overlapping(ldmos_xtor) or (dualgate and mvsd)) 
 rule MDN.8a space(mvsd, nwell) >= 1um
 rule MDN.8b space(mvsd_net, nwell_con; nets: different) >= 2um
 rule MDN.8b.own space(mvsd not mvsd_net, nwell) >= 2um
+rule MDN.8b.on forbidden(mvsd and nwell)
 rule MDN.9 space(mdn_mvsd, ncomp.not_interacting(mvsd)) >= 4um
 rule MDN.10a width(mdn_poly) >= 1.2um
 rule MDN.10b enclosure(mdn_long.inside_part(mdn_poly), mdn_poly) >= 400nm
@@ -1353,7 +1312,7 @@ layer mvpsd_sd = sd and pplus and mvpsd
 # As the MVSD: with no PCOMP, or two apart, on a net of its own.
 layer mvpsd_one = mvpsd.interacting(mvpsd_sd, 1, 1)
 layer mvpsd_net = mvpsd_one or (mvpsd_sd and mvpsd_one)
-layer mdp_comp = pcomp.interacting(mdp_gate)
+layer mdp_comp = pcomp.interacting(mdp_gate).interacting(mdp_poly)
 layer mdp_far = mdp_comp.edges().interacting(mvpsd).not_interacting(mdp_comp not mvpsd)
 layer mdp_end = mdp_comp.edges().not_interacting(poly2).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
 layer mdp_src_side = mdp_ch.edges().inside_part(pcomp).not_interacting(mvpsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20um)
@@ -1389,7 +1348,7 @@ rule MDP.9b enclosure(mdp_long.inside_part(poly2), poly2) >= 400nm
 rule MDP.9b.on forbidden(mdp_long and poly2.edges())
 rule MDP.9c enclosure(mdp_far, poly2) >= 200nm
 rule MDP.9c.max forbidden((mdp_far.extended(begin: 0nm, end: 0nm, out: 300nm, in: 0nm) and poly2) not mdp_far.extended(begin: 0nm, end: 0nm, out: 200nm, in: 0nm))
-rule MDP.9d forbidden((mdp_group not pcomp not poly2 not (mdp_field and mdp_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))).inside(mvpsd))
+rule MDP.9d forbidden((mdp_group.interacting(mdp_comp) not pcomp not poly2 not (mdp_field and mdp_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))).inside(mvpsd))
 rule MDP.9d.min space(mdp_drain, poly2 and mdp_mk) >= 160nm
 rule MDP.9ei space(mdp_ldpoly.inside(mdp_mk), (ncomp not pplus).not_interacting(pcomp not nplus) or ncomp.overlapping(pcomp)) >= 400nm
 rule MDP.9eii space(mdp_ldpoly and mdp_mk, ncomp.interacting(pcomp)) >= 320nm
@@ -1432,17 +1391,23 @@ rule NP.3bi space(np_free and lvpwell_dn, pcomp and lvpwell_rim) >= 160nm
 rule NP.3bii space(np_free and lvpwell_dn, pcomp and lvpwell_deep) >= 80nm
 rule NP.3ci space(np_free not dnwell, pcomp and nwell_far not dnwell) >= 160nm
 rule NP.3cii space(np_free not dnwell, pcomp not dnwell not nwell_far) >= 80nm
-rule NP.4a forbidden(np_butt.extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm) and pgate)
-rule NP.4b forbidden(poly2.edges().interacting(pgate).inside_part(pgate.sized(320nm)).extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm) and nplus)
+# NP.4a, PP.4a, NP.4b, PP.4b: from the edges that run along an axis; NP.12 and
+# PP.12 hold the Poly2 itself at any angle.
+rule NP.4a forbidden((np_butt.horizontal().extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm) or np_butt.vertical().extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm)) and pchan)
+rule NP.4b forbidden((poly2.edges().interacting(pchan).inside_part(pchan.sized(320nm)).horizontal().extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm) or poly2.edges().interacting(pchan).inside_part(pchan.sized(320nm)).vertical().extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm)) and nplus)
 rule NP.5b enclosure(np_ends.outside_part((nwell or dnwell) not lvpwell), nplus) >= 160nm
 layer np_dn_tap = (ncomp.inside(dnwell) not ncomp.inside(lvpwell)).edges() not pplus.edges()
 rule NP.5ci enclosure(np_dn_tap.inside_part(lvpwell_far).with_length(>= 5nm), nplus) >= 160nm
+# The 20 nm rows: where the other implant butts, its far side counts for the
+# corners; .side holds the implant itself along each edge. [KL] leaves NP.5dii and
+# PP.5ci out where the other implant butts.
 rule NP.5cii enclosure(np_dn_tap not np_dn_tap.inside_part(lvpwell_far), nplus or pplus, euclidean) >= 20nm
+rule NP.5cii.side enclosure((np_dn_tap not np_dn_tap.inside_part(lvpwell_far)).with_length(>= 5nm), nplus) >= 20nm
 layer np_nw_tap = ncomp.interacting(nwell).outside(dnwell).edges() not pplus.edges()
 rule NP.5di enclosure(np_nw_tap.inside_part(nwell_rim).with_length(>= 5nm), nplus) >= 160nm
 rule NP.5dii enclosure(np_nw_tap.inside_part(nwell_n_dn) not np_nw_tap.inside_part(nwell_rim), nplus or pplus, euclidean) >= 20nm
 rule NP.11 forbidden(np_butt.inside_part((nwell_far not nwell_n_dn.sized(-5nm)) or lvpwell_rim))
-rule NP.12 forbidden((pgate.sized(320nm) and poly2).interacting(pgate) and nplus)
+rule NP.12 forbidden((pchan.sized(320nm) and poly2).interacting(pchan) and nplus)
 layer pp_free = pplus.not_interacting(pcomp.interacting(ncomp))
 layer pp_butt = pplus.edges() and ncomp.edges()
 layer pp_ends = pcomp.edges() not nplus.edges()
@@ -1451,17 +1416,18 @@ rule PP.3bi space(pp_free and dnwell, ncomp not lvpwell_far) >= 80nm
 rule PP.3bii space(pp_free and dnwell, ncomp and lvpwell_far) >= 160nm
 rule PP.3ci space(pp_free and nwell_n_dn, ncomp and nwell_deep) >= 80nm
 rule PP.3cii space(pp_free and nwell_n_dn, ncomp and nwell_rim) >= 160nm
-rule PP.4a forbidden(pp_butt.extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm) and ngate)
-rule PP.4b forbidden(poly2.edges().interacting(ngate).inside_part(ngate.sized(320nm)).extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm) and pplus)
+rule PP.4a forbidden((pp_butt.horizontal().extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm) or pp_butt.vertical().extended(begin: 0nm, end: 0nm, out: 320nm, in: 0nm)) and nchan)
+rule PP.4b forbidden((poly2.edges().interacting(nchan).inside_part(nchan.sized(320nm)).horizontal().extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm) or poly2.edges().interacting(nchan).inside_part(nchan.sized(320nm)).vertical().extended(begin: 0nm, end: 0nm, out: 220nm, in: 0nm)) and pplus)
 rule PP.5b enclosure(pp_ends.inside_part(nwell or (dnwell not lvpwell)), pplus) >= 160nm
 layer pp_lv_tap = pcomp.interacting(lvpwell).inside(dnwell).edges() not nplus.edges()
 rule PP.5ci enclosure(pp_lv_tap.inside_part(lvpwell_dn) not pp_lv_tap.inside_part(lvpwell_rim), nplus or pplus, euclidean) >= 20nm
 rule PP.5cii enclosure(pp_lv_tap.inside_part(lvpwell_rim).with_length(>= 5nm), pplus) >= 160nm
 layer pp_sub_tap = pcomp.outside(dnwell).not_interacting(guard_ring_mk).edges() not nplus.edges()
 rule PP.5di enclosure(pp_sub_tap not pp_sub_tap.inside_part(nwell_far), nplus or pplus, euclidean) >= 20nm
+rule PP.5di.side enclosure((pp_sub_tap not pp_sub_tap.inside_part(nwell_far)).with_length(>= 5nm), pplus) >= 20nm
 rule PP.5dii enclosure(pp_sub_tap.inside_part(nwell_far).with_length(>= 5nm), pplus) >= 160nm
 rule PP.11 forbidden(pp_butt.inside_part(nwell_rim or (lvpwell_far not lvpwell_dn.sized(-5nm))))
-rule PP.12 forbidden((ngate.sized(320nm) and poly2).interacting(ngate) and pplus)
+rule PP.12 forbidden((nchan.sized(320nm) and poly2).interacting(nchan) and pplus)
 
 # --- SAB [KL sab.rb] ---
 layer sab_npoly = sab and poly2 and nplus
@@ -1469,8 +1435,8 @@ layer sab_ppoly = sab and poly2 and pplus
 layer sab_near_np = implant.interacting(poly2.interacting(sab_main))
 rule SB.14a forbidden(sab_npoly and sab_ppoly.not_interacting(sab_npoly).sized(560nm))
 rule SB.14a.butt forbidden(sab_npoly.not_interacting(sab_ppoly) and sab_ppoly.sized(560nm))
-rule SB.14b forbidden(sab_npoly and pgate.not_interacting(sab_npoly).sized(560nm))
-rule SB.14b.butt forbidden(sab_npoly.not_interacting(pgate) and pgate.sized(560nm))
+rule SB.14b forbidden(sab_npoly and pchan.not_interacting(sab_npoly).sized(560nm))
+rule SB.14b.butt forbidden(sab_npoly.not_interacting(pchan) and pchan.sized(560nm))
 rule SB.15a space(sab and poly2, implant.outside(sab and poly2)) >= 180nm
 rule SB.15b space(poly2.overlapping(sab_near_np) and sab_main, sab_near_np.outside(sab_main and poly2)) >= 320nm
 rule SB.16 forbidden(sab_main.outside(lvs_io or esd_mk).interacting(tgate))
@@ -1512,10 +1478,6 @@ rule NAT.6.tap space(sd and nat_multi, nat_tap and nat_multi; nets: different) >
 rule NAT.6.tap_alone space(sd and nat_alone, nat_tap and nat_alone; nets: different) >= 10um
 
 # --- COMP [KL comp.rb] ---
-layer pactive = pcomp and all_nwell
-layer nactive = ncomp not all_nwell
-layer ntap_any = ncomp and all_nwell not res_mk
-layer ptap_any = pcomp not all_nwell not res_mk
 rule DF.3b forbidden(ntap_any.overlapping(pactive) or ptap_any.overlapping(nactive) or (ncomp.interacting(pcomp) and mos_cap_mk))
 rule DF.3c_5V forbidden(comp.overlapping(dualgate) and drc_bjt.interacting(comp.overlapping(dualgate), 2))
 # DF.11 "min length of butting COMP edge: 0.3": the width of a COMP that holds a
@@ -1524,22 +1486,21 @@ rule DF.11 width(comp.interacting(ncomp.interacting(pcomp))) >= 300nm
 # DF.12: COMP under neither implant, the Schottky diode aside.
 rule DF.12 forbidden(comp.not_interacting(schottky_diode) not (nplus or pplus))
 # --- Poly2 [KL poly2.rb] ---
-layer pl_poly = poly2 not otp_mk not ymtp_mk not mvsd not mvpsd
-layer pl_comp = comp not otp_mk not ymtp_mk not mvsd not mvpsd
-rule PL.5b_3.3V space(pl_poly.not_interacting(v5_xtor).not_interacting(dualgate), pl_comp, euclidean) >= 100nm
+rule PL.5b_3.3V space(pl_poly.not_interacting(dualgate), pl_comp, euclidean) >= 100nm
 rule PL.5b_5V space(pl_poly.interacting(dualgate).outside(sramcore), pl_comp, euclidean) >= 300nm
 # PL.6 "90 deg bends on the COMP are not allowed": any corner of Poly2 inside
-# COMP, also where a straight Poly2 ends there, as [KL] flags it.
-layer pl_corner = poly2.edges().horizontal().extended(begin: 100nm, end: 100nm, out: 100nm, in: 100nm) and poly2.edges().vertical().extended(begin: 100nm, end: 100nm, out: 100nm, in: 100nm)
+# COMP, also where a straight Poly2 ends there, as [KL] flags it. A bend cut at
+# 45 degrees has none.
+layer pl_corner = (poly2.edges().horizontal().extended(begin: 5nm, end: 5nm, out: 5nm, in: 5nm) and poly2.edges().vertical().extended(begin: 5nm, end: 5nm, out: 5nm, in: 5nm)).sized(95nm)
 rule PL.6 forbidden((pl_corner not ymtp_mk).inside(comp not ymtp_mk))
 # PL.2 gate length: the distance between a gate's two sides inside COMP, so a
 # bent gate and one that narrows mid-channel are measured where they are.
 # The 6 V floors hold a Dualgate gate outside V5_XTOR.
-rule PL.2_3.3V width(tgate.interacting(poly2.not_interacting(v5_xtor).not_interacting(dualgate)).edges().inside_part(comp)) >= 280nm
-rule PL.2_5V_n width((ngate and dualgate and v5_xtor).edges().inside_part(comp)) >= 600nm
-rule PL.2_5V_p width((pgate and dualgate and v5_xtor).edges().inside_part(comp)) >= 500nm
-rule PL.2_6V_n width((ngate and dualgate not v5_xtor).edges().inside_part(comp)) >= 700nm
-rule PL.2_6V_p width((pgate and dualgate not v5_xtor).edges().inside_part(comp)) >= 550nm
+rule PL.2_3.3V width((tgate.interacting(poly2.not_interacting(v5_xtor).not_interacting(dualgate)) not otp_mk not ymtp_mk).edges().inside_part(comp)) >= 280nm
+rule PL.2_5V_n width((nchan and dualgate and v5_xtor).edges().inside_part(comp)) >= 600nm
+rule PL.2_5V_p width((pchan and dualgate and v5_xtor).edges().inside_part(comp)) >= 500nm
+rule PL.2_6V_n width((nchan and dualgate not v5_xtor).edges().inside_part(comp)) >= 700nm
+rule PL.2_6V_p width((pchan and dualgate not v5_xtor).edges().inside_part(comp)) >= 550nm
 layer gate_side_lv = (tgate not dualgate).edges().inside_part(comp)
 layer gate_side_mv = (tgate and dualgate).edges().inside_part(comp)
 rule PL.7_3.3V width(gate_side_lv not gate_side_lv.horizontal() not gate_side_lv.vertical()) >= 300nm
@@ -1551,23 +1512,63 @@ rule PL.7_5V width(gate_side_mv not gate_side_mv.horizontal() not gate_side_mv.v
 layer co_field = contact.rectangles().sized(160nm).sized(-160nm)
 rule CO.2b space(contact.interacting((co_field or co_field.holes().with_bbox_max(< 1.5um)).with_rect(1.5um x 1.5um))) >= 280nm
 layer np_butt9 = ncomp.edges() and pcomp.edges()
-rule CO.9 forbidden(contact.interacting(np_butt9.extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)).interacting(np_butt9.extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)))
-# CO.6a: an end of line is a Metal1 edge under 0.34 um between two edges at least
-# 0.24 um long; a cut there keeps 0.06 um from it.
-layer m1_eol_h = metal1.edges().horizontal().with_length(< 340nm)
-layer m1_side_h = metal1.edges().vertical().with_length(>= 240nm).extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
-layer m1_ends_h = m1_eol_h.extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm).interacting(m1_eol_h.extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm) and m1_side_h, 2)
-layer m1_eol_v = metal1.edges().vertical().with_length(< 340nm)
-layer m1_side_v = metal1.edges().horizontal().with_length(>= 240nm).extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
-layer m1_ends_v = m1_eol_v.extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm).interacting(m1_eol_v.extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm) and m1_side_v, 2)
-rule CO.6a forbidden(((m1_eol_h.extended(begin: 0nm, end: 0nm, out: 0nm, in: 60nm).interacting(m1_ends_h)) or (m1_eol_v.extended(begin: 0nm, end: 0nm, out: 0nm, in: 60nm).interacting(m1_ends_v))) and contact)
-layer contact_main = contact not sramcore
-layer co_h40 = contact_main.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
-layer co_h60 = contact_main.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 60nm, in: 0nm)
-layer co_v40 = contact_main.edges().vertical().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
-layer co_v60 = contact_main.edges().vertical().extended(begin: 0nm, end: 0nm, out: 60nm, in: 0nm)
-rule CO.6b forbidden((co_v60 not co_v60.inside(metal1)).interacting((co_h40 not co_h40.inside(metal1))))
-rule CO.6b.v forbidden((co_h60 not co_h60.inside(metal1)).interacting((co_v40 not co_v40.inside(metal1))))
+rule CO.9 forbidden(contact.interacting(np_butt9.horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or np_butt9.vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)).interacting(np_butt9.horizontal().extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm) or np_butt9.vertical().extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)))
+# CO.6a, Vn.3c, Vn.4b "Metal (< 0.34 um) end-of-line overlap: 0.06": an end of
+# line is a metal edge under 0.34 um between two sides at least 0.24 um (cuts to
+# COMP and Poly2) or 0.28 um (vias) long, both turning inward; a plate as
+# short as it is wide has none [PV contact.rb, via.rb]. The 5 nm strip in
+# from it, grown by 55 nm, is where no cut may lie. A line that ends at 45
+# degrees is not measured. A cut that lies across the tip is on CO.6, Vn.3b or
+# Vn.4a.
+layer m1c_noplate = metal1 not metal1.with_bbox_max(<= 340nm).with_bbox_min(>= 240nm)
+layer m1c_side = metal1.edges().with_length(>= 240nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metal1.edges().with_length(>= 240nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer m1c_tip_h = m1c_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m1c_tip_v = m1c_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m1c_eol = m1c_tip_h.interacting(m1c_tip_h and m1c_side, 2) or m1c_tip_v.interacting(m1c_tip_v and m1c_side, 2)
+rule CO.6a forbidden((m1c_eol.sized(55nm) and contact).not_interacting((contact not metal1).interacting(m1c_eol)))
+layer m1_noplate = metal1 not metal1.with_bbox_max(<= 340nm).with_bbox_min(>= 280nm)
+layer m1_side = metal1.edges().with_length(>= 280nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metal1.edges().with_length(>= 280nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer m1_tip_h = m1_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m1_tip_v = m1_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m1_eol = m1_tip_h.interacting(m1_tip_h and m1_side, 2) or m1_tip_v.interacting(m1_tip_v and m1_side, 2)
+layer m2_noplate = metal2 not metal2.with_bbox_max(<= 340nm).with_bbox_min(>= 280nm)
+layer m2_side = metal2.edges().with_length(>= 280nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metal2.edges().with_length(>= 280nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer m2_tip_h = m2_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m2_tip_v = m2_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m2_eol = m2_tip_h.interacting(m2_tip_h and m2_side, 2) or m2_tip_v.interacting(m2_tip_v and m2_side, 2)
+layer m3_noplate = metal3 not metal3.with_bbox_max(<= 340nm).with_bbox_min(>= 280nm)
+layer m3_side = metal3.edges().with_length(>= 280nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metal3.edges().with_length(>= 280nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer m3_tip_h = m3_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m3_tip_v = m3_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m3_eol = m3_tip_h.interacting(m3_tip_h and m3_side, 2) or m3_tip_v.interacting(m3_tip_v and m3_side, 2)
+layer m4_noplate = metal4 not metal4.with_bbox_max(<= 340nm).with_bbox_min(>= 280nm)
+layer m4_side = metal4.edges().with_length(>= 280nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metal4.edges().with_length(>= 280nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer m4_tip_h = m4_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m4_tip_v = m4_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m4_eol = m4_tip_h.interacting(m4_tip_h and m4_side, 2) or m4_tip_v.interacting(m4_tip_v and m4_side, 2)
+layer m5_noplate = metal5 not metal5.with_bbox_max(<= 340nm).with_bbox_min(>= 280nm)
+layer m5_side = metal5.edges().with_length(>= 280nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metal5.edges().with_length(>= 280nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer m5_tip_h = m5_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m5_tip_v = m5_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer m5_eol = m5_tip_h.interacting(m5_tip_h and m5_side, 2) or m5_tip_v.interacting(m5_tip_v and m5_side, 2)
+layer mt_noplate = metaltop not metaltop.with_bbox_max(<= 340nm).with_bbox_min(>= 280nm)
+layer mt_side = metaltop.edges().with_length(>= 280nm).horizontal().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm) or metaltop.edges().with_length(>= 280nm).vertical().extended(begin: 0nm, end: 0nm, out: 5nm, in: 0nm)
+layer mt_tip_h = mt_noplate.edges().horizontal().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer mt_tip_v = mt_noplate.edges().vertical().with_length(< 340nm).extended(begin: 5nm, end: 5nm, out: 0nm, in: 5nm)
+layer mt_eol = mt_tip_h.interacting(mt_tip_h and mt_side, 2) or mt_tip_v.interacting(mt_tip_v and mt_side, 2)
+let via_eol = [(V1.3c, V1.4b, via1, m1_eol, m2_eol, metal1, metal2), (V2.3c, V2.4b, via2, m2_eol, m3_eol, metal2, metal3),
+               (V3.3c, V3.4b, via3, m3_eol, m4_eol, metal3, metal4), (V4.3c, V4.4b, via4, m4_eol, m5_eol, metal4, metal5),
+               (V5.3c, V5.4b, via5, m5_eol, mt_eol, metal5, metaltop)]
+for (lo_id, hi_id, v, below, above, lower, upper) in via_eol {
+    rule {lo_id} forbidden((below.sized(55nm) and v).not_interacting((v not lower).interacting(below)))
+    rule {hi_id} forbidden((above.sized(55nm) and v).not_interacting((v not upper).interacting(above)))
+}
+layer co_h40 = contact_main.interacting(metal1).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
+layer co_h60 = contact_main.interacting(metal1).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 60nm, in: 0nm)
+layer co_v40 = contact_main.interacting(metal1).edges().vertical().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
+layer co_v60 = contact_main.interacting(metal1).edges().vertical().extended(begin: 0nm, end: 0nm, out: 60nm, in: 0nm)
+rule CO.6b forbidden((co_v60 not co_v60.inside(metal1)).interacting(contact_main and metal1).interacting((co_h40 not co_h40.inside(metal1)).interacting(contact_main and metal1)))
+rule CO.6b.v forbidden((co_h60 not co_h60.inside(metal1)).interacting(contact_main and metal1).interacting((co_v40 not co_v40.inside(metal1)).interacting(contact_main and metal1)))
 # The boxes 40 and 60 nm deep on each side of a cut, the upright and the flat edges apart.
 layer v1_field = via1.rectangles().sized(200nm).sized(-200nm)
 layer v1_h40 = via1.edges().horizontal().extended(begin: 0nm, end: 0nm, out: 40nm, in: 0nm)
@@ -1601,10 +1602,10 @@ let via_ends = [(V1, via1, v1_field, v1_h40, v1_h60, v1_v40, v1_v60, metal1, met
                 (V5, via5, v5_field, v5_h40, v5_h60, v5_v40, v5_v60, metal5, metaltop)]
 for (id, v, field, h40, h60, v40, v60, below, above) in via_ends {
     rule {id}.2b space(v.interacting((field or field.holes().with_bbox_max(< 1.82um)).with_rect(1.82um x 1.82um))) >= 360nm
-    rule {id}.3d forbidden((v60 not v60.inside(below)).interacting(h40 not h40.inside(below)))
-    rule {id}.3d.v forbidden((h60 not h60.inside(below)).interacting(v40 not v40.inside(below)))
-    rule {id}.4c forbidden((v60 not v60.inside(above)).interacting(h40 not h40.inside(above)))
-    rule {id}.4c.v forbidden((h60 not h60.inside(above)).interacting(v40 not v40.inside(above)))
+    rule {id}.3d forbidden((v60 not v60.inside(below)).interacting(v and below).interacting((h40 not h40.inside(below)).interacting(v and below)))
+    rule {id}.3d.v forbidden((h60 not h60.inside(below)).interacting(v and below).interacting((v40 not v40.inside(below)).interacting(v and below)))
+    rule {id}.4c forbidden((v60 not v60.inside(above)).interacting(v and above).interacting((h40 not h40.inside(above)).interacting(v and above)))
+    rule {id}.4c.v forbidden((h60 not h60.inside(above)).interacting(v and above).interacting((v40 not v40.inside(above)).interacting(v and above)))
 }
 # --- Wells, Dualgate, ESD, MIM ---
 rule LPW.5 forbidden((lvpwell.interacting(pcomp) and res_mk not (poly2 or dualgate or resistor or sab)) not dnwell)
@@ -1614,7 +1615,7 @@ rule ESD.10 forbidden((comp and esd).overlapping(lvs_io) not lvs_io)
 # DNWELL in no hole of a PCOMP ring that holds it alone, or in one that also
 # holds NCOMP, Nwell or NAT not touching a DNWELL. That the ring is tied to the
 # substrate is LVS's.
-layer dn3_one = dn3_ring.interacting(dnwell, 1, 1)
+layer dn3_one = dn3_ring.interacting(dnwell, 1, 1).extents()
 rule DN.3 forbidden((dnwell not dn3_one) or dnwell.inside(dn3_ring.covering((nat or ncomp or nwell).not_interacting(dnwell))))
 rule MIMTM.7 forbidden(fusetop not cap_mk)
 
@@ -1628,8 +1629,8 @@ rule MIMTM.7 forbidden(fusetop not cap_mk)
 # or step, a neck of one grid step and a narrow shape leave them whole, and two
 # figures any distance apart never pinch both rings, so their spacing rule alone
 # flags them. (tests/fixtures/gf180mcu_rules.tsv draws each of these.)
-let corners = [(DN.2a, dnwell), (LPW.2b, lvpwell), (NW.2a_3.3V, nwell), (NW.2a_5V, nwell_hv),
-               (DF.3a_3.3V, comp), (DF.3a_5V, comp_hv), (DF.3c_3.3V, comp_bjt), (PL.3a, poly2),
+let corners = [(DN.2a, dnwell), (LPW.2b, lvpwell), (NW.2a_3.3V, nwell_lv), (NW.2a_5V, nwell_hv),
+               (DF.3a_3.3V, comp_lv_notp), (DF.3a_5V, comp_hv_notp), (DF.3c_3.3V, comp_bjt_lv), (PL.3a, poly2_notp),
                (NP.2, nplus), (PP.2, pplus), (SB.2, sab_main), (HRES.1, resistor_h), (HRES.3, hres_poly),
                (M1.2a, metal1), (M2.2a, metal2), (M3.2a, metal3), (M4.2a, metal4), (M5.2a, metal5),
                (V1.2a, via1), (V2.2a, via2), (V3.2a, via3), (V4.2a, via4), (V5.2a, via5)]
@@ -1664,6 +1665,85 @@ device diode diode_nd2ps_06v0_d model "diode_nd2ps_06v0" terminals [lvpwell_con,
 device diode diode_pd2nw_03v3_d model "diode_pd2nw_03v3" terminals [sd, nwell_con]
 device diode diode_pd2nw_06v0_d model "diode_pd2nw_06v0" terminals [sd, nwell_con]
 
+# Declared after the last rule, as `gate_other`: a derived layer above a rule's
+# would cost its cell-by-cell run the flat layout's shape numbers.
+# The gates' device markers, mutually exclusive [KL gf180mcu.lvs; model names DRM 69 / SPEC LV 03, 06, 07].
+# `ngate_mk` and `pgate_mk` leave out the markers under which the foundry reads no
+# plain transistor, and a gate with both implants; the rows, V5_XTOR without
+# DUALGATE [KL rule_decks/mos_derivations.lvs, general_derivations.lvs:45-63].
+# `gate_other` names every gate left.
+layer ngate_mk = ngate not pplus not resistor not esd not fusewindow_d not res_mk not lvs_source not plfuse not diode_mk
+layer pgate_mk = pgate not nplus not resistor not esd not fusewindow_d not res_mk not lvs_source not plfuse not diode_mk not lvpwell not nat
+layer ng = (ngate_mk not sab not esd_mk).not_interacting(mos_cap_mk)
+layer pg = (pgate_mk not sab not esd_mk).not_interacting(mos_cap_mk)
+layer nfet_03v3_g = ng not dualgate not v5_xtor not nat
+layer pfet_03v3_g = pg not dualgate not v5_xtor
+# V5_XTOR over DUALGATE makes a 5 V transistor, a device of its own
+# [KL rule_decks/general_derivations.lvs:45-63; open_pdks gf180mcu_setup.tcl:140-144].
+layer nfet_06v0_g = ng and dualgate not nat not ldmos_xtor not v5_xtor
+layer pfet_06v0_g = pg and dualgate not ldmos_xtor not v5_xtor
+layer nfet_05v0_g = ng and dualgate and v5_xtor not nat not ldmos_xtor
+layer pfet_05v0_g = pg and dualgate and v5_xtor not ldmos_xtor
+layer nfet_06v0_nvt_g = ng and dualgate and nat not v5_xtor
+# The 5 V drain-ballasted transistors have no model [DRM 69]: named, not read as 6 V.
+layer nfet_03v3_dss_g = (ngate and esd_mk not dualgate not v5_xtor).interacting(sab)
+layer pfet_03v3_dss_g = (pgate and esd_mk not dualgate not v5_xtor).interacting(sab)
+layer nfet_06v0_dss_g = (ngate and esd_mk and dualgate not v5_xtor).interacting(sab)
+layer pfet_06v0_dss_g = (pgate and esd_mk and dualgate not v5_xtor).interacting(sab)
+layer cap_nmos_03v3_b_g = (ngate not dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_pmos_03v3_b_g = (pgate not dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_nmos_06v0_b_g = (ngate and dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_pmos_06v0_b_g = (pgate and dualgate).interacting(mos_cap_mk).outside(nwell)
+# The inversion-mode MOS capacitors (no `_b`): an NMOS gate outside the Nwell,
+# a PMOS gate inside it, joined on Poly2 and the S/D COMP (tA, tB) [KL
+# rule_decks/moscap_derivations.lvs, moscap_extraction.lvs]
+layer cap_nmos_03v3_g = (ngate not dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_03v3_g = (pgate not dualgate).interacting(mos_cap_mk).inside(nwell)
+layer cap_nmos_06v0_g = (ngate and dualgate).interacting(mos_cap_mk).outside(nwell)
+layer cap_pmos_06v0_g = (pgate and dualgate).interacting(mos_cap_mk).inside(nwell)
+# An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
+# its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
+# sits on binds.
+# Each is measured by its gate's edges, as KLayout's MOS extractor measures it, so
+# a bent gate has a W and an L.
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub] measure edges subckt
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
+# The 5 V devices (V5_XTOR) are simulated with the 6 V models [DRM 69] and
+# named by their own.
+device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, psub] measure edges subckt
+device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
+device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
+device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub] measure edges subckt
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub] measure edges subckt
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub] measure edges subckt
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub] measure edges subckt
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con] measure edges subckt
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con] measure edges subckt
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell] measure edges subckt
+device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
+device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
+device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
+device capacitor cap_pmos_06v0_b_g model "cap_pmos_06v0_b" terminals [poly2_con, ptap]
+device capacitor cap_nmos_03v3_g model "cap_nmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_pmos_03v3_g model "cap_pmos_03v3" terminals [poly2_con, sd]
+device capacitor cap_nmos_06v0_g model "cap_nmos_06v0" terminals [poly2_con, sd]
+device capacitor cap_pmos_06v0_g model "cap_pmos_06v0" terminals [poly2_con, sd]
+# Every gate no device row reads, under whatever marker.
+layer gate_plain_other = gate not nfet_03v3_g not pfet_03v3_g not nfet_05v0_g not pfet_05v0_g not nfet_06v0_g not pfet_06v0_g not nfet_06v0_nvt_g
+layer gate_mos_other = gate_plain_other not nfet_03v3_dss_g not pfet_03v3_dss_g not nfet_06v0_dss_g not pfet_06v0_dss_g
+layer gate_cap_other = gate_mos_other not cap_nmos_03v3_b_g not cap_pmos_03v3_b_g not cap_nmos_06v0_b_g not cap_pmos_06v0_b_g
+layer gate_other = gate_cap_other not cap_nmos_03v3_g not cap_pmos_03v3_g not cap_nmos_06v0_g not cap_pmos_06v0_g
+
 # --- Rules not written yet ---
 # MIMTM.11, the total MIM area on one shared bottom plate: no kind measures the
 #   area of one layer inside each shape of another (total_area is per chip).
@@ -1692,6 +1772,8 @@ device diode diode_pd2nw_06v0_d model "diode_pd2nw_06v0" terminals [sd, nwell_co
 # are written.
 unwritten fuse.unwritten [polyfuse, fusewindow_d] rules ["the fuse and fuse-window rules"]
 unwritten memory.unwritten [mtpmark, neo_ee_mk] rules ["the MTP and EEPROM rules"]
+unwritten gate.unrecognised gate_other devices [
+    "nfet_05v0_dss", "pfet_05v0_dss", "a gate with V5_XTOR and no DUALGATE, with both implants or none, or under a resistor, ESD, SAB, fuse or diode marker"]
 unwritten memory.unrecognised [
     efuse_mk, otp_mk, mtpmark, ymtp_mk, neo_ee_mk, mcell_feol_mk, polyfuse] devices [
     "efuse", "the OTP, MTP, EEPROM and memory cells", "the poly fuse"]
