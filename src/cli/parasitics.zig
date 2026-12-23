@@ -81,7 +81,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
     const reference: ?[]const u8 = if (r.inputs.reference.len > 0) r.inputs.reference[0] else null;
     // The nominal file says which engine gave each net's capacitance, and
     // which layer's process table was read off its grid.
-    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes }) };
+    const head: ex.Header = .{ .tool_version = r.tool_version, .deck_path = r.inputs.deck, .layout_path = r.inputs.layout, .reference_path = reference, .notes = try std.mem.concat(arena, []const u8, &.{ o.engine_notes, o.pex_notes, o.left_out }) };
     if (r.format != .spef and reference == null) try err.writeAll("warning: no --reference, so devices are named by layout index and pins come in label order: this netlist cannot be back-annotated\n");
     if (r.format == .dspf or r.format == .spice) try warnTied(ran, err);
     var diag: ex.Diagnostic = .{};
@@ -306,7 +306,7 @@ fn writeDatabase(arena: Allocator, ran: Ran, nominal: *const ParasiticNetwork, w
     const operating: ?f64 = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
     entries[0] = .{ .name = "nominal", .temperature_k = operating, .network = nominal };
     for (o.corners.items, entries[1..]) |*c, *e| e.* = .{ .name = ran.loaded.strings.resolve(c.name), .temperature_k = c.temperature_k, .network = &c.network };
-    try ex.gpdb.write(w, net_name, entries);
+    try ex.gpdb.write(w, net_name, entries, o.left_out);
 }
 
 /// A writer's refusal on stderr, naming what it refused.

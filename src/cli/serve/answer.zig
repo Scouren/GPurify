@@ -53,7 +53,7 @@ pub fn report(w: *Writer, version: []const u8, deck: []const u8, layout: []const
     const header: gpurify.@"export".Header = .{ .tool_version = version, .deck_path = deck, .layout_path = layout };
     const o = &run.outputs;
     const l = &run.loaded;
-    json.writeReportExtra(w, &header, &l.strings, &l.deck.deck.layers, l.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, run.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic }) catch |e| switch (e) {
+    json.writeReportExtra(w, &header, &l.strings, &l.deck.deck.layers, l.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, run.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .pex_notes = o.left_out }) catch |e| switch (e) {
         error.Unrepresentable => unreachable, // the caller checked
         error.WriteFailed => return error.WriteFailed,
     };

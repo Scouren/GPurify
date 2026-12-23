@@ -17,6 +17,7 @@ const NetId = @import("check").topology.net.NetId;
 const Loaded = @import("../load.zig").Loaded;
 const Extracted = @import("../extracted.zig").Extracted;
 const checks_pex = @import("../checks_pex.zig");
+const pex_unstated = @import("../pex_unstated.zig");
 const spec = @import("spec.zig");
 const Accuracy = spec.Accuracy;
 const MacroSpec = spec.MacroSpec;
@@ -50,6 +51,10 @@ pub fn prepare(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
         diag.message = checks_pex.no_halo;
         return error.Pex;
     };
+    if (extracted.bridged.items.len != 0) {
+        diag.message = try pex_unstated.netRefusal(arena, loaded, extracted, extracted.bridged.items[0]);
+        return error.Pex;
+    }
     const net_polys = try arena.create(extract.NetPolys);
     net_polys.* = .empty;
     try net_polys.buildInto(arena, extracted.nets.netColumn(), extracted.nets.netCount());
@@ -57,7 +62,7 @@ pub fn prepare(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
         .store = &loaded.store,
         .nets = net_polys,
         .conductors = deck.connectivity.conductors,
-        .global = deck.connectivity.global,
+        .global = deck.connectivity.bare,
         .vias = .{ .cut = deck.connectivity.via_cut, .connects = deck.connectivity.via_connects },
         .stack = .{ .thickness_nm = deck.stack.thickness_nm, .height_nm = deck.stack.height_nm, .sheet_res_ohm_sq = deck.stack.sheet_res_ohm_sq, .area_cap_af_um2 = deck.stack.area_cap_af_um2, .fringe_cap_af_um = deck.stack.fringe_cap_af_um, .dielectric_k = deck.stack.dielectric_k, .side_k = deck.stack.side_k },
         .halo = halo,

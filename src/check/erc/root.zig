@@ -29,8 +29,8 @@
 //!   `deck_rules` (deck_rules/: the deck's `measure` rules over nets and devices, report E01)
 //!   `netlist` (netlist.zig: ERC on a netlist alone, its topological rules, report E02);
 //!   `debug` (debug/: why a resistance finding is what it is, report E40)
-//! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `check`
-//! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `check`, `fromDeck`, `TerminalCurrents`
+//! - `run_` (run.zig): `RunInputs`, `run`; `check_` (check.zig): `Inputs`, `Unresolved`, `check`
+//! - aliases: `Kind`, `RuleSet`, `Design`, `Inputs`, `Unresolved`, `check`, `fromDeck`, `TerminalCurrents`
 
 pub const kinds = @import("kinds.zig");
 pub const head = @import("head.zig");
@@ -87,6 +87,7 @@ pub const RuleSet = rule_set.RuleSet;
 pub const Design = head.Design;
 pub const Inputs = check_.Inputs;
 pub const check = check_.check;
+pub const Unresolved = check_.Unresolved;
 pub const fromDeck = compile.fromDeck;
 
 // ---- tests ----

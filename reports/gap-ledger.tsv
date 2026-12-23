@@ -34,7 +34,7 @@ D32	closed		Conditional seal-ring rule	x.27 is not in the sky130 deck: skywater-
 D33	closed		Pad, bump, pillar and circuit-under-pad check kinds	the kinds exist; the shipped rows belong to F30
 D34	closed		Per-placement pcell rules	x.26 is in the sky130 deck; x.27 is N/A for SKY130 (D32)
 D35	closed		Cell edge-type spacing	
-D36	partial	DECKS-GF	Own kinds or shipped deck rows for checks that are only expressible	gf180 DCF, DPF and DM fill and no-fill rows
+D36	closed	DECKS-GF	Own kinds or shipped deck rows for checks that are only expressible	the 45 DCF, DPF and DM rows of gf180mcu agree with the foundry deck on every structure
 D37	undefined		PARALLELSAMEMASK pre-coloured spacing	PARALLELSAMEMASK has no public definition
 D38	undefined		Line-end, corner and via stitch bans	values not public
 D39	undefined		Further TRIMMETAL rules	values not public

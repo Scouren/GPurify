@@ -442,6 +442,14 @@ layer ntap      = (nact not gatpoly) and nwell
 layer psd_c     = (pact not gatpoly) and nwell
 layer ptap      = (pact not gatpoly) not nwell
 layer gatpoly_c = gatpoly not res_mk
+# The wells ([LVS] `pwell_sub`, `iso_pwell`): the p-substrate, one net, read
+# where Activ stands on it; a p-well ringed by NWell over nBuLay and one in a
+# DigiSub ring, each a net of its own.
+layer pwell_own = ((nwell.holes() and nbulay) or (digisub not nwell)) not pwell_block
+layer psub      = ((activ not nwell) not pwell_block) not pwell_own
+layer psub_tie  = ptap and psub
+layer pwell_tie = ptap and pwell_own
+layer nwell_tie = ntap and nwell
 layer pact_nw   = pact and nwell
 layer pact_pw   = (pact not nwell) not pwell_block
 layer nact_pw   = (nact not nwell) not pwell_block
@@ -1385,8 +1393,12 @@ rule unconnected_conductor unconnected_pin(gatpoly_c, metal1, metal2, metal3, me
 # ======================= Connectivity =======================
 
 # Bottom-up: the antenna rows cut the stack at each etch step in this order.
-connect conductors [nsd_c, psd_c, ntap, ptap, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
+connect conductors [nsd_c, psd_c, ntap, ptap, nwell, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
 connect touch_within_layer
+connect global psub
+connect via psub_tie [ptap, psub]
+connect via pwell_tie [ptap, pwell_own]
+connect via nwell_tie [ntap, nwell]
 connect via cont [nsd_c, metal1]
 connect via cont [psd_c, metal1]
 connect via cont [ntap, metal1]
@@ -1420,14 +1432,18 @@ lvs tolerance default relative 2%
 # writes: a size a subcircuit does not declare is dropped without a word and
 # its default is simulated, so a row that would lose one is left a plain card,
 # which no simulator resolves.
-# [libs.tech/ngspice/models/]: all but cap_cmim and the
+# [libs.tech/ngspice/models/]: all but cap_cmim, dantenna, dpantenna and the
 # nmoscl clamps, which take `w` and `l` for our `area` and `perim` or `pj`, and
 # diodevdd_2kv and diodevss_2kv, whose ports are VDD, PAD, VSS and not a bipolar
 # card's collector, base, emitter.
-device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c] measure edges subckt
-device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c] measure edges subckt
-device mos pgate_lv model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c] measure edges subckt
-device mos pgate_hv model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c] measure edges subckt
+# An nfet's bulk is the substrate or its own p-well: two rows per model, and
+# the one whose bulk the gate sits on binds.
+device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, psub] measure edges subckt
+device mos ngate_lv model "sg13_lv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pwell_own] measure edges subckt
+device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, psub] measure edges subckt
+device mos ngate_hv model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pwell_own] measure edges subckt
+device mos pgate_lv model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
+device mos pgate_hv model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
 # The PDK's netlists state `ng`, the gate fingers, beside the whole width W
 # (sg13g2_stdcell.cdl): the recogniser measures W over every finger and no ng.
 lvs ignore_parameter "sg13_lv_nmos" ng
@@ -1472,6 +1488,14 @@ pex nsd_c      thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0a
 pex psd_c      thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ntap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ptap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
+# The n-well's sheet resistance is stated by no file of the PDK: [PS] gives
+# none, and Magic's ihp-sg13g2-extract.tech:75 says "TBD values for nwell".
+pex nwell sheet unstated
+# A p-well's 3 kohm/sq is an average, that file's lines 68-77 from an earlier
+# [LR] (Rev. 0.3, 6.5), not a [PS] target. It states no contact from a tap to
+# its well, so the tie stands in with its tap's sheet.
+pex pwell_own  thickness 400nm height 0nm sheet 3000ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
+pex pwell_tie  thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex gatpoly_c  thickness 160nm height 400nm sheet 7ohm dielectric 4.1 area_cap 87.43aF/um2 fringe_cap 0aF/um
 pex cont       thickness 640nm height 400nm sheet 17ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
 pex metal1     thickness 420nm height 1040nm sheet 0.11ohm dielectric 4.1 area_cap 37aF/um2 fringe_cap 0aF/um
@@ -1593,20 +1617,36 @@ connect via psd_ntap_abutt [psd_c, ntap]
 pex nsd_ptap_abutt thickness 400nm height 0nm sheet 0.067ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex psd_ntap_abutt thickness 400nm height 0nm sheet 0.067ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 
+# Antenna diodes ([LVS] diode_derivations): N+ in the p-well, P+ in the n-well.
+layer diode_dev = (((((((recog_diode not pwell_block) not salblock) not nsd_block) not gatpoly) not trans) not res_mk) not extblock) not recog_esd
+layer dantenna  = ((diode_dev and activ) not psd) not nwell
+layer dpantenna = (diode_dev and pact) and nwell
+layer diode_other = recog_diode.not_interacting(dantenna or dpantenna)
+# Anode, then cathode. The PDK's netlists state w and l beside the area and
+# perimeter, and its LVS compares the latter two alone ([LVS] custom_devices,
+# `EnDiode`).
+device diode dantenna  model "dantenna"  terminals [psub, nsd_c]
+device diode dantenna  model "dantenna"  terminals [pwell_own, nsd_c]
+device diode dpantenna model "dpantenna" terminals [psd_c, nwell]
+lvs ignore_parameter "dantenna" w
+lvs ignore_parameter "dantenna" l
+lvs ignore_parameter "dpantenna" w
+lvs ignore_parameter "dpantenna" l
+
 # ======================= Not carried, and why =======================
 # - Sheet and fringe capacitances other than Metal1-substrate are not in [PS];
 #   metal-to-metal area capacitances ([PS] §2.17, 68 aF/um2 M(n)-M(n+1), 42.5
 #   TopMetal1-Metal5, 13 TopMetal2-TopMetal1) have no field in the pex row.
 # - Electromigration with lifetime (Black's equation): [PS] gives current limits
 #   only, no activation energy or current exponent.
-# - well_bias: MOS recognisers carry no bulk terminal (wells are not nets here).
+# - well_bias: no row yet; every MOS row has its bulk now, and no foundry check asks for it.
 # - esd_latchup: [LR] gives no guard-ring width or tap distance for pads.
 # - ESD devices diodevdd_4kv/diodevss_4kv (two bases) and the isolated
 #   idiodevdd/idiodevss (nBuLay) are not recognised; a pad using only them is
-#   reported unclamped. scr1, isolbox, rfmos, moscap, SVaricap, schottky_nbl1,
-#   dantenna/dpantenna and npn13G2/L/V are held by the rules above and not
-#   extracted: they wire to two well nets or to the substrate. Metal resistors res_metal1..res_topmetal2 need each
-#   metal split at its :res marker.
+#   reported unclamped. scr1, isolbox, rfmos, moscap, SVaricap, schottky_nbl1
+#   and npn13G2/L/V are held by the rules above and not extracted: they wire to
+#   two well nets or to the substrate. Metal resistors res_metal1..res_topmetal2
+#   need each metal split at its :res marker.
 # - Pad.eR (the exit's width) and the pitches Padb.e and Padc.e have no check in
 #   [DRC]; the pitch is the size plus the space, each held above.
 # - Slt.i (6 % slit density in plates over 35 x 35 um) and TSV_G.* (TSV option)
@@ -1643,7 +1683,7 @@ unwritten module.unwritten [
     exchange2, exchange3, exchange4] rules ["the rules of each process module"]
 unwritten npn.unrecognised [
     trans, nldb, emwind, pldb, emwind3, emwihv3, redbulay, colopen, inldpwl, nbulaycut, emwihv] devices ["npn13G2", "npn13G2L", "npn13G2V"]
-unwritten diode.unrecognised recog_diode devices ["dantenna", "dpantenna", "schottky_nbl1", "the isolated diodes"]
+unwritten diode.unrecognised diode_other devices ["schottky_nbl1", "the isolated diodes"]
 unwritten metal_res.unrecognised [
     metal1_res, metal2_res, backmetal1_res, metal3_res, metal4_res, metal5_res, topmetal1_res,
     topmetal2_res, thinfilmres] devices ["res_metal1 to res_topmetal2", "the thin-film resistor"]

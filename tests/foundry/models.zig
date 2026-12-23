@@ -24,7 +24,7 @@ const Pdk = struct { deck: []const u8, checkout: []const u8, dir: []const u8, ex
 /// Where each PDK's library is, and how many `device` rows its deck has.
 const pdks = [_]Pdk{
     .{ .deck = "sky130", .checkout = "sky130_fd_pr", .dir = "", .ext = ".spice", .rows = 32 },
-    .{ .deck = "ihp_sg13g2", .checkout = "ihp_open_pdk", .dir = "ihp-sg13g2/libs.tech/ngspice/models", .ext = ".lib", .rows = 12 },
+    .{ .deck = "ihp_sg13g2", .checkout = "ihp_open_pdk", .dir = "ihp-sg13g2/libs.tech/ngspice/models", .ext = ".lib", .rows = 17 },
     .{ .deck = "gf180mcu", .checkout = "gf180mcu_fd_pr", .dir = "models/ngspice", .ext = ".spice", .rows = 50 },
 };
 

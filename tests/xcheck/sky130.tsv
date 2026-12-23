@@ -7,9 +7,11 @@
 #   check    the foundry deck's report categories for it
 #   status   one of (tests/foundry/ledger.zig `Status`):
 #     agrees          both sides have the rule, and on every structure compared
-#                     each gives the structure's verdict
+#                     each gives the structure's verdict; on a structure drawn
+#                     for another check both flag or neither does
 #     differs         both sides have the rule, and on some structure a side
-#                     does not; tests/xcheck/sky130.differences.tsv names each
+#                     does not: tests/xcheck/sky130.differences.tsv names each,
+#                     tests/xcheck/sky130.cross.tsv those drawn for other checks
 #     ours_missing    the foundry deck reports `check`, pdks/sky130.deck has
 #                     no rule for it (ours is -): GPurify is the side missing
 #     theirs_missing  pdks/sky130.deck has the rule, the foundry deck reports
@@ -46,11 +48,11 @@ dnwell.3 dnwell.3.notch	dnwell.3	MRW_dnwell.SP.1	agrees
 nwell.1	nwell.1	MR_nwell.WID.1	agrees	
 nwell.2a nwell.2a.notch	nwell.2a	MR_nwell.SP.1	agrees	
 nwell.6	nwell.6	MR_nwell.ENC.1	agrees	
-nwell.9	nwell.9	MR_nwell.CON.1	agrees	
+nwell.9	nwell.9	MR_nwell.CON.1	differs	on structures of other checks only (cross.tsv)
 hvtp.1	hvtp.1	MR_hvtp.WID.1	agrees	
 hvtp.2 hvtp.2.notch	hvtp.2	MR_hvtp.SP.1	agrees	
 hvtr.1	hvtr.1	hvtr.1	agrees	
-hvtr.2	hvtr.2	hvtr.2	agrees	
+hvtr.2	hvtr.2	hvtr.2	differs	on structures of other checks only (cross.tsv)
 lvtn.1a	lvtn.1a	lvtn.1a	agrees	
 lvtn.2 lvtn.2.notch	lvtn.2	lvtn.2	agrees	
 ncm.1	ncm.1	MR_ncm.WID.1	agrees	
@@ -69,19 +71,19 @@ nsd.1	nsd.1	MR_nsdm.WID.1 MR_nsdm.WID.2	agrees
 nsd.2 nsd.2.notch nsd.2.cross	nsd.2	MR_nsdm.SP.1 MR_nsdm.SP.2	agrees	
 psd.1	psd.1	MR_psdm.WID.1 MR_psdm.WID.2	agrees	
 psd.2 psd.2.notch psd.2.cross	psd.2	MR_psdm.SP.1 MR_psdm.SP.2	agrees	
-nsd.8	nsd.8	nsdm_psdm_overlap	agrees	
+nsd.8	nsd.8	nsdm_psdm_overlap	differs	on structures of other checks only (cross.tsv)
 licon.1	licon.1	licon.1 licon.1_c MR_licon.WID.1	agrees	
-licon.1b	licon.1b	MR_licon.WID.2	agrees	
+licon.1b	licon.1b	MR_licon.WID.2	differs	on structures of other checks only (cross.tsv)
 licon.2	licon.2	MR_licon.SP.1	agrees	
 licon.5b	licon.5b	MR_licon.SP.5	agrees	
-licon.9	licon.9	MR_licon.SP.6	agrees	
+licon.9	licon.9	MR_licon.SP.6	differs	on structures of other checks only (cross.tsv)
 licon.11	licon.11	MR_licon.SP.8	agrees	
 licon.13	licon.13	licon.13 licon.13_a	agrees	
 licon.17	licon.17	licon.17	agrees	
 li.1	li.1	li.1	agrees	
 li.1a	li.1a	-	theirs_missing	sky130A_mr.drc has no check for it
-li.3 li.3.notch	li.3	li.3	agrees	
-li.5	li.5	li.5	agrees	
+li.3 li.3.notch	li.3	li.3	differs	on structures of other checks only (cross.tsv)
+li.5	li.5	li.5	differs	on structures of other checks only (cross.tsv)
 li.6	li.6	li.6	agrees	
 li.7	li.7	MR_li.WID.4	agrees	
 ct.1	ct.1	MR_mcon.WID.1 MR_mcon.LEN.1 MR_mcon.ANG.1	agrees	
@@ -96,19 +98,19 @@ m1.6	m1.6	MR_met1.AR.1	differs	both decks flag the 0.29 x 0.23 um met1 pad of ta
 m1.7	m1.7	MR_met1.AR.2	agrees	
 via.1a	via.1a	via.1a via.1a_a via.1a_b	agrees	
 via.2	via.2	via.2	agrees	
-via.4a	via.4a	MR_via1.ENC.1 MR_via1.CON.1	agrees	
-via.5a	via.5a	via.5a	agrees	
+via.4a	via.4a	MR_via1.ENC.1 MR_via1.CON.1	differs	on structures of other checks only (cross.tsv)
+via.5a	via.5a	via.5a	differs	on structures of other checks only (cross.tsv)
 m2.1	m2.1	MR_met2.WID.1	agrees	
 m2.2 m2.2.notch	m2.2	m2.2	agrees	
 m2.3a m2.3b	m2.3a m2.3b	MRW_met2.SP.2	agrees	
 m2.4	m2.4	m2.4 m2.4_a	agrees	
-m2.5	m2.5	m2.5	agrees	
+m2.5	m2.5	m2.5	differs	on structures of other checks only (cross.tsv)
 m2.6	m2.6	MR_met2.AR.1	agrees	
 m2.7	m2.7	MR_met2.AR.2	agrees	
 via2.1a	via2.1a	via2.1a via2.1a_a MR_via2.LEN.1	agrees	
 via2.2	via2.2	via2.2	agrees	
 via2.4	via2.4	via2.4 MR_via2.CON.1	agrees	
-via2.5	via2.5	via2.5	agrees	
+via2.5	via2.5	via2.5	differs	on structures of other checks only (cross.tsv)
 m3.1	m3.1	MR_met3.WID.1	agrees	
 m3.2 m3.2.notch	m3.2	m3.2	agrees	
 m3.3c m3.3d	m3.3c m3.3d	MRW_met3.SP.2	agrees	
@@ -116,8 +118,8 @@ m3.4	m3.4	m3.4 MR_met3.CON.1	agrees
 m3.6	m3.6	MR_met3.AR.1	agrees	
 via3.1	via3.1	via3.1 via3.1_a MR_via3.LEN.1	agrees	
 via3.2	via3.2	via3.2	agrees	
-via3.4	via3.4	via3.4 via3.4_a	agrees	
-via3.5	via3.5	via3.5	agrees	
+via3.4	via3.4	via3.4 via3.4_a	differs	on structures of other checks only (cross.tsv)
+via3.5	via3.5	via3.5	differs	on structures of other checks only (cross.tsv)
 m4.1	m4.1	MR_met4.WID.1	agrees	
 m4.2 m4.2.notch	m4.2	m4.2	agrees	
 m4.3	m4.3	m4.3 MR_met4.CON.1	agrees	
@@ -125,19 +127,19 @@ m4.4a	m4.4a	MR_met4.AR.1	agrees
 m4.5a m4.5b	m4.5a m4.5b	MRW_met4.SP.2	agrees	
 via4.1	via4.1	via4.1 via4.1_a via4.1_b	agrees	
 via4.2	via4.2	MR_via4.SP.1	agrees	
-via4.4	via4.4	via4.4 MR_via4.CON.1	agrees	
+via4.4	via4.4	via4.4 MR_via4.CON.1	differs	on structures of other checks only (cross.tsv)
 m5.1	m5.1	MR_met5.WID.1	agrees	
 m5.2 m5.2.notch	m5.2	MR_met5.SP.1	agrees	
 m5.3	m5.3	m5.3 MR_met5.CON.1	agrees	
 m5.4	m5.4	MR_met5.AR.1	agrees	
 capm.1	capm.1	MR_capm.WID.1	agrees	
 capm.2a	capm.2a	MR_capm.SP.1	agrees	
-capm.3	capm.3	MR_capm.ENC.1	agrees	
+capm.3	capm.3	MR_capm.ENC.1	differs	on structures of other checks only (cross.tsv)
 capm.4	capm.4	MR_capm.ENC.2	agrees	
 capm.11	capm.11	MR_capm.SP.2	agrees	
 cap2m.1	cap2m.1	MR_cap2m.WID.1	agrees	
 cap2m.2a	cap2m.2a	MR_cap2m.SP.1	agrees	
-cap2m.3	cap2m.3	MR_cap2m.ENC.1	agrees	
+cap2m.3	cap2m.3	MR_cap2m.ENC.1	differs	on structures of other checks only (cross.tsv)
 cap2m.4	cap2m.4	MR_cap2m.ENC.2	agrees	
 cap2m.11	cap2m.11	MR_cap2m.SP.2	agrees	
 pad.2	pad.2	pad.2	agrees	
@@ -148,7 +150,7 @@ hvi.2a hvi.2a.notch	hvi.2a	hvi.2a	agrees
 hvntm.1	hvntm.1	hvntm.1	agrees	
 hvntm.2 hvntm.2.notch	hvntm.2	hvntm.2	agrees	
 x.1b	x.1b	dnwell_OFFGRID nwell_OFFGRID pwbm_OFFGRID pwde_OFFGRID hvtp_OFFGRID hvtr_OFFGRID lvtn_OFFGRID ncm_OFFGRID diff_OFFGRID tap_OFFGRID tunm_OFFGRID poly_OFFGRID rpm_OFFGRID npc_OFFGRID nsdm_OFFGRID psdm_OFFGRID licon_OFFGRID li_OFFGRID ct_OFFGRID vpp_OFFGRID m1_OFFGRID via_OFFGRID m2_OFFGRID via2_OFFGRID m3_OFFGRID via3_OFFGRID nsm_OFFGRID m4_OFFGRID via4_OFFGRID m5_OFFGRID pad_OFFGRID mf_OFFGRID hvi_OFFGRID hvntm_OFFGRID vhvi_OFFGRID uhvi_OFFGRID pwell_rs_OFFGRID areaid_re_OFFGRID	agrees	
-x.3a	x.3a	dnwell_angle nwell_angle pwbm_angle pwde_angle hvtp_angle hvtr_angle lvtn_angle ncm_angle diff_angle tap_angle tunm_angle poly_angle rpm_angle npc_angle nsdm_angle psdm_angle licon_angle li_angle ct_angle vpp_angle m1_angle via_angle m2_angle via2_angle m3_angle via3_angle nsm_angle m4_angle via4_angle m5_angle pad_angle mf_angle hvi_angle hvntm_angle vhvi_angle uhvi_angle pwell_rs_angle	agrees	
+x.3a	x.3a	dnwell_angle nwell_angle pwbm_angle pwde_angle hvtp_angle hvtr_angle lvtn_angle ncm_angle diff_angle tap_angle tunm_angle poly_angle rpm_angle npc_angle nsdm_angle psdm_angle licon_angle li_angle ct_angle vpp_angle m1_angle via_angle m2_angle via2_angle m3_angle via3_angle nsm_angle m4_angle via4_angle m5_angle pad_angle mf_angle hvi_angle hvntm_angle vhvi_angle uhvi_angle pwell_rs_angle	differs	on structures of other checks only (cross.tsv)
 pwde.1	pwde.1	pwde.1	agrees	
 pwde.2 pwde.2.notch	pwde.2	MR_pwde.SP.1	agrees	
 hvtr.4	hvtr.4	MR_hvtr.CON.1	agrees	
@@ -186,7 +188,7 @@ MRW_licon.SP.16	licon.SP.16	MRW_licon.SP.16	agrees	'space of side-to-side licon'
 capm.5	capm.5	MR_capm.SP.3	agrees	
 cap2m.5	cap2m.5	MR_cap2m.SP.3	agrees	
 li.3.core li.3.core.notch	li.7(core)	li.7	agrees	
-li.1.core	li.8	li.8	agrees	ours reads the li wholly in the core (li.1 one crossing its edge); the foundry cuts li at the edge, so a corner of a wide li reaching in by under 0.14 is flagged there alone
+li.1.core	li.8	li.8	differs	ours reads the li wholly in the core (li.1 one crossing its edge); the foundry cuts li at the edge, so a corner of a wide li reaching in by under 0.14 is flagged there alone; on structures of other checks only (cross.tsv)
 MR_mcon.WID.2	ct.ring.min	MR_mcon.WID.2	agrees	
 MR_mcon.WID.3	ct.ring.max	MR_mcon.WID.3	agrees	
 MR_mcon.CON.1	ct.ring.seal	MR_mcon.CON.1	agrees	

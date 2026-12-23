@@ -50,6 +50,7 @@ const checks_pex = @import("../checks_pex.zig");
 const pex_patterns = @import("../pex_patterns.zig");
 const pex_select = @import("../pex_select.zig");
 const pex_corners = @import("../pex_corners.zig");
+const pex_unstated = @import("../pex_unstated.zig");
 const subckt_build = @import("../subckt_build.zig");
 const hier_spef = @import("../export/hier_spef.zig");
 pub const routes = @import("routes.zig");
@@ -317,6 +318,11 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     const deck = &loaded.deck.deck;
     const conn = &deck.connectivity;
     const lib = if (loaded.library) |*l| l else return "the layout is not a cell library (a DEF is drawn flat)";
+    // One node on a net is a whole-net fact, and a master sees a part.
+    const net_count = extracted.nets.netCount();
+    const unstated = try pex_unstated.inShapes(scratch, loaded, &loaded.store, extracted.nets.netColumn(), net_count);
+    if (unstated.bridged.len != 0) return try pex_unstated.netRefusal(run_arena, loaded, extracted, unstated.bridged[0]);
+    if (unstated.bare.len != 0) return try std.fmt.allocPrint(run_arena, "a net is drawn on layer {s} alone, whose sheet resistance is unstated", .{pex_corners.layerName(loaded, unstated.bare[0].layer)});
     const hs = try layoutCells(scratch, loaded, lib) orelse return "the layout's hierarchy could not be read cell by cell, or it has several top cells";
     var named: std.ArrayList(u32) = .empty;
     if (try checks_pex.namedNets(scratch, run_arena, loaded, extracted, names, &named) != null) return refused;
@@ -337,10 +343,9 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
         .tables => |t| tables = t,
     }
     const halo = checks_pex.couplingHalo(deck.extraction) orelse return refused;
-    const net_count = extracted.nets.netCount();
     var nets: extract.NetPolys = .empty;
     try nets.buildInto(scratch, extracted.nets.netColumn(), net_count);
-    var problem: extract.analytical.Problem = .{ .store = &loaded.store, .nets = &nets, .conductors = conn.conductors, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = nominal, .halo = 0, .grid = loaded.grid, .patterns = if (tables) |t| t.table else null };
+    var problem: extract.analytical.Problem = .{ .store = &loaded.store, .nets = &nets, .conductors = conn.conductors, .global = conn.bare, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = nominal, .halo = 0, .grid = loaded.grid, .patterns = if (tables) |t| t.table else null };
     var engine: pex_patterns.Engine = .{};
     var why: []const u8 = "";
     if (!try pex_patterns.engineInto(scratch, run_arena, loaded, extracted, problem, named.items, &engine, &why)) return refused;
@@ -357,7 +362,7 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     const per_um: f64 = @floatFromInt(loaded.grid.dbu_per_um);
     const table_reach = if (tables) |t| routes.tableReach(t.table, per_um) else 0;
     const widest = routes.reachOf(engines.items, routes.couplingReach(stacks, conn.conductors, halo, per_um), table_reach);
-    const reach = routes.reachesInto(engines.items, stacks, layers, try globalAlone(scratch, conn), halo, per_um, widest, try scratch.alloc(?geom.Dbu, layers.len));
+    const reach = routes.reachesInto(engines.items, stacks, layers, try unread(scratch, conn), halo, per_um, widest, try scratch.alloc(?geom.Dbu, layers.len));
     // Homes: labelled nets and the field's stay at the top.
     const poly_net = extracted.nets.netColumn();
     const forced = try scratch.alloc(bool, net_count);
@@ -404,14 +409,15 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     const x: Extraction = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .problem = problem, .o = &o, .cls = &cls, .home = home, .keep = keep, .class_keep = class_keep, .field = engine.nets, .random_walk = random_walk, .reach = reach, .pieces = &pieces_, .root = hs.roots.items[0] };
     var hp: HierPex = .{};
     if (try x.run(stacks, tables, lib, &hp)) |stop| return stop;
-    try commit(scratch, run_arena, loaded, &hp, net_count, engine, out);
+    const notes = try pex_unstated.notesOf(run_arena, loaded, extracted, unstated);
+    try commit(scratch, run_arena, loaded, &hp, net_count, engine, notes, out);
     out.pex_trace = .{ .masters = o.masterCount(), .instances = o.instanceCount(), .top_nets = countTop(home, &nets), .internal_nets = countInternal(&o, &cls), .reach = widest };
     return null;
 }
 
 /// The outputs: the hierarchical netlist, and the flat network of each
-/// stack (`flatten`) where the flat run puts it.
-fn commit(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, hp: *const HierPex, net_count: u32, engine: pex_patterns.Engine, out: *Outputs) Allocator.Error!void {
+/// stack (`flatten`) where the flat run puts it, `notes` with each.
+fn commit(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, hp: *const HierPex, net_count: u32, engine: pex_patterns.Engine, notes: []const []const u8, out: *Outputs) Allocator.Error!void {
     const deck = &loaded.deck.deck;
     var nominal: ParasiticNetwork = .empty;
     try flatten.flatInto(run_arena, scratch, hp, 0, net_count, &nominal);
@@ -420,12 +426,13 @@ fn commit(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, hp: *
     for (deck.corners, 1..) |*corner, s| {
         var n: ParasiticNetwork = .empty;
         try flatten.flatInto(run_arena, scratch, hp, s, net_count, &n);
-        try corners.append(run_arena, .{ .name = corner.name, .network = n, .temperature_k = corner.temperature_k orelse operating, .notes = try pex_corners.notesOf(run_arena, loaded, corner) });
+        try corners.append(run_arena, .{ .name = corner.name, .network = n, .temperature_k = corner.temperature_k orelse operating, .notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_corners.notesOf(run_arena, loaded, corner), notes }) });
     }
     out.parasitics = nominal;
     out.corners = corners;
     out.field_solved = engine.nets;
     out.engine_notes = engine.notes;
+    out.left_out = notes;
     out.pex_hier = hp.*;
 }
 
@@ -445,14 +452,16 @@ fn readLayers(scratch: Allocator, conn: *const ingest.deck.Connectivity) Allocat
     return all.items[0..n];
 }
 
-/// The `connect global` layers that are neither conductor nor cut.
-fn globalAlone(scratch: Allocator, conn: *const ingest.deck.Connectivity) Allocator.Error![]const LayerId {
+/// The layers no element reads: a `connect global` layer that is neither
+/// conductor nor cut, and one with no stated sheet resistance.
+fn unread(scratch: Allocator, conn: *const ingest.deck.Connectivity) Allocator.Error![]const LayerId {
     var out: std.ArrayList(LayerId) = .empty;
     for (conn.global) |l| {
         if (std.mem.findScalar(LayerId, conn.conductors, l) != null) continue;
         if (std.mem.findScalar(LayerId, conn.via_cut, l) == null) try out.append(scratch, l);
     }
-    assert(out.items.len <= conn.global.len);
+    try out.appendSlice(scratch, conn.unstated);
+    assert(out.items.len <= conn.bare.len);
     return out.items;
 }
 

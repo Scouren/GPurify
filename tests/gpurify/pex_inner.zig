@@ -272,10 +272,10 @@ test "pex: a transistor left out for its fins is said to be, at every corner" {
     const arena = arena_state.allocator();
     const corner = "corner hot met1 sheet 0.12ohm\n";
     const planar = try finnedRun(arena, "pex_device \"nmos\" gate_sheet 10ohm\n" ++ corner);
-    try testing.expectEqual(0, planar.outputs.pex_notes.len);
+    try testing.expectEqual(0, planar.outputs.left_out.len);
     const finned = try finnedRun(arena, "pex_device \"pmos\" gate_sheet 10ohm\n" ++ corner);
-    try testing.expectEqual(1, finned.outputs.pex_notes.len);
-    const note = finned.outputs.pex_notes[0];
+    try testing.expectEqual(1, finned.outputs.left_out.len);
+    const note = finned.outputs.left_out[0];
     try testing.expect(std.mem.startsWith(u8, note, "pex_device pmos: 1 MOS device sized by its fins"));
     const hot = finned.outputs.corners.items[0].notes;
     try testing.expectEqualStrings(note, hot[hot.len - 1]);

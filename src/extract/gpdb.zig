@@ -14,7 +14,7 @@
 //! Contents:
 //! - `pub const Error = error{Malformed} || Allocator.Error`
 //! - `pub const Diagnostic = struct { at, what }`
-//! - `pub const Database = struct { net_name, name, temperature_k, network }`
+//! - `pub const Database = struct { net_name, name, temperature_k, network, note }`
 //! - `pub fn readInto(arena: Allocator, bytes: []const u8, out: *Database, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
@@ -25,7 +25,7 @@ const NodeId = network.NodeId;
 const Kind = network.Kind;
 const ParasiticNetwork = network.ParasiticNetwork;
 
-/// `Malformed`: the bytes are not a version-1 GPDB file (`Diagnostic`).
+/// `Malformed`: the bytes are not a version-1 or version-2 GPDB file (`Diagnostic`).
 pub const Error = error{Malformed} || Allocator.Error;
 
 /// Where a malformed file went wrong: the byte offset, and what.
@@ -39,6 +39,9 @@ pub const Database = struct {
     name: std.ArrayList([]const u8) = .empty,
     temperature_k: std.ArrayList(?f64) = .empty,
     network: std.ArrayList(ParasiticNetwork) = .empty,
+    /// What every network leaves out, one line each (version 2): with one,
+    /// the nets it names have more capacitance than their totals.
+    note: std.ArrayList([]const u8) = .empty,
 };
 
 /// A cursor over the file's bytes.
@@ -78,7 +81,8 @@ const Reader = struct {
 pub fn readInto(arena: Allocator, bytes: []const u8, out: *Database, diag: *Diagnostic) Error!void {
     var r: Reader = .{ .bytes = bytes, .diag = diag };
     if (!std.mem.eql(u8, try r.take(4), "GPDB")) return r.fail("not a GPDB file: the magic is not `GPDB`");
-    if (try r.int(u32) != 1) return r.fail("a GPDB version this reader does not know (it reads 1)");
+    const version = try r.int(u32);
+    if (version != 1 and version != 2) return r.fail("a GPDB version this reader does not know (it reads 1 and 2)");
     const nets = try r.count(4);
     for (0..nets) |_| try out.net_name.append(arena, try arena.dupe(u8, try r.text()));
     const networks = try r.count(1);
@@ -118,6 +122,10 @@ pub fn readInto(arena: Allocator, bytes: []const u8, out: *Database, diag: *Diag
         try n.to.appendSlice(arena, ends[elements..]);
         try out.network.append(arena, n);
     }
+    if (version == 2) {
+        const notes = try r.count(4);
+        for (0..notes) |_| try out.note.append(arena, try arena.dupe(u8, try r.text()));
+    }
     if (r.at != bytes.len) return r.fail("bytes after the last network");
     assert(out.name.items.len == networks and out.network.items.len == networks);
 }
@@ -155,4 +163,12 @@ test "readInto reads the documented bytes of a one-element network and refuses t
         var again: Database = .{};
         try testing.expectError(error.Malformed, readInto(arena.allocator(), bytes[0..len], &again, &diag));
     }
+    // Version 2: the same, then one note; version 1 with it is refused.
+    const tail = bytes[8..].* ++ "\x01\x00\x00\x00" ++ "\x03\x00\x00\x00x y";
+    var noted: Database = .{};
+    try readInto(arena.allocator(), "GPDB\x02\x00\x00\x00" ++ tail, &noted, &diag);
+    try testing.expectEqual(1, noted.note.items.len);
+    try testing.expectEqualStrings("x y", noted.note.items[0]);
+    var again: Database = .{};
+    try testing.expectError(error.Malformed, readInto(arena.allocator(), "GPDB\x01\x00\x00\x00" ++ tail, &again, &diag));
 }

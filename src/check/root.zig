@@ -263,7 +263,8 @@
 //! - `report`: `Violations`, `Violation`, `Measurement`, `RuleRun`, `recordRun`, ...
 //! - `proximity` (proximity/root.zig): `Validated`, `Scratch`, `prepare*`, `crossPairs`, `judgedPairs`, net spacing, `wholeAt`, ...;
 //!   `proximity.distance`: `pairDistancesInto`, the `cappedDist2` row kernel; `proximity.inside`: `insideWhere`, `taggedFigures`, `mergedInto`
-//! - `topology`: `meet` (`polysIntersect`, `retainIntersectingInto`), `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
+//! - `topology`: `bridge` (`Bridged`, `bridgedInto`), `meet` (`polysIntersect`, `retainIntersectingInto`),
+//!   `net` (`NetTable`, `extractNetsInto`, edge builders), `device` (`DeviceTable`,
 //!   `recogniseInto`), `card` (`cardRank`, `cardName`), `channel` (`refuseConductingChannels`), `port` (`PortTable`, `bindPortsInto`),
 //!   `taps` (`untiedPoints*`), `soft` (`SoftConflict`, `softEdgesAppend`), `measure` (`Measurer`, `Mos`, `areaAndPerimeter`),
 //!   `lde` (`Measured`, `Row`, `measureInto`, `wpe`), `props` (`applyInto`, `NamedTable`: device property programs, L11);
@@ -315,6 +316,8 @@ pub const topology = struct {
     /// Selection by net: the rows each layer selected by net keeps.
     pub const picks = @import("topology/picks.zig");
     pub const taps = @import("topology/taps.zig");
+    /// Nets joined only through a layer with no stated resistance.
+    pub const bridge = @import("topology/bridge.zig");
     /// One-way soft vias: which net wins each lower piece.
     pub const soft = @import("topology/soft.zig");
     /// Device parameters measured from the drawn geometry (`measure edges`).

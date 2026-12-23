@@ -258,7 +258,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("nsd.5b.butted", row(.edge_enclosure, .{ .edges = l("tap").interacting(l("diff")).interacting(l("nsdm")).edges().not(l("diff").edges()), .outer = l("nsdm") }, .{ .limit = 125 }));
     try b.rule("psd.5b.butted", row(.edge_enclosure, .{ .edges = l("tap").interacting(l("diff")).interacting(l("psdm")).edges().not(l("diff").edges()), .outer = l("psdm") }, .{ .limit = 125 }));
     try b.rule("nsd.6", row(.forbidden, .{ .layer = l("butt").outsidePart(l("nsdm").@"or"(l("psdm"))) }, .{}));
-    try b.rule("licon.5b", row(.edge_spacing, .{ .a = l("licon").inside(l("tap")).edges(), .b = l("butt") }, .{ .limit = 60 }));
+    try b.rule("licon.5b", row(.min_spacing_diff, .{ .a = l("licon").@"and"(l("tap")), .b = l("diff") }, .{ .limit = 60 }));
     try b.rule("poly.6", row(.min_spacing_diff, .{ .a = l("gate"), .b = l("tap").interacting(l("diff")) }, .{ .limit = 300 }));
     try b.rule("hvntm.6b", row(.forbidden, .{ .layer = l("ptap").edges().@"and"(l("diff").edges()).group().insidePart(l("hvntm")) }, .{}));
     if (lvtn_3b_magic) {
