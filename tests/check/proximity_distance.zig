@@ -21,6 +21,9 @@ const cappedDist2 = dist.cappedDist2;
 const cappedDistancesCpu = dist.cappedDistancesCpu;
 const segBbox = check.rects.segBbox;
 
+/// The edges `cutRect` cuts a side into.
+const per_side = 40;
+
 /// Rust's in-file xorshift, so the corpus is the one its tests drew from.
 const TestRng = struct {
     state: u64,
@@ -88,6 +91,25 @@ const TestRng = struct {
 };
 
 // ---- private ----
+
+/// The rectangle `b` as a ring of `4 * per_side` vertices: each side in
+/// equal steps, the last one taking what is left.
+fn cutRect(b: geom.Bbox, xs: *[4 * per_side]i64, ys: *[4 * per_side]i64) void {
+    const w = @divTrunc(b.xhi - b.xlo, per_side);
+    const h = @divTrunc(b.yhi - b.ylo, per_side);
+    assert(w > 0 and h > 0);
+    for (0..per_side) |k| {
+        const step: i64 = @intCast(k);
+        xs[k] = b.xlo + step * w;
+        ys[k] = b.ylo;
+        xs[per_side + k] = b.xhi;
+        ys[per_side + k] = b.ylo + step * h;
+        xs[2 * per_side + k] = b.xhi - step * w;
+        ys[2 * per_side + k] = b.yhi;
+        xs[3 * per_side + k] = b.xlo;
+        ys[3 * per_side + k] = b.yhi - step * h;
+    }
+}
 
 fn testStore(gpa: Allocator, rings: []const [2][]const i64, store: *GeometryStore) !void {
     var b: geom.GeometryStoreBuilder = .empty;
@@ -218,6 +240,51 @@ test "long rings give the kernel body's bits, the runs far apart left out" {
         };
     }
     try std.testing.expect(apart > 2_000);
+}
+
+test "long rings placed by hand: touching, crossing, one inside the other, slanted, at the clamp" {
+    // Oracle: worked by hand, the squared gap of two rectangles' boundaries,
+    // each clamped at `gap_cap`, and `cappedDist2` beside it. Every ring
+    // has 160 edges, so each pair is over the bound under which all are
+    // tested; both orders.
+    const gpa = std.testing.allocator;
+    const cap2 = gap_cap * gap_cap;
+    const base: geom.Bbox = .{ .xlo = 0, .ylo = 0, .xhi = 8_000, .yhi = 8_000 };
+    const Case = struct { b: geom.Bbox, want: i64, slanted: bool = false };
+    const cases = [_]Case{
+        .{ .b = base, .want = 0 },
+        .{ .b = .{ .xlo = 8_000, .ylo = 0, .xhi = 9_000, .yhi = 8_000 }, .want = 0 }, // along a side
+        .{ .b = .{ .xlo = 8_000, .ylo = 8_000, .xhi = 9_000, .yhi = 9_000 }, .want = 0 }, // at a corner
+        .{ .b = .{ .xlo = 4_000, .ylo = -1_000, .xhi = 5_000, .yhi = 9_000 }, .want = 0 }, // across it
+        .{ .b = .{ .xlo = 7_000, .ylo = 7_000, .xhi = 9_000, .yhi = 9_000 }, .want = 0 }, // over a corner
+        .{ .b = .{ .xlo = 8_001, .ylo = 0, .xhi = 9_001, .yhi = 8_000 }, .want = 1 },
+        .{ .b = .{ .xlo = 8_003, .ylo = 8_004, .xhi = 9_000, .yhi = 9_000 }, .want = 25 }, // off a corner
+        .{ .b = .{ .xlo = 90, .ylo = 100, .xhi = 7_850, .yhi = 7_800 }, .want = 8_100 }, // inside, 90 from the left
+        .{ .b = .{ .xlo = 0, .ylo = 100, .xhi = 7_850, .yhi = 7_800 }, .want = 0 }, // inside, touching
+        .{ .b = .{ .xlo = 8_000 + gap_cap - 1, .ylo = 0, .xhi = 9_000 + gap_cap, .yhi = 8_000 }, .want = (gap_cap - 1) * (gap_cap - 1) },
+        .{ .b = .{ .xlo = 8_000 + gap_cap, .ylo = 0, .xhi = 9_000 + gap_cap, .yhi = 8_000 }, .want = cap2 },
+        .{ .b = .{ .xlo = 8_000 + gap_cap + 1, .ylo = 0, .xhi = 9_001 + gap_cap, .yhi = 8_000 }, .want = cap2 },
+        .{ .b = .{ .xlo = 8_000 + gap_cap, .ylo = 8_000 + gap_cap, .xhi = 9_000 + gap_cap, .yhi = 9_000 + gap_cap }, .want = 2 * cap2 },
+        .{ .b = .{ .xlo = 8_001, .ylo = 0, .xhi = 9_001, .yhi = 8_000 }, .want = -1, .slanted = true },
+        .{ .b = .{ .xlo = 90, .ylo = 100, .xhi = 7_850, .yhi = 7_800 }, .want = -1, .slanted = true },
+    };
+    var xs: [2][4 * per_side]i64 = undefined;
+    var ys: [2][4 * per_side]i64 = undefined;
+    cutRect(base, &xs[0], &ys[0]);
+    for (cases, 0..) |case, k| {
+        cutRect(case.b, &xs[1], &ys[1]);
+        if (case.slanted) ys[1][3] += 1;
+        var store: GeometryStore = .empty;
+        defer store.deinit(gpa);
+        try testStore(gpa, &.{ .{ &xs[0], &ys[0] }, .{ &xs[1], &ys[1] } }, &store);
+        const pairs = [2]Pair{ .{ .a = @fromBackingInt(0), .b = @fromBackingInt(1) }, .{ .a = @fromBackingInt(1), .b = @fromBackingInt(0) } };
+        var got: [2]i64 = undefined;
+        try cappedDistancesCpu(&store, &pairs, 1, &got);
+        errdefer std.debug.print("case {d}: {any}\n", .{ k, got });
+        const body = cappedDist2(0, 1, store.poly_vert_start.items, store.poly_vert_len.items, store.verts_x.items, store.verts_y.items);
+        try std.testing.expectEqual(case.want, body);
+        try std.testing.expectEqual([2]i64{ case.want, case.want }, got);
+    }
 }
 
 test "threaded blocks give the bits one thread gives" {
