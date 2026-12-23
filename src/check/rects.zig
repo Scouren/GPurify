@@ -24,6 +24,7 @@
 //! - `pub fn polyDist2(store: *const GeometryStore, a: PolyId, b: PolyId) DbuArea`
 //! - `pub fn segDist2(p: Seg, q: Seg) DbuArea`
 //! - `pub const Holes = struct`, `deinit`, `build(h: *Holes, gpa: Allocator, store: *const GeometryStore, layers: []const LayerId) Allocator.Error!void`,
+//!   `buildAll(h: *Holes, gpa: Allocator, store: *const GeometryStore) Allocator.Error!void`,
 //!   `isHole(h: *const Holes, poly: PolyId) bool`, `holesOf(h: *const Holes, outer: PolyId) []const PolyId`,
 //!   `outers(h: *const Holes) []const PolyId`, `holes(h: *const Holes) []const PolyId`
 //! - `pub fn inMaterial(store: *const GeometryStore, holes: *const Holes, outer: PolyId, p: Point) bool`
@@ -328,6 +329,21 @@ pub const Holes = struct {
             o.* = @fromBackingInt(@intCast(k >> 32));
             x.* = @fromBackingInt(@truncate(k));
         }
+    }
+
+    /// `build` for every layer the store holds.
+    pub fn buildAll(h: *Holes, gpa: Allocator, store: *const GeometryStore) Allocator.Error!void {
+        const all = try gpa.alloc(LayerId, store.layerCount());
+        defer gpa.free(all);
+        var n: usize = 0;
+        for (0..all.len) |l| {
+            const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
+            // One nothing reads has no rows to bind.
+            if (store.isSkipped(layer)) continue;
+            all[n] = layer;
+            n += 1;
+        }
+        return h.build(gpa, store, all[0..n]);
     }
 
     pub fn isHole(h: *const Holes, poly: PolyId) bool {

@@ -327,7 +327,9 @@ const TextPoint = struct { x: Dbu, y: Dbu, row: u32 };
 /// (`flatten.flattenInto`); a row past its end, as in a store built in
 /// memory, is in no cell. A layer that cannot be computed (an operand that
 /// was not, `sized` past the domain, an invalid operand) is marked
-/// (`GeometryStore.markUncomputed`), never an error.
+/// (`GeometryStore.markUncomputed`), never an error. A layer the run does
+/// not read (`LayerTable.unread`) is not computed, and reading it stops
+/// (`GeometryStore.skip`).
 pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void {
     assert(store.layerCount() == layers.len());
     var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings, .forms = try .init(gpa, store, layers, layers.derived_start, layers.netStart()) };
@@ -341,10 +343,17 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         defer d.forms.release(gpa, layers, layer);
         const op = layers.op(layer).?;
         d.clearRings();
+        // Each selection's bit counts those left out too.
+        const bits = [2]u64{ @as(u64, 1) << selection, @as(u64, 1) << placement };
+        selection +%= @intFromBool(op == .in_cells);
+        placement +%= @intFromBool(op == .placements);
+        if (layers.isUnread(layer)) {
+            try store.skip(gpa, layer);
+            continue;
+        }
         // The receiver's rows as drawn, unmerged: a tag belongs to a drawn ring.
         if (op == .in_cells) {
-            const bit = @as(u64, 1) << selection;
-            selection +%= 1;
+            const bit = bits[0];
             const rows = store.polysOnLayer(layers.operands(layer)[0]);
             for (rows.start..rows.end) |row| {
                 const tagged = row < cell_tags.len and cell_tags[row] & bit != 0;
@@ -355,8 +364,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         }
         // The walk's boxes, one row each, unmerged.
         if (op == .placements) {
-            const bit = @as(u64, 1) << placement;
-            placement +%= 1;
+            const bit = bits[1];
             for (provenance.placement_box.items, provenance.placement_tag.items) |b, tag| {
                 if (tag & bit == 0) continue;
                 try d.pushRing(.{ .xs = &.{ b.xlo, b.xhi, b.xhi, b.xlo }, .ys = &.{ b.ylo, b.ylo, b.yhi, b.yhi } });
@@ -367,7 +375,10 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         try d.computedInto(layer);
     }
     // Fail closed for a caller that never extracts: every rule reading one refuses.
-    for (first_net..layers.len()) |i| try store.markUncomputed(gpa, @fromBackingInt(@as(u16, @intCast(i))));
+    for (first_net..layers.len()) |i| {
+        const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+        if (layers.isUnread(layer)) try store.skip(gpa, layer) else try store.markUncomputed(gpa, layer);
+    }
 }
 
 /// The second pass: every layer of `layers` from `netStart()` on, in id
@@ -387,6 +398,7 @@ pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const
     for (first..layers.len(), picks.start[0 .. picks.start.len - 1], picks.start[1..]) |i, lo, hi| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
         defer d.forms.release(gpa, layers, layer);
+        if (layers.isUnread(layer)) continue;
         assert(store.isUncomputed(layer) and store.polysOnLayer(layer).len() == 0);
         store.clearUncomputed(layer);
         const op = layers.op(layer).?;

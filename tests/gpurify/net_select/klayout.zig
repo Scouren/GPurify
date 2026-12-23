@@ -160,6 +160,7 @@ test "selection by net name equals KLayout's nets in deep mode, box for box" {
         lost += strays;
         var f: Fixture = .init("net_select/klayout", &.{"DRC-121"}, deck, harness.drc);
         f.layout = l;
+        f.reads_layout = true;
         const ran = try harness.run(a, &f);
         const rows = for (ran.outputs.runs.items) |run| {
             if (std.mem.eql(u8, ran.loaded.strings.resolve(run.rule), "lvs.unplaced_label")) break run.violations;

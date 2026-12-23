@@ -50,7 +50,7 @@ fn load(arena: Allocator, text: []const u8, gds: []const u8) !gpurify.Run {
     try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds });
     var diag: gpurify.RunDiagnostic = .{};
-    return gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{}, &.{}, &diag);
+    return gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .reads_layout = true }, &.{}, &diag);
 }
 
 /// The number of shapes on the layer named `name`.

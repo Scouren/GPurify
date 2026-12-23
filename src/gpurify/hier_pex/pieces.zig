@@ -71,6 +71,7 @@ pub fn piecesInto(arena: Allocator, store: *const GeometryStore, layers: []const
     cut.* = .empty;
     var permutation: std.ArrayList(u32) = .empty;
     try builder.finish(arena, @intCast(store.layerCount()), cut, &permutation);
+    try cut.skipAs(arena, store);
     assert(permutation.items.len == from.items.len);
     for (permutation.items) |*p| p.* = from.items[p.*];
     out.* = .{ .store = cut, .row = permutation.items };

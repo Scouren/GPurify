@@ -81,6 +81,7 @@ const layersOf = check.drc.rule_layers.layersOf;
 const kinds = @import("kinds.zig");
 const max_layers = @import("cells.zig").max_layers;
 const root = @import("root.zig");
+const Select = @import("../reads.zig").Select;
 const Mode = root.Mode;
 const erc_kinds = @import("../hier_erc/kinds.zig");
 
@@ -112,6 +113,10 @@ pub const Request = struct {
     /// ERC reads design intent, currents, power or switching activity;
     /// load sets it from its inputs.
     erc_inputs: bool = false,
+    /// The rules the run selects, when load may leave out the derived
+    /// layers nothing in it reads (`reads.unreadOf`); null when something
+    /// outside the deck may read any.
+    select: ?Select = null,
 };
 
 /// Why a run builds the flat store; each names what reads it.

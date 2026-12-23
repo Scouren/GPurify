@@ -337,6 +337,10 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     // Load may leave out the flat store when nothing in the run reads it.
     var inputs = cli_.inputs;
     inputs.request = gpurify.requestOf(run_options);
+    if (inputs.request.?.select) |*sel| {
+        sel.rules = cli_.selection.rules;
+        sel.skip_rules = cli_.selection.skip_rules;
+    }
     out.loaded = gpurify.load(env.gpa, arena, env.io, env.dir, inputs, &gpurify.pdks.decks, &diag.load) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;

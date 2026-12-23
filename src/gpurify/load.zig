@@ -53,6 +53,7 @@ const short_labels = @import("short_labels.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const hier_erc = @import("hier_erc/root.zig");
 const top_cell = @import("top_cell.zig");
+const reads = @import("reads.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
 
 /// A run with no layout reads its deck's lengths on a 1 nm grid.
@@ -527,6 +528,11 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         out.deck.deck.lvs.blackbox = &.{"*"};
         out.deck.deck.lvs.blackbox_side = &.{};
     }
+    if (inputs.request) |request| if (request.select) |sel| {
+        // Files beside the deck may name any layer.
+        const named = inputs.intent != null or inputs.currents != null or inputs.power != null or inputs.vcd != null or inputs.windows != null or inputs.short_labels != null;
+        if (!named) out.deck.deck.layers.unread = try reads.unreadOf(arena, &out.deck, &out.strings, sel);
+    };
     out.provenance.deck_includes = out.deck.deck.includes;
     out.provenance.deck_layermaps = out.deck.deck.layermaps;
     // The checked cell's subtree; the hierarchy alone when nothing reads

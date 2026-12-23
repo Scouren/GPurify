@@ -215,10 +215,7 @@ const EdgeScratch = struct {
 /// rows fit `u32`.
 pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void {
     const rows = store.polyCount();
-    const all_layers = try gpa.alloc(LayerId, store.layerCount());
-    defer gpa.free(all_layers);
-    for (all_layers, 0..) |*l, i| l.* = @fromBackingInt(@intCast(i));
-    try out.holes.build(gpa, store, all_layers);
+    try out.holes.buildAll(gpa, store);
     out.edges.clearRetainingCapacity();
     if (connectivity.intra_layer_touch) {
         for (connectivity.conductors) |layer| try intraLayerEdgesAppend(gpa, store, &out.holes, layer, &out.scratch, &out.edges);

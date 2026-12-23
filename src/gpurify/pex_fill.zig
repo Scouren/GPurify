@@ -85,6 +85,7 @@ pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     out.* = .{};
     var permutation: std.ArrayList(u32) = .empty;
     try builder.finish(run_arena, @intCast(store.layerCount()), &out.store, &permutation);
+    try out.store.skipAs(run_arena, store);
     try out.poly_net.resize(run_arena, permutation.items.len);
     const old = store.polyCount();
     for (out.poly_net.items, permutation.items) |*n, from| n.* = if (from < old) poly_net[from] else net_count + (from - old);

@@ -277,6 +277,8 @@ pub const Fixture = struct {
     vcd_path: []const u8 = "dump.vcd",
     /// A timing-window table (`--windows`).
     windows: ?[]const u8 = null,
+    /// The test reads `loaded.store` after the run (`RunOptions.reads_layout`).
+    reads_layout: bool = false,
     /// Ask the dynamic IR drop walk for its probe waves (`--dynamic-waves`).
     dynamic_waves: bool = false,
     /// Nets to field-solve.
@@ -406,7 +408,7 @@ pub fn run(arena: Allocator, f: *const Fixture) !gpurify.Run {
         inputs.windows = "windows.txt";
     }
     var diag: gpurify.RunDiagnostic = .{};
-    var options: gpurify.RunOptions = .{ .checks = f.checks, .quasistatic_nets = f.quasistatic, .dynamic_waves = f.dynamic_waves };
+    var options: gpurify.RunOptions = .{ .checks = f.checks, .quasistatic_nets = f.quasistatic, .reads_layout = f.reads_layout, .dynamic_waves = f.dynamic_waves };
     if (f.simulator) |s| options.simulator = .{ .io = io, .dir = dir, .program = s.program, .models = s.models };
     return gpurify.run(gpa, arena, io, dir, inputs, options, &.{}, &diag);
 }

@@ -67,7 +67,7 @@ pub const Picks = struct {
 
 /// Fills `out` (cleared) for every layer of `deck` from `netStart()`:
 /// a selection by net lists its receiver's rows on a kept net, ascending;
-/// any other layer lists none. `nets` and `ports` were extracted from
+/// any other layer, and one the run does not read, lists none. `nets` and `ports` were extracted from
 /// `store`, whose layers below `netStart()` are derived; `strings` names
 /// the labels and the deck. A selection by name that one of the labels on
 /// no shape (`unplaced`) alone would match is unknown: it lacks a net, or
@@ -85,7 +85,7 @@ pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const De
     for (first..layers.len()) |i| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
         const op = layers.op(layer).?;
-        if (op.selectsByNet()) {
+        if (op.selectsByNet() and !layers.isUnread(layer)) {
             const operands = layers.operands(layer);
             const want = switch (op) {
                 .nets => |sel| blk: {
@@ -133,10 +133,7 @@ pub fn coverInto(gpa: Allocator, store: *const GeometryStore, nets: *NetTable) A
     const before = nets.poly_net.items.len;
     assert(rows >= before);
     try nets.poly_net.appendNTimes(gpa, .none, rows - before);
-    const all = try gpa.alloc(LayerId, store.layerCount());
-    defer gpa.free(all);
-    for (all, 0..) |*l, i| l.* = @fromBackingInt(@intCast(i));
-    try nets.holes.build(gpa, store, all);
+    try nets.holes.buildAll(gpa, store);
     assert(nets.poly_net.items.len == rows);
 }
 
