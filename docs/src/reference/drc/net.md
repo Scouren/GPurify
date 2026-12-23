@@ -61,12 +61,13 @@ is midway across the gap.
 
 **Status and limits.** Implemented, for shapes with edges at any angle. A derived shape over no net, or over
 two nets, refuses the rule.
-The shipped gf180mcu deck carries NW.2b, DN.2b and LPW.2a this way: its wells are conductors, each on the
-net of the taps in it. A net is known only for a shape on a conductor, so a well with no tap is on a net of
-its own and is held to the different-net limit.
+The shipped gf180mcu deck carries NW.2b, DN.2b and LPW.2a this way, and ihp_sg13g2 NW.b1 and NBL.c: their
+wells are conductors, each on the net of the taps in it. A net is known only for a shape on a
+conductor, so a well with no tap is on a net of its own and is held to the different-net limit.
 
-**Sources.** GlobalFoundries GF180MCU rules NW.2a, NW.2b and DN.2a; IHP SG13G2 rule NW.b; LEF/DEF 5.8
-`SPACING SAMENET`; KLayout `nets` with `props_eq` and `props_ne`; OpenROAD TritonRoute.
+**Sources.** GlobalFoundries GF180MCU rules NW.2a, NW.2b and DN.2a; IHP SG13G2 rules NW.b, NW.b1 and
+NBL.c; LEF/DEF 5.8 `SPACING SAMENET`; KLayout `nets` with `props_eq` and `props_ne`; OpenROAD
+TritonRoute.
 
 ### DRC-081: Net spacing between two layers
 
@@ -118,10 +119,12 @@ has (`layer dnwell_tie = dnwell and nwell`, `connect conductors [nwell, dnwell]`
 `connect via dnwell_tie [nwell, dnwell]`, then `space(nwell, dnwell; nets: different) >= 4.5um`).
 The shipped sky130 deck does not, since that would change its extraction and LVS goldens. vhvi.8
 needs the vhvi-tagged well, whose rule text no pinned source states. sky130's text tags
-(`shv_nwell`) are not read. The shipped sky130 deck carries hvnwell.8.
+(`shv_nwell`) are not read. The shipped sky130 deck carries hvnwell.8, and ihp_sg13g2 NBL.d,
+NBL.e and NBL.f, whose nBuLay is a conductor joined to the n-wells it overlaps.
 
 **Sources.** [SkyWater SKY130](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html)
-rules nwell.7, hvnwell.8, hv.nwell.1 and vhvi.8; IHP SG13G2 rules NW.b1 and NBL.c.
+rules nwell.7, hvnwell.8, hv.nwell.1 and vhvi.8; IHP SG13G2 rules NBL.d,
+NBL.e and NBL.f.
 
 ### DRC-082: Voltage-dependent spacing
 

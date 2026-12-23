@@ -1,4 +1,4 @@
-rules 569, per cell 466 (by the flat store's derived ids 206); flat: 103 (flat kind on drawn layers 25, flat kind on a derived layer 43, local kind on a derived layer 35)
+rules 575, per cell 467 (by the flat store's derived ids 208); flat: 108 (flat kind on drawn layers 25, flat kind on a derived layer 48, local kind on a derived layer 35)
 deck level: none
 asymmetric_enclosure local ids V1.c1 (with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 asymmetric_enclosure local ids V2.c1 (with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
@@ -78,6 +78,9 @@ forbidden local ids LBE.b1 (extent, with_rect, extended, chain NW.c1@1: 11 drawn
 forbidden local ids LBE.h (extent, with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 forbidden local ids MIM.g (extent, with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 forbidden local ids MIM.h (sized, extent, with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived, chain ntap_reach1#10: 6 drawn, 21 derived, chain ntap_reach1#11: 6 drawn, 22 derived, chain ntap_reach1#12: 6 drawn, 23 derived, chain ptap_reach1#10: 6 drawn, 21 derived, chain ptap_reach1#11: 6 drawn, 22 derived, chain ptap_reach1#12: 6 drawn, 23 derived)
+forbidden local ids NBL.c.block (extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
+forbidden local ids NBL.d.block (extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
+forbidden local ids NW.b1.block (extended)
 forbidden local ids Pad.jR (with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 forbidden local ids Pad.kR (with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 forbidden local ids Padb.a (extent, with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
@@ -212,7 +215,6 @@ min_spacing_diff local ids CntB.g1 (extended)
 min_spacing_diff local ids EXTB.c (extended)
 min_spacing_diff local ids LBE.d (extent, with_rect, extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 min_spacing_diff local ids MIM.e (extended)
-min_spacing_diff local ids NBL.f (extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 min_spacing_diff local ids NW.d1 (extended, chain NW.c1@1: 11 drawn, 22 derived)
 min_spacing_diff local ids NW.f1 (extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
 min_spacing_diff local ids PWB.f1 (extended, chain NW.c1@1: 11 drawn, 22 derived, chain NW.e1@1: 12 drawn, 27 derived)
@@ -294,6 +296,11 @@ must_be_inside flat drawn Pin.f_M5
 must_be_inside flat drawn Pin.g
 must_be_inside flat drawn Pin.h
 must_contain flat derived MIM.h.via
+net_spacing flat derived NBL.c
+net_spacing flat derived NBL.d
+net_spacing flat derived NBL.e
+net_spacing flat derived NBL.f
+net_spacing flat derived NW.b1
 notch local ids CntB.b.notch (extended)
 off_grid flat drawn OffGrid
 prl_spacing flat derived CntB.b1

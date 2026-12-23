@@ -8,7 +8,7 @@ with the sources of every number in its header.
 |---|---|---|---:|---:|---:|
 | `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 339 | 37 | 27 |
 | `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 280 | 58 | 27 |
-| `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 569 | 49 | 12 |
+| `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 575 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |
 
 The rule counts are the rule lines a `drc` run and an `erc` run report with the deck. `asap7` is
@@ -127,7 +127,8 @@ ngspice MOS mismatch models.
 **Covers.**
 
 - Design rules from the layout rules' tables, density and filler rules included: every check of
-  IHP's KLayout decks but the three below. The recommended rules are warnings.
+  IHP's KLayout decks, the spacings of wells on different nets among them. The recommended rules
+  are warnings.
 - Current limits and supply voltages from the process specification.
 - 12 device models: the low- and high-voltage MOS transistors, the ESD diodes and clamps, the
   MiM capacitor and the `rsil`, `rppd` and `rhigh` resistors.
@@ -135,15 +136,16 @@ ngspice MOS mismatch models.
 
 **Does not cover.**
 
-- `NW.b1`, `NBL.c` and `NBL.d`, the spacings of wells on different nets: the wells are not nets
-  here.
 - Metal-to-metal area capacitance beyond Metal1 to substrate, and electromigration lifetime:
   the process specification gives neither in a form the deck states.
-- `well_bias`: the MOS recognisers carry no bulk terminal.
+- LVS joins n-wells through drawn nBuLay, as the silicon does; IHP's LVS deck does not, so a pair
+  it keeps apart is one net here. To compare as IHP's does, take a copy of the deck and write
+  `layer nbl_tie = (nbl not nbulay) and nwell`.
+- `well_bias`: no rule yet, and no check of IHP's decks asks for one.
 - The number of gate fingers `ng` of a transistor, which the kit's netlists state: LVS compares the
   whole width.
 - `diodevdd_4kv`, `diodevss_4kv`, the isolated ESD diodes, `scr1`, `isolbox`, `rfmos`, `moscap`,
-  `SVaricap`, the Schottky and antenna diodes, the npn13G2 bipolar transistors and the metal
+  `SVaricap`, the Schottky diode, the npn13G2 bipolar transistors and the metal
   resistors have no recogniser. A pad protected only by an unrecognised device is reported
   unclamped.
 - Recommended rules (an `R` suffix), seal-ring and pad-option rules, `Slt.i`, `GFil.i` and the

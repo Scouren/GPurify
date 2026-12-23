@@ -273,12 +273,13 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Ant.i", row(.forbidden, .{ .layer = l("pact").not(l("gatpoly")).group().@"and"(l("recog_diode")).group().not(l("recog_esd")).group().not(l("nwell").@"or"(l("pwell_block")).group()) }, .{}));
     try b.rule("Gat.f", row(.forbidden, .{ .layer = l("gate").not(l("svaricap")).group().nonRectangles() }, .{}));
     const a = b.arena;
-    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "nwell", "pwell_own", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" });
+    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "nwell", "nbl", "pwell_own", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" });
     b.doc.connectivity.intra_layer_touch = true;
     try b.doc.connectivity.global.append(a, "psub");
     try b.doc.connectivity.vias.append(a, .{ .layer = "psub_tie", .connects = .{ "ptap", "psub" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "pwell_tie", .connects = .{ "ptap", "pwell_own" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "nwell_tie", .connects = .{ "ntap", "nwell" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "nbl_tie", .connects = .{ "nbl", "nwell" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "nsd_c", "metal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "psd_c", "metal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "cont", .connects = .{ "ntap", "metal1" } });
@@ -321,6 +322,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "ntap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "ptap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.connectivity.unstated.append(a, "nwell");
+    try b.doc.connectivity.unstated.append(a, "nbl");
     try b.doc.pex.append(a, .{ .layer = "pwell_own", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 3000.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "pwell_tie", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "gatpoly_c", .row = .{ .thickness_nm = 160.0, .height_nm = 400.0, .sheet_res_ohm_sq = 7.0, .area_cap_af_um2 = 87.43, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
