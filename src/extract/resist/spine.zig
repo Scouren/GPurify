@@ -34,7 +34,10 @@ const Regions = @import("../conductor.zig").Regions;
 const network_mod = @import("../network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
-const joins = @import("../joins.zig");
+const RectStore = @import("../rects.zig").RectStore;
+const lateral = @import("../lateral.zig");
+const Shares = @import("../shares.zig").Shares;
+const overlap = @import("../overlap.zig");
 const analytical = @import("../analytical.zig");
 const pattern = @import("../pattern/root.zig");
 const Problem = analytical.Problem;
@@ -175,7 +178,7 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
     const anchor = try gpa.alloc(NodeId, n);
     defer gpa.free(anchor);
     for (anchor, 0..) |*a, r| a.* = .at(r);
-    var rects: joins.RectStore = .empty;
+    var rects: RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, regions, anchor);
     var terms: Terminals = .{};
@@ -186,9 +189,15 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
     defer graph.deinit(gpa);
     try graphInto(gpa, regions, &terms, problem.stack, options, &graph, refusal);
 
+    // `rects.node` is each row's region until the anchors are known.
+    rects.absent = problem.absent;
+    var shares: Shares = try .init(gpa, n);
+    defer shares.deinit(gpa);
+    try lateral.coupleInto(gpa, &rects, problem, &shares, refusal);
+    try overlap.overlapsInto(gpa, &rects, problem, &shares);
     const node_of = try gpa.alloc(NodeId, terms.count());
     defer gpa.free(node_of);
-    try nodesInto(gpa, regions, &terms, graph.rep.items, problem, anchor, node_of, out);
+    try nodesInto(gpa, regions, &terms, graph.rep.items, problem, &shares, anchor, node_of, out);
     for (graph.a.items, graph.b.items, graph.g.items) |a, b, g| {
         if (node_of[a] != node_of[b]) try out.push(gpa, node_of[a], node_of[b], .resistance, 1.0 / g);
     }
@@ -199,7 +208,7 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
     for (rects.net.items, rects.node.items) |net, *node| {
         if (net != stack_mod.none) node.* = anchor[@backingInt(node.*)];
     }
-    try joins.coupleInto(gpa, &rects, problem, out, refusal);
+    try shares.couplingsInto(gpa, &rects, out);
     try analytical.patternsInto(gpa, &rects, problem, out);
     try out.sortCanonical(gpa);
 }
@@ -222,8 +231,8 @@ fn modelOf(options: Options, regions: *const Regions, r: u32) region_mod.Model {
 /// Every net's nodes into `out`, nets ascending: its regions' anchors,
 /// then each region's other terminal nodes; each terminal's node into
 /// `node_of`, each region's anchor into `anchor`; each region's ground C
-/// split evenly over its nodes.
-fn nodesInto(gpa: Allocator, regions: *const Regions, terms: *const Terminals, rep: []const u32, problem: Problem, anchor: []NodeId, node_of: []NodeId, out: *ParasiticNetwork) Allocator.Error!void {
+/// (less what `shares` takes) split evenly over its nodes.
+fn nodesInto(gpa: Allocator, regions: *const Regions, terms: *const Terminals, rep: []const u32, problem: Problem, shares: *const Shares, anchor: []NodeId, node_of: []NodeId, out: *ParasiticNetwork) Allocator.Error!void {
     const n = regions.len();
     assert(anchor.len == n and node_of.len == rep.len);
     const stack = problem.stack;
@@ -255,7 +264,8 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, terms: *const Terminals, r
             }
             const row = @backingInt(regions.layer.items[r]);
             // A table layer's ground C is the pattern lookup's, on the anchor.
-            const ff = if (pattern.covers(problem.patterns, regions.layer.items[r])) 0.0 else regions.groundFf(@intCast(r), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), problem.grid);
+            const full = if (pattern.covers(problem.patterns, regions.layer.items[r])) 0.0 else regions.groundFf(@intCast(r), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), problem.grid);
+            const ff = shares.groundOf(r, full);
             if (!(ff > 0.0 and std.math.isFinite(ff))) continue;
             const share = ff / @as(f64, @floatFromInt(nodes));
             try out.push(gpa, anchor[r], .ground, .ground_cap, share);

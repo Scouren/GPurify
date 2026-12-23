@@ -21,7 +21,7 @@ const Dbu = geom.Dbu;
 const NodeId = @import("../network.zig").NodeId;
 const stack_mod = @import("../stack.zig");
 const Regions = @import("../conductor.zig").Regions;
-const joins = @import("../joins.zig");
+const RectStore = @import("../rects.zig").RectStore;
 const analytical = @import("../analytical.zig");
 const Problem = analytical.Problem;
 const Error = analytical.Error;
@@ -59,7 +59,7 @@ pub fn resistanceInto(gpa: Allocator, problem: Problem, net: u32, points: []cons
     };
     const region_node = try arena.alloc(NodeId, regions.len());
     for (region_node, 0..) |*node, r| node.* = .at(r);
-    var rects: joins.RectStore = .empty;
+    var rects: RectStore = .empty;
     try rects.build(arena, store, problem.vias.cut, &regions, region_node);
     var terms: terminals_mod.Terminals = .{};
     const at: terminals_mod.Points = .{ .at = points, .layer = &.{}, .side = options.cell };

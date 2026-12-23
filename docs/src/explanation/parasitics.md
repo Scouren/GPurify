@@ -62,9 +62,10 @@ where \\( C_a \\) is the layer's `area_cap` in aF/µm² and \\( C_f \\) its `fri
 For a met1 wire 10 µm × 0.14 µm, that is 25.78 × 1.4 + 40.57 × 20.28 = 858.9 aF, or 0.859 fF. The
 capacitance sits on the region's first node.
 
-The coefficients are the deck's, one pair per layer, measured over bare substrate. GPurify counts
-no shielding: a wire keeps its full capacitance to ground even under another wire. That errs
-towards more capacitance to ground than a field solve gives.
+The coefficients are the deck's, one pair per layer, measured over bare substrate. Other metal
+shields a wire from it: area over another conductor leaves \\( A \\), and each side that has metal
+beside, under or over it gives part of its fringe to that metal. In a dense bus little of the fringe
+is left to the substrate.
 
 Because a region's capacitance sits on its first node, a net drawn as one straight region has all
 its capacitance at the driver end. A timing tool reading such a net sees the wire's capacitance as
@@ -73,27 +74,35 @@ layer, is kept.
 
 ## Coupling to neighbours
 
-Two nets couple where their shapes face each other. GPurify uses two parallel-plate forms:
+Two nets couple where their shapes face each other. The base is two parallel-plate forms:
 
 \\[ C_\text{side} = \frac{\varepsilon_0 \varepsilon_r t L}{S}, \qquad C_\text{over} = \frac{\varepsilon_0 \varepsilon_r A}{d} \\]
 
 For \\( C_\text{side} \\), two rectangles of different nets lie side by side on one layer.
 \\( t \\) is the layer's thickness, \\( L \\) the length they face each other, \\( S \\) the gap,
-and \\( \varepsilon_r \\) the layer's `dielectric`. For \\( C_\text{over} \\), two rectangles on two
+and \\( \varepsilon_r \\) the layer's `dielectric`. Only the first shape across the gap counts: what
+stands behind it, over the length it covers, is hidden. For \\( C_\text{over} \\), two rectangles on two
 layers overlap. \\( A \\) is the overlap area, \\( d \\) the gap from the top of the lower layer to
-the bottom of the upper one, and \\( \varepsilon_r \\) the lower layer's `dielectric`.
+the bottom of the upper one, and \\( \varepsilon_r \\) the lower layer's `dielectric`. Area with
+another conductor in the gap is left out of \\( A \\): the plates face that conductor, not each other.
 \\( \varepsilon_0 \\) is 8.854 aF/µm.
+
+Plates alone read low, for the field also leaves the tops and bottoms of the walls. To
+\\( C_\text{side} \\) GPurify adds that fringe, by closed forms fitted to the exact field of long
+parallel wires, and the fringe of a side that lands on a wire of the layer below or above couples to
+that wire. What a neighbour gains this way the ground loses. The forms are in
+[PEX-003](../reference/pex/capacitance.md#pex-003-coupling-capacitance).
 
 ![Cross-section of met1 wires a and b with met2 wire c above: a side-by-side capacitor between a and b, overlap capacitors from c to each, and area and fringe capacitors to the substrate](../diagrams/parasitics-2.svg)
 
-Two met1 wires 10 µm long, 0.36 µm thick and 0.14 µm apart in ε = 4.5 couple by
-8.854 × 4.5 × 0.36 × 10 / 0.14 = 1024.6 aF. A met2 wire 0.3 µm wide crossing one of them, 0.27 µm
-above it, overlaps 0.042 µm² and couples by 8.854 × 4.5 × 0.042 / 0.27 = 6.2 aF.
+Two met1 wires 10 µm long, 0.14 µm wide, 0.36 µm thick and 0.14 µm apart in ε = 4.5 couple by
+8.854 × 4.5 × 0.36 × 10 / 0.14 = 1024.6 aF as plates, and by 1377 aF with their fringe. A met2 wire 0.3 µm wide crossing one of them, 0.27 µm
+above it, overlaps 0.042 µm² and couples by 8.854 × 4.5 × 0.042 / 0.27 = 6.2 aF as a plate, and by
+37 aF with the fringe of the four sides that cross.
 
 Lateral coupling is looked for only within `coupling_halo` thicknesses of each layer, so two
-wires further apart than that do not couple. The side form leaves out the fringe between the two
-sidewalls' tops and bottoms, so lateral coupling reads low. A field solve of the wires above gives
-1.543 fF between them, not 1.025 fF.
+wires further apart than that do not couple. The ends of a wire have no term, so a short wire reads
+low. A field solve of the wires above gives 1.543 fF between them, not 1.375 fF.
 
 ## When a field solve runs
 
@@ -136,9 +145,8 @@ budget before the target, or whose two estimates of one coupling (one from each 
 by more than six standard errors, is refused.
 
 The field solve is the reference for the nets that matter: a clock, a matched pair, a sensitive
-node. For the two met1 wires above, it moves a third of each wire's ground capacitance into the
-coupling: 0.542 fF to ground and 1.543 fF between them, against 0.859 fF and 1.025 fF in closed
-form. To see such differences net by net, compare the two SPEF files with `gpurify compare` (see
+node. For the two met1 wires above and the met2 wire that crosses them, it gives 0.542 fF to ground
+and 1.543 fF between the two, against 0.582 fF and 1.375 fF in closed form. To see such differences net by net, compare the two SPEF files with `gpurify compare` (see
 [PEX-009](../reference/pex/output.md#pex-009-pex-netlist-diff-and-qualification)).
 
 ## Inductance

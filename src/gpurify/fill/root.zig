@@ -178,7 +178,7 @@ fn refillInto(scratch: Allocator, arena: Allocator, loaded: *const Loaded, optio
     assert(options.threads >= 1);
     const specs = loaded.deck.deck.edits.fill.items;
     const traced = for (specs) |s| (if (s.critical != null or s.ground != null) break true) else false;
-    const extracted: ?Extracted = if (traced) try extracted_.extract(scratch, loaded, &diag.extract) else null;
+    const extracted: ?Extracted = if (traced) try extracted_.extract(scratch, scratch, loaded, &diag.extract) else null;
     for (specs) |*spec| try fillOne(scratch, arena, loaded, if (extracted) |*e| e else null, spec, options, old, out, diag);
 }
 

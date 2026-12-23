@@ -45,7 +45,7 @@
 //!   `pub const Subject = struct { what: Subject.What, name: StrId }`,
 //!   `pub const Property = struct { name: StrId, value: Measurement }`,
 //!   `pub const LayerShape` (shape_layers.zig's)
-//! - `pub const Place = union(enum(u8)) { none, step, cut }`,
+//! - `pub const Place = union(enum(u8)) { none, step, cut, deferred }`,
 //!   `Place.write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void`
 //! - `pub const MarkerShape = enum(u8) { edge_pair, edge, box, polygon }`, `MarkerShape.fits(s, points: usize) bool`,
 //!   `pub const Marker = struct { shape: MarkerShape, points: []const Point }`
@@ -486,7 +486,7 @@ pub const Violations = struct {
         const k = std.sort.binarySearch(u32, v.label_row.items, row, orderU32).?;
         switch (place) {
             .step => |s| assert(s.route >= 1 and s.route <= s.routes),
-            .none, .cut => {},
+            .none, .cut, .deferred => {},
         }
         v.label_place.items[k] = place;
     }

@@ -4,9 +4,10 @@
 //! would need the number (gpurify/pex_unstated.zig, check/erc/check.zig).
 //!
 //! Contents:
-//! - every element of the unstated run is one of the same layout's under a
-//!   stated sheet resistance with the well's own left out, at the nominal
-//!   stack, a corner and an edited corner
+//! - with no capacitance to ground, every element of the unstated run is one
+//!   of the same layout's under a stated sheet resistance with the well's own
+//!   left out, at the nominal stack, a corner and an edited corner; with it,
+//!   the wires have what they have where no well is drawn
 //! - a net in three pieces, one of them a pad whose only via is into the
 //!   well, is one node with its stated capacitance; the rest is written
 //! - a bulk and a port on a well alone get a node
@@ -113,6 +114,30 @@ fn runOf(a: Allocator, deck: []const u8, tail: []const u8, layout: Layout) !gpur
     var f: Fixture = .init("pex/unstated", &.{"PEX-020"}, try std.mem.concat(a, u8, &.{ deck, tail }), .{ .pex = true });
     f.layout = layout;
     return harness.run(a, &f);
+}
+
+/// `deck` with every `area_cap` and `fringe_cap` 0: walls and overlaps
+/// alone couple. A stated well is metal under the wires over it, and takes
+/// the ground capacitance an unstated one, which has no height, leaves them.
+fn plates(a: Allocator, deck: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var words = std.mem.splitScalar(u8, deck, ' ');
+    var zero = false;
+    while (words.next()) |word| {
+        if (zero) try out.append(a, '0');
+        try out.appendSlice(a, if (zero) word[std.mem.findScalar(u8, word, 'a').?..] else word);
+        zero = std.mem.eql(u8, word, "area_cap") or std.mem.eql(u8, word, "fringe_cap");
+        try out.append(a, ' ');
+    }
+    return out.items;
+}
+
+/// `l` with no well drawn.
+fn unwelled(a: Allocator, l: *const Layout) !Layout {
+    var out: Layout = .{};
+    for (l.shapes.items) |s| if (!std.mem.eql(u8, s.layer, "dnwell")) try out.shapes.append(a, s);
+    for (l.labels.items) |t| if (!std.mem.eql(u8, t.layer, "dnwell")) try out.labels.append(a, t);
+    return out;
 }
 
 fn netNamed(r: *const gpurify.Run, name: []const u8) u32 {
@@ -239,13 +264,15 @@ test "an unstated well changes no element but its own" {
     // sheet resistance is the reference: with the elements that end on the
     // well left out, it is the unstated run element for element and bit for
     // bit, on every net but the one only the well joins; at the nominal
-    // stack, at a temperature corner and at one that widens met1.
+    // stack, at a temperature corner and at one that widens met1. The rows
+    // state no ground capacitance (`plates`), so nine are left: seven
+    // resistances and two couplings.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
     const corners = "corner hot temperature 125C\ncorner wide bias met1 20nm\n";
-    const u = try runOf(a, unstated, corners, try drawn(a, true));
-    const s = try runOf(a, stated, corners, try drawn(a, true));
+    const u = try runOf(a, try plates(a, unstated), corners, try drawn(a, true));
+    const s = try runOf(a, try plates(a, stated), corners, try drawn(a, true));
     const br = netNamed(&u, "BR");
     try testing.expectEqual(br, netNamed(&s, "BR"));
     try testing.expectEqual(2, u.outputs.corners.items.len);
@@ -253,22 +280,41 @@ test "an unstated well changes no element but its own" {
         const mine = if (k == 0) &u.outputs.parasitics.? else &u.outputs.corners.items[k - 1].network;
         const theirs = if (k == 0) &s.outputs.parasitics.? else &s.outputs.corners.items[k - 1].network;
         const got = try elements(a, &u, mine, br, .whole);
-        try testing.expect(got.len > 10);
+        try testing.expectEqual(9, got.len);
         try testing.expectEqualSlices(Element, try elements(a, &s, theirs, br, .no_well), got);
     }
+}
+
+test "a wire over an unstated well has the capacitance it has where no well is drawn" {
+    // Oracle: metamorphic. A layer without a height is no metal over or
+    // under anything, so erasing the wells changes no capacitance: the
+    // sorted values of every ground and coupling element are the same bits.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const l = try drawn(a, false);
+    var values: [2]std.ArrayList(f64) = @splat(.empty);
+    for ([_]Layout{ l, try unwelled(a, &l) }, &values) |layout, *out| {
+        const r = try runOf(a, unstated, "", layout);
+        const n = &r.outputs.parasitics.?;
+        for (n.kind.items, n.value.items) |kind, v| if (kind != .resistance) try out.append(a, v);
+        std.mem.sort(f64, out.items, {}, std.sort.asc(f64));
+    }
+    try testing.expect(values[0].items.len > 5);
+    try testing.expectEqualSlices(f64, values[1].items, values[0].items);
 }
 
 test "a substrate solve beside an unstated well is the stated one" {
     // Oracle: metamorphic, as above, with the silicon solved between the
     // diffusions: its resistors join ports, which a well is not, so the
-    // well's own resistance changes none of them.
+    // well's own resistance changes none of them. No ground capacitance.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
     const line = "pex_substrate ports [sd] backside grounded profile [(3um, 10), (50um, 0.1)]\n";
-    const u = try runOf(a, unstated, line, try drawn(a, true));
-    const s = try runOf(a, stated, line, try drawn(a, true));
-    const dry = try runOf(a, unstated, "", try drawn(a, true));
+    const u = try runOf(a, try plates(a, unstated), line, try drawn(a, true));
+    const s = try runOf(a, try plates(a, stated), line, try drawn(a, true));
+    const dry = try runOf(a, try plates(a, unstated), "", try drawn(a, true));
     const br = netNamed(&u, "BR");
     const got = try elements(a, &u, &u.outputs.parasitics.?, br, .whole);
     try testing.expect(got.len > (try elements(a, &dry, &dry.outputs.parasitics.?, br, .whole)).len);
@@ -276,7 +322,8 @@ test "a substrate solve beside an unstated well is the stated one" {
 }
 
 test "a net only the well joins is one node with its other layers' capacitance, named in every output" {
-    // Oracle: the stated run's elements on BR's met1 and met2, summed:
+    // Oracle: the elements of BR's three pads and the strap, summed, where no
+    // well is drawn and they are three nets farther apart than they couple:
     // merging nodes loses no charge. The pads touch nothing but the well,
     // so BR has no resistance here; the bare well NW has one node, which
     // the transistor's bulk and the port sit on.
@@ -291,7 +338,14 @@ test "a net only the well joins is one node with its other layers' capacitance, 
     try testing.expectEqual(1, nodesOn(n, br));
     try testing.expect(nodesOn(&s.outputs.parasitics.?, br) > 4);
     for (n.from.items, n.kind.items) |from, kind| if (kind == .resistance) try testing.expect(n.node_net.items[@backingInt(from)] != br);
-    try testing.expectApproxEqRel(capacitanceOn(&s.outputs.parasitics.?, br, well), capacitanceOn(n, br, well), 1e-12);
+    const l = try drawn(a, true);
+    var apart = try unwelled(a, &l);
+    try apart.label(a, "met1", 8700, 200, "BR2");
+    try apart.label(a, "met1", 11_200, 200, "BR3");
+    const p = try runOf(a, unstated, "", apart);
+    var sum: f64 = 0;
+    for ([_][]const u8{ "BR", "BR2", "BR3" }) |name| sum += capacitanceOn(&p.outputs.parasitics.?, netNamed(&p, name), well);
+    try testing.expectApproxEqRel(sum, capacitanceOn(n, br, well), 1e-12);
     const nw = netNamed(&u, "NW");
     try testing.expectEqual(1, nodesOn(n, nw));
 

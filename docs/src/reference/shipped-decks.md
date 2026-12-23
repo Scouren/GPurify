@@ -7,7 +7,7 @@ with the sources of every number in its header.
 | Name | Process | Grid | Design rules | Electrical rules | Device models |
 |---|---|---|---:|---:|---:|
 | `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 375 | 40 | 27 |
-| `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 280 | 58 | 27 |
+| `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 824 | 58 | 37 |
 | `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 575 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |
 
@@ -98,20 +98,24 @@ sheet resistance; the open_pdks Magic technology file.
   manual gives a 3.3 V and a 5 V limit, the rule id carries `_3.3V` or `_5V`, as the KLayout
   deck names them. The 3.3 V limit applies to every shape and the 5 V limit to shapes touching
   `Dualgate`.
+- The LDMOS, high-resistance poly, OTP, eFuse, SRAM and scribe-line sections, metal slots, dummy
+  fill, density and the MiM capacitor, `MIMTM.11` included.
 - Antenna ratios, electromigration at 85 °C, latch-up rules (tables 55 and 56), butted-diffusion,
-  end-of-line and guard-ring rules.
-- 27 device models: the 3.3 V and 6 V transistors, the native 6 V transistor, the MOS capacitors,
-  diffusion and poly resistors and the metal resistors.
+  end-of-line and guard-ring rules. The [ESD tables](erc/esd.md) are a recommended set, off by
+  default.
+- 37 device models: the 3.3 V, 5 V and 6 V transistors, the native 6 V transistor, the salicide-blocked
+  ESD transistors, eight MOS capacitors, four diodes, and the diffusion, poly and metal resistors.
 - A parasitic stack from diffusion to MetalTop.
 
 **Does not cover.**
 
 - Another metal stack: the deck describes option 16 only.
-- `SB.14a` to `SB.16`, `DV.9`, `NAT.6`, `NAT.9`, `MIMTM.11`, the 30 kÅ top metal (`MT30.*`), the
-  MIM-area antenna rules, and the LDMOS, OTP, eFuse, SRAM and scribe-line sections.
-- Every diode, the well resistors, the vertical bipolar transistors and the inversion-mode MOS
-  capacitors, which take a terminal on a well. The MiM capacitor models, since the layout does
-  not show the MIM option.
+- The 30 kÅ top metal (`MT30.*`), and the MIM-area antenna rules, which need the MiM top plate to be a
+  conductor of the deck.
+- The fuse-window, MTP and EEPROM rules.
+- The vertical bipolar and asymmetric LDMOS transistors, the eFuse, the inductors, the Schottky and
+  Zener diodes and the RF transistors. The MiM capacitor models, since the layout does not show the
+  MIM option. The deck's `unwritten` lines name each, and a layout that draws one is refused.
 - Electromigration lifetime and absolute maximum device voltages, which the open manual does not
   state.
 

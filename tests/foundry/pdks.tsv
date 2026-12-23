@@ -4,6 +4,9 @@
 # root the build's -Dfoundry-root names (default ~/.cache/gpurify/foundry);
 # nothing of them is vendored. All are Apache-2.0 but sky130_klayout_pdk's DRC deck, which
 # is GPL-3.0; its LVS deck is Apache-2.0. Both are only run, never copied.
+# orfs' licence covers its scripts, not its platforms: the OpenRCX rules of
+# sky130hd are read and run from the checkout, and nothing of them is copied.
+# Its first path is a link to the second.
 # name	repository	commit	paths
 gf180mcu_fd_pv	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv	b390a163ab86205006038a4a7eff73b17d54b814	/klayout/drc/ !/klayout/drc/testing/unit/*.lyrdb /klayout/lvs/gf180mcu.lvs /klayout/lvs/rule_decks/
 gf180mcu_fd_sc_mcu7t5v0	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0	0ef8889a8df0acf959683fbe73013f342a2206a2	/LICENSE /cells/*/*.gds /cells/*/*.cdl
@@ -15,4 +18,5 @@ jku_regression	https://github.com/iic-jku/open-pdks-regression-tests	3a97ca55bfb
 open_pdks_magic	https://github.com/RTimothyEdwards/open_pdks	0ec4fa67eade28cd0a4352c04df981840809427b	/sky130/magic/sky130.tech /gf180mcu/magic/gf180mcu.tech /common/preproc.py /sky130/netgen/sky130_setup.tcl /gf180mcu/netgen/gf180mcu_setup.tcl
 sky130_fd_pr	https://github.com/fossi-foundation/skywater-pdk-libs-sky130_fd_pr	403964dc7f9cca5ec1a8cc7b4f2a6f532b781676	/combined_models/ /cells/*/*.spice
 gf180mcu_fd_pr	https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr	84d7b62dc6fb5809ba8db99e76f70d49a7488981	/LICENSE /models/ngspice/*.spice
-gf180mcu_pdk	https://github.com/google/gf180mcu-pdk	de3240d7529a6970437ac3344820aaae7839f215	/LICENSE /docs/physical_verification/design_manual/*.rst /docs/physical_verification/design_manual/tables_clear/
+gf180mcu_pdk	https://github.com/google/gf180mcu-pdk	de3240d7529a6970437ac3344820aaae7839f215	/LICENSE /docs/physical_verification/design_manual/*.rst /docs/physical_verification/design_manual/tables_clear/ /docs/analog/layout/inter_specs/*.rst /docs/analog/layout/inter_specs/tables_clear/ /docs/analog/layout/inter_specs/images/2_cross_section_22.png
+orfs	https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts	df44b09f7fa26c05714b9670d860253315c9145d	/flow/platforms/sky130hd/rcx_patterns.rules /flow/platforms/sky130hs/rcx_patterns.rules

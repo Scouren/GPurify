@@ -172,7 +172,7 @@ E holds the whole of a second, small `sel` shape.
 | `.not_covering(L)` | The shapes that do not. |
 | `.holes()` | Each hole, filled. A hole with an island in it is filled over the island. |
 | `.extents()` | The bounding box of each shape. Boxes that overlap stay separate shapes until a check or another operation merges the layer. |
-| `.corners(len)` | A square reaching `len` to every side of each point where a boundary, a hole's too, turns by exactly 90°, inward or outward and whichever way its edges run. A corner cut at 45° has none. Squares that overlap stay separate, as boxes do under `.extents()`. |
+| `.corners(len)` | A square reaching `len` to every side of each point where a boundary, a hole's too, turns by exactly 90°, inward or outward and whichever way its edges run. A corner cut at 45° has none, and one that rounding to the grid leaves a fraction off 90° is not marked. Squares that overlap stay separate, as boxes do under `.extents()`. |
 | `extent()` | One rectangle: the bounding box of every shape on every drawn layer of the checked top cell (KLayout's `extent`, Calibre's `EXTENT`). It has no receiver and names no layer; a GDS layer the deck does not declare does not count. Empty when nothing is drawn. Under `incremental`, a rule on a layer made from it runs on the whole layout, and under `lvs hierarchical` a deck with one compares flat. |
 | `placements("pattern", ...)` | One rectangle per placement of a cell whose name matches one of the patterns, the top cell included: the bounding box of every shape on every drawn layer that placement holds, its own placements included. Boxes stay separate shapes, unmerged, so two placements of one cell are two boxes. Like `extent()` it has no receiver, and under `incremental` and `lvs hierarchical` it behaves as `extent()` does. A placement that holds nothing gives no box. |
 | `.with_area(bounds)` | The shapes whose area, holes not counted, is within the bounds. |
@@ -230,8 +230,7 @@ across empty space, closer than `len` in a straight line. A gap of exactly `len`
   space between them have that space, as far out as they are nearer than `len`.
 
 What else lies between the two shapes makes no difference, and gaps that touch or overlap are one
-shape. A corner of a shape that faces another corner of the same shape is a gap too, which `notch`
-does not read.
+shape.
 
 ```text
 layer near   = met1.gaps(< 200nm)

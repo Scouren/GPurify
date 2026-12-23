@@ -63,7 +63,7 @@ fn expectSameMarkers(arena: Allocator, loaded: *const gpurify.Loaded) !struct { 
 /// (ids `m.*`) gave; each must have no marker.
 fn databases(arena: Allocator, loaded: *const gpurify.Loaded, mode: hier_drc.Mode) !struct { [2][]const u8, u32 } {
     var extract_diag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, loaded, &extract_diag);
+    const extracted = try gpurify.extract(gpa, arena, loaded, &extract_diag);
     var outputs: gpurify.Outputs = .{};
     _ = try gpurify.runChecks(gpa, arena, loaded, &extracted, .{ .checks = .{ .drc = true }, .device = common.cpu(1), .drc_mode = mode, .markers = true }, &outputs);
     const rep: rdb.Report = .{ .top = "TOP", .grid = loaded.grid, .strings = &loaded.strings, .rules = &loaded.deck.deck.rules, .layers = &loaded.deck.deck.layers, .runs = outputs.runs.items, .violations = &outputs.violations };

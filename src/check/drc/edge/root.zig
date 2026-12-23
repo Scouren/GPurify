@@ -98,8 +98,11 @@ pub fn spacing(c: *const Ctx, r: rows.EdgeSpacing) Error!Verdict {
 /// overlapping in projection by more than `prl`, closer than `limit`
 /// straight across. Two 45-degree edges are parallel when they rise (or
 /// fall) together; their gap and run are measured along their own direction
-/// (`octilinear.facing`), exactly, the gap reported floored. `examined`
-/// counts the parallel pairs within reach that overlap by more than `prl`.
+/// (`octilinear.facing`), exactly, the gap reported floored. A width with no
+/// `prl` also measures an axis edge against a 45-degree one, where a bent bar
+/// is narrowest between its inner corner and its cut outer side
+/// (`octilinear.insideNear45`); two that touch are no width. `examined`
+/// counts the pairs measured.
 pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, prl: Dbu, inside: bool) Error!Verdict {
     const edges = c.store.edgesOnLayer(layer);
     switch (octilinear.anglesOf(edges)) {
@@ -177,12 +180,22 @@ fn facingOctilinear(c: *const Ctx, edges: []const Seg, layer: LayerId, limit: Db
     for (pairs.items) |p| {
         const e = edges[p[0]];
         const f = edges[p[1]];
-        if (octilinear.classOf(e).? != octilinear.classOf(f).?) continue;
+        const class = octilinear.classOf(e).?;
+        const other = octilinear.classOf(f).?;
+        if (class != other) {
+            if (!inside or prl != 0 or octilinear.perpendicular(class, other)) continue;
+            examined += 1;
+            const near = octilinear.insideNear45(e, f) orelse continue;
+            if (near.d2 == 0 or near.d2 >= limit2) continue;
+            const at: geom.Point = .{ .x = @divFloor(near.on_p2.x + near.on_q2.x, 4), .y = @divFloor(near.on_p2.y + near.on_q2.y, 4) };
+            try c.finding(layer, at, .length(geom.ops.isqrt(@divTrunc(near.d2, 2))), .length(limit), report.no_shape);
+            continue;
+        }
         if (prl != 0 and !octilinear.runsPast(e, f, prl)) continue;
         examined += 1;
         const found = octilinear.facing(e, f, inside) orelse continue;
         if (found.twice >= limit2) continue;
-        const at = switch (octilinear.classOf(e).?) {
+        const at = switch (class) {
             .x, .y => rects.gapMidpoint(segBbox(e), segBbox(f)),
             .rise, .fall => found.at,
         };

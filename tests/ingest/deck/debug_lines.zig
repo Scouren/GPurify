@@ -130,9 +130,17 @@ test "the shipped decks' presets hold exactly their sourced grid and ESD rules" 
     defer arena.deinit();
     const a = arena.allocator();
     const Want = struct { deck: []const u8, recipes: []const []const u8, grid: []const []const u8, esd: []const []const u8 };
+    // gf180mcu's ESD MOSFET tables: a row for each kind of transistor, then
+    // the rows on its pick-up ring.
+    const esd_tables = [_][]const u8{
+        "LVESD.3a",      "LVESD.3b",   "LVESD.1",    "LVESD.4b",   "LVESD.4c",     "LVESD.7",   "LVESD.7a",  "LVESD.8b",   "LVESD.8c",     "LVESD.11",   "LVESD.12",    "LVESD.13a",   "LVESD.13b",   "COLVESD.7", "COLVESD.7a",
+        "HVNESD.1",      "HVNESD.4b",  "HVNESD.4c",  "HVNESD.7",   "HVNESD.7a",    "HVNESD.8b", "HVNESD.8c", "HVNESD.11",  "HVNESD.12",    "HVNESD.13a", "HVNESD.13b",  "COHVNESD.7",  "COHVNESD.7a", "HVPESD.1",  "HVPESD.4b",
+        "HVPESD.4c",     "HVPESD.7",   "HVPESD.7a",  "HVPESD.8b",  "HVPESD.8c",    "HVPESD.11", "HVPESD.12", "HVPESD.13a", "HVPESD.13b",   "COHVPESD.7", "COHVPESD.7a", "LVESD.1.tap", "LVESD.5b",    "LVESD.6b",  "LVESD.6c",
+        "LVESD.1.tap.p", "LVESD.5b.p", "LVESD.6b.p", "LVESD.6c.p", "HVNESD.1.tap", "HVNESD.5b", "HVNESD.6b", "HVNESD.6c",  "HVPESD.1.tap", "HVPESD.5b",  "HVPESD.6b",   "HVPESD.6c",
+    };
     const wants = [_]Want{
         .{ .deck = "sky130", .recipes = &.{ "grid", "esd" }, .grid = &.{ "ir_drop", "EM.met1_mcon", "EM.met2_via1", "EM.met3_via2", "EM.met4_via3", "EM.met5_via4" }, .esd = &.{ "esd.pad", "vgs.esd_nfet" } },
-        .{ .deck = "gf180mcu", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.14.3_Mn", "EM.14.3_MT", "EM.14.4_Vn", "EM.14.4_CO", "ir_drop" }, .esd = &.{ "ESD.1", "ESD.2", "ESD.2.notch", "ESD.3a", "ESD.4b", "ESD.5a", "ESD.5b", "ESD.8", "ESD.clamp_path", "ESD.3b", "ESD.7", "ESD.9", "ESD.4a", "ESD.6", "ESD.pl", "ESD.10" } },
+        .{ .deck = "gf180mcu", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.14.3_Mn", "EM.14.3_MT", "EM.14.4_Vn", "EM.14.4_CO", "ir_drop" }, .esd = &([_][]const u8{ "ESD.1", "ESD.2", "ESD.2.notch", "ESD.3a", "ESD.4b", "ESD.5a", "ESD.5b", "ESD.8", "ESD.clamp_path", "ESD.3b", "ESD.7", "ESD.9", "ESD.4a", "ESD.6", "ESD.pl", "ESD.10" } ++ esd_tables) },
         .{ .deck = "ihp_sg13g2", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.Metal1", "EM.Metal2", "EM.Metal3", "EM.Metal4", "EM.Metal5", "EM.TopMetal1", "EM.TopMetal2", "ir_drop" }, .esd = &.{"ESD.pad"} },
         .{ .deck = "asap7", .recipes = &.{"grid"}, .grid = &.{"ir_drop"}, .esd = &.{} },
     };

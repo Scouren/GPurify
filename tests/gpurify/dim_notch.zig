@@ -14,14 +14,16 @@ const Layout = harness.Layout;
 const c = @import("drc_common.zig");
 
 /// `notch(met1) >= 101nm` (`notch`, DRC-024): one finding per merged figure,
-/// at the middle of its narrowest notch, the gap between two parallel edges
-/// of one figure facing each other across empty space. At the limit is legal.
+/// at the middle of its narrowest notch: the gap across empty space between
+/// two facing edges of one figure, or between two of its corners, Euclidean
+/// and floored. At the limit is legal.
 ///
 /// A U drawn as one polygon and as three touching rectangles (merged first);
 /// the same gap between two separate bars, which is spacing and not a notch;
 /// a slot hole (a narrow hole is a notch); a comb with two notches (one
-/// finding, the narrower); a figure whose only narrow gap is corner to corner
-/// (not measured).
+/// finding, the narrower); two squares joined round the far side, near each
+/// other only corner to corner, `(dx, dy)` apart: level, over and at the limit
+/// ((20, 99) is 101 exactly) and touching (joined, so no gap).
 pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void {
     const limit: i64 = 101;
     const deck = try c.oneLayerDeck(arena, "rule n notch(met1) >= 101nm");
@@ -44,9 +46,13 @@ pub fn fixturesInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)
         };
         for (shapes) |s| try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "notch/{s}/{s}", .{ s[0], sd }), &.{"DRC-024"}, deck, s[1], &.{.{ "n", s[2] }}));
     }
-    // Two squares 50 apart corner to corner, joined round the far side; every
-    // facing gap is at least 450.
-    try cases.append(arena, try c.fixture(arena, "notch/corner_gap", &.{"DRC-024"}, deck, try c.met1(arena, &.{ .{ 0, 0, 1000, 1000 }, .{ 1050, 1050, 2050, 2050 }, .{ 0, 1000, 500, 3000 }, .{ 0, 2500, 2050, 3000 }, .{ 1550, 2050, 2050, 2500 } }), &.{.{ "n", &.{} }}));
+    // Every facing gap is at least 450.
+    const Gap = struct { i64, i64, ?i64 };
+    for ([_]Gap{ .{ 50, 50, 70 }, .{ 20, 98, 100 }, .{ 20, 99, null }, .{ 0, 100, 100 }, .{ 0, 101, null }, .{ 72, 72, null }, .{ 0, 0, null } }) |v| {
+        const x, const y = .{ 1000 + v[0], 1000 + v[1] };
+        const drawn = try c.met1(arena, &.{ .{ 0, 0, 1000, 1000 }, .{ x, y, 2050, 2050 }, .{ 0, 1000, 500, 3000 }, .{ 0, 2500, 2050, 3000 }, .{ 1550, 2050, 2050, 2500 } });
+        try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "notch/corner_gap/{d}_{d}", .{ v[0], v[1] }), &.{"DRC-024"}, deck, drawn, &.{.{ "n", try one(arena, v[2] != null, v[2] orelse 0, 1000 + x, 1000 + y) }}));
+    }
     // An island 50 inside a 1000 hole: the gap is spacing between two
     // figures, and the hole itself is 1000 wide.
     var island: Layout = .{};

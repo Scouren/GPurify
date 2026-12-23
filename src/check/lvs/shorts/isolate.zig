@@ -8,8 +8,8 @@
 //! and ground first); IC Validator ShortFinder; Pegasus short locator.
 //!
 //! Per net carrying two or more names, per pair of its names in `StrId`
-//! order (at most `pairs_max` a net, the rest counted on an
-//! `lvs.short_deferred` row): the net's shape graph is built once
+//! order (at most `pairs_max` a net and `work_max` a run, the rest counted
+//! on an `lvs.short_deferred` row per net and cause): the net's shape graph is built once
 //! (graph.zig), the first name's shapes are the sources and the second's
 //! the sinks, and two passes run over it: the single fixes (separate.zig)
 //! and the routes with their cut (flow.zig). Rows per pair:
@@ -43,9 +43,9 @@
 //! off the ignored layers.
 //!
 //! Contents:
-//! - `pub const routes_max: u32`, `pub const pairs_max: u32`
+//! - `pub const routes_max: u32`, `pub const pairs_max: u32`, `pub const work_max: u64`
 //! - `pub const Options = struct`, `pub const Layout = struct`
-//! - `pub fn isolateShorts(gpa: Allocator, design: Design, layout: Layout, strings: *const StrTable, options: Options, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn isolateShorts(scratch: Allocator, gpa: Allocator, design: Design, layout: Layout, strings: *const StrTable, options: Options, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -62,6 +62,7 @@ const report = @import("../../report.zig");
 const Violations = report.Violations;
 const Measurement = report.Measurement;
 const RuleRun = report.RuleRun;
+const Deferral = report.Place.Deferral;
 const NetId = @import("../../topology/net.zig").NetId;
 const Design = @import("../project.zig").Design;
 const graph = @import("graph.zig");
@@ -80,6 +81,14 @@ pub const routes_max: u32 = 16;
 /// The most pairs of names analysed per net; the rest are counted.
 pub const pairs_max: u32 = 16;
 
+/// The most nodes and links searched over a run, each counted once per pair
+/// its net is searched for; past it the pairs left are counted too, so a
+/// block with its supplies shorted ends in bounded time. Measured on a
+/// sky130 block of 25,422 cells, one net of 796,151 nodes: 16 pairs are
+/// 62 M of these and take 28 s (0.45 us each, ReleaseFast, one thread), so
+/// the most is half a minute and the pair that passes it.
+pub const work_max: u64 = 1 << 26;
+
 /// What to analyse; the default analyses every pair over every shape.
 pub const Options = struct {
     /// Only pairs naming one of these; empty: every pair.
@@ -93,6 +102,8 @@ pub const Options = struct {
     supplies_first: bool = false,
     /// Draw each row's marker (a results database was asked for).
     markers: bool = false,
+    /// See `work_max`. One pair is analysed whatever it costs.
+    work: u64 = work_max,
 };
 
 /// The layout facts beyond the extraction.
@@ -117,8 +128,8 @@ const Seed = struct {
     }
 };
 
-/// Two names on one net, in analysis order; `held` when deferred.
-const Pair = struct { net: NetId, names: [2]StrId, supply: bool, held: bool };
+/// Two names on one net, in analysis order; `held` says why when deferred.
+const Pair = struct { net: NetId, names: [2]StrId, supply: bool, held: ?Deferral };
 
 /// The per-pair tables, reused.
 const Work = struct {
@@ -135,37 +146,46 @@ const Work = struct {
 
 /// Isolates every short between two names (module doc). Appends rows and
 /// one `RuleRun` per short id when some net carries two names; nothing
-/// otherwise. Asserts every label's shape is on a net of `design`.
-pub fn isolateShorts(gpa: Allocator, design: Design, layout: Layout, strings: *const StrTable, options: Options, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
-    const seeds = try seedsOf(gpa, design, layout.labels);
-    defer gpa.free(seeds);
+/// otherwise. Works in `scratch`, which it leaves empty: a graph over every
+/// shape of the net and a search per route. `out` and `runs` are `gpa`'s.
+/// Asserts every label's shape is on a net of `design`.
+pub fn isolateShorts(scratch: Allocator, gpa: Allocator, design: Design, layout: Layout, strings: *const StrTable, options: Options, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+    const seeds = try seedsOf(scratch, design, layout.labels);
+    defer scratch.free(seeds);
     var pairs: std.ArrayList(Pair) = .empty;
-    defer pairs.deinit(gpa);
-    const nets_shorted = try pairsInto(gpa, seeds, layout.supplies, options, &pairs);
+    defer pairs.deinit(scratch);
+    const nets_shorted = try pairsInto(scratch, seeds, layout.supplies, options, &pairs);
     if (nets_shorted == 0) return;
     assert(seeds.len >= 2);
 
     var w: Writer = .{ .store = design.store, .strings = strings, .markers = options.markers };
-    defer w.deinit(gpa);
+    defer w.deinit(scratch);
     var landings: std.ArrayList([3]u32) = .empty;
-    defer landings.deinit(gpa);
-    try graph.landingsInto(gpa, design.store, layout.connectivity, &landings);
+    defer landings.deinit(scratch);
+    try graph.landingsInto(scratch, design.store, layout.connectivity, &landings);
     var sg: ShapeGraph = .{};
-    defer sg.deinit(gpa);
+    defer sg.deinit(scratch);
     var work: Work = .{};
-    defer work.deinit(gpa);
+    defer work.deinit(scratch);
     var built: NetId = .none;
     var analysed: u64 = 0;
-    for (pairs.items) |p| {
-        if (p.held) continue;
+    var spent: u64 = 0;
+    for (pairs.items) |*pair| {
+        if (pair.held != null) continue;
+        if (analysed > 0 and spent >= options.work) {
+            pair.held = .run_work;
+            continue;
+        }
+        const p = pair.*;
         if (built != p.net) {
-            try graph.buildInto(gpa, design.store, design.nets, landings.items, p.net, options.scope, &sg);
+            try graph.buildInto(scratch, design.store, design.nets, landings.items, p.net, options.scope, &sg);
             built = p.net;
         }
-        try analysePair(gpa, design, layout, &sg, seeds, p, options, &work, &w);
+        try analysePair(scratch, design, layout, &sg, seeds, p, options, &work, &w);
         analysed += 1;
+        spent += sg.nodeCount() + sg.adj.items.len;
     }
-    try deferredRows(gpa, seeds, pairs.items, &w);
+    try deferredRows(scratch, seeds, pairs.items, &w);
     const per_pair = [_]Kind{ .short_routes, .short_articulation, .short_bridge, .short_cut, .short_route, .short_uncuttable };
     try w.flush(gpa, strings, &per_pair, analysed, out, runs);
     try w.flush(gpa, strings, &.{.short_deferred}, nets_shorted, out, runs);
@@ -211,7 +231,7 @@ fn pairsInto(gpa: Allocator, seeds: []const Seed, supplies: []const StrId, optio
         for (names.items, 0..) |a, i| for (names.items[i + 1 ..]) |b| {
             if (!selected(options.nets, a, b)) continue;
             const supply = isOneOf(supplies, a) or isOneOf(supplies, b);
-            try out.append(gpa, .{ .net = net, .names = .{ a, b }, .supply = supply, .held = on_net >= pairs_max });
+            try out.append(gpa, .{ .net = net, .names = .{ a, b }, .supply = supply, .held = if (on_net >= pairs_max) .net_pairs else null });
             on_net += 1;
         };
     }
@@ -219,10 +239,10 @@ fn pairsInto(gpa: Allocator, seeds: []const Seed, supplies: []const StrId, optio
     // Supply pairs first; when any is analysed, every other pair is held.
     std.mem.sort(Pair, out.items, {}, supplyFirst);
     const any_supply = for (out.items) |p| {
-        if (p.supply and !p.held) break true;
+        if (p.supply and p.held == null) break true;
     } else false;
     if (any_supply) for (out.items) |*p| {
-        if (!p.supply) p.held = true;
+        if (!p.supply and p.held == null) p.held = .supplies_first;
     };
     return nets;
 }
@@ -327,24 +347,27 @@ fn stepRows(gpa: Allocator, w: *Writer, kind: Kind, sg: *const ShapeGraph, route
     }
 }
 
-/// One `lvs.short_deferred` row per net with held pairs: on its lowest
-/// labelled shape, measured the pairs held against the pairs selected,
-/// naming its first held pair.
+/// One `lvs.short_deferred` row per net and cause with held pairs: on its
+/// lowest labelled shape, measured the pairs held for that cause against
+/// the pairs selected, naming the first of them.
 fn deferredRows(gpa: Allocator, seeds: []const Seed, pairs: []const Pair, w: *Writer) Allocator.Error!void {
     var nets: std.ArrayList(NetId) = .empty;
     defer nets.deinit(gpa);
-    for (pairs) |p| if (p.held and std.mem.indexOfScalar(NetId, nets.items, p.net) == null) try nets.append(gpa, p.net);
+    for (pairs) |p| if (p.held != null and std.mem.indexOfScalar(NetId, nets.items, p.net) == null) try nets.append(gpa, p.net);
     for (nets.items) |net| {
-        var held: u32 = 0;
+        var held: std.enums.EnumArray(Deferral, u32) = .initFill(0);
+        var names: std.enums.EnumArray(Deferral, [2]StrId) = .initUndefined();
         var total: u32 = 0;
-        var names: ?[2]StrId = null;
         for (pairs) |p| if (p.net == net) {
             total += 1;
-            if (!p.held) continue;
-            held += 1;
-            if (names == null) names = p.names;
+            const why = p.held orelse continue;
+            if (held.get(why) == 0) names.set(why, p.names);
+            held.getPtr(why).* += 1;
         };
         const lowest = for (seeds) |s| (if (s.net == net) break s.poly) else unreachable;
-        try w.push(gpa, .{ .kind = .short_deferred, .a = lowest, .measured = .count(held), .limit = .count(total), .names = names.? });
+        for (std.enums.values(Deferral)) |why| {
+            if (held.get(why) == 0) continue;
+            try w.push(gpa, .{ .kind = .short_deferred, .a = lowest, .measured = .count(held.get(why)), .limit = .count(total), .names = names.get(why), .place = .{ .deferred = why } });
+        }
     }
 }

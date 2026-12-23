@@ -11,7 +11,7 @@
 //! - `pub const Parts = struct`, `Parts.deinit`, `Parts.of(p, poly: u32) []const Bbox`
 //! - `pub fn widePartsInto(gpa: Allocator, polys: *const LayerRects, labels: []const u32, first_row: u32, wide: []const Bbox, attached: Dbu, stub: ?[2]Dbu, out: *Parts) Allocator.Error!void`
 //! - `pub fn rectSides(r: Bbox) [4]Seg`
-//! - `pub fn rectsRingDist2(boxes: []const Bbox, ring: Ring) DbuArea`
+//! - `pub fn rectsRingDist2(boxes: []const Bbox, ring: Ring) DbuArea`, `pub fn rectsEdgeDist2(boxes: []const Bbox, e: Seg) DbuArea`
 //! - `pub fn marker(store: *const GeometryStore, a: PolyId, b: PolyId, d2: DbuArea, found: ?Found) Point`
 //! - `pub fn addRectRing(n: *Nearest, gpa: Allocator, boxes: []const Bbox, ring: Ring) Allocator.Error!void`
 //! - `pub fn wideAt(gpa: Allocator, store: *const GeometryStore, a: PolyId, b: PolyId, wide_a: []const Bbox, wide_b: []const Bbox, d2: DbuArea) Allocator.Error!Point`
@@ -115,12 +115,17 @@ pub fn rectSides(r: Bbox) [4]Seg {
 /// the largest `DbuArea` for no rectangles.
 pub fn rectsRingDist2(boxes: []const Bbox, ring: Ring) DbuArea {
     var best: DbuArea = std.math.maxInt(DbuArea);
-    for (0..ring.xs.len) |i| {
-        const e = geom.ops.ringEdge(ring.xs, ring.ys, i);
-        for (boxes) |r| for (rectSides(r)) |side| {
-            best = @min(best, geom.ops.segSegDist2(side, e));
-        };
-    }
+    for (0..ring.xs.len) |i| best = @min(best, rectsEdgeDist2(boxes, geom.ops.ringEdge(ring.xs, ring.ys, i)));
+    return best;
+}
+
+/// Squared distance from a set of rectangles' sides to one edge; the
+/// largest `DbuArea` for no rectangles.
+pub fn rectsEdgeDist2(boxes: []const Bbox, e: Seg) DbuArea {
+    var best: DbuArea = std.math.maxInt(DbuArea);
+    for (boxes) |r| for (rectSides(r)) |side| {
+        best = @min(best, geom.ops.segSegDist2(side, e));
+    };
     return best;
 }
 

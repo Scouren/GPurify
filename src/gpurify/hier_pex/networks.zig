@@ -6,8 +6,9 @@
 //! A master's network is its representative's polygons, one net per
 //! class (classes.zig), extracted whole; it keeps every element with an
 //! internal end, each boundary region it touches a port of one node
-//! (ports.zig). The context's is every top net's polygons (and, for the pattern
-//! tables, the neighbours they read), extracted whole; it keeps the
+//! (ports.zig). The context's is every top net's polygons (and the shapes
+//! that can stand between two of them; for the pattern tables, the
+//! neighbours they read), extracted whole; it keeps the
 //! elements between top nets. A net is one side's or the other's, so no
 //! element is kept twice, and every element of the flat run is one
 //! side's (homes.zig): the union is the flat network.
@@ -63,6 +64,7 @@ pub fn subInto(gpa: Allocator, flat: *const GeometryStore, polys: []const u32, n
     var perm: std.ArrayList(u32) = .empty;
     defer perm.deinit(gpa);
     try b.finish(gpa, @intCast(flat.layerCount()), &out.store, &perm);
+    try out.store.skipAs(gpa, flat);
     // Ascending flat rows are ascending layers: the stable sort keeps them.
     for (perm.items, 0..) |old, new| assert(old == new);
     try out.poly_net.resize(gpa, nets.len);

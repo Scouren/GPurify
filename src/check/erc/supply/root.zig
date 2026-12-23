@@ -112,7 +112,7 @@ pub fn checkSoftConnection(r: Record, design: Design, t: *const SoftConnectionTa
         // A soft via is resistive by its statement.
         hard.soft_cut = &.{};
         hard.soft_connects = &.{};
-        try net_.extractNetsInto(gpa, design.store, &hard, &scratch.staged_nets);
+        try net_.extractNetsInto(gpa, gpa, design.store, &hard, &scratch.staged_nets);
         const pieces = &scratch.staged_nets;
         for (soft_nets.items) |n| {
             // The lowest polygon off the soft layers, and the lowest one in

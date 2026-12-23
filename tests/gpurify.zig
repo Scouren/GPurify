@@ -29,7 +29,11 @@ test {
     _ = @import("gpurify/rail_export.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
-    if (@import("paths").comparison_tests) _ = @import("gpurify/fastcap_3d.zig");
+    if (@import("paths").comparison_tests) {
+        _ = @import("gpurify/fastcap_3d.zig");
+        _ = @import("gpurify/fastcap_fringe.zig");
+        _ = @import("gpurify/gf180_lone_wire.zig");
+    }
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     _ = @import("gpurify/mos_bent.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
@@ -59,6 +63,7 @@ test {
     _ = @import("gpurify/hier_inputs.zig");
     _ = @import("gpurify/hier_flatless.zig");
     _ = @import("gpurify/shape_numbers.zig");
+    _ = @import("gpurify/reads.zig");
     _ = @import("gpurify/tile/root.zig");
     _ = @import("gpurify/hier_metamorphic.zig");
     _ = @import("gpurify/hier_arrays.zig");
@@ -107,10 +112,12 @@ test {
     _ = @import("gpurify/ihp_diode_wells.zig");
     _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gate_census.zig");
-    _ = @import("gpurify/gf180_hv_esd.zig");
+    _ = @import("gpurify/gf180_hv_rings.zig");
     _ = @import("gpurify/gf180_bent.zig");
     _ = @import("gpurify/gf180_dies.zig");
     _ = @import("gpurify/gf180_angles.zig");
+    _ = @import("gpurify/gf180_esd.zig");
+    _ = @import("gpurify/layer_corners.zig");
     _ = @import("gpurify/gf180_rules.zig");
     _ = @import("gpurify/flow.zig");
     _ = @import("gpurify/metamorphic.zig");

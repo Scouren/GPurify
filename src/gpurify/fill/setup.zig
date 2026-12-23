@@ -56,9 +56,9 @@ pub fn selection(scratch: Allocator, loaded: *const Loaded, extracted: ?*const E
     try keeps.append(scratch, .{ .rects = covered, .clear = 0 });
     var critical: coupling.Critical = .{};
     if (spec.critical) |c| {
-        try coupling.collect(scratch, loaded, extracted.?, c, avoid, &critical);
-        try keeps.append(scratch, .{ .rects = critical.rects, .clear = c.keep });
-        try keeps.append(scratch, .{ .rects = critical.crossing, .clear = 0 });
+        try coupling.collect(scratch, loaded, extracted.?, c, avoid, layers[0], idOf(loaded, spec.density), &critical);
+        try keeps.append(scratch, .{ .rects = critical.rects[0..critical.kept], .clear = c.keep });
+        try keeps.append(scratch, .{ .rects = critical.rects[critical.kept..], .clear = 0 });
     }
 
     // A square on a cut the design drew would join that cut's net.
@@ -70,7 +70,7 @@ pub fn selection(scratch: Allocator, loaded: *const Loaded, extracted: ?*const E
     var obstacles: Near = .of(die, side);
     if (links or old.len > 0) try obstaclesInto(scratch, keeps.items, &obstacles);
     var critical_near: Near = .of(die, side);
-    for (critical.rects, critical.reach) |r, reach| try critical_near.add(scratch, near.grow(r, reach + 1), 0);
+    for (critical.rects, 0..) |r, i| try critical_near.add(scratch, near.grow(r, critical.reach(i) + 1), 0);
     var mask_shapes: Near = .of(die, side);
     const mask_windows = try scratch.alloc([]Windows, spec.masks.len);
     for (spec.masks, mask_windows, 0..) |m, *w, i| {

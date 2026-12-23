@@ -1564,9 +1564,20 @@ matching "sg13_hv_pmos" single avt 4.5mV·um abeta 0.4%·um    # [MM] sg13g2_hv_
 # a cut's value is its resistance per cut, [PS] §2.14 (Cont on Activ 17, on poly 15).
 # εr: 4.1 above the field oxide, 3.95 for it ([PS] Fig. 1.1.1).
 # Area capacitance to substrate: Metal1 is the measured [PS] §2.17 CAMET1SUB,
-# 37 aF/um2. [PS] publishes no other layer's substrate or fringe capacitance, so
-# the others are parallel-plate ε0·εr/height from the heights above, and fringe
-# is 0 (not published).
+# 37 aF/um2 (31 to 43). [PS] publishes no other layer's, so the others are
+# parallel-plate ε0·εr/height from the heights above; Magic's
+# ihp-sg13g2-extract.tech (nominal, lines 200 to 444) has the same within
+# 0.2 %, and 35.015 for Metal1.
+# Fringe capacitance: that file's `defaultperimeter`, lines 201, 214, 240, 271,
+# 307, 348, 394 and 445: what one side of a lone wire adds to the substrate per
+# um of run, so that the wire has area_cap x width + 2 x fringe_cap. It is not
+# `defaultsidewall` (side to side) nor `defaultsideoverlap` (side to another
+# metal). It is one number for all widths, fitted near the least one. The whole
+# wire at its least width against FastCap on this stack and its passivation:
+# within 1 % for Metal1 to Metal5, 5 % over
+# for GatPoly, 3 % for TopMetal1, 11 % for TopMetal2; at four times that width
+# 3 to 10 % under, TopMetal2 4 % over (tests/gpurify/fastcap_fringe.zig). For
+# TopMetal2 the field gives 27.8, not 31.175: air lies over its passivation.
 pex nsd_c      thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex psd_c      thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ntap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
@@ -1580,21 +1591,21 @@ pex nbl sheet unstated
 # its well, so the tie stands in with its tap's sheet.
 pex pwell_own  thickness 400nm height 0nm sheet 3000ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
 pex pwell_tie  thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0aF/um2 fringe_cap 0aF/um
-pex gatpoly_c  thickness 160nm height 400nm sheet 7ohm dielectric 4.1 area_cap 87.43aF/um2 fringe_cap 0aF/um
+pex gatpoly_c  thickness 160nm height 400nm sheet 7ohm dielectric 4.1 area_cap 87.43aF/um2 fringe_cap 44.537aF/um
 pex cont       thickness 640nm height 400nm sheet 17ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metal1     thickness 420nm height 1040nm sheet 0.11ohm dielectric 4.1 area_cap 37aF/um2 fringe_cap 0aF/um
+pex metal1     thickness 420nm height 1040nm sheet 0.11ohm dielectric 4.1 area_cap 37aF/um2 fringe_cap 39.585aF/um
 pex via1       thickness 540nm height 1460nm sheet 9ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metal2     thickness 490nm height 2000nm sheet 0.088ohm dielectric 4.1 area_cap 18.15aF/um2 fringe_cap 0aF/um
+pex metal2     thickness 490nm height 2000nm sheet 0.088ohm dielectric 4.1 area_cap 18.15aF/um2 fringe_cap 34.798aF/um
 pex via2       thickness 540nm height 2490nm sheet 9ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metal3     thickness 490nm height 3030nm sheet 0.088ohm dielectric 4.1 area_cap 11.98aF/um2 fringe_cap 0aF/um
+pex metal3     thickness 490nm height 3030nm sheet 0.088ohm dielectric 4.1 area_cap 11.98aF/um2 fringe_cap 31.352aF/um
 pex via3       thickness 540nm height 3520nm sheet 9ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metal4     thickness 490nm height 4060nm sheet 0.088ohm dielectric 4.1 area_cap 8.94aF/um2 fringe_cap 0aF/um
+pex metal4     thickness 490nm height 4060nm sheet 0.088ohm dielectric 4.1 area_cap 8.94aF/um2 fringe_cap 29.083aF/um
 pex via4       thickness 540nm height 4550nm sheet 9ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metal5     thickness 490nm height 5090nm sheet 0.088ohm dielectric 4.1 area_cap 7.13aF/um2 fringe_cap 0aF/um
+pex metal5     thickness 490nm height 5090nm sheet 0.088ohm dielectric 4.1 area_cap 7.13aF/um2 fringe_cap 27.527aF/um
 pex topvia1_m5 thickness 850nm height 5580nm sheet 2.2ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex topmetal1  thickness 2000nm height 6430nm sheet 0.018ohm dielectric 4.1 area_cap 5.65aF/um2 fringe_cap 0aF/um
+pex topmetal1  thickness 2000nm height 6430nm sheet 0.018ohm dielectric 4.1 area_cap 5.65aF/um2 fringe_cap 37.383aF/um
 pex topvia2    thickness 2800nm height 8430nm sheet 1.1ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
-pex topmetal2  thickness 3000nm height 11230nm sheet 0.011ohm dielectric 4.1 area_cap 3.23aF/um2 fringe_cap 0aF/um
+pex topmetal2  thickness 3000nm height 11230nm sheet 0.011ohm dielectric 4.1 area_cap 3.23aF/um2 fringe_cap 31.175aF/um
 # Not a foundry number: lateral coupling is looked for within ten times each
 # conductor's thickness, the reach GPurify used before decks stated one.
 extraction rcc coupling_halo 10
@@ -1735,8 +1746,7 @@ device mos pmos_hv_g model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c, nw
 layer gate_other = gate not nmos_lv_g not nmos_hv_g not pmos_lv_g not pmos_hv_g not nmoscl_2 not nmoscl_4
 
 # ======================= Not carried, and why =======================
-# - Sheet and fringe capacitances other than Metal1-substrate are not in [PS];
-#   metal-to-metal area capacitances ([PS] §2.17, 68 aF/um2 M(n)-M(n+1), 42.5
+# - The metal-to-metal area capacitances ([PS] §2.17, 68 aF/um2 M(n)-M(n+1), 42.5
 #   TopMetal1-Metal5, 13 TopMetal2-TopMetal1) have no field in the pex row.
 # - Electromigration with lifetime (Black's equation): [PS] gives current limits
 #   only, no activation energy or current exponent.

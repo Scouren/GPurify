@@ -455,13 +455,15 @@ test "a top-level wire is checked against a block abstract" {
 test "fill between two plates is in series, grounded or gone" {
     // Oracle: closed form. Net a on met1, a fill piece on fillm and net b on
     // met2, 10 × 10 µm stacked 0.1 µm apart in k = 3.9: each gap a parallel
-    // plate C₁ = ε₀k·100 µm²/0.1 µm, a–b directly C₁/3. Floating fill puts
-    // a–fill and fill–b in series: a–b is C₁/3 + C₁/2; grounded, C₁/3 and
-    // each plate gains C₁ to ground; ignored, C₁/3. Only nets a and b remain.
+    // plate C₁ = ε₀k·100 µm²/0.1 µm. The fill covers both plates whole, so
+    // neither sees the other past it. Floating fill puts a–fill and fill–b
+    // in series: a–b is C₁/2; grounded, 0 and each plate gains C₁ to
+    // ground; ignored, as if it were not drawn, C₁/3. Only nets a and b
+    // remain.
     const lib = try std.mem.concat(gpa, u8, &.{ lef_head, "LAYER fillm TYPE ROUTING ; DIRECTION HORIZONTAL ; WIDTH 0.2 ; END fillm\nEND LIBRARY\n" });
     defer gpa.free(lib);
     const c1 = 8.8541878128 * 3.9 * 100.0 / 0.1 / 1000.0;
-    for ([_]struct { []const u8, f64, f64 }{ .{ "floating", c1 / 3.0 + c1 / 2.0, 0 }, .{ "grounded", c1 / 3.0, c1 }, .{ "ignored", c1 / 3.0, 0 } }) |row| {
+    for ([_]struct { []const u8, f64, f64 }{ .{ "floating", c1 / 2.0, 0 }, .{ "grounded", 0, c1 }, .{ "ignored", c1 / 3.0, 0 } }) |row| {
         const d = try std.fmt.allocPrint(gpa,
             \\grid 1nm
             \\extraction rcc coupling_halo 10
@@ -509,7 +511,7 @@ test "fill between two plates is in series, grounded or gone" {
             },
             else => {},
         };
-        try testing.expect(@abs(cc - row[1]) < 1e-9 * row[1]);
+        try testing.expect(@abs(cc - row[1]) < 1e-9 * c1);
         try testing.expect(@abs(ga - row[2]) < 1e-9 * c1);
     }
 }
@@ -579,8 +581,8 @@ test "point to point resistance and net coupling are reported" {
     // Oracle: closed forms (PEX-016). Between x = 10 and 60 µm along a
     // 0.2 µm wire of 0.1 Ω/□ the resistance is 0.1 · 50 / 0.2 = 25 Ω (0
     // from a point to itself); the wires, 100.2 µm long and 0.8 µm apart in
-    // k = 3.9 with met1 0.1 µm thick, couple by ε₀ k t L / S (Weste &
-    // Harris ch. 6). A point off the net, and a net the layout lacks, refuse.
+    // k = 3.9 with met1 0.1 µm thick, couple by the closed form of two facing
+    // walls (PEX-003), worked by hand below. A point off the net, and a net the layout lacks, refuse.
     const d = try std.mem.concat(gpa, u8, &.{
         deck,
         \\report p2p "a" at [(10um, 0um), (60um, 50nm), (10um, 0um)]
@@ -608,7 +610,10 @@ test "point to point resistance and net coupling are reported" {
     try testing.expectEqual(gpurify.p2p.Pair{ .i = 0, .j = 2, .ohms = 0 }, pairs.items[1]);
     const network = &r.outputs.parasitics.?;
     const got = try gpurify.p2p.coupling(a, &r.loaded, &r.extracted, network, reports.coupling.items[0].a, reports.coupling.items[0].b, &why);
-    try testing.expectApproxEqAbs(8.8541878128 * 3.9 * 0.1 * 100.2 / 0.8 / 1000.0, got, 1e-9);
+    // The PEX page's form for wires 0.2 wide and 0.1 thick, 1 over a plane
+    // and 0.8 apart, inside nine tenths of a reach of 1.
+    const faced = 0.1 / 0.8 * @exp(-0.0546 * 0.8) + 1.3 * 0.2 / (0.2 + 5.33 * 0.8) + 0.868 * std.math.pow(f64, 0.2, 0.235) * @exp(-0.644 * 0.8);
+    try testing.expectApproxEqAbs(8.8541878128 * 3.9 * 100.2 * faced / 1000.0, got, 1e-9);
     pairs.clearRetainingCapacity();
     try testing.expectError(error.Refused, gpurify.p2p.resistanceInto(a, a, &r.loaded, &r.extracted, reports.p2p.items[1].net, reports.p2p.items[1].points, &pairs, &why));
     try testing.expect(std.mem.indexOf(u8, why, "no conducting shape") != null);

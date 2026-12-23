@@ -5,7 +5,7 @@
 //! the same `PARAMS` rows feed `analytical.extractInto` then `reduce`
 //! directly, nets stated with the shapes (construct-from-answer).
 //!
-//! Contents: `exact`; helpers `parallel`, `extracted`, `totalOn`,
+//! Contents: `exact`, `p`; helpers `parallel`, `extracted`, `totalOn`,
 //! `couplingFf`, `relative`, `lateralFf`, `interlayerFf`; then the tests.
 
 const std = @import("std");
@@ -14,9 +14,16 @@ const ingest = @import("ingest");
 const extract = @import("extract");
 const fixture = @import("fixture.zig");
 const Poly = fixture.Poly;
-const p = fixture.params;
 const ParasiticNetwork = extract.network.ParasiticNetwork;
 const gpa = testing.allocator;
+
+/// params.deck's rows with no fringe stated: walls and plates alone, the
+/// closed forms below (the fringe forms are facing/strips.zig's).
+const p: fixture.Rows = blk: {
+    var r = fixture.params;
+    r.fringe = @splat(0.0);
+    break :blk r;
+};
 
 /// Closed form against closed form: round-off only.
 const exact: f64 = 1e-9;
@@ -132,7 +139,7 @@ test "analytical interlayer coupling is the parallel plate closed form" {
 
 test "each extraction type keeps what calibre's does of two coupled bars" {
     // Oracle: closed form and the types' definitions (PEX-008), on two m1
-    // bars 6 × 1 µm, 1 µm apart: R = `Rs·6`, ground `Ca·6 + Cf·14`, the
+    // bars 6 × 1 µm, 1 µm apart: R = `Rs·6`, ground `Ca·6`, the
     // coupling `ε₀εr·t·6` (between 0.05 and 0.1 fF). `rcc` keeps it; a
     // threshold above it (0.1 fF) or `rc` or `c` grounds it onto each bar;
     // one below (50 aF) keeps it; `r` drops all C; `cc` and `c` drop R.
@@ -169,7 +176,7 @@ test "a qualification of rc against rcc finds every net's totals unchanged" {
     // conserves each net's total capacitance and every node's, so each
     // net's total C and pin-to-pin resistance agree to round-off; the one
     // coupling reads 0 in the candidate, −100 %; each bar's ground C grows
-    // by `ε₀εr·t·L/S` over `Ca·A + Cf·P`. Each bar's capacitance sits on its
+    // by `ε₀εr·t·L/S` over `Ca·A`. Each bar's capacitance sits on its
     // driver and no capacitance lies past a resistance, so every Elmore
     // delay is exactly 0.
     const bars = parallel(6_000, 1_000, 1_000, 0);

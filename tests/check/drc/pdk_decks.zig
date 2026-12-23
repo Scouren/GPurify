@@ -103,7 +103,8 @@ test "every deck in pdks parses and builds both rule sets" {
 
 test "every deck configures rules and every rule belongs to a domain" {
     // Oracle: construct-from-answer. A deck configures at least one rule, and
-    // every rule it configures is filed by exactly one domain.
+    // every rule it configures is filed by exactly one domain, or is a
+    // `measure`, whose program names its own (check/deck/measure).
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     for (try deckFiles(arena.allocator())) |name| {
@@ -113,14 +114,18 @@ test "every deck configures rules and every rule belongs to a domain" {
         var rs = try check.drc.fromDeck(gpa, &l.deck, &l.strings, &diag);
         defer rs.deinit(gpa);
         var erc: u32 = 0;
+        var measures: u32 = 0;
         for (l.deck.rules.spec) |spec| {
             const kind = l.strings.resolve(spec.kind);
             const is_erc = check.erc.kinds.isKind(kind);
-            // Exactly one domain spells each kind.
-            try testing.expect(is_erc != (check.drc.kinds.byName(kind) != null));
+            const is_measure = std.mem.eql(u8, kind, "measure");
+            // Exactly one of the three spells each kind.
+            const spelled = @as(u32, @intFromBool(is_erc)) + @intFromBool(is_measure) + @intFromBool(check.drc.kinds.byName(kind) != null);
+            try testing.expectEqual(1, spelled);
             erc += @intFromBool(is_erc);
+            measures += @intFromBool(is_measure);
         }
-        const filed = rs.len() + erc;
+        const filed = rs.len() + erc + measures;
         try testing.expect(filed > 0);
         try testing.expectEqual(@as(u32, @intCast(l.deck.rules.spec.len)), filed);
     }
@@ -129,7 +134,7 @@ test "every deck configures rules and every rule belongs to a domain" {
 test "every shipped deck compiles in full" {
     // Oracle: construct-from-answer. A shipped deck compiles with both
     // domains typed, and files every row it states: the DRC rows in deck
-    // order and the ERC rows table by table.
+    // order, the ERC rows table by table and the `measure` rows apart.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     for (try deckFiles(arena.allocator())) |name| {
@@ -146,7 +151,15 @@ test "every shipped deck compiles in full" {
         };
         defer cd.deinit(gpa);
         try testing.expect(!cd.erc.isEmpty());
-        try testing.expectEqual(cd.ruleCount(), cd.drc.len() + cd.erc.len());
+        // Each family by the kinds the deck's rows name, so a row one of
+        // them drops is seen there.
+        var stated = [3]usize{ 0, 0, 0 };
+        for (cd.deck.rules.spec) |spec| {
+            const kind = strings.resolve(spec.kind);
+            stated[if (std.mem.eql(u8, kind, "measure")) 2 else @intFromBool(check.erc.kinds.isKind(kind))] += 1;
+        }
+        try testing.expectEqual(stated, [3]usize{ cd.drc.len(), cd.erc.len(), cd.measures.items.len });
+        try testing.expectEqual(cd.ruleCount(), stated[0] + stated[1] + stated[2]);
     }
 }
 

@@ -45,7 +45,7 @@ const Drawn = struct {
 
     fn finish(d: *Drawn, connectivity: ?ingest.deck.Connectivity) !void {
         try d.lb.finish(gpa, &d.store, &d.ids);
-        if (connectivity) |c| try topology.extractNetsInto(gpa, &d.store, &c, &d.nets);
+        if (connectivity) |c| try topology.extractNetsInto(gpa, gpa, &d.store, &c, &d.nets);
     }
 
     fn deinit(d: *Drawn) void {

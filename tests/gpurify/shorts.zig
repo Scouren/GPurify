@@ -176,6 +176,25 @@ test "the text report lists each route step by step and each cut shape in place,
     try testing.expect(std.mem.indexOf(u8, json.written(), "\"place\":{\"cut_shape\":2,\"cut_size\":2}") != null);
 }
 
+test "the text and json reports say why pairs of names were not searched" {
+    // Oracle: construct-from-answer. Seven names on one net are 21 pairs,
+    // 16 of them searched.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var drawn = try twoRoutes(arena, true);
+    for ([_][]const u8{ "A", "B", "C", "D", "E" }, 0..) |name, i| try drawn.label(arena, "lbl", 10 + 10 * @as(i64, @intCast(i)), 50, name);
+    const r = try runOn(arena, drawn, .{}, .{ .checks = .{ .drc = true } }, 1);
+    const o = &r.outputs;
+    var text: std.Io.Writer.Allocating = .init(arena);
+    try gpurify.@"export".text.writeViolations(&text.writer, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &o.violations, &o.waived);
+    try testing.expect(std.mem.indexOf(u8, text.written(), " nm) 5 of 21 pairs of names not searched, past the pairs of one net; shorted all the same on shape ") != null);
+    var json: std.Io.Writer.Allocating = .init(arena);
+    const header: gpurify.@"export".Header = .{ .tool_version = "t", .deck_path = "t.deck", .layout_path = "t.gds" };
+    try gpurify.@"export".json.writeReport(&json.writer, &header, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, r.summary);
+    try testing.expect(std.mem.indexOf(u8, json.written(), "\"place\":{\"deferred\":5,\"pairs\":21,\"because\":\"net_pairs\"}") != null);
+}
+
 test "temporary labels seed the short analysis alone" {
     // Oracle: construct-from-answer. The layout names VDD only; a temporary
     // VSS on the right pad makes the same two-route short for the

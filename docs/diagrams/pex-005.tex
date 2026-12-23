@@ -14,8 +14,8 @@
   \draw[dim] (3.25,0) -- (3.25,1.6) node[dim label,midway,right=2pt] {\SI{1.376}{\micro\metre}};
   % The network: closed form above each value, field solve below.
   \draw (7.8,2.2) node[circ,label=above:{a}]{}
-    to[C, l=closed \SI{1.025}{\femto\farad}, a=field \SI{1.543}{\femto\farad}] (11.8,2.2) node[circ,label=above:{b}]{};
-  \draw (7.8,2.2) to[C, l_={\begin{tabular}{r}closed \SI{0.859}{\femto\farad}\\ field \SI{0.542}{\femto\farad}\end{tabular}}] (7.8,0) node[ground]{};
-  \draw (11.8,2.2) to[C, l={\begin{tabular}{l}closed \SI{0.859}{\femto\farad}\\ field \SI{0.542}{\femto\farad}\end{tabular}}] (11.8,0) node[ground]{};
+    to[C, l=closed \SI{1.375}{\femto\farad}, a=field \SI{1.543}{\femto\farad}] (11.8,2.2) node[circ,label=above:{b}]{};
+  \draw (7.8,2.2) to[C, l_={\begin{tabular}{r}closed \SI{0.582}{\femto\farad}\\ field \SI{0.542}{\femto\farad}\end{tabular}}] (7.8,0) node[ground]{};
+  \draw (11.8,2.2) to[C, l={\begin{tabular}{l}closed \SI{0.582}{\femto\farad}\\ field \SI{0.542}{\femto\farad}\end{tabular}}] (11.8,0) node[ground]{};
 \end{circuitikz}
 \end{document}

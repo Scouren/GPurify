@@ -135,10 +135,11 @@ pub fn homesInto(scratch: Allocator, req: Request, out: []u32) Allocator.Error!v
 }
 
 /// What the context reads beyond its own nets' polygons, each within
-/// the reach of a polygon of a top net: `nets[n]` for a net not at the
-/// top when `neighbours` (the pattern tables read them; their elements
-/// are the masters'), and `polys[p]` for a polygon on no net (a cut a top
-/// net's resistance passes through). Both cleared first.
+/// the reach of a polygon of a top net: `polys[p]` for the polygon (a cut
+/// the net's resistance passes through, or metal that takes some of its
+/// ground C or stands between it and another), and `nets[n]` for the whole
+/// net when `neighbours` (the pattern tables read them). Their own elements
+/// are the masters'. Both cleared first.
 pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbours: bool, nets: []bool, polys: []bool) Allocator.Error!void {
     assert(homes.len == nets.len);
     assert(polys.len == req.poly_net.len);
@@ -154,8 +155,8 @@ pub fn contextInto(scratch: Allocator, req: Request, homes: []const u32, neighbo
         if (np == nq) continue;
         const top_p = np != no_net and homes[np] == top;
         const top_q = nq != no_net and homes[nq] == top;
-        if (top_p and nq == no_net) polys[q] = true;
-        if (top_q and np == no_net) polys[p] = true;
+        if (top_p and !top_q) polys[q] = true;
+        if (top_q and !top_p) polys[p] = true;
         if (!neighbours) continue;
         if (top_p and nq != no_net and !top_q) nets[nq] = true;
         if (top_q and np != no_net and !top_p) nets[np] = true;
@@ -209,6 +210,13 @@ test "a net's home is its owner until a shape of another owner comes within the 
     try contextInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{20}, .cross = 20 } }, &homes, true, &near, &cut);
     try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &near);
     try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &cut);
+    // At reach 200 all three meet: net 0's square is read, and net 1's
+    // when net 1 is not at the top itself.
+    for ([_]u32{ top, 1 }, [_]bool{ false, true }) |second, read| {
+        try contextInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &none, .reach = .{ .same = &.{200}, .cross = 200 } }, &.{ 0, second, top }, false, &near, &cut);
+        try std.testing.expectEqualSlices(bool, &.{ false, false, false }, &near);
+        try std.testing.expectEqualSlices(bool, &.{ false, true, read }, &cut);
+    }
     // Forced and spreading: net 2 spreads to whatever is within its reach.
     const spreads = [_]bool{ false, false, true };
     try homesInto(gpa, .{ .store = &store, .pieces = &.{ .store = &store }, .owners = &o, .poly_net = &poly_net, .forced = &none, .spreads = &spreads, .reach = .{ .same = &.{30}, .cross = 30 } }, &homes);

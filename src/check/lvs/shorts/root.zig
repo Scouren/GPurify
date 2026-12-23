@@ -10,7 +10,7 @@
 //! - separate.zig: `Separators`, `separatorsInto`
 //! - flow.zig: `Found`, `Routes`, `routesInto`
 //! - rows.zig: `Kind` (the report ids), `Mark`, `Row`, `Writer`
-//! - isolate.zig: `isolateShorts`, `Options`, `Layout`, `routes_max`, `pairs_max`
+//! - isolate.zig: `isolateShorts`, `Options`, `Layout`, `routes_max`, `pairs_max`, `work_max`
 //! - opens.zig: `isolateOpens`, `OpenOptions` (its `Options`), `OpenLayout` (its `Layout`), `pieces_max`
 pub const graph = @import("graph.zig");
 pub const separate = @import("separate.zig");
@@ -24,6 +24,7 @@ pub const Options = isolate.Options;
 pub const Layout = isolate.Layout;
 pub const routes_max = isolate.routes_max;
 pub const pairs_max = isolate.pairs_max;
+pub const work_max = isolate.work_max;
 pub const isolateShorts = isolate.isolateShorts;
 pub const OpenOptions = opens.Options;
 pub const OpenLayout = opens.Layout;

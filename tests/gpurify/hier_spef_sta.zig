@@ -22,12 +22,14 @@ const ex = gpurify.@"export";
 /// Bound on one OpenSTA run, seconds.
 const limit_s = 600;
 
-/// Four sky130 NAND2 20 um apart, the lower two's VPWR rails joined by a
-/// met2 strap over them through a cut in each. No net has a label: the
-/// flat file lists a labelled net's port and not its device pins.
-const cell = "sky130_fd_sc_hd__nand2_1";
+/// Four sky130 flip-flops 20 um apart, the left two's VPWR rails joined by a
+/// met2 strap along their left ends through a cut in each. A net within
+/// met2's reach of the strap, 3.6 um, is extracted in the top; the cell is
+/// 7.36 um long, so the nets of its right half are not. No net has a label:
+/// the flat file lists a labelled net's port and not its device pins.
+const cell = "sky130_fd_sc_hd__dfxtp_1";
 const strap: hier.Over = .{
-    .rects = &.{ .{ 69, 20, .{ 0, 2500, 21380, 2940 } }, .{ 68, 44, .{ 600, 2640, 750, 2790 } }, .{ 68, 44, .{ 20600, 2640, 20750, 2790 } } },
+    .rects = &.{ .{ 69, 20, .{ 0, 2500, 400, 22940 } }, .{ 68, 44, .{ 125, 2640, 275, 2790 } }, .{ 68, 44, .{ 125, 22640, 275, 22790 } } },
 };
 
 /// One net to compare: its name and its driver and loads' pins in one
@@ -169,8 +171,8 @@ test "opensta reads a hierarchical SPEF as it reads the flat one: every net's ca
     try gpurify.hier_pex.planInto(a, &run.loaded, &run.extracted, &run.outputs, &plan);
     try cards_.cardsInto(a, &run.loaded, &run.extracted, &run.outputs, &cards, &why);
     const s = &cards.flat;
-    // The ground rail, the output and the node between the two NMOS stay in
-    // each cell; the strap takes the rest.
+    // The nets of the output's half stay in each cell; the strap takes the
+    // rest.
     try testing.expect(run.outputs.pex_trace.internal_nets >= 4 * 3);
 
     // The flat files: the writer lists a net's device pins when it has no
@@ -226,7 +228,7 @@ test "opensta reads a hierarchical SPEF as it reads the flat one: every net's ca
             try list.append(a, .{ .net = net, .driver = driver, .loads = loads.items });
         }
     }
-    // The strap, and the rails of the two cells it does not reach.
+    // The strapped rail, and what the strap's reach takes from every cell.
     try testing.expect(across >= 3);
 
     const one = try report(a, tmp.dir, "flat.v", "read_spef -reduce flat.spef\n", asked[0].items);

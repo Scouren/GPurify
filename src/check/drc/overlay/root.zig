@@ -267,11 +267,7 @@ pub fn overlap(c: *const Ctx, r: rows.TwoLayers) Error!Verdict {
     try rects.ownersOfInto(gpa, shared, &s.rects_b, &b_rows);
     for (a_rows.items, b_rows.items, 0..) |a_row, b_row, idx| {
         const poly = shared.get(@intCast(idx));
-        var best = (try geom.width.narrowestFacing(gpa, poly, .width, &s.facing)).?;
-        if (try geom.width.narrowestNeck(gpa, poly, r.limit)) |neck| if (neck.gap < best.gap) {
-            best = neck;
-        };
-        if (best.gap >= r.limit) continue;
+        const best = try geom.width.narrowestUnder(gpa, poly, .width, r.limit, &s.facing) orelse continue;
         try c.push(.{ .rule = c.rule, .layer = r.a, .severity = .@"error", .at = best.at, .measured = .length(best.gap), .limit = .length(r.limit), .shape_a = a_row, .shape_b = b_row });
         // The marker is the shared figure that is too narrow.
         try c.markRing(poly.outer());
@@ -414,7 +410,7 @@ fn gateExtension(gate: Polygon, line: Polygon, reference: *const SortedRects) st
             crossed[axis] = false;
             continue;
         }
-        const run = strips.strips(edge, line)[@backingInt(side)].d;
+        const run = strips.strips(edge, .{ .whole = line })[@backingInt(side)].d;
         if (best[axis] == null or run < best[axis].?.d or (run == best[axis].?.d and @backingInt(side) < @backingInt(best[axis].?.side))) best[axis] = .{ .d = run, .side = side, .edge = edge };
     }
     var pick: ?Run = null;

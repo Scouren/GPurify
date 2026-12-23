@@ -35,7 +35,7 @@ the nominal's nodes in the nominal's order.
 | `c` | Capacitance to ground only, one node per net, every coupling grounded |
 | `r` | Resistance only, no capacitance |
 
-![Nets a and b extracted with rcc, a 1.025 fF coupling capacitor between them, and with rc, the same 1.025 fF to ground on each net](../../diagrams/pex-008.svg)
+![Nets a and b extracted with rcc, a 1.375 fF coupling capacitor between them, and with rc, the same 1.375 fF to ground on each net](../../diagrams/pex-008.svg)
 
 **In the deck.**
 
@@ -58,7 +58,7 @@ connect label met2 names met2
 pex met1 thickness 360nm height 1376.1nm sheet 0.125ohm dielectric 4.5 area_cap 25.78aF/um2 fringe_cap 40.57aF/um
 pex via thickness 270nm height 1736.1nm sheet 4.5ohm dielectric 4.5 area_cap 0aF/um2 fringe_cap 0aF/um
 pex met2 thickness 360nm height 2006.1nm sheet 0.125ohm dielectric 4.2 area_cap 17.5aF/um2 fringe_cap 37.76aF/um
-extraction rcc coupling_halo 10 coupling_threshold 0.01fF
+extraction rcc coupling_halo 10 coupling_threshold 0.05fF
 ```
 
 **Example output.** Nets `a` and `b` are met1 wires 10 µm × 0.14 µm, 0.14 µm apart. Net `c` is a
@@ -70,22 +70,22 @@ gpurify pex cross.gds --deck threshold.deck --format spice > cross.sp
 
 ```text
 .subckt cross a b c
-C1 a 0 0.006198f
-C2 a 0 0.858852f
+C1 a 0 0.037421f
+C2 a 0 0.582333f
 R1 a a#1 8.928571
-C3 a b 1.024556f
+C3 a b 1.374687f
 ...
-C6 c 0 0.006198f
-C7 c 0 0.006198f
-C8 c 0 0.264966f
+C6 c 0 0.037421f
+C7 c 0 0.037421f
+C8 c 0 0.249194f
 R3 c c#1 1.250000
 .ends cross
 ```
 
-The 6.198 aF couplings between `c` and each met1 wire are under the 0.01 fF threshold, so each
-appears twice as a capacitor to ground, once on each of its nets. The 1.024556 fF coupling between
+The 37.421 aF couplings between `c` and each met1 wire are under the 0.05 fF threshold, so each
+appears twice as a capacitor to ground, once on each of its nets. The 1.374687 fF coupling between
 `a` and `b` stays. With `extraction cc coupling_halo 10`, the same layout gives
-`C1 a 0 0.858852f` and `C2 a b 1.024556f` and no `R` card.
+`C1 a 0 0.582333f` and `C2 a b 1.374687f` and no `R` card.
 
 **Options.**
 
@@ -142,7 +142,7 @@ metric row reports the worst, mean and RMS percentage difference and how many ro
 tolerance. A coupling listed under both nets counts once. Rows under 0.01 (fF, Ω or fs) in both
 files are not compared.
 
-![Net a in two files: 0.542 fF to ground and 1.543 fF to b in the reference, 0.859 fF and 1.025 fF in the candidate, with the percentage differences](../../diagrams/pex-009.svg)
+![Net a in two files: 0.542 fF to ground and 1.543 fF to b in the reference, 0.582 fF and 1.375 fF in the candidate, with the percentage differences](../../diagrams/pex-009.svg)
 
 In a file GPurify wrote, a name `n<number>` on a net with no port of that name is a number, not a
 name, and the report has a line for each. When both files list the net's device terminals (`*I` in
@@ -185,15 +185,15 @@ candidate closed.spef
 nets: 3 in both, 0 in the reference only, 0 in the candidate only
 tolerance 5%, rows under 0.01 in both not compared
 metric            unit  rows  within  worst%      mean%     rms%      worst row
-total_cap         fF       3       1     -9.637     6.425     7.869  a
-ground_cap        fF       3       1    +58.353    38.902    47.645  a
+total_cap         fF       3       1     -6.037     4.025     4.930  a
+ground_cap        fF       3       1     +7.414     4.943     6.054  a
 pin_to_pin_res    ohm      3       3     +0.000     0.000     0.000  a
 elmore_delay      fs       0       0     +0.000     0.000     0.000  -
-coupling_cap      fF       1       0    -33.581    33.581    33.581  a/b
+coupling_cap      fF       3       2    -10.910     3.637     6.299  a/b
 fail
 ```
 
-The closed forms put 58% more of net `a`'s capacitance to ground and 34% less on its coupling to
+The closed forms put 7% more of net `a`'s capacitance to ground and 11% less on its coupling to
 `b` than the field solve, so the comparison fails and exits with status 1. It exits 0 only when
 every row is within the tolerance and both files hold the same nets. The Elmore delay row is empty
 because each wire here is one region, whose capacitance sits on its first node, so no net has a
@@ -243,7 +243,7 @@ has no `*CONN`. A coupling capacitance is listed under both nets, each with its 
 node first. Resistances are in ohms, capacitances in femtofarads, and inductances in `0.000001 UH`
 units, which are picohenries.
 
-![Net a, a met1 wire up a via to met2, beside net b, and its SPEF network: port a, nodes a:1 to a:3, ground capacitors on a and a:2, and 0.820 fF to b](../../diagrams/pex-010.svg)
+![Net a, a met1 wire up a via to met2, beside net b, and its SPEF network: port a, nodes a:1 to a:3, ground capacitors on a and a:2, and 1.102 fF to b](../../diagrams/pex-010.svg)
 
 `--format dspf` writes the same network as DSPF 1.4: one `*|NET` per net, then every element as a
 SPICE card with `f` and `p` suffixes and ground net `0`. The port node is a pin line,
@@ -284,13 +284,13 @@ gpurify pex cross.gds --deck corners.deck --format spef -o cross.spef > cross.en
 // temperature 398.15 K
 // note: layer via's capacitance does not move with temperature: its pex row states no dielectric_tc
 ...
-*D_NET a 2.274422
+*D_NET a 2.437595
 *CONN
 *P a B
 *CAP
-1 a 0.876009
-2 a b 1.389791
-3 a c 0.008622
+1 a 0.598880
+2 a b 1.794075
+3 a c 0.044641
 *RES
 1 a a:1 10.340906
 ```
@@ -302,19 +302,19 @@ derivatives:
 *VARIATION_PARAMETERS
 1 met1_width INTERCONNECT 0 10
 
-*D_NET a 1.889606
+*D_NET a 1.994441
 ...
 *CAP
-1 a 0.858852 *SC 1:0.00042368919999999366
-2 a b 1.024556 *SC 1:0.0074587678135027095
-3 a c 0.006198 *SC 1:4.427093906399998e-5
+1 a 0.582333 *SC 1:0.00018975558735371824
+2 a b 1.374687 *SC 1:0.009076683040046917
+3 a c 0.037421 *SC 1:0.0001390885040977504
 *RES
 1 a a:1 8.928571 *SC 1:-0.06320512820512816
 ```
 
 ```text
 parameter	step	kind	node	far	nominal	derivative
-met1_width	10	C	a	0	0.8588516	0.00042368919999999366
+met1_width	10	C	a	0	0.5823334116428383	0.00018975558735371824
 met1_width	10	R	a	a:1	8.928571428571429	-0.06320512820512816
 ```
 
@@ -381,34 +381,36 @@ gpurify pex pair.gds --deck wires.deck --format spef > pair.spef
 *R_UNIT 1 OHM
 *L_UNIT 0.000001 UH
 
-*D_NET a 1.964144
+*D_NET a 2.020625
 *CONN
 *P a B
 *CAP
-1 a 0.873071
-2 a b 0.819645
-3 a:2 0.271428
+1 a 0.653426
+2 a b 1.101607
+3 a:2 0.265068
+4 a:2 b 0.000524
 *RES
 1 a a:1 8.878497
 2 a:1 a:2 4.500000
 3 a:2 a:3 1.283333
 *END
 
-*D_NET b 1.508998
+*D_NET b 1.573239
 *CONN
 *P b B
 *CAP
-1 b 0.689353
-2 b a 0.819645
+1 b 0.471108
+2 b a 1.101607
+3 b a:2 0.000524
 *RES
 1 b b:1 7.142857
 *END
 ```
 
-The 0.819645 fF coupling appears under both `a` and `b`, and each net's total counts it:
-0.873071 + 0.819645 + 0.271428 = 1.964144 fF for `a`. The network starts at the port node `a`, so a
+The 1.101607 fF coupling appears under both `a` and `b`, and each net's total counts it:
+0.653426 + 1.101607 + 0.265068 + 0.000524 = 2.020625 fF for `a`. The network starts at the port node `a`, so a
 timing tool sees the whole load on the port. The DSPF cards for the same net start
-`C1 a 0 0.873071f` and `R1 a a:1 8.878497`.
+`C1 a 0 0.653426f` and `R1 a a:1 8.878497`.
 
 An empty layout writes the header and no `*D_NET`, a valid SPEF file with no nets. DSPF and SPICE
 likewise write an empty network.
@@ -462,7 +464,7 @@ layers, each wire as its centre line widened to the LEF `WIDTH` and extended by 
 each end. A placed cell's LEF pin shapes join their net. Each net takes its DEF name. Extraction
 then runs as on any layout, with the deck's `pex` rows, the closed forms and `--quasistatic`.
 
-![A DEF ROUTED met1 segment from (0 0) to (100000 0), drawn 100.2 µm by 0.2 µm, extracted as 50.1 Ω, 8.633 fF to ground and 0.433 fF to the wire b beside it](../../diagrams/pex-014.svg)
+![A DEF ROUTED met1 segment from (0 0) to (100000 0), drawn 100.2 µm by 0.2 µm, extracted as 50.1 Ω, 7.728 fF to ground and 0.738 fF to the wire b beside it](../../diagrams/pex-014.svg)
 
 **In the deck.** Nothing to write beyond the parasitic stack. The deck's layer names match the LEF
 layer names. Give each LEF file with `--lef`:
@@ -494,19 +496,21 @@ gpurify pex route.def --lef tech.lef --deck routed.deck --format spef > route.sp
 ```
 
 ```text
-*D_NET a 9.065705
+*D_NET a 8.466232
 *CONN
 *P a B
 *CAP
-1 a 8.633200
-2 a b 0.432505
+1 a 7.728366
+2 a b 0.737866
 *RES
 1 a a:1 50.100000
 ...
 ```
 
-The wire is 100.2 µm long with its end extensions, or 501 squares at 0.1 Ω: 50.1 Ω. Its ground
-capacitance is 30 aF/µm² × 20.04 µm² plus 40 aF/µm × 200.8 µm, or 8.6332 fF.
+The wire is 100.2 µm long with its end extensions, or 501 squares at 0.1 Ω: 50.1 Ω. Alone,
+its ground capacitance would be 30 aF/µm² × 20.04 µm² plus 40 aF/µm × 200.8 µm, or 8.6332 fF. The
+side that faces `b` gives 0.905 fF of its fringe up to it
+([PEX-003](capacitance.md#pex-003-coupling-capacitance)).
 
 **Status and limits.** Implemented. The resistance and capacitance come from the deck's `pex`
 rows. A routing layer the deck gives no `pex` row reads the LEF's `RESISTANCE RPERSQ`,
@@ -577,7 +581,7 @@ summary:
   pex: ran
 ...
 p2p a (0, 0.07) um to (9.85, 3) um: 14.515476 ohm
-coupling a b: 0.819645 fF
+coupling a b: 1.102131 fF
 ```
 
 From the left end of the met1 wire to the top of the met2 wire, net `a` reads 14.52 Ω: about
@@ -640,7 +644,7 @@ gpurify pex diffpair.gds --deck sky130 --reference diffpair.spice --format spice
 .subckt diffpair inp inn outp outn tail vss
 XM1 outp#1 inp#1 tail#1 vss sky130_fd_pr__nfet_01v8 w=2.0 l=0.5 nf=1 as=1.0 ps=3.0 ad=2.0 pd=6.0
 XM2 outn#1 inn#1 tail#1 vss sky130_fd_pr__nfet_01v8 w=2.0 l=0.5 nf=1 as=1.0 ps=3.0 ad=2.0 pd=6.0
-C1 inp 0 0.087585f
+C1 inp 0 0.053036f
 R1 inp inp#1 0.125000
 ...
 .ends diffpair

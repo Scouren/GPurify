@@ -185,7 +185,8 @@ fn measures(l: *const ValidatedLayer, any: bool, out: *std.ArrayList(Measure)) !
             try out.append(gpa, .{ .w = w, .notch = n });
         } else {
             const w = 2 * try width.narrowestWidth2(gpa, poly, &scratch);
-            const n: ?Twice = if (try width.narrowestFacing(gpa, poly, .notch, &scratch)) |f| Twice.whole(25 * 2 * geom.mulWide(f.gap, f.gap)) else null;
+            // Checked against the cells by tests/geom/notch_corners.zig.
+            const n: ?Twice = if (try width.narrowestPair2(gpa, poly, .notch, far)) |f| Twice.whole(25 * f.d2) else null;
             try out.append(gpa, .{ .w = .whole(25 * w), .notch = n });
         }
     }

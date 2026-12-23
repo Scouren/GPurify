@@ -59,6 +59,7 @@ const PexShapes = @import("pex_corners.zig").Shapes;
 const checks_after = @import("checks_after.zig");
 const shorts_ = @import("shorts.zig");
 const selection = @import("selection.zig");
+const reads = @import("reads.zig");
 const early = @import("early/root.zig");
 const checkpoint = @import("checkpoint/root.zig");
 const incremental = @import("incremental/root.zig");
@@ -128,7 +129,8 @@ pub const RunOptions = struct {
     shorts: shorts_.Selection = .{},
     /// The caller reads the flat layout after the run (`designExtent`,
     /// `loaded.store`): a hierarchical run then builds it
-    /// (`hier_drc.need.Why.layout_output`).
+    /// (`hier_drc.need.Why.layout_output`), and every derived layer is
+    /// computed, not only those the checks read (reads.zig).
     reads_layout: bool = false,
     /// How the DRC's workers take a stage's rules (schedule.zig): the
     /// default is the production schedule; the rest is for tests. The
@@ -357,7 +359,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     if (out.loaded.hierarchy != null or out.loaded.netlist_only) {
         out.extracted = .{};
     } else {
-        out.extracted = try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+        out.extracted = try extracted_.extract(gpa, run_arena, &out.loaded, &diag.extract);
         try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
     }
     out.outputs = .{};
@@ -377,6 +379,7 @@ pub fn requestOf(options: RunOptions) hier_drc.need.Request {
         .drc = c.drc,
         .erc = c.erc,
         .erc_mode = options.erc_mode,
+        .select = selectOf(options),
     };
     assert(r.others == (c.lvs or c.pex));
     assert(r.erc == c.erc and r.drc == c.drc);
@@ -386,9 +389,12 @@ pub fn requestOf(options: RunOptions) hier_drc.need.Request {
 /// Runs the selected checks into `out` (empty on entry). `loaded` comes
 /// from `load` and `extracted` from `extract` over it.
 pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary {
-    // A `hierarchy` control this build cannot honour refuses every selected
-    // check, with the reason, rather than be ignored (fail closed).
-    if (try ingest.deck.hierarchy.refusal(run_arena, &loaded.deck.deck.hierarchy, &loaded.strings)) |why| {
+    // A `hierarchy` control this build cannot honour, or a layout loaded for
+    // a run that reads less, refuses every selected check, with the reason,
+    // rather than be ignored (fail closed).
+    const cannot = try ingest.deck.hierarchy.refusal(run_arena, &loaded.deck.deck.hierarchy, &loaded.strings) orelse
+        try reads.refusal(run_arena, &loaded.deck, &loaded.strings, selectOf(options));
+    if (cannot) |why| {
         const c = options.checks;
         const refused: StageStatus = .{ .refused = why };
         return summarize(run_arena, out, .{ if (c.drc) refused else .not_selected, if (c.erc) refused else .not_selected, if (c.lvs) refused else .not_selected, if (c.pex) refused else .not_selected });
@@ -434,7 +440,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
+    const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ gpa, run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex_args = .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out };
     const pex: StageStatus = if (!options.checks.pex) .not_selected else if (options.pex_hierarchical) try unit(gpa, run_arena, ck, .pex, out, hier_pex.runPex, pex_args) else try unit(gpa, run_arena, ck, .pex, out, checks_pex.runPex, pex_args);
@@ -444,7 +450,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // A run's temporary labels may make a short of their own.
     const layout_checked = options.checks.lvs and loaded.reference != null;
     const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
-    if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
+    if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ gpa, run_arena, loaded, extracted, options.shorts, options.markers, out });
     // A label on no shape names no net: a warning whatever was selected
     // (`compareAlone` records it from the cells it read alone).
     if (loaded.hierarchy == null) try unplaced.recordInto(run_arena, loaded, &loaded.provenance, &extracted.ports, out);
@@ -515,6 +521,14 @@ pub fn tagRuns(run_arena: Allocator, out: *Outputs, stage: Domain) Allocator.Err
 }
 
 // ---- private ----
+
+/// The part of `options` that decides which layers the run reads; null when
+/// it may read any: a run that writes the layout out, keeps every layer's
+/// result for the next run, or weighs each rule by its layers' rows.
+fn selectOf(options: RunOptions) ?reads.Select {
+    if (options.reads_layout or options.incremental != null or options.early != null) return null;
+    return .{ .drc = options.checks.drc, .erc = options.checks.erc, .deselected = options.deselected, .recipe = options.recipe };
+}
 
 /// Runs one domain with a scratch arena over `gpa`, freed on return.
 fn domain(gpa: Allocator, comptime f: anytype, args: anytype) @typeInfo(@TypeOf(f)).@"fn".return_type.? {

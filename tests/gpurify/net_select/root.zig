@@ -288,6 +288,7 @@ test "random layouts: each selection is the shapes an independent net labelling 
         try randomLayout(a, prng.random(), &l);
         var f: Fixture = .init("net_select/random", &.{"DRC-121"}, deck, harness.drc);
         f.layout = l;
+        f.reads_layout = true;
         const ran = try harness.run(a, &f);
         const checks = [_]struct { []const u8, []const u8, *const fn ([]const []const u8, bool) bool }{
             .{ "sel_a", "met1", startsA },

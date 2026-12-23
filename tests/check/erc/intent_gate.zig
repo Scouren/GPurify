@@ -59,8 +59,8 @@ const OneTransistor = struct {
         t.* = .{};
         const spec: nl.NetlistSpec = .{ .nets = 4, .devices = &.{.{ .kind = .mos, .model = "nch", .terminals = &.{ .{ .role = .gate, .net = 0 }, .{ .role = .source, .net = 1 }, .{ .role = .drain, .net = 2 }, .{ .role = .bulk, .net = 3 } } }} };
         t.case = try nl.layoutFromNetlist(gpa, spec, .{}, &t.strings);
-        try topology.extractNetsInto(gpa, &t.case.store, &t.case.connectivity, &t.nets);
-        try topology.recogniseInto(gpa, &t.case.store, &t.nets, &t.case.recognition, &t.devices);
+        try topology.extractNetsInto(gpa, gpa, &t.case.store, &t.case.connectivity, &t.nets);
+        try topology.recogniseInto(gpa, gpa, &t.case.store, &t.nets, &t.case.recognition, &t.devices);
     }
 
     fn deinit(t: *OneTransistor) void {
