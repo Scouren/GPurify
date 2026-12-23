@@ -104,7 +104,7 @@ fn solve(a: Allocator, dir: std.Io.Dir, wire: Wire, length: f64, k: f64) !f64 {
     for (&xs, 0..) |*x, i| x.* = wire.w / 2 + face_reach * std.math.sinh(4 * (2 * @as(f64, @floatFromInt(i)) / face_cols - 1)) / std.math.sinh(@as(f64, 4));
     const ys = try a.alloc(f64, 1 + @as(usize, @intFromFloat((length + 2 * face_reach) / face_row)));
     for (ys, 0..) |*y, i| y.* = face_row * @as(f64, @floatFromInt(i)) - face_reach;
-    return (try fastcap_run.solveLayered(a, dir, "wire", &in, try faces(a, k, &xs, ys), k, 4))[0] * 1e3;
+    return (try fastcap_run.solveCoated(a, dir, "wire", &in, try faces(a, k, &xs, ys), k, 4))[0] * 1e3;
 }
 
 // ---- tests ----

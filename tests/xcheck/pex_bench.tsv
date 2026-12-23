@@ -69,8 +69,8 @@ gf180mcuD	B	m2_over_m1	differs	7.58623	the plate and its sides' fringe (src/extr
 gf180mcuD	B	m3_over_m1	differs	3.15187	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 3.71: ours -15 %, the bench's 3.488 (Magic's A*ov + P*sideoverlap) -6 %; ours is wrong here: metal a layer or more apart reads low (docs, PEX-003)
 gf180mcuD	B	m3_over_m2	differs	7.55936	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 8.18: ours -8 %, the bench's 7.863 (Magic's A*ov + P*sideoverlap) -4 %
 gf180mcuD	B	m4_over_m3	differs	7.55665	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 8.22: ours -8 %, the bench's 7.818 (Magic's A*ov + P*sideoverlap) -5 %
-gf180mcuD	B	m5_over_m1	differs	1.65981	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 2.14: ours -22 %, the bench's 2.147 (Magic's A*ov + P*sideoverlap) within 1 %; ours is wrong here: metal a layer or more apart reads low (docs, PEX-003)
-gf180mcuD	B	m5_over_m4	differs	7.77705	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 8.25: ours -6 %, the bench's 6.043 (Magic's A*ov + P*sideoverlap) -27 %
+gf180mcuD	B	m5_over_m1	differs	1.54129	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 2.14: ours -28 %, the bench's 2.147 (Magic's A*ov + P*sideoverlap) within 1 %; ours is wrong here: metal a layer or more apart reads low (docs, PEX-003)
+gf180mcuD	B	m5_over_m4	differs	7.49418	the plate and its sides' fringe (src/extract/fringe.zig); FastCap on this cell 8.25: ours -9 %, the bench's 6.043 (Magic's A*ov + P*sideoverlap) -27 %
 gf180mcuD	C	s0p2	differs	6.84081	two walls with their fringe (src/extract/wire_fringe.zig); the 2D field of this pair is 7.464: ours -8 %, the bench's 13.780 (Magic's sidewall k*L/(S+offset)) +85 %
 gf180mcuD	C	s0p4	differs	3.91519	two walls with their fringe (src/extract/wire_fringe.zig); the 2D field of this pair is 4.326: ours -9 %, the bench's 5.837 (Magic's sidewall k*L/(S+offset)) +35 %
 gf180mcuD	C	s0p8	differs	2.22433	two walls with their fringe (src/extract/wire_fringe.zig); the 2D field of this pair is 2.452: ours -9 %, the bench's 2.712 (Magic's sidewall k*L/(S+offset)) +11 %
@@ -107,19 +107,19 @@ ihp-sg13g2	A	tm1_plate	agrees	-
 ihp-sg13g2	A	tm1_wire	agrees	-	
 ihp-sg13g2	A	tm2_plate	differs	14.31	area_cap: the deck has the parallel plate at [PS]'s height, under 0.2 % below Magic's; the fringe is the same
 ihp-sg13g2	A	tm2_wire	agrees	-	
-ihp-sg13g2	B	m2_over_m1	differs	6.72262	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	m3_over_m1	differs	2.31224	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	m3_over_m2	differs	6.72262	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	m4_over_m3	differs	6.72262	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	m5_over_m4	differs	6.72262	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	tm1_over_m1	differs	0.730426	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	tm1_over_m5	differs	4.27084	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	B	tm2_over_tm1	differs	1.29651	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
-ihp-sg13g2	C	s0p2	differs	3.81173	closed form eps0*k*t*L/S, no fringe, a lower bound (src/extract/closed_form.zig); the bench's Magic sidewall k*L/(S+offset)
-ihp-sg13g2	C	s0p4	differs	1.90586	closed form eps0*k*t*L/S, no fringe, a lower bound (src/extract/closed_form.zig); the bench's Magic sidewall k*L/(S+offset)
-ihp-sg13g2	C	s0p8	differs	0.952932	closed form eps0*k*t*L/S, no fringe, a lower bound (src/extract/closed_form.zig); the bench's Magic sidewall k*L/(S+offset)
-ihp-sg13g2	C	s1p6	differs	0.476466	closed form eps0*k*t*L/S, no fringe, a lower bound (src/extract/closed_form.zig); the bench's Magic sidewall k*L/(S+offset)
-ihp-sg13g2	C	s3p2	differs	0.238233	closed form eps0*k*t*L/S, no fringe, a lower bound (src/extract/closed_form.zig); the bench's Magic sidewall k*L/(S+offset)
+ihp-sg13g2	B	m2_over_m1	differs	8.454	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -3 % of it; no field value for this cell yet
+ihp-sg13g2	B	m3_over_m1	differs	3.47694	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -8 % of it; no field value for this cell yet; metal a layer or more apart reads low (docs, PEX-003)
+ihp-sg13g2	B	m3_over_m2	differs	8.43325	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -3 % of it; no field value for this cell yet
+ihp-sg13g2	B	m4_over_m3	differs	8.41595	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -3 % of it; no field value for this cell yet
+ihp-sg13g2	B	m5_over_m4	differs	8.40786	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -3 % of it; no field value for this cell yet
+ihp-sg13g2	B	tm1_over_m1	differs	1.84882	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -20 % of it; no field value for this cell yet; metal a layer or more apart reads low (docs, PEX-003)
+ihp-sg13g2	B	tm1_over_m5	differs	6.48764	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -6 % of it; no field value for this cell yet
+ihp-sg13g2	B	tm2_over_tm1	differs	2.69889	the plate and its sides' fringe (src/extract/fringe.zig); the bench's Magic A*ov + P*sideoverlap, ours -13 % of it; no field value for this cell yet
+ihp-sg13g2	C	s0p2	differs	5.81148	two walls with their fringe (src/extract/wire_fringe.zig); the bench's Magic sidewall k*L/(S+offset), ours -42 % of it; no field value for this pair yet
+ihp-sg13g2	C	s0p4	differs	3.3857	two walls with their fringe (src/extract/wire_fringe.zig); the bench's Magic sidewall k*L/(S+offset), ours -19 % of it; no field value for this pair yet
+ihp-sg13g2	C	s0p8	differs	1.92833	two walls with their fringe (src/extract/wire_fringe.zig); the bench's Magic sidewall k*L/(S+offset), ours within 1 %; no field value for this pair yet
+ihp-sg13g2	C	s1p6	differs	0.986278	two walls with their fringe (src/extract/wire_fringe.zig); the bench's Magic sidewall k*L/(S+offset), ours +6 % of it; no field value for this pair yet
+ihp-sg13g2	C	s3p2	differs	0.404295	two walls with their fringe (src/extract/wire_fringe.zig); the bench's Magic sidewall k*L/(S+offset), ours -12 % of it; no field value for this pair yet
 ihp-sg13g2	D	m1	agrees	-	
 ihp-sg13g2	D	m2	agrees	-	
 ihp-sg13g2	D	m3	agrees	-	
