@@ -35,7 +35,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("BJT.2", row(.forbidden, .{ .layer = l("pcomp").outside(l("all_nwell")).interacting(l("drc_bjt")).not(l("drc_bjt")) }, .{}));
     try b.rule("BJT.3", row(.min_spacing_diff, .{ .a = l("comp").outside(l("drc_bjt")), .b = l("drc_bjt") }, .{ .limit = 100 }));
     try b.rule("LVS_BJT.1", row(.forbidden, .{ .layer = l("ncomp").interacting(l("lvs_bjt")).inside(l("dnwell")).@"or"(l("pcomp").interacting(l("lvs_bjt")).inside(l("nwell"))).group().not(l("lvs_bjt")) }, .{}));
-    try b.derived("sram_lv", l("sramcore").notInteracting(l("v5_xtor")).notInteracting(l("dualgate")));
     try b.derived("nw_sram_lv", l("nwell_n_dn").@"and"(l("sram_lv")));
     try b.derived("co_sram_lv", l("contact").@"and"(l("sram_lv")));
     try b.rule("S.DF.4c_LV", row(.min_enclosure, .{ .inner = l("pcomp_out_dn").@"and"(l("sram_lv")).group().interacting(l("nw_sram_lv")), .outer = l("nw_sram_lv") }, .{ .limit = 400 }));

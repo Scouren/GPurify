@@ -145,7 +145,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("NW.6", row(.forbidden, .{ .layer = l("nwell").inside(l("res_mk")).@"and"(l("dnwell")) }, .{}));
     try b.rule("DV.7", row(.forbidden, .{ .layer = l("comp_dv").not(l("dualgate")) }, .{}));
     try b.rule("PL.9", row(.forbidden, .{ .layer = l("poly2").@"and"(l("dualgate")).group().interacting(l("poly2").not(l("dualgate"))) }, .{}));
-    try b.rule("PL.11", row(.forbidden, .{ .layer = l("v5_xtor").notInteracting(l("dualgate")) }, .{}));
+    try b.rule("PL.11", row(.forbidden, .{ .layer = l("v5_xtor").notInteracting(l("dualgate").@"or"(l("otp_mk"))) }, .{}));
     try b.rule("PL.12", row(.forbidden, .{ .layer = l("comp").interacting(l("v5_xtor")).not(l("v5_xtor")) }, .{}));
     try b.rule("SB.8", row(.forbidden, .{ .layer = l("contact").inside(l("sab")) }, .{}));
     try b.rule("ESD.3b", row(.forbidden, .{ .layer = l("esd").@"and"(l("pcomp")) }, .{}));

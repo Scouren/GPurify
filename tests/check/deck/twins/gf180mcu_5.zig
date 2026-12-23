@@ -106,13 +106,11 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("DF.3c_5V", row(.forbidden, .{ .layer = l("comp").overlapping(l("dualgate")).@"and"(l("drc_bjt").interactingCount(l("comp").overlapping(l("dualgate")), 2, null)) }, .{}));
     try b.rule("DF.11", row(.min_width, .{ .layer = l("comp").interacting(l("ncomp").interacting(l("pcomp"))) }, .{ .limit = 300 }));
     try b.rule("DF.12", row(.forbidden, .{ .layer = l("comp").notInteracting(l("schottky_diode")).not(l("nplus").@"or"(l("pplus")).group()) }, .{}));
-    try b.derived("pl_poly", l("poly2").not(l("otp_mk")).not(l("ymtp_mk")).not(l("mvsd")).not(l("mvpsd")));
-    try b.derived("pl_comp", l("comp").not(l("otp_mk")).not(l("ymtp_mk")).not(l("mvsd")).not(l("mvpsd")));
     try b.rule("PL.5b_3.3V", row(.separation_euclidean, .{ .a = l("pl_poly").notInteracting(l("v5_xtor")).notInteracting(l("dualgate")), .b = l("pl_comp") }, .{ .limit = 100 }));
     try b.rule("PL.5b_5V", row(.separation_euclidean, .{ .a = l("pl_poly").interacting(l("dualgate")).outside(l("sramcore")), .b = l("pl_comp") }, .{ .limit = 300 }));
     try b.derived("pl_corner", l("poly2").edges().horizontal().extended(100, 100, 100, 100).@"and"(l("poly2").edges().vertical().extended(100, 100, 100, 100)));
     try b.rule("PL.6", row(.forbidden, .{ .layer = l("pl_corner").not(l("ymtp_mk")).group().inside(l("comp").not(l("ymtp_mk"))) }, .{}));
-    try b.rule("PL.2_3.3V", row(.edge_width, .{ .edges = l("tgate").interacting(l("poly2").notInteracting(l("v5_xtor")).notInteracting(l("dualgate"))).edges().insidePart(l("comp")) }, .{ .limit = 280 }));
+    try b.rule("PL.2_3.3V", row(.edge_width, .{ .edges = l("tgate").interacting(l("poly2").notInteracting(l("v5_xtor")).notInteracting(l("dualgate"))).not(l("otp_mk")).not(l("ymtp_mk")).group().edges().insidePart(l("comp")) }, .{ .limit = 280 }));
     try b.rule("PL.2_5V_n", row(.edge_width, .{ .edges = l("ngate").@"and"(l("dualgate")).@"and"(l("v5_xtor")).group().edges().insidePart(l("comp")) }, .{ .limit = 600 }));
     try b.rule("PL.2_5V_p", row(.edge_width, .{ .edges = l("pgate").@"and"(l("dualgate")).@"and"(l("v5_xtor")).group().edges().insidePart(l("comp")) }, .{ .limit = 500 }));
     try b.rule("PL.2_6V_n", row(.edge_width, .{ .edges = l("ngate").@"and"(l("dualgate")).not(l("v5_xtor")).group().edges().insidePart(l("comp")) }, .{ .limit = 700 }));
@@ -132,7 +130,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("m1_side_v", l("metal1").edges().horizontal().withLength(&.{.{ .at_least = 240 }}).extended(0, 0, 5, 0));
     try b.derived("m1_ends_v", l("m1_eol_v").extended(5, 5, 0, 5).interactingCount(l("m1_eol_v").extended(5, 5, 0, 5).@"and"(l("m1_side_v")), 2, null));
     try b.rule("CO.6a", row(.forbidden, .{ .layer = l("m1_eol_h").extended(0, 0, 0, 60).interacting(l("m1_ends_h")).group().@"or"(l("m1_eol_v").extended(0, 0, 0, 60).interacting(l("m1_ends_v")).group()).group().@"and"(l("contact")) }, .{}));
-    try b.derived("contact_main", l("contact").not(l("sramcore")));
     try b.derived("co_h40", l("contact_main").edges().horizontal().extended(0, 0, 40, 0));
     try b.derived("co_h60", l("contact_main").edges().horizontal().extended(0, 0, 60, 0));
     try b.derived("co_v40", l("contact_main").edges().vertical().extended(0, 0, 40, 0));
@@ -199,10 +196,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("LPW.2b.corner", row(.min_width, .{ .layer = l("lvpwell").interacting(l("lvpwell").sized(5).not(l("lvpwell")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("lvpwell")) }, .{ .limit = 5 }));
     try b.rule("NW.2a_3.3V.corner", row(.min_width, .{ .layer = l("nwell").interacting(l("nwell").sized(5).not(l("nwell")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("nwell")) }, .{ .limit = 5 }));
     try b.rule("NW.2a_5V.corner", row(.min_width, .{ .layer = l("nwell_hv").interacting(l("nwell_hv").sized(5).not(l("nwell_hv")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("nwell_hv")) }, .{ .limit = 5 }));
-    try b.rule("DF.3a_3.3V.corner", row(.min_width, .{ .layer = l("comp").interacting(l("comp").sized(5).not(l("comp")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("comp")) }, .{ .limit = 5 }));
-    try b.rule("DF.3a_5V.corner", row(.min_width, .{ .layer = l("comp_hv").interacting(l("comp_hv").sized(5).not(l("comp_hv")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("comp_hv")) }, .{ .limit = 5 }));
+    try b.rule("DF.3a_3.3V.corner", row(.min_width, .{ .layer = l("comp_notp").interacting(l("comp_notp").sized(5).not(l("comp_notp")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("comp_notp")) }, .{ .limit = 5 }));
+    try b.rule("DF.3a_5V.corner", row(.min_width, .{ .layer = l("comp_hv_notp").interacting(l("comp_hv_notp").sized(5).not(l("comp_hv_notp")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("comp_hv_notp")) }, .{ .limit = 5 }));
     try b.rule("DF.3c_3.3V.corner", row(.min_width, .{ .layer = l("comp_bjt").interacting(l("comp_bjt").sized(5).not(l("comp_bjt")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("comp_bjt")) }, .{ .limit = 5 }));
-    try b.rule("PL.3a.corner", row(.min_width, .{ .layer = l("poly2").interacting(l("poly2").sized(5).not(l("poly2")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("poly2")) }, .{ .limit = 5 }));
+    try b.rule("PL.3a.corner", row(.min_width, .{ .layer = l("poly2_notp").interacting(l("poly2_notp").sized(5).not(l("poly2_notp")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("poly2_notp")) }, .{ .limit = 5 }));
     try b.rule("NP.2.corner", row(.min_width, .{ .layer = l("nplus").interacting(l("nplus").sized(5).not(l("nplus")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("nplus")) }, .{ .limit = 5 }));
     try b.rule("PP.2.corner", row(.min_width, .{ .layer = l("pplus").interacting(l("pplus").sized(5).not(l("pplus")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("pplus")) }, .{ .limit = 5 }));
     try b.rule("SB.2.corner", row(.min_width, .{ .layer = l("sab_main").interacting(l("sab_main").sized(5).not(l("sab_main")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("sab_main")) }, .{ .limit = 5 }));

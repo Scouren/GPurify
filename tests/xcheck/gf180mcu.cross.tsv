@@ -12,7 +12,9 @@
 #            that each lie over several structures and hold no finding of ours
 #   labels   the rule ids the structure tests, / separated (- for several)
 #   box      x1 y1 x2 y2, in the layout's database units (- for several)
-#   cause    why; `untraced` where nobody has looked yet
+#   cause    why, and which side the manual backs, as far as the foundry
+#            deck's output texts ([KL]) quote it; `untraced` where nobody has
+#            looked yet
 BJT.2	foundry	drc_bjt	fail	BJT.3	-52614 2293 -18370 20412	untraced
 BJT.2	foundry	drc_bjt	pass	BJT.3	-52614 26493 -18370 44612	untraced
 BJT.2	foundry	rules	fail	BJT.3	320058 -500 345426 9540	untraced
@@ -40,25 +42,22 @@ BJT.2	foundry	rules	pass	DF.3c_LV	301760 2301552 315760 2308552	untraced
 BJT.2	foundry	rules	pass	DF.3c_LV	354760 2301552 358765 2305552	untraced
 BJT.2	foundry	rules	pass	DF.3c_LV	397765 2301552 412765 2310557	untraced
 BJT.2	foundry	rules	pass	DF.3c_LV	51500 2301552 64500 2314552	untraced
-CO.3	gpurify	contact	fail	CO.7	300830 536459 303495 536931	untraced
-CO.3	gpurify	contact	fail	CO.7	307764 536502 310210 536960	untraced
-CO.3	gpurify	rules	fail	S.CO.3_LV	453169 1809449 507849 1816533	untraced
-CO.4	gpurify	rules	fail	S.CO.4_LV	640399 1809449 694959 1816513	untraced
-CO.4	gpurify	rules	fail	S.CO.4_MV	829640 1809449 886311 1818523	untraced
-CO.5a	gpurify	contact	fail	CO.9	330138 536826 330721 538573	untraced
-CO.5a	gpurify	contact	fail	CO.9	361507 537696 362090 539443	untraced
-CO.5a	gpurify	contact	fail	CO.9	362056 532962 364593 534030	untraced
+CO.3	gpurify	contact	fail	CO.7	300830 536459 303495 536931	the cut lies across Poly2's edge, 0 nm inside; the manual backs ours; CO.7 flags it too, on both sides
+CO.3	gpurify	contact	fail	CO.7	307764 536502 310210 536960	the cut lies across Poly2's edge, 0 nm inside; the manual backs ours; CO.7 flags it too, on both sides
+CO.5a	gpurify	contact	fail	CO.9	330138 536826 330721 538573	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours; CO.9 flags it too, on both sides
+CO.5a	gpurify	contact	fail	CO.9	361507 537696 362090 539443	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours; CO.9 flags it too, on both sides
+CO.5a	gpurify	contact	fail	CO.9	362056 532962 364593 534030	the cut lies across the butting edge, 0 nm inside the N+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5a	gpurify	rules	fail	CO.9	507682 -500 511234 1860	untraced
-CO.5b	gpurify	contact	fail	CO.9	330138 536826 330721 538573	untraced
-CO.5b	gpurify	contact	fail	CO.9	361507 537696 362090 539443	untraced
+CO.5b	gpurify	contact	fail	CO.9	330138 536826 330721 538573	the cut lies across the butting edge, 0 nm inside the P+ COMP; the manual backs ours; CO.9 flags it too, on both sides
+CO.5b	gpurify	contact	fail	CO.9	361507 537696 362090 539443	the cut lies across the butting edge, 0 nm inside the P+ COMP; the manual backs ours; CO.9 flags it too, on both sides
 CO.5b	gpurify	rules	fail	CO.9	507682 -500 511234 1860	untraced
-CO.6a	foundry	contact	fail	CO.6b	214557 860419 216766 861749	untraced
-CO.6a	foundry	contact	fail	CO.6b	214657 800419 216866 801749	untraced
-CO.6a	foundry	contact	fail	CO.6b	83077 1316741 91757 1324971	untraced
-CO.6a	foundry	contact	fail	CO.6b	84552 1617281 93232 1625511	untraced
-CO.6a	foundry	contact	pass	CO.6b	514657 800419 516867 801749	untraced
-CO.6a	gpurify	contact	fail	CO.6	297665 586620 298431 589166	untraced
-CO.6a	gpurify	contact	fail	CO.6	316097 586599 316824 589100	untraced
+CO.6a	foundry	contact	fail	CO.6b	214557 860419 216766 861749	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
+CO.6a	foundry	contact	fail	CO.6b	214657 800419 216866 801749	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
+CO.6a	foundry	contact	fail	CO.6b	83077 1316741 91757 1324971	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
+CO.6a	foundry	contact	fail	CO.6b	84552 1617281 93232 1625511	[KL] takes a step in the metal's side for an end of line; the manual backs ours; CO.6b flags it too, on both sides
+CO.6a	foundry	contact	pass	CO.6b	514657 800419 516867 801749	[KL] takes a step in the metal's side for an end of line; the manual backs ours
+CO.6a	gpurify	contact	fail	CO.6	297665 586620 298431 589166	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6a	gpurify	contact	fail	CO.6	316097 586599 316824 589100	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
 CO.6a	gpurify	contact	pass	CO.6b	527067 800419 528367 801719	untraced
 CO.6a	gpurify	rules	pass	CO.6b	384426 -500 385728 804	untraced
 CO.6b	gpurify	contact	fail	CO.2b	380941 708549 386212 712988	untraced
@@ -78,21 +77,21 @@ CO.6b	gpurify	contact	fail	CO.4	74830 1163884 77970 1168024	untraced
 CO.6b	gpurify	contact	fail	CO.4	80970 1163883 84310 1168223	untraced
 CO.6b	gpurify	contact	fail	CO.4	87310 1163883 90450 1168023	untraced
 CO.6b	gpurify	contact	fail	CO.4	99590 1163884 102520 1167814	untraced
-CO.6b	gpurify	contact	fail	CO.6	218766 860419 220866 861859	untraced
-CO.6b	gpurify	contact	fail	CO.6	218866 800419 220966 801859	untraced
-CO.6b	gpurify	contact	fail	CO.6	219041 984123 221141 985563	untraced
-CO.6b	gpurify	contact	fail	CO.6	297665 586620 298431 589166	untraced
-CO.6b	gpurify	contact	fail	CO.6	298526 586615 299292 589160	untraced
+CO.6b	gpurify	contact	fail	CO.6	218766 860419 220866 861859	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	218866 800419 220966 801859	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	219041 984123 221141 985563	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	297665 586620 298431 589166	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	298526 586615 299292 589160	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
 CO.6b	gpurify	contact	fail	CO.6	299393 586615 300120 589166	untraced
-CO.6b	gpurify	contact	fail	CO.6	316097 586599 316824 589100	untraced
-CO.6b	gpurify	contact	fail	CO.6	316962 586615 317678 589095	untraced
+CO.6b	gpurify	contact	fail	CO.6	316097 586599 316824 589100	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	316962 586615 317678 589095	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
 CO.6b	gpurify	contact	fail	CO.6	317844 586610 318482 589095	untraced
-CO.6b	gpurify	contact	fail	CO.6	49957 1316815 57962 1325495	untraced
-CO.6b	gpurify	contact	fail	CO.6	51432 1617355 59437 1626035	untraced
+CO.6b	gpurify	contact	fail	CO.6	49957 1316815 57962 1325495	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	51432 1617355 59437 1626035	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
 CO.6b	gpurify	contact	fail	CO.6	60962 1316815 68962 1325495	untraced
 CO.6b	gpurify	contact	fail	CO.6	62437 1617355 70437 1626035	untraced
-CO.6b	gpurify	contact	fail	CO.6	71962 1316815 80077 1325495	untraced
-CO.6b	gpurify	contact	fail	CO.6	73437 1617355 81552 1626035	untraced
+CO.6b	gpurify	contact	fail	CO.6	71962 1316815 80077 1325495	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
+CO.6b	gpurify	contact	fail	CO.6	73437 1617355 81552 1626035	the cut sticks out of its metal; the manual backs ours; CO.6 flags it too, on both sides
 CO.6b	gpurify	contact	pass	CO.2b	389043 708549 394314 712988	untraced
 CO.6b	gpurify	contact	pass	CO.3	350485 1111869 353625 1116009	untraced
 CO.6b	gpurify	contact	pass	CO.3	368695 1111869 371835 1116009	untraced
@@ -124,14 +123,12 @@ CO.6b	gpurify	rules	pass	MDP.16b	659983 918743 674666 934665	untraced
 CO.6b	gpurify	rules	pass	MSLOT1.8	352410 1089663 355830 1100663	untraced
 CO.6b	gpurify	rules	pass	O.CO.7	601604 1439304 624304 1456272	untraced
 CO.6b	gpurify	rules	pass	O.SB.4	1089282 1615045 1103784 1628711	untraced
-CO.7	gpurify	contact	fail	CO.10	305142 535598 305738 537020	untraced
-CO.7	gpurify	contact	fail	CO.10	329461 535935 330044 537682	untraced
-CO.7	gpurify	rules	fail	O.CO.7	663304 1439304 687039 1456138	untraced
-CO.7	gpurify	rules	pass	O.CO.7	601604 1439304 624304 1456272	untraced
-CO.8	gpurify	contact	fail	CO.10	305142 535598 305738 537020	untraced
-CO.8	gpurify	contact	fail	CO.10	329461 535935 330044 537682	untraced
-CO.8	gpurify	contact	fail	CO.7	300830 536459 303495 536931	untraced
-CO.8	gpurify	contact	fail	CO.7	307764 536502 310210 536960	untraced
+CO.7	gpurify	contact	fail	CO.10	305142 535598 305738 537020	the cut lies across the gate, 0 nm from it; the manual backs ours; CO.10 flags it too, on both sides
+CO.7	gpurify	contact	fail	CO.10	329461 535935 330044 537682	the cut lies across the gate, 0 nm from it; the manual backs ours; CO.10 flags it too, on both sides
+CO.8	gpurify	contact	fail	CO.10	305142 535598 305738 537020	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.10 flags it too, on both sides
+CO.8	gpurify	contact	fail	CO.10	329461 535935 330044 537682	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.10 flags it too, on both sides
+CO.8	gpurify	contact	fail	CO.7	300830 536459 303495 536931	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.7 flags it too, on both sides
+CO.8	gpurify	contact	fail	CO.7	307764 536502 310210 536960	the cut lies across the gate, 0 nm from COMP; the manual backs ours; CO.7 flags it too, on both sides
 CO.8	gpurify	rules	fail	O.CO.7	663304 1439304 687039 1456138	untraced
 DF.13_3.3V	foundry	comp	fail	DF.4c_LV	-347162 1711083 -342532 1715713	untraced
 DF.13_3.3V	foundry	comp	fail	DF.4c_LV	-371532 1711062 -366272 1716322	untraced
@@ -306,20 +303,9 @@ DF.14_5V	gpurify	rules	pass	MDP.3c	1448111 918743 1490393 970663	untraced
 DF.16_3.3V	foundry	comp	fail	DF.4d_LV	-349022 1815413 -344702 1819733	untraced
 DF.16_3.3V	foundry	comp	fail	DF.4d_LV	-371532 1815392 -366892 1820032	untraced
 DF.16_3.3V	foundry	comp	fail	DF.4d_LV	-400932 1815388 -396612 1819828	untraced
-DF.16_3.3V	gpurify	comp	fail	DF.16_MV	-124157 -77330 -117557 -70730	untraced
-DF.16_3.3V	gpurify	comp	fail	DF.16_MV	-43847 -77305 -36647 -70405	untraced
-DF.16_3.3V	gpurify	comp	fail	DF.16_MV	-63647 -77305 -56897 -70405	untraced
-DF.16_3.3V	gpurify	rules	fail	S.DF.16_LV	1150694 1809449 1252783 1823769	untraced
-DF.16_3.3V	gpurify	rules	fail	Y.DF.16_LV	1314216 2007457 1411694 2017777	untraced
-DF.16_3.3V	gpurify	rules	fail	Y.DF.16_MV	1591313 2007457 1692880 2020257	untraced
-DF.16_3.3V	gpurify	rules	pass	S.DF.16_LV	1009548 1809449 1111694 1823769	untraced
-DF.16_3.3V	gpurify	rules	pass	Y.DF.16_LV	1177681 2007457 1275216 2017777	untraced
-DF.16_3.3V	gpurify	rules	pass	Y.DF.16_MV	1450694 2007457 1552313 2020257	untraced
 DF.16_5V	foundry	comp	fail	DF.4d_MV	-345982 1866983 -340822 1872143	untraced
 DF.16_5V	foundry	comp	fail	DF.4d_MV	-371132 1866962 -365612 1872482	untraced
 DF.16_5V	foundry	comp	fail	DF.4d_MV	-403932 1866958 -398772 1872278	untraced
-DF.16_5V	gpurify	rules	fail	Y.DF.16_MV	1591313 2007457 1692880 2020257	untraced
-DF.16_5V	gpurify	rules	pass	Y.DF.16_MV	1450694 2007457 1552313 2020257	untraced
 DF.17_3.3V	foundry	comp	fail	DF.4c_LV	-347162 1711083 -342532 1715713	untraced
 DF.17_3.3V	foundry	comp	fail	DF.4c_LV	-371532 1711062 -366272 1716322	untraced
 DF.17_3.3V	foundry	comp	fail	DF.4c_LV	-402482 1711058 -397852 1716118	untraced
@@ -345,82 +331,19 @@ DF.19_5V	foundry	comp	fail	DF.4b_MV	-342982 1658443 -337322 1664103	untraced
 DF.19_5V	foundry	comp	fail	DF.4b_MV	-371132 1658422 -364612 1664942	untraced
 DF.19_5V	foundry	comp	fail	DF.4b_MV	-406432 1658418 -400772 1664738	untraced
 DF.19_5V	foundry	rules	fail	MDP.12	1954960 848899 1967720 863102	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.16_MV	-84467 -77083 -76982 -70783	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.17_MV	-84183 -274063 -77138 -267763	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.19_MV	-86200 232157 -76035 238457	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.1a_MV	-382003 649839 -378203 652439	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3a_MV	-215445 1136845 -208695 1143745	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3a_MV	-225540 1136845 -218445 1143745	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3a_MV	-235785 1137067 -228540 1143367	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3a_MV	-275066 1136820 -268466 1143420	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3b	-494468 1293371 -487217 1299972	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3b	-494468 1345381 -487217 1351982	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3b	-504710 1293371 -497468 1300178	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3b	-504710 1345381 -497468 1352188	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3c_MV	-215499 1448905 -208749 1455805	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3c_MV	-225554 1448905 -218499 1455805	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3c_MV	-235759 1449127 -228554 1455427	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.3c_MV	-274971 1448880 -268371 1455480	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.4a_MV	347132 122350 353836 128834	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.4a_MV	366276 122477 373081 128697	untraced
-DF.1a_3.3V	gpurify	comp	fail	DF.7_MV	-551557 21327 -544072 27627	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.16_MV	-384475 -77083 -376975 -70783	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.17_MV	-384190 -274063 -377130 -267763	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.19_MV	-386207 232157 -376027 238457	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.3a_MV	-534982 1137067 -528532 1143367	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.4a_MV	47110 122350 53829 128849	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.4a_MV	66269 122477 73089 128697	untraced
-DF.1a_3.3V	gpurify	comp	pass	DF.7_MV	-851565 21327 -844065 27627	untraced
-DF.1a_3.3V	gpurify	rules	fail	DF.3a_MV	1505030 2239552 1518030 2252552	untraced
-DF.1a_3.3V	gpurify	rules	fail	DF.3a_MV	1557030 2239552 1565030 2252552	untraced
-DF.1a_3.3V	gpurify	rules	fail	DF.3a_MV	1604030 2239552 1617030 2250552	untraced
-DF.1a_3.3V	gpurify	rules	fail	DF.3a_MV	1656030 2239552 1669030 2252552	untraced
-DF.1a_3.3V	gpurify	rules	fail	MDN.15a	1130402 746050 1145923 763891	untraced
-DF.1a_3.3V	gpurify	rules	fail	MDP.16a	606303 918743 620983 934665	untraced
-DF.1a_3.3V	gpurify	rules	fail	MDP.16b	713666 918743 728346 934665	untraced
-DF.1a_3.3V	gpurify	rules	pass	DF.3a_MV	1241025 2239552 1254025 2252552	untraced
-DF.1a_3.3V	gpurify	rules	pass	DF.3a_MV	1293025 2239552 1307025 2246552	untraced
-DF.1a_3.3V	gpurify	rules	pass	DF.3a_MV	1346025 2239552 1350030 2243552	untraced
-DF.1a_3.3V	gpurify	rules	pass	DF.3a_MV	1389030 2239552 1404030 2248557	untraced
-DF.1a_3.3V	gpurify	rules	pass	DF.3a_MV	938765 2239552 951765 2252552	untraced
-DF.1a_5V	foundry	rules	fail	MDN.11	250600 746050 268016 765882	untraced
-DF.1a_5V	foundry	rules	fail	MDN.12	361539 746050 377059 763893	untraced
-DF.1a_5V	gpurify	rules	fail	MDN.10ei	1939143 676210 1947123 707050	untraced
-DF.1a_5V	gpurify	rules	fail	MDN.10eii	-500 746050 7480 776890	untraced
-DF.1a_5V	gpurify	rules	fail	MDN.15a	1130402 746050 1145923 763891	untraced
-DF.1a_5V	gpurify	rules	fail	MDN.15b	1239444 746050 1254966 763893	untraced
-DF.1a_5V	gpurify	rules	fail	MDN.5ai	46481 848899 54461 879743	untraced
-DF.1a_5V	gpurify	rules	fail	MDN.5aii	140443 848899 148427 879743	untraced
-DF.1a_5V	gpurify	rules	fail	MDP.16a	606303 918743 620983 934665	untraced
-DF.1a_5V	gpurify	rules	fail	MDP.16b	713666 918743 728346 934665	untraced
-DF.1a_5V	gpurify	rules	pass	MDN.10ei	1892163 676210 1900143 707050	untraced
-DF.1a_5V	gpurify	rules	pass	MDN.10eii	1986123 676210 1994106 707050	untraced
-DF.1a_5V	gpurify	rules	pass	MDN.15a	1075882 746050 1091402 763891	untraced
-DF.1a_5V	gpurify	rules	pass	MDN.15b	1184923 746050 1200444 763893	untraced
-DF.1a_5V	gpurify	rules	pass	MDN.5ai	-500 848899 7481 879743	untraced
-DF.1a_5V	gpurify	rules	pass	MDN.5aii	93461 848899 101443 879743	untraced
-DF.1a_5V	gpurify	rules	pass	MDP.16a	552620 918743 567303 934665	untraced
-DF.1a_5V	gpurify	rules	pass	MDP.16b	659983 918743 674666 934665	untraced
-DF.2a_3.3V	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
-DF.2a_3.3V	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-DF.2a_3.3V	gpurify	rules	fail	PL.7_MV	1989757 1615045 1997124 1618743	untraced
-DF.2a_3.3V	gpurify	rules	fail	Y.PL.4_MV	881400 2059506 943298 2071782	untraced
-DF.2a_3.3V	gpurify	rules	pass	MDP.9b	889783 1009663 904267 1024587	untraced
-DF.2a_3.3V	gpurify	rules	pass	PL.7_MV	1943377 1615045 1950757 1618743	untraced
-DF.2a_3.3V	gpurify	rules	pass	Y.PL.4_MV	780382 2059506 842400 2071794	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.1a_MV	-382003 649839 -378203 652439	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.3a_MV	-215445 1136845 -208695 1143745	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.3a_MV	-275066 1136820 -268466 1143420	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.3b	-494468 1293371 -487217 1299972	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.3b	-494468 1345381 -487217 1351982	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.3c_MV	-215499 1448905 -208749 1455805	untraced
-DF.3a_3.3V	gpurify	comp	fail	DF.3c_MV	-274971 1448880 -268371 1455480	untraced
-DF.3a_3.3V	gpurify	comp	pass	DF.3b	-104737 1293359 -97465 1300191	untraced
-DF.3a_3.3V	gpurify	comp	pass	DF.3b	-104737 1345369 -97465 1352201	untraced
-DF.3a_3.3V	gpurify	comp	pass	DF.3b	-84194 1293359 -77413 1300140	untraced
-DF.3a_3.3V	gpurify	comp	pass	DF.3b	-84194 1345369 -77413 1352150	untraced
-DF.3a_3.3V	gpurify	comp	pass	DF.3b	-94465 1293359 -87194 1299970	untraced
-DF.3a_3.3V	gpurify	comp	pass	DF.3b	-94465 1345369 -87194 1351980	untraced
+DF.3a_3.3V	gpurify	comp	fail	DF.1a_MV	-382003 649839 -378203 652439	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.1a_MV flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	fail	DF.3a_MV	-215445 1136845 -208695 1143745	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3a_MV flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	fail	DF.3a_MV	-275066 1136820 -268466 1143420	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3a_MV flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	fail	DF.3b	-494468 1293371 -487217 1299972	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3b flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	fail	DF.3b	-494468 1345381 -487217 1351982	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3b flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	fail	DF.3c_MV	-215499 1448905 -208749 1455805	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	fail	DF.3c_MV	-274971 1448880 -268371 1455480	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3a_3.3V	gpurify	comp	pass	DF.3b	-104737 1293359 -97465 1300191	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
+DF.3a_3.3V	gpurify	comp	pass	DF.3b	-104737 1345369 -97465 1352201	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
+DF.3a_3.3V	gpurify	comp	pass	DF.3b	-84194 1293359 -77413 1300140	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
+DF.3a_3.3V	gpurify	comp	pass	DF.3b	-84194 1345369 -77413 1352150	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
+DF.3a_3.3V	gpurify	comp	pass	DF.3b	-94465 1293359 -87194 1299970	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
+DF.3a_3.3V	gpurify	comp	pass	DF.3b	-94465 1345369 -87194 1351980	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
 DF.3a_3.3V	gpurify	rules	fail	DF.3a_MV	1443030 2239552 1466030 2262552	untraced
 DF.3a_3.3V	gpurify	rules	fail	DF.3a_MV	1505030 2239552 1518030 2252552	untraced
 DF.3a_3.3V	gpurify	rules	fail	DF.3a_MV	1557030 2239552 1565030 2252552	untraced
@@ -436,16 +359,13 @@ DF.3a_3.3V	gpurify	rules	fail	MDP.9c	1050435 1009663 1064699 1025587	untraced
 DF.3a_3.3V	gpurify	rules	fail	MDP.9d	1157353 1009663 1171667 1025586	untraced
 DF.3a_3.3V	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 DF.3a_3.3V	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-DF.3a_3.3V	gpurify	rules	fail	O.DF.3a	965169 1439304 1165299 1576045	untraced
-DF.3a_3.3V	gpurify	rules	fail	O.DF.6	1443429 1439304 1643559 1576045	untraced
-DF.3a_3.3V	gpurify	rules	pass	O.DF.3a	726039 1439304 926169 1576045	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-185499 1448905 -177984 1455805	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-215499 1448905 -208749 1455805	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-225554 1448905 -218499 1455805	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-235759 1449127 -228554 1455427	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-255396 1449000 -248359 1455737	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-265371 1448905 -258396 1455825	untraced
-DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-274971 1448880 -268371 1455480	untraced
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-185499 1448905 -177984 1455805	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-215499 1448905 -208749 1455805	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-225554 1448905 -218499 1455805	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-235759 1449127 -228554 1455427	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-255396 1449000 -248359 1455737	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-265371 1448905 -258396 1455825	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
+DF.3c_3.3V	gpurify	comp	fail	DF.3c_MV	-274971 1448880 -268371 1455480	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; DF.3c_MV flags it too, on both sides
 DF.3c_3.3V	gpurify	rules	fail	DF.3c_MV	1499492 119338 1601483 132138	untraced
 DF.4a_3.3V	foundry	comp	fail	DF.8_LV	-347162 2335203 -342532 2339833	untraced
 DF.4a_3.3V	foundry	comp	fail	DF.8_LV	-371532 2335182 -366272 2340442	untraced
@@ -474,16 +394,6 @@ DF.4b_5V	gpurify	comp	fail	DF.19_MV	-60020 231935 -53270 238835	untraced
 DF.4c_3.3V	gpurify	comp	fail	DF.17_LV	-121890 -354190 -115450 -347750	untraced
 DF.4c_3.3V	gpurify	comp	fail	DF.17_LV	-44995 -354165 -38115 -347505	untraced
 DF.4c_3.3V	gpurify	comp	fail	DF.17_LV	-64315 -354165 -57765 -347505	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.17_MV	-123122 -274310 -116522 -267710	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.17_MV	-44443 -274285 -37243 -267385	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.17_MV	-64243 -274285 -57493 -267385	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.4c_MV	-343342 1762523 -337742 1768123	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.4c_MV	-371132 1762502 -364732 1768902	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.4c_MV	-380332 1762523 -374132 1768723	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.4c_MV	-397532 1762498 -392532 1768698	untraced
-DF.4c_3.3V	gpurify	comp	fail	DF.4c_MV	-406132 1762498 -400532 1768698	untraced
-DF.4c_3.3V	gpurify	rules	fail	S.DF.4c_LV	1690641 1809449 1763221 1819442	untraced
-DF.4c_3.3V	gpurify	rules	pass	S.DF.4c_LV	1579041 1809449 1651641 1819452	untraced
 DF.4c_5V	foundry	rules	fail	DV.9	984128 286389 998761 296289	untraced
 DF.4c_5V	gpurify	comp	fail	DF.17_MV	-123122 -274310 -116522 -267710	untraced
 DF.4c_5V	gpurify	comp	fail	DF.17_MV	-44443 -274285 -37243 -267385	untraced
@@ -491,14 +401,6 @@ DF.4c_5V	gpurify	comp	fail	DF.17_MV	-64243 -274285 -57493 -267385	untraced
 DF.4d_3.3V	gpurify	comp	fail	DF.16_LV	-122619 -176370 -116179 -169930	untraced
 DF.4d_3.3V	gpurify	comp	fail	DF.16_LV	-44575 -176345 -37695 -169685	untraced
 DF.4d_3.3V	gpurify	comp	fail	DF.16_LV	-63895 -176345 -57345 -169685	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.16_MV	-124157 -77330 -117557 -70730	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.16_MV	-43847 -77305 -36647 -70405	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.16_MV	-63647 -77305 -56897 -70405	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.4d_MV	-345982 1866983 -340822 1872143	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.4d_MV	-371132 1866962 -365612 1872482	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.4d_MV	-379452 1866983 -374132 1872303	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.4d_MV	-395772 1866958 -390772 1872278	untraced
-DF.4d_3.3V	gpurify	comp	fail	DF.4d_MV	-403932 1866958 -398772 1872278	untraced
 DF.4d_5V	gpurify	comp	fail	DF.16_MV	-124157 -77330 -117557 -70730	untraced
 DF.4d_5V	gpurify	comp	fail	DF.16_MV	-43847 -77305 -36647 -70405	untraced
 DF.4d_5V	gpurify	comp	fail	DF.16_MV	-63647 -77305 -56897 -70405	untraced
@@ -527,103 +429,6 @@ DF.5_3.3V	gpurify	rules	fail	S.DF.7_MV	382499 1949457 487099 1964257	untraced
 DF.5_5V	gpurify	comp	fail	DF.7_MV	-510937 21105 -503737 28005	untraced
 DF.5_5V	gpurify	comp	fail	DF.7_MV	-530737 21105 -523987 28005	untraced
 DF.5_5V	gpurify	comp	fail	DF.7_MV	-591247 21080 -584647 27680	untraced
-DF.6_3.3V	foundry	rules	fail	MDN.6	495711 848899 511234 866743	untraced
-DF.6_3.3V	foundry	rules	fail	MDP.10a	1521071 848899 1574274 871141	untraced
-DF.6_3.3V	foundry	rules	fail	MDP.10b	1705477 848899 1758680 871141	untraced
-DF.6_3.3V	foundry	rules	fail	MDP.5	131465 1009663 145946 1025584	untraced
-DF.6_3.3V	foundry	rules	pass	MDP.10a	1428868 848899 1482071 871141	untraced
-DF.6_3.3V	foundry	rules	pass	MDP.10b	1613274 848899 1666477 871141	untraced
-DF.6_3.3V	gpurify	comp	fail	DF.6_MV	-379915 2178803 -374115 2184603	untraced
-DF.6_3.3V	gpurify	comp	fail	DF.6_MV	-396715 2178778 -391715 2184578	untraced
-DF.6_3.3V	gpurify	rules	fail	MDP.13b	254826 918743 269306 934664	untraced
-DF.6_3.3V	gpurify	rules	fail	MDP.9b	943267 1009663 957751 1024587	untraced
-DF.6_3.3V	gpurify	rules	fail	MDP.9c	1050435 1009663 1064699 1025587	untraced
-DF.6_3.3V	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
-DF.6_3.3V	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-DF.6_3.3V	gpurify	rules	fail	O.DF.6	1443429 1439304 1643559 1576045	untraced
-DF.6_3.3V	gpurify	rules	fail	O.PL.4	405688 1615045 420148 1628486	untraced
-DF.6_3.3V	gpurify	rules	fail	PL.5b_MV	1813925 1615045 1819616 1619686	untraced
-DF.6_3.3V	gpurify	rules	fail	PL.7_MV	1989757 1615045 1997124 1618743	untraced
-DF.6_3.3V	gpurify	rules	fail	S.PL.5b_MV	1325003 1949457 1389511 1959934	untraced
-DF.6_3.3V	gpurify	rules	fail	Y.DF.6_MV	1847180 2007457 1923460 2018250	untraced
-DF.6_3.3V	gpurify	rules	fail	Y.PL.4_MV	881400 2059506 943298 2071782	untraced
-DF.6_3.3V	gpurify	rules	fail	Y.PL.5b_MV	1857903 2059506 1920788 2068041	untraced
-DF.6_3.3V	gpurify	rules	pass	PL.5b_MV	1769224 1615045 1774925 1619688	untraced
-DF.6_3.3V	gpurify	rules	pass	PL.7_MV	1943377 1615045 1950757 1618743	untraced
-DF.6_3.3V	gpurify	rules	pass	S.PL.5b_MV	1221455 1949457 1286003 1959937	untraced
-DF.6_3.3V	gpurify	rules	pass	Y.DF.6_MV	1731880 2007457 1808180 2018260	untraced
-DF.6_3.3V	gpurify	rules	pass	Y.PL.4_MV	780382 2059506 842400 2071794	untraced
-DF.6_3.3V	gpurify	rules	pass	Y.PL.5b_MV	1755978 2059506 1818903 2068044	untraced
-DF.6_5V	foundry	rules	fail	MDN.10b	1610116 676210 1625640 694052	untraced
-DF.6_5V	foundry	rules	fail	MDN.10c	1721563 676210 1739486 697050	untraced
-DF.6_5V	foundry	rules	fail	MDN.10d	1835406 676210 1853163 697053	untraced
-DF.6_5V	foundry	rules	fail	MDN.10ei	1939143 676210 1947123 707050	untraced
-DF.6_5V	foundry	rules	fail	MDN.10eii	-500 746050 7480 776890	untraced
-DF.6_5V	foundry	rules	fail	MDN.11	250600 746050 268016 765882	untraced
-DF.6_5V	foundry	rules	fail	MDN.12	361539 746050 377059 763893	untraced
-DF.6_5V	foundry	rules	fail	MDN.13a	470579 746050 486103 809899	untraced
-DF.6_5V	foundry	rules	fail	MDN.13c	712671 746050 775874 789890	untraced
-DF.6_5V	foundry	rules	fail	MDN.13d	884404 746050 938887 778892	untraced
-DF.6_5V	foundry	rules	fail	MDN.3a	1525476 746050 1540993 763893	untraced
-DF.6_5V	foundry	rules	fail	MDN.3b	1653915 746050 1688840 809893	untraced
-DF.6_5V	foundry	rules	fail	MDN.4a	1816363 746050 1865886 763885	untraced
-DF.6_5V	foundry	rules	fail	MDN.4b	1974109 746050 2004332 809895	untraced
-DF.6_5V	foundry	rules	fail	MDN.5b	241950 848899 257465 866739	untraced
-DF.6_5V	foundry	rules	fail	MDN.7	713801 848899 729324 866743	untraced
-DF.6_5V	foundry	rules	fail	MDP.1	1269527 848899 1284006 864820	untraced
-DF.6_5V	foundry	rules	fail	MDP.13a	100424 918743 162345 933225	untraced
-DF.6_5V	foundry	rules	fail	MDP.13b	254826 918743 269306 934664	untraced
-DF.6_5V	foundry	rules	fail	MDP.13c	361787 918743 382923 934667	untraced
-DF.6_5V	foundry	rules	fail	MDP.1a	840228 918743 874111 934663	untraced
-DF.6_5V	foundry	rules	fail	MDP.2	966593 918743 981073 934666	untraced
-DF.6_5V	foundry	rules	fail	MDP.3	1073553 918743 1091763 934666	untraced
-DF.6_5V	foundry	rules	fail	MDP.3b	1394631 918743 1409111 934665	untraced
-DF.6_5V	foundry	rules	fail	MDP.9b	943267 1009663 957751 1024587	untraced
-DF.6_5V	foundry	rules	fail	MDP.9c	1050435 1009663 1064699 1025587	untraced
-DF.6_5V	foundry	rules	fail	MDP.9d	1157353 1009663 1171667 1025586	untraced
-DF.6_5V	foundry	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
-DF.6_5V	foundry	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-DF.6_5V	foundry	rules	pass	MDN.10b	1555595 676210 1571116 694052	untraced
-DF.6_5V	foundry	rules	pass	MDN.10c	1664640 676210 1682563 697050	untraced
-DF.6_5V	foundry	rules	pass	MDN.10d	1778486 676210 1796406 697053	untraced
-DF.6_5V	foundry	rules	pass	MDN.10ei	1892163 676210 1900143 707050	untraced
-DF.6_5V	foundry	rules	pass	MDN.10eii	1986123 676210 1994106 707050	untraced
-DF.6_5V	foundry	rules	pass	MDN.11	193676 746050 211600 766892	untraced
-DF.6_5V	foundry	rules	pass	MDN.12	307016 746050 322539 763893	untraced
-DF.6_5V	foundry	rules	pass	MDN.13a	416059 746050 431579 809894	untraced
-DF.6_5V	foundry	rules	pass	MDN.13b	525103 746050 540623 763890	untraced
-DF.6_5V	foundry	rules	pass	MDN.13c	634147 746050 673671 789890	untraced
-DF.6_5V	foundry	rules	pass	MDN.13d	814874 746050 845404 780425	untraced
-DF.6_5V	foundry	rules	pass	MDN.3a	1470956 746050 1486476 763893	untraced
-DF.6_5V	foundry	rules	pass	MDN.3b	1579993 746050 1614915 809893	untraced
-DF.6_5V	foundry	rules	pass	MDN.4a	1727840 746050 1777363 763893	untraced
-DF.6_5V	foundry	rules	pass	MDN.4b	1904886 746050 1935109 809893	untraced
-DF.6_5V	foundry	rules	pass	MDN.5b	187427 848899 202950 866739	untraced
-DF.6_5V	foundry	rules	pass	MDN.6	441190 848899 456711 866743	untraced
-DF.6_5V	foundry	rules	pass	MDN.7	659280 848899 674801 866743	untraced
-DF.6_5V	foundry	rules	pass	MDP.1	1216045 848899 1230527 864820	untraced
-DF.6_5V	foundry	rules	pass	MDP.10	1323006 848899 1337086 864821	untraced
-DF.6_5V	foundry	rules	pass	MDP.13a	-500 918743 61424 933225	untraced
-DF.6_5V	foundry	rules	pass	MDP.13b	201345 918743 215826 934667	untraced
-DF.6_5V	foundry	rules	pass	MDP.13c	308306 918743 322787 934667	untraced
-DF.6_5V	foundry	rules	pass	MDP.1a	767346 918743 801228 934663	untraced
-DF.6_5V	foundry	rules	pass	MDP.2	913111 918743 927593 934667	untraced
-DF.6_5V	foundry	rules	pass	MDP.3	1020073 918743 1034553 934666	untraced
-DF.6_5V	foundry	rules	pass	MDP.3b	1342650 918743 1355631 934665	untraced
-DF.6_5V	foundry	rules	pass	MDP.5	77984 1009663 92465 1025583	untraced
-DF.6_5V	foundry	rules	pass	MDP.9c	996751 1009663 1011435 1025587	untraced
-DF.6_5V	foundry	rules	pass	MDP.9d	1103699 1009663 1118353 1025586	untraced
-DF.6_5V	foundry	rules	pass	MDP.9ei	1210667 1009663 1225150 1025585	untraced
-DF.6_5V	foundry	rules	pass	MDP.9eii	1317634 1009663 1332114 1025585	untraced
-DF.6_5V	gpurify	rules	fail	Y.DF.6_MV	1847180 2007457 1923460 2018250	untraced
-DF.6_5V	gpurify	rules	fail	Y.PL.4_MV	881400 2059506 943298 2071782	untraced
-DF.6_5V	gpurify	rules	fail	Y.PL.5b_MV	1857903 2059506 1920788 2068041	untraced
-DF.6_5V	gpurify	rules	pass	Y.DF.6_MV	1731880 2007457 1808180 2018260	untraced
-DF.6_5V	gpurify	rules	pass	Y.PL.4_MV	780382 2059506 842400 2071794	untraced
-DF.6_5V	gpurify	rules	pass	Y.PL.5b_MV	1755978 2059506 1818903 2068044	untraced
-DF.7_3.3V	gpurify	comp	fail	DF.7_MV	-510937 21105 -503737 28005	untraced
-DF.7_3.3V	gpurify	comp	fail	DF.7_MV	-530737 21105 -523987 28005	untraced
-DF.7_3.3V	gpurify	comp	fail	DF.7_MV	-591247 21080 -584647 27680	untraced
 DF.7_3.3V	gpurify	rules	fail	S.DF.7_MV	382499 1949457 487099 1964257	untraced
 DF.8_3.3V	gpurify	comp	fail	DF.4a_LV	102260 205340 108700 211780	untraced
 DF.8_3.3V	gpurify	comp	fail	DF.4a_LV	115450 -79590 121890 -73150	untraced
@@ -631,32 +436,21 @@ DF.8_3.3V	gpurify	comp	fail	DF.4a_LV	24925 205365 31805 212025	untraced
 DF.8_3.3V	gpurify	comp	fail	DF.4a_LV	38115 -79565 44995 -72905	untraced
 DF.8_3.3V	gpurify	comp	fail	DF.4a_LV	44575 205365 51125 212025	untraced
 DF.8_3.3V	gpurify	comp	fail	DF.4a_LV	57765 -79565 64315 -72905	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.4a_MV	328053 122230 334493 128670	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.4a_MV	385776 122255 392326 128915	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.4a_MV	405096 122255 411976 128915	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.8_MV	-343325 2386643 -337725 2392243	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.8_MV	-371115 2386622 -364715 2393022	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.8_MV	-380315 2386643 -374115 2392843	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.8_MV	-397515 2386618 -392515 2392818	untraced
-DF.8_3.3V	gpurify	comp	fail	DF.8_MV	-406115 2386618 -400515 2392818	untraced
 DF.8_5V	gpurify	comp	fail	DF.4a_MV	328053 122230 334493 128670	untraced
 DF.8_5V	gpurify	comp	fail	DF.4a_MV	385776 122255 392326 128915	untraced
 DF.8_5V	gpurify	comp	fail	DF.4a_MV	405096 122255 411976 128915	untraced
-DF.9	gpurify	rules	fail	O.DF.9	1921689 1439304 2121819 1576045	untraced
-DF.9	gpurify	rules	fail	O.SB.3	1036442 1615045 1050282 1628885	untraced
-DF.9	gpurify	rules	pass	O.DF.9	1682559 1439304 1882689 1576045	untraced
-DN.2a	gpurify	dnwell	fail	DN.3	-1195020 284215 -1170900 306335	untraced
-DN.2a	gpurify	dnwell	fail	DN.3	-1195020 344225 -1170900 366345	untraced
-DN.2a	gpurify	dnwell	fail	DN.3	-1195020 404235 -1170900 426355	untraced
-DN.2a	gpurify	dnwell	fail	DN.3	-1195020 464245 -1170900 486365	untraced
+DN.2a	gpurify	dnwell	fail	DN.3	-1195020 284215 -1170900 306335	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
+DN.2a	gpurify	dnwell	fail	DN.3	-1195020 344225 -1170900 366345	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
+DN.2a	gpurify	dnwell	fail	DN.3	-1195020 404235 -1170900 426355	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
+DN.2a	gpurify	dnwell	fail	DN.3	-1195020 464245 -1170900 486365	wells without a tap: ours holds them to both net rows, [KL] to the other-net row; the manual does not say; DN.3 flags it too, on both sides
 DN.2a	gpurify	rules	fail	DN.2b	688765 2115552 699765 2121552	untraced
 DN.2a	gpurify	rules	fail	DN.2b	738765 2115552 749765 2126552	untraced
 DN.2a	gpurify	rules	fail	DN.2b	788765 2115552 799765 2126552	untraced
 DN.2a	gpurify	rules	fail	DN.2b	838765 2115552 849765 2126552	untraced
 DN.2a	gpurify	rules	fail	DN.2b	888765 2115552 899765 2123552	untraced
-DN.2b	foundry	dnwell	fail	DN.1	-169709 20719 -156109 27519	untraced
-DN.2b	foundry	dnwell	fail	DN.2a	-222104 105078 -213304 115818	untraced
-DN.2b	foundry	dnwell	fail	DN.2a	-328652 105103 -319852 114143	untraced
+DN.2b	foundry	dnwell	fail	DN.1	-169709 20719 -156109 27519	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; DN.1 flags it too, on both sides
+DN.2b	foundry	dnwell	fail	DN.2a	-222104 105078 -213304 115818	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; DN.2a flags it too, on both sides
+DN.2b	foundry	dnwell	fail	DN.2a	-328652 105103 -319852 114143	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; DN.2a flags it too, on both sides
 DN.2b	foundry	rules	fail	DN.2a	433765 2115552 454765 2136552	untraced
 DN.2b	foundry	rules	fail	DN.2a	493765 2115552 504765 2126552	untraced
 DN.2b	foundry	rules	fail	DN.2a	543765 2115552 549765 2126552	untraced
@@ -680,7 +474,7 @@ DN.3	gpurify	rules	pass	MDP.3b	1342650 918743 1355631 934665	untraced
 DN.3	gpurify	rules	pass	MDP.3c	1448111 918743 1490393 970663	untraced
 DN.3	gpurify	rules	pass	MDP.4a	1892601 918743 1907079 934663	untraced
 DN.3	gpurify	rules	pass	MDP.4b	1994559 918743 2034039 959665	untraced
-DV.6	gpurify	dualgate	fail	DV.3	-227251 78403 -221455 85882	untraced
+DV.6	gpurify	dualgate	fail	DV.3	-227251 78403 -221455 85882	COMP crosses the Dualgate edge, 0 nm inside; the manual backs ours; DV.3 flags it too, on both sides
 DV.7	gpurify	dualgate	fail	DV.3	-227251 78403 -221455 85882	untraced
 DV.7	gpurify	dualgate	fail	DV.3	-248328 87918 -245173 92744	untraced
 EF.03	foundry	efuse	fail	EF.04a	-568037 542475 -553097 550735	untraced
@@ -766,7 +560,7 @@ EF.06	foundry	rules	pass	EF.05	1637212 286389 1640715 289892	untraced
 EF.06	foundry	rules	pass	EF.10	92554 335402 218398 357010	untraced
 EF.06	foundry	rules	pass	EF.12	725858 335402 771093 343262	untraced
 EF.06	foundry	rules	pass	EF.16b	1302749 335402 1309379 338764	untraced
-EF.07	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	untraced
+EF.07	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
 EF.08	foundry	efuse	fail	EF.04a	-496277 542475 -481337 550735	untraced
 EF.08	foundry	efuse	fail	EF.04d	-596100 2140583 -590370 2145329	untraced
 EF.08	foundry	efuse	fail	EF.04d	-602969 2140583 -597239 2145329	untraced
@@ -804,15 +598,15 @@ EF.08	foundry	rules	fail	EF.16b	1348379 335402 1356016 340826	untraced
 EF.08	foundry	rules	pass	EF.04d	1550375 286389 1554793 290415	untraced
 EF.08	foundry	rules	pass	EF.11	422052 335402 534975 350762	untraced
 EF.08	foundry	rules	pass	EF.13	894317 335402 931530 345262	untraced
-EF.10	foundry	efuse	fail	EF.13	-504301 1065280 -501448 1067773	untraced
-EF.10	foundry	efuse	fail	EF.13	-520711 1065060 -518421 1067600	untraced
-EF.10	foundry	efuse	fail	EF.13	-526111 1065060 -523711 1067600	untraced
-EF.10	foundry	efuse	pass	EF.13	-204302 1065280 -201442 1067780	untraced
-EF.12	foundry	efuse	fail	EF.13	-520711 1065060 -518421 1067600	untraced
-EF.13	foundry	efuse	fail	EF.12	-521709 1012045 -517419 1016585	untraced
-EF.13	foundry	efuse	fail	EF.15	-499322 1168295 -494568 1172689	untraced
-EF.13	foundry	efuse	fail	EF.15	-521732 1168075 -517442 1172615	untraced
-EF.13	foundry	efuse	fail	EF.15	-536527 1168075 -532132 1172615	untraced
+EF.10	foundry	efuse	fail	EF.13	-504301 1065280 -501448 1067773	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say; EF.13 flags it too, on both sides
+EF.10	foundry	efuse	fail	EF.13	-520711 1065060 -518421 1067600	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say; EF.13 flags it too, on both sides
+EF.10	foundry	efuse	fail	EF.13	-526111 1065060 -523711 1067600	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say; EF.13 flags it too, on both sides
+EF.10	foundry	efuse	pass	EF.13	-204302 1065280 -201442 1067780	the fuse is drawn with no terminals; [KL] flags its parts; the manual does not say
+EF.12	foundry	efuse	fail	EF.13	-520711 1065060 -518421 1067600	the cut lies across the fuse; the manual backs [KL]; EF.13 flags it too, on both sides
+EF.13	foundry	efuse	fail	EF.12	-521709 1012045 -517419 1016585	the cut lies across the fuse; the manual backs [KL]; EF.12 flags it too, on both sides
+EF.13	foundry	efuse	fail	EF.15	-499322 1168295 -494568 1172689	the cut lies across the fuse; the manual backs [KL]; EF.15 flags it too, on both sides
+EF.13	foundry	efuse	fail	EF.15	-521732 1168075 -517442 1172615	the cut lies across the fuse; the manual backs [KL]; EF.15 flags it too, on both sides
+EF.13	foundry	efuse	fail	EF.15	-536527 1168075 -532132 1172615	the cut lies across the fuse; the manual backs [KL]; EF.15 flags it too, on both sides
 EF.20	gpurify	efuse	fail	EF.18	-514655 1324482 -509665 1327482	untraced
 EF.20	gpurify	efuse	fail	EF.18	-514655 1376492 -509665 1379492	untraced
 EF.20	gpurify	efuse	fail	EF.18	-514655 1532522 -509665 1535522	untraced
@@ -829,13 +623,13 @@ EF.20	gpurify	efuse	fail	EF.18	-568670 1529300 -555390 1533660	untraced
 EF.20	gpurify	efuse	fail	EF.18	-568670 1581310 -555390 1585670	untraced
 EF.20	gpurify	efuse	fail	EF.18	-568670 1633320 -555390 1637680	untraced
 EF.20	gpurify	rules	fail	EF.18	1528080 335402 1531075 337902	untraced
-EF.21	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	untraced
-EF.21	gpurify	efuse	fail	EF.04a	-585977 542475 -571037 550735	untraced
+EF.21	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
+EF.21	gpurify	efuse	fail	EF.04a	-585977 542475 -571037 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
 ESD.4b	gpurify	esd	pass	ESD.10	-63070 10718 -48998 17068	untraced
 ESD.4b	gpurify	esd	pass	ESD.pl	-63951 110543 -48959 116949	untraced
 ESD.4b	gpurify	rules	pass	ESD.10	-500 396010 11213 399675	untraced
-HRES.10	gpurify	hres	fail	HRES.9	-224224 498659 -220664 503219	untraced
-HRES.10	gpurify	hres	fail	HRES.9	-243894 498566 -240344 503126	untraced
+HRES.10	gpurify	hres	fail	HRES.9	-224224 498659 -220664 503219	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours; HRES.9 flags it too, on both sides
+HRES.10	gpurify	hres	fail	HRES.9	-243894 498566 -240344 503126	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours; HRES.9 flags it too, on both sides
 HRES.10	gpurify	rules	fail	HRES.1	1456560 396010 1551051 413010	untraced
 HRES.10	gpurify	rules	fail	HRES.3	373032 536110 467522 553113	untraced
 HRES.10	gpurify	rules	fail	HRES.3	399765 2485552 422765 2508552	untraced
@@ -861,68 +655,64 @@ HRES.10	gpurify	rules	pass	HRES.3	249760 2485552 263760 2492552	untraced
 HRES.10	gpurify	rules	pass	HRES.3	302760 2485552 306765 2489552	untraced
 HRES.10	gpurify	rules	pass	HRES.3	345765 2485552 360765 2494557	untraced
 HRES.10	gpurify	rules	pass	HRES.3	51500 2485552 64500 2498552	untraced
-LPW.1_3.3V	gpurify	lvpwell	fail	LPW.12	-2097150 1433768 -2083670 1447988	untraced
-LPW.2a_3.3V	foundry	lvpwell	fail	LPW.1_LV	-1297292 144039 -1292492 146439	untraced
-LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1365261 775736 -1356861 784976	untraced
-LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1461584 775761 -1453184 784401	untraced
+LPW.1_3.3V	gpurify	lvpwell	fail	LPW.12	-2097150 1433768 -2083670 1447988	an LVPWELL outside DNWELL, 370 nm wide at a corner cut; [KL] measures only the ones inside; the manual backs ours; LPW.12 flags it too, on both sides
+LPW.2a_3.3V	foundry	lvpwell	fail	LPW.1_LV	-1297292 144039 -1292492 146439	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.1_LV flags it too, on both sides
+LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1365261 775736 -1356861 784976	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_LV flags it too, on both sides
+LPW.2a_3.3V	foundry	lvpwell	fail	LPW.2b_LV	-1461584 775761 -1453184 784401	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_LV flags it too, on both sides
 LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	1443030 2115552 1466030 2138552	untraced
 LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	1505030 2115552 1518030 2128552	untraced
 LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	1557030 2115552 1565030 2128552	untraced
 LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	1604030 2115552 1617030 2126552	untraced
 LPW.2a_3.3V	foundry	rules	fail	LPW.2b_LV	1656030 2115552 1669030 2128552	untraced
-LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298098 23599 -1292178 26559	untraced
-LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298278 83609 -1292358 86569	untraced
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363200 555488 -1354240 565428	untraced
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363219 665498 -1354259 675438	untraced
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462596 555513 -1453636 564713	untraced
-LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462615 665523 -1453655 674723	untraced
+LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298098 23599 -1292178 26559	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.1_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.1_MV	-1298278 83609 -1292358 86569	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.1_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363200 555488 -1354240 565428	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1363219 665498 -1354259 675438	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462596 555513 -1453636 564713	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
+LPW.2a_5V	foundry	lvpwell	fail	LPW.2b_MV	-1462615 665523 -1453655 674723	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; LPW.2b_MV flags it too, on both sides
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	1708030 2115552 1721030 2123552	untraced
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	1760030 2115552 1773030 2128552	untraced
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	1812030 2115552 1825030 2128552	untraced
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	1864030 2115552 1877030 2128552	untraced
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	1916030 2115552 1929030 2125552	untraced
-M1.1	gpurify	rules	fail	S.CO.6_ii_LV	967542 1809449 970548 1813129	untraced
-M1.1	gpurify	rules	fail	S.M1.1_LV	852030 1949457 885575 1953745	untraced
-M1.1	gpurify	rules	pass	S.CO.6_ii_LV	925311 1809449 928542 1813129	untraced
-M1.1	gpurify	rules	pass	S.M1.1_LV	779495 1949457 813030 1953745	untraced
-MC.2	foundry	mcell	fail	MC.4	-271623 231836 -270873 233234	untraced
-MDN.10c	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	untraced
-MDN.10c	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	untraced
-MDN.10c	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	untraced
-MDN.10c	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	untraced
-MDN.10c	gpurify	ldnmos	fail	MDN.10d	-3527153 2762498 -3508398 2784338	untraced
-MDN.10c	gpurify	ldnmos	fail	MDN.10d	-3555913 2762498 -3537153 2784338	untraced
-MDN.10c	gpurify	ldnmos	fail	MDN.10f	-3682757 2595201 -3624999 2629041	untraced
-MDN.10c	gpurify	ldnmos	fail	MDN.10f	-3752487 2593222 -3708507 2631236	untraced
-MDN.10c	gpurify	ldnmos	fail	MDN.11	-3396319 2340027 -3377399 2361867	untraced
-MDN.10c	gpurify	ldnmos	fail	MDN.13b	-3612965 2068760 -3596445 2087600	untraced
-MDN.10c	gpurify	ldnmos	pass	MDN.10f	-3583380 2595201 -3553360 2629041	untraced
+MC.2	foundry	mcell	fail	MC.4	-271623 231836 -270873 233234	one finding per figure: its narrowest gap lies in the structure beside this one; both flag the figure; MC.4 flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
+MDN.10c	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
+MDN.10c	gpurify	ldnmos	fail	MDN.10d	-3527153 2762498 -3508398 2784338	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10d flags it too, on both sides
+MDN.10c	gpurify	ldnmos	fail	MDN.10d	-3555913 2762498 -3537153 2784338	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10d flags it too, on both sides
+MDN.10c	gpurify	ldnmos	fail	MDN.10f	-3682757 2595201 -3624999 2629041	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10f flags it too, on both sides
+MDN.10c	gpurify	ldnmos	fail	MDN.10f	-3752487 2593222 -3708507 2631236	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.10f flags it too, on both sides
+MDN.10c	gpurify	ldnmos	fail	MDN.11	-3396319 2340027 -3377399 2361867	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.11 flags it too, on both sides
+MDN.10c	gpurify	ldnmos	fail	MDN.13b	-3612965 2068760 -3596445 2087600	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours; MDN.13b flags it too, on both sides
+MDN.10c	gpurify	ldnmos	pass	MDN.10f	-3583380 2595201 -3553360 2629041	Poly2 goes 600 nm past COMP against 200 nm; [KL] looks only where the drain is within 720 nm; the manual backs ours
 MDN.10c	gpurify	rules	fail	MDN.10d	1835406 676210 1853163 697053	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.12	-3502791 2216298 -3486271 2235138	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.12	-3587850 2216298 -3571330 2235138	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.6	-3584517 3734304 -3567997 3753144	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.6a	-3267586 3705464 -3251066 3724304	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.7	-3584517 3676624 -3567997 3695464	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.7a	-3353056 3647784 -3336536 3666624	untraced
-MDN.10d	foundry	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	untraced
+MDN.10d	foundry	ldnmos	fail	MDN.12	-3502791 2216298 -3486271 2235138	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.12 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.12	-3587850 2216298 -3571330 2235138	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.12 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6	-3584517 3734304 -3567997 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6a	-3267586 3705464 -3251066 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7	-3584517 3676624 -3567997 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7a	-3353056 3647784 -3336536 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
+MDN.10d	foundry	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
 MDN.10d	foundry	rules	fail	MDN.12	361539 746050 377059 763893	untraced
 MDN.10d	foundry	rules	fail	MDN.6	495711 848899 511234 866743	untraced
 MDN.10d	foundry	rules	fail	MDN.7	713801 848899 729324 866743	untraced
-MDN.10d	gpurify	ldnmos	fail	MDN.10c	-3516922 2899385 -3498002 2921225	untraced
-MDN.10d	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	untraced
-MDN.10d	gpurify	ldnmos	fail	MDN.5b	-3307705 4075700 -3291185 4094540	untraced
-MDN.10eii	gpurify	ldnmos	fail	MDN.13a	-3624964 1892014 -3597564 1956859	untraced
-MDN.10eii	gpurify	ldnmos	pass	MDN.13a	-3276768 1892014 -3249368 1956854	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.6a	-3567270 3705464 -3550750 3724304	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	untraced
-MDN.11	gpurify	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	untraced
+MDN.10d	gpurify	ldnmos	fail	MDN.10c	-3516922 2899385 -3498002 2921225	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.10c flags it too, on both sides
+MDN.10d	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.10d	gpurify	ldnmos	fail	MDN.5b	-3307705 4075700 -3291185 4094540	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.5b flags it too, on both sides
+MDN.10eii	gpurify	ldnmos	fail	MDN.13a	-3624964 1892014 -3597564 1956859	a strip of the P+ tap 82 nm high touches the gate's side; the manual backs ours; MDN.13a flags it too, on both sides
+MDN.10eii	gpurify	ldnmos	pass	MDN.13a	-3276768 1892014 -3249368 1956854	a strip of the P+ tap 82 nm high touches the gate's side; the manual backs ours
+MDN.11	gpurify	ldnmos	fail	MDN.6	-3636621 3734304 -3620101 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.11	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.11	gpurify	ldnmos	fail	MDN.6a	-3319690 3705464 -3303170 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.11	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.11	gpurify	ldnmos	fail	MDN.6a	-3567270 3705464 -3550750 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.11	gpurify	ldnmos	fail	MDN.7	-3636621 3676624 -3620101 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
+MDN.11	gpurify	ldnmos	fail	MDN.7a	-3405160 3647784 -3388640 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
 MDN.12	foundry	rules	fail	MDN.15b	1239444 746050 1254966 763893	untraced
 MDN.12	foundry	rules	fail	MDN.5ai	46481 848899 54461 879743	untraced
 MDN.12	foundry	rules	fail	MDN.5aii	140443 848899 148427 879743	untraced
@@ -933,92 +723,92 @@ MDN.12	foundry	rules	pass	MDN.5ai	-500 848899 7481 879743	untraced
 MDN.12	foundry	rules	pass	MDN.5aii	93461 848899 101443 879743	untraced
 MDN.12	foundry	rules	pass	MDN.5c	296465 848899 329825 869899	untraced
 MDN.12	foundry	rules	pass	MDN.9	1057873 848899 1097959 871901	untraced
-MDN.12	gpurify	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	untraced
-MDN.12	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	untraced
-MDN.12	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	untraced
-MDN.12	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	untraced
-MDN.12	gpurify	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	untraced
-MDN.12	gpurify	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	untraced
-MDN.2a	foundry	ldnmos	fail	MDN.1	-3391138 5281698 -3383138 5285698	untraced
-MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5281698 -3683138 5285698	untraced
-MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5341708 -3683138 5345708	untraced
-MDN.2a	foundry	ldnmos	fail	MDN.2b	-3151400 4709990 -3145984 4717406	untraced
-MDN.2a	foundry	ldnmos	fail	MDN.2b	-3157174 4955397 -3151758 4962813	untraced
-MDN.3b	gpurify	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.10a	-3659125 3056407 -3642605 3075247	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3367399 2340027 -3348984 2360857	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3454169 2340027 -3435244 2361867	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.11	-3569044 2340027 -3550124 2361867	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3640352 2068760 -3623832 2087600	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3700851 2068760 -3684331 2087600	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.13b	-3732286 2068760 -3715766 2087600	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.3a	-3584683 4564938 -3568163 4583778	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.3a	-3611203 4564938 -3594683 4583778	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	untraced
-MDN.4a	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	untraced
+MDN.12	gpurify	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
+MDN.12	gpurify	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.1	-3391138 5281698 -3383138 5285698	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.1 flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5281698 -3683138 5285698	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.1 flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.1	-3691138 5341708 -3683138 5345708	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.1 flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.2b	-3151400 4709990 -3145984 4717406	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.2b flags it too, on both sides
+MDN.2a	foundry	ldnmos	fail	MDN.2b	-3157174 4955397 -3151758 4962813	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on this row too; the manual backs ours; MDN.2b flags it too, on both sides
+MDN.3b	gpurify	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.10a	-3659125 3056407 -3642605 3075247	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.10a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3367399 2340027 -3348984 2360857	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3454169 2340027 -3435244 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3482684 2340027 -3464169 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3511204 2340027 -3492684 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.11	-3569044 2340027 -3550124 2361867	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.11 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3640352 2068760 -3623832 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3671448 2068760 -3654928 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3700851 2068760 -3684331 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.13b	-3732286 2068760 -3715766 2087600	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.13b flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.3a	-3584683 4564938 -3568163 4583778	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.3a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.3a	-3611203 4564938 -3594683 4583778	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.3a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.6a flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.7	-3687357 3676624 -3670837 3695464	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7 flags it too, on both sides
+MDN.4a	foundry	ldnmos	fail	MDN.7a	-3455896 3647784 -3439376 3666624	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.7a flags it too, on both sides
 MDN.4a	foundry	rules	fail	MDN.11	250600 746050 268016 765882	untraced
 MDN.4a	foundry	rules	fail	MDN.13b	579623 746050 595147 763890	untraced
 MDN.4a	foundry	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 MDN.4a	foundry	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-MDN.5b	gpurify	ldnmos	fail	MDN.3b	-3620440 4474513 -3584520 4539353	untraced
-MDN.8a	gpurify	ldnmos	fail	MDN.8b	-3191443 3354219 -3186027 3361635	untraced
-MDN.8a	gpurify	ldnmos	fail	MDN.8b	-3221422 3354219 -3216006 3360635	untraced
+MDN.5b	gpurify	ldnmos	fail	MDN.3b	-3620440 4474513 -3584520 4539353	no LDMOS: the structure breaks the device itself; the manual does not say; MDN.3b flags it too, on both sides
+MDN.8a	gpurify	ldnmos	fail	MDN.8b	-3191443 3354219 -3186027 3361635	MVSD touches the Nwell; ours holds 1 um at any net, [KL] names the other-net row; the manual backs [KL]; MDN.8b flags it too, on both sides
+MDN.8a	gpurify	ldnmos	fail	MDN.8b	-3221422 3354219 -3216006 3360635	MVSD touches the Nwell; ours holds 1 um at any net, [KL] names the other-net row; the manual backs [KL]; MDN.8b flags it too, on both sides
 MDN.8b	foundry	ldnmos	fail	MDN.8a	-3625297 3527635 -3619797 3533875	untraced
-MDP.10	gpurify	ldpmos	fail	MDP.9d	-679050 160440 -662990 180129	untraced
-MDP.10	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	untraced
-MDP.10	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	untraced
+MDP.10	gpurify	ldpmos	fail	MDP.9d	-679050 160440 -662990 180129	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9d flags it too, on both sides
+MDP.10	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9ei flags it too, on both sides
+MDP.10	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
 MDP.10	gpurify	rules	fail	MDP.9d	1157353 1009663 1171667 1025586	untraced
 MDP.10	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 MDP.10	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-MDP.11	gpurify	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	untraced
-MDP.1a	gpurify	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	untraced
-MDP.2	foundry	ldpmos	fail	MDP.10	-644560 256930 -627790 275220	untraced
-MDP.2	foundry	ldpmos	fail	MDP.10	-662530 257010 -645990 275060	untraced
-MDP.2	foundry	ldpmos	fail	MDP.10	-680010 257250 -663720 275060	untraced
-MDP.2	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	untraced
-MDP.2	foundry	ldpmos	fail	MDP.13b	-1000971 368846 -979064 388535	untraced
-MDP.2	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	untraced
-MDP.2	foundry	ldpmos	fail	MDP.13b	-949753 368846 -927846 388535	untraced
-MDP.2	foundry	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	untraced
-MDP.2	foundry	ldpmos	fail	MDP.9eii	-726263 182026 -708641 201715	untraced
+MDP.11	gpurify	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.1a	gpurify	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.10	-644560 256930 -627790 275220	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.10 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.10	-662530 257010 -645990 275060	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.10 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.10	-680010 257250 -663720 275060	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.10 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.11 flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-1000971 368846 -979064 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-949753 368846 -927846 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.13b	-974759 368846 -952852 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.2	foundry	ldpmos	fail	MDP.9eii	-726263 182026 -708641 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
 MDP.2	foundry	rules	fail	MDP.10	1376086 848899 1389868 864822	untraced
 MDP.2	foundry	rules	fail	MDP.13b	254826 918743 269306 934664	untraced
 MDP.2	foundry	rules	pass	MDP.9b	889783 1009663 904267 1024587	untraced
-MDP.3c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	untraced
-MDP.3c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	untraced
+MDP.3c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say; MDP.9a flags it too, on both sides
+MDP.3c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say
 MDP.3c	foundry	rules	pass	MDP.12	1901482 848899 1915960 864821	untraced
-MDP.5a	gpurify	ldpmos	fail	MDP.5	-677800 2436 -660090 22125	untraced
+MDP.5a	gpurify	ldpmos	fail	MDP.5	-677800 2436 -660090 22125	COMP outside Dualgate; the manual backs ours; MDP.5 flags it too, on both sides
 MDP.5a	gpurify	rules	fail	MDP.5	131465 1009663 145946 1025584	untraced
-MDP.9b	foundry	ldpmos	fail	MDP.11	-660420 309370 -643630 329980	untraced
-MDP.9b	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	untraced
-MDP.9b	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	untraced
-MDP.9b	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	untraced
-MDP.9b	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	untraced
+MDP.9b	foundry	ldpmos	fail	MDP.11	-660420 309370 -643630 329980	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.11 flags it too, on both sides
+MDP.9b	foundry	ldpmos	fail	MDP.11	-679050 309733 -662100 329422	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.11 flags it too, on both sides
+MDP.9b	foundry	ldpmos	fail	MDP.13b	-924415 368846 -902508 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.9b	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9ei flags it too, on both sides
+MDP.9b	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
 MDP.9b	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 MDP.9b	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
 MDP.9b	gpurify	rules	pass	MDP.9ei	1210667 1009663 1225150 1025585	untraced
-MDP.9c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	untraced
-MDP.9c	foundry	ldpmos	fail	MDP.9d	-660910 160270 -643180 180000	untraced
-MDP.9c	foundry	ldpmos	fail	MDP.9f	-679050 204769 -647930 230380	untraced
-MDP.9c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	untraced
-MDP.9c	gpurify	ldpmos	fail	MDP.13b	-1024843 368846 -1002936 388535	untraced
-MDP.9c	gpurify	ldpmos	fail	MDP.9b	-641340 115290 -624470 135130	untraced
-MDP.9c	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	untraced
-MDP.9c	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	untraced
+MDP.9c	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9a flags it too, on both sides
+MDP.9c	foundry	ldpmos	fail	MDP.9d	-660910 160270 -643180 180000	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9d flags it too, on both sides
+MDP.9c	foundry	ldpmos	fail	MDP.9f	-679050 204769 -647930 230380	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9f flags it too, on both sides
+MDP.9c	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	no LDMOS: the structure breaks the device itself; the manual does not say
+MDP.9c	gpurify	ldpmos	fail	MDP.13b	-1024843 368846 -1002936 388535	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.13b flags it too, on both sides
+MDP.9c	gpurify	ldpmos	fail	MDP.9b	-641340 115290 -624470 135130	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9b flags it too, on both sides
+MDP.9c	gpurify	ldpmos	fail	MDP.9ei	-679050 182026 -661664 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9ei flags it too, on both sides
+MDP.9c	gpurify	ldpmos	fail	MDP.9eii	-744948 182026 -727326 201715	no LDMOS: the structure breaks the device itself; the manual does not say; MDP.9eii flags it too, on both sides
 MDP.9c	gpurify	rules	fail	MDP.9b	943267 1009663 957751 1024587	untraced
 MDP.9c	gpurify	rules	fail	MDP.9d	1157353 1009663 1171667 1025586	untraced
 MDP.9c	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 MDP.9c	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
 MDP.9c	gpurify	rules	pass	MDP.9d	1103699 1009663 1118353 1025586	untraced
-MDP.9d	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	untraced
-MDP.9d	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	untraced
+MDP.9d	foundry	ldpmos	fail	MDP.9a	-679050 92481 -592620 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say; MDP.9a flags it too, on both sides
+MDP.9d	foundry	ldpmos	pass	MDP.9a	-743984 92481 -684964 112170	no LDMOS: no P+ COMP stands at the gate; the manual does not say
 MDP.9d	gpurify	ldpmos	fail	MDP.5a	-621270 2470 -604010 22340	untraced
-MDP.9d	gpurify	ldpmos	pass	MDP.16b	-743984 415445 -684964 435134	untraced
+MDP.9d	gpurify	ldpmos	pass	MDP.16b	-743984 415445 -684964 435134	Poly2 ends inside the notch of a drain COMP that wraps it; the manual does not say
 MDP.9d	gpurify	rules	fail	MDP.16b	713666 918743 728346 934665	untraced
 MDP.9d	gpurify	rules	fail	MDP.3ai	1184237 918743 1197708 934665	untraced
 MDP.9d	gpurify	rules	fail	MDP.3aii	1290178 918743 1303650 934665	untraced
@@ -1104,40 +894,40 @@ MSLOT6.5	gpurify	rules	pass	MSLOT6.3	1031325 1289663 1034325 1300663	untraced
 MSLOT6.5	gpurify	rules	pass	MSLOT6.4	1115325 1289663 1130325 1302663	untraced
 MSLOT6.5	gpurify	rules	pass	MSLOT6.8	1383320 1289663 1386780 1300663	untraced
 NAT.3	gpurify	nat	fail	NAT.10	542 52457 46702 68877	untraced
-NP.1	foundry	nplus	fail	NP.5ci	-415934 1130519 -415743 1130938	untraced
-NP.1	foundry	nplus	fail	NP.5dii	-420683 1063521 -420342 1063863	untraced
-NP.1	foundry	nplus	several	-	-	untraced
+NP.1	foundry	nplus	fail	NP.5ci	-415934 1130519 -415743 1130938	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; NP.5ci flags it too, on both sides
+NP.1	foundry	nplus	fail	NP.5dii	-420683 1063521 -420342 1063863	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; NP.5dii flags it too, on both sides
+NP.1	foundry	nplus	several	-	-	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure
 NP.10	gpurify	rules	pass	SB.14b	1510834 1949457 1513678 1953198	untraced
 NP.12	gpurify	rules	pass	SB.14b	1510834 1949457 1513678 1953198	untraced
 NP.4a	gpurify	rules	pass	SB.14b	1510834 1949457 1513678 1953198	untraced
-NP.4b	gpurify	nplus	fail	NP.12	-428465 767113 -424545 770176	untraced
+NP.4b	gpurify	nplus	fail	NP.12	-428465 767113 -424545 770176	NP.4b and NP.12 name one place: Nplus over the gate's Poly2; the manual backs ours; NP.12 flags it too, on both sides
 NP.4b	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 NP.4b	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
 NP.4b	gpurify	rules	fail	NP.12	435900 1389663 438820 1392469	untraced
 NP.4b	gpurify	rules	pass	SB.14b	1510834 1949457 1513678 1953198	untraced
 NP.5a	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 NP.5a	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-NP.5ci	gpurify	nplus	pass	NP.5cii	-348027 1127275 -330531 1136728	untraced
+NP.5ci	gpurify	nplus	pass	NP.5cii	-348027 1127275 -330531 1136728	the implant ends 20 nm past COMP; [KL] leaves out a part that butts, which NP.5cii holds; the manual backs [KL]
 NP.5ci	gpurify	rules	pass	NP.5cii	1900428 1389663 1915523 1397490	untraced
-NP.5dii	foundry	nplus	fail	NP.3d	-378415 819955 -374595 823355	untraced
-NP.5dii	foundry	nplus	fail	NP.3d	-428415 820124 -424595 823186	untraced
-NP.5dii	foundry	nplus	fail	NP.5di	-422943 1064870 -422693 1064929	untraced
+NP.5dii	foundry	nplus	fail	NP.3d	-378415 819955 -374595 823355	a P+ COMP that butts the tap: ours holds its edge to NP.5di or NP.6; the manual does not say; NP.3d flags it too, on both sides
+NP.5dii	foundry	nplus	fail	NP.3d	-428415 820124 -424595 823186	a P+ COMP that butts the tap: ours holds its edge to NP.5di or NP.6; the manual does not say; NP.3d flags it too, on both sides
+NP.5dii	foundry	nplus	fail	NP.5di	-422943 1064870 -422693 1064929	a P+ COMP that butts the tap: ours holds its edge to NP.5di or NP.6; the manual does not say; NP.5di flags it too, on both sides
 NP.6	gpurify	rules	fail	PP.11	42144 1669449 45786 1671660	untraced
 NP.6	gpurify	rules	pass	PP.11	-500 1669449 3144 1671669	untraced
-NP.9	gpurify	nplus	fail	NP.7	-347896 660400 -345096 663200	untraced
-NP.9	gpurify	nplus	fail	NP.7	-388136 660425 -384536 663625	untraced
-NP.9	gpurify	nplus	fail	NP.7	-401136 660425 -397536 663625	untraced
+NP.9	gpurify	nplus	fail	NP.7	-347896 660400 -345096 663200	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours; NP.7 flags it too, on both sides
+NP.9	gpurify	nplus	fail	NP.7	-388136 660425 -384536 663625	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours; NP.7 flags it too, on both sides
+NP.9	gpurify	nplus	fail	NP.7	-401136 660425 -397536 663625	the SAB's Poly2 meets Nplus along an edge or corner, 0 nm inside; the manual backs ours; NP.7 flags it too, on both sides
 NP.9	gpurify	rules	fail	SB.15a	1637224 1949457 1640660 1955063	untraced
 NW.1a	gpurify	rules	fail	S.DF.16_MV	1435441 1809449 1540041 1824249	untraced
 NW.1a	gpurify	rules	pass	S.DF.16_MV	1291783 1809449 1396441 1824249	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.1a_MV	-162446 23239 -155566 26679	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.1a_MV	-162446 83249 -155566 86689	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.2b_MV	-938559 1216618 -933925 1221252	untraced
-NW.2a_3.3V	gpurify	nwell	fail	NW.2b_MV	-938559 1326628 -933925 1331262	untraced
+NW.2a_3.3V	gpurify	nwell	fail	NW.1a_MV	-162446 23239 -155566 26679	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; NW.1a_MV flags it too, on both sides
+NW.2a_3.3V	gpurify	nwell	fail	NW.1a_MV	-162446 83249 -155566 86689	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; NW.1a_MV flags it too, on both sides
+NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; NW.2a_MV flags it too, on both sides
+NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; NW.2a_MV flags it too, on both sides
+NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; NW.2a_MV flags it too, on both sides
+NW.2a_3.3V	gpurify	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; NW.2a_MV flags it too, on both sides
+NW.2a_3.3V	gpurify	nwell	fail	NW.2b_MV	-938559 1216618 -933925 1221252	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
+NW.2a_3.3V	gpurify	nwell	fail	NW.2b_MV	-938559 1326628 -933925 1331262	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
 NW.2a_3.3V	gpurify	rules	fail	NW.2a_MV	1443030 2177552 1466030 2200552	untraced
 NW.2a_3.3V	gpurify	rules	fail	NW.2a_MV	1505030 2177552 1518030 2190552	untraced
 NW.2a_3.3V	gpurify	rules	fail	NW.2a_MV	1557030 2177552 1565030 2190552	untraced
@@ -1158,9 +948,9 @@ NW.2a_5V	gpurify	rules	fail	NW.2b_MV	1760030 2177552 1773030 2190552	untraced
 NW.2a_5V	gpurify	rules	fail	NW.2b_MV	1812030 2177552 1825030 2190552	untraced
 NW.2a_5V	gpurify	rules	fail	NW.2b_MV	1864030 2177552 1877030 2190552	untraced
 NW.2a_5V	gpurify	rules	fail	NW.2b_MV	1916030 2177552 1929030 2187552	untraced
-NW.2b_3.3V	foundry	nwell	fail	NW.1a_LV	-162446 143259 -155566 146699	untraced
-NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-242773 1107858 -238373 1113098	untraced
-NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-318132 1107883 -313732 1112523	untraced
+NW.2b_3.3V	foundry	nwell	fail	NW.1a_LV	-162446 143259 -155566 146699	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.1a_LV flags it too, on both sides
+NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-242773 1107858 -238373 1113098	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_LV flags it too, on both sides
+NW.2b_3.3V	foundry	nwell	fail	NW.2a_LV	-318132 1107883 -313732 1112523	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_LV flags it too, on both sides
 NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	433765 2177552 454765 2198552	untraced
 NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	493765 2177552 504765 2188552	untraced
 NW.2b_3.3V	foundry	rules	fail	NW.2a_LV	543765 2177552 549765 2188552	untraced
@@ -1173,62 +963,31 @@ NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	1864030 2177552 1877030 2190552	untraced
 NW.2b_3.3V	gpurify	rules	fail	NW.2b_MV	1916030 2177552 1929030 2187552	untraced
 NW.2b_3.3V	gpurify	rules	fail	Y.NW.2b_MV	113738 2059506 135805 2076552	untraced
 NW.2b_3.3V	gpurify	rules	pass	NW.2a_MV	261248 1439304 392446 1446330	untraced
-NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 23239 -155566 26679	untraced
-NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 83249 -155566 86689	untraced
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501	untraced
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511	untraced
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786	untraced
-NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796	untraced
+NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 23239 -155566 26679	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.1a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.1a_MV	-162446 83249 -155566 86689	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.1a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 887561 -235422 893501	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-240382 997571 -235422 1003511	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 887586 -314373 892786	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
+NW.2b_5V	foundry	nwell	fail	NW.2a_MV	-319333 997596 -314373 1002796	two shapes that meet at a corner are one figure and one net to us; [KL] puts the pair on both net rows; the manual backs ours; NW.2a_MV flags it too, on both sides
 NW.2b_5V	foundry	rules	fail	NW.2a_MV	1443030 2177552 1466030 2200552	untraced
 NW.2b_5V	foundry	rules	fail	NW.2a_MV	1505030 2177552 1518030 2190552	untraced
 NW.2b_5V	foundry	rules	fail	NW.2a_MV	1557030 2177552 1565030 2190552	untraced
 NW.2b_5V	foundry	rules	fail	NW.2a_MV	1604030 2177552 1617030 2188552	untraced
 NW.2b_5V	foundry	rules	fail	NW.2a_MV	1656030 2177552 1669030 2190552	untraced
-NW.5	gpurify	nwell	fail	NW.3	-905868 1543212 -898902 1552738	untraced
-NW.5	gpurify	nwell	fail	NW.3	-939066 1543212 -932100 1551878	untraced
-O.DF.6	foundry	otp_mk	fail	O.PL.4	-397760 338751 -394440 341191	untraced
-O.DF.6	foundry	otp_mk	fail	O.PL.4	-398960 360748 -395160 363668	untraced
-O.PL.2	foundry	otp_mk	fail	O.PL.3a	-347301 302814 -343701 306414	untraced
-O.PL.2	foundry	otp_mk	fail	O.PL.3a	-348639 283664 -345199 287104	untraced
-O.PL.2	foundry	otp_mk	fail	O.PL.3a	-396543 283689 -391663 287849	untraced
-O.PL.2	foundry	otp_mk	fail	O.PL.3a	-397121 302839 -391921 307239	untraced
-O.SB.11	foundry	otp_mk	fail	O.SB.3	-349285 574310 -346445 577150	untraced
-O.SB.11	foundry	otp_mk	fail	O.SB.3	-389671 574335 -385991 577595	untraced
-O.SB.11	foundry	otp_mk	fail	O.SB.3	-402821 574335 -399141 577595	untraced
+NW.5	gpurify	nwell	fail	NW.3	-905868 1543212 -898902 1552738	the Nwell meets DNWELL along an edge, 0 nm inside; the manual backs ours; NW.3 flags it too, on both sides
+NW.5	gpurify	nwell	fail	NW.3	-939066 1543212 -932100 1551878	the Nwell meets DNWELL along an edge, 0 nm inside; the manual backs ours; NW.3 flags it too, on both sides
+O.DF.6	foundry	otp_mk	fail	O.PL.4	-397760 338751 -394440 341191	Poly2 ends flush with COMP, 0 nm either way: O.PL.4 holds the pair; the manual backs [KL]; O.PL.4 flags it too, on both sides
+O.DF.6	foundry	otp_mk	fail	O.PL.4	-398960 360748 -395160 363668	Poly2 ends flush with COMP, 0 nm either way: O.PL.4 holds the pair; the manual backs [KL]; O.PL.4 flags it too, on both sides
+O.PL.2	foundry	otp_mk	fail	O.PL.3a	-347301 302814 -343701 306414	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
+O.PL.2	foundry	otp_mk	fail	O.PL.3a	-348639 283664 -345199 287104	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
+O.PL.2	foundry	otp_mk	fail	O.PL.3a	-396543 283689 -391663 287849	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
+O.PL.2	foundry	otp_mk	fail	O.PL.3a	-397121 302839 -391921 307239	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; O.PL.3a flags it too, on both sides
+O.SB.11	foundry	otp_mk	fail	O.SB.3	-349285 574310 -346445 577150	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours; O.SB.3 flags it too, on both sides
+O.SB.11	foundry	otp_mk	fail	O.SB.3	-389671 574335 -385991 577595	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours; O.SB.3 flags it too, on both sides
+O.SB.11	foundry	otp_mk	fail	O.SB.3	-402821 574335 -399141 577595	SAB meets COMP at a corner or an edge and covers none of it; [KL] reads 0 nm of overlap; the manual backs ours; O.SB.3 flags it too, on both sides
 O.SB.11	foundry	rules	fail	O.SB.3	1036442 1615045 1050282 1628885	untraced
-PL.11	gpurify	rules	fail	O.SB.13_MV	816619 1615045 835611 1629048	untraced
-PL.11	gpurify	rules	pass	O.SB.13_MV	758617 1615045 777619 1629048	untraced
-PL.1_3.3V	gpurify	poly2	fail	PL.1_MV	-2936149 127336 -2932949 129736	untraced
-PL.1_3.3V	gpurify	poly2	fail	PL.3a	-3021885 696854 -3014659 704080	untraced
-PL.1_3.3V	gpurify	poly2	fail	PL.4_MV	-3879678 1184976 -3874481 1190393	untraced
-PL.1_3.3V	gpurify	poly2	fail	PL.4_MV	-3894072 1184976 -3888875 1190393	untraced
-PL.1_3.3V	gpurify	poly2	pass	PL.4_MV	-1879663 1184969 -1874451 1190401	untraced
-PL.1_3.3V	gpurify	poly2	pass	PL.4_MV	-1894087 1184969 -1888875 1190401	untraced
-PL.1_3.3V	gpurify	rules	fail	Y.PL.1_LV	246834 2059506 279863 2065031	untraced
-PL.1_3.3V	gpurify	rules	fail	Y.PL.1_MV	392892 2059506 427812 2067031	untraced
-PL.1_3.3V	gpurify	rules	fail	Y.PL.2_LV	541970 2059506 578056 2065506	untraced
-PL.1_3.3V	gpurify	rules	pass	Y.PL.1_LV	174805 2059506 207834 2065031	untraced
-PL.1_3.3V	gpurify	rules	pass	Y.PL.1_MV	318863 2059506 353892 2067031	untraced
-PL.1_3.3V	gpurify	rules	pass	Y.PL.2_LV	466812 2059506 502970 2065506	untraced
-PL.1_5V	gpurify	rules	fail	Y.PL.1_MV	392892 2059506 427812 2067031	untraced
-PL.2_3.3V	foundry	poly2	fail	PL.3a	-3022385 644905 -3015281 652009	untraced
-PL.2_3.3V	gpurify	rules	fail	O.CO.7	663304 1439304 687039 1456138	untraced
-PL.2_3.3V	gpurify	rules	fail	O.PL.2	51991 1615045 65480 1629317	untraced
-PL.2_3.3V	gpurify	rules	fail	Y.PL.2_LV	541970 2059506 578056 2065506	untraced
-PL.2_3.3V	gpurify	rules	pass	O.CO.7	601604 1439304 624304 1456272	untraced
-PL.2_3.3V	gpurify	rules	pass	O.PL.2	-500 1615045 12991 1629316	untraced
-PL.2_3.3V	gpurify	rules	pass	Y.PL.2_LV	466812 2059506 502970 2065506	untraced
+PL.2_3.3V	foundry	poly2	fail	PL.3a	-3022385 644905 -3015281 652009	two gates meet at one point; [KL] reads the point as 0 wide; the manual does not say; PL.3a flags it too, on both sides
 PL.2_5V_n	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-PL.3a	gpurify	rules	fail	O.PL.3a	228288 1615045 313087 1630449	untraced
-PL.3a	gpurify	rules	pass	O.PL.3a	104480 1615045 189288 1630449	untraced
-PL.4	foundry	rules	fail	MDP.9c	1050435 1009663 1064699 1025587	untraced
-PL.4	foundry	rules	pass	MDP.9d	1103699 1009663 1118353 1025586	untraced
-PL.4	gpurify	rules	fail	O.DF.6	1443429 1439304 1643559 1576045	untraced
-PL.4	gpurify	rules	fail	O.PL.4	405688 1615045 420148 1628486	untraced
-PL.4	gpurify	rules	fail	Y.PL.4_MV	881400 2059506 943298 2071782	untraced
-PL.4	gpurify	rules	pass	O.PL.4	352087 1615045 366688 1628486	untraced
-PL.4	gpurify	rules	pass	SB.16	1763940 1949457 1766740 1953780	untraced
-PL.4	gpurify	rules	pass	Y.PL.4_MV	780382 2059506 842400 2071794	untraced
 PL.5a_3.3V	foundry	poly2	fail	PL.5b_LV	-3832198 879964 -3828758 884724	untraced
 PL.5a_3.3V	foundry	poly2	fail	PL.5b_LV	-3845216 880084 -3841085 885000	untraced
 PL.5a_3.3V	foundry	poly2	fail	PL.5b_LV	-3852466 880211 -3848216 884611	untraced
@@ -1236,14 +995,9 @@ PL.5a_3.3V	foundry	poly2	fail	PL.5b_LV	-3858996 879989 -3855466 884749	untraced
 PL.5a_3.3V	foundry	poly2	fail	PL.5b_LV	-3865436 879989 -3861996 884749	untraced
 PL.5a_3.3V	foundry	poly2	fail	PL.5b_LV	-3884671 879989 -3881136 884749	untraced
 PL.5a_3.3V	foundry	rules	fail	PL.5b_LV	1727782 1615045 1730224 1618809	untraced
-PL.5a_3.3V	gpurify	poly2	fail	PL.5a_MV	-3386896 -232350 -3380896 -226350	untraced
-PL.5a_3.3V	gpurify	poly2	fail	PL.5a_MV	-3447859 -232325 -3440859 -224325	untraced
-PL.5a_3.3V	gpurify	poly2	pass	PL.4_MV	-1865239 1184969 -1860027 1190401	untraced
-PL.5a_3.3V	gpurify	rules	fail	Y.PL.5a_LV	1122697 2059506 1224044 2075306	untraced
-PL.5a_3.3V	gpurify	rules	fail	Y.PL.5b_LV	1656348 2059506 1716978 2067795	untraced
-PL.5a_3.3V	gpurify	rules	pass	O.CO.7	601604 1439304 624304 1456272	untraced
-PL.5a_3.3V	gpurify	rules	pass	Y.PL.5a_LV	982298 2059506 1083697 2075306	untraced
-PL.5a_3.3V	gpurify	rules	pass	Y.PL.5b_LV	1556678 2059506 1617348 2067802	untraced
+PL.5a_3.3V	gpurify	poly2	fail	PL.5a_MV	-3386896 -232350 -3380896 -226350	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; PL.5a_MV flags it too, on both sides
+PL.5a_3.3V	gpurify	poly2	fail	PL.5a_MV	-3447859 -232325 -3440859 -224325	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]; PL.5a_MV flags it too, on both sides
+PL.5a_3.3V	gpurify	poly2	pass	PL.4_MV	-1865239 1184969 -1860027 1190401	the 3.3 V row holds every voltage: a 5 V shape under this limit is on the 5 V row too; the manual backs [KL]
 PL.5a_5V	foundry	poly2	fail	PL.5b_MV	-1927664 1890594 -1923769 1895634	untraced
 PL.5a_5V	foundry	poly2	fail	PL.5b_MV	-1947264 1890594 -1943664 1895634	untraced
 PL.5a_5V	foundry	poly2	fail	PL.5b_MV	-1954154 1890594 -1950264 1895634	untraced
@@ -1253,12 +1007,10 @@ PL.5a_5V	foundry	poly2	fail	PL.5b_MV	-1982121 1890569 -1978521 1895609	untraced
 PL.5a_5V	foundry	rules	fail	MDN.11	250600 746050 268016 765882	untraced
 PL.5a_5V	foundry	rules	fail	PL.5b_MV	1813925 1615045 1819616 1619686	untraced
 PL.5a_5V	foundry	rules	pass	MDP.9b	889783 1009663 904267 1024587	untraced
-PL.5a_5V	gpurify	rules	fail	Y.PL.5a_MV	1409890 2059506 1517678 2076506	untraced
-PL.5a_5V	gpurify	rules	pass	Y.PL.5a_MV	1263044 2059506 1370890 2076506	untraced
-PL.6	foundry	poly2	fail	PL.3a	-2990506 696854 -2982681 704962	untraced
-PL.6	foundry	poly2	fail	PL.3a	-2991372 644905 -2983617 652915	untraced
-PL.6	foundry	poly2	pass	PL.3a	-2590391 696841 -2582551 704964	untraced
-PL.6	foundry	poly2	pass	PL.3a	-2591257 644892 -2583487 652917	untraced
+PL.6	foundry	poly2	fail	PL.3a	-2990506 696854 -2982681 704962	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]; PL.3a flags it too, on both sides
+PL.6	foundry	poly2	fail	PL.3a	-2991372 644905 -2983617 652915	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]; PL.3a flags it too, on both sides
+PL.6	foundry	poly2	pass	PL.3a	-2590391 696841 -2582551 704964	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]
+PL.6	foundry	poly2	pass	PL.3a	-2591257 644892 -2583487 652917	Poly2 turned 45 degrees: ours reads only horizontal and vertical edges at a corner; the manual backs [KL]
 PL.6	gpurify	poly2	fail	PL.2_MV	-2675944 543041 -2670584 546148	untraced
 PL.6	gpurify	poly2	fail	PL.2_MV	-2679249 491031 -2673464 494138	untraced
 PL.6	gpurify	poly2	fail	PL.2_MV	-2679415 387011 -2673913 390118	untraced
@@ -1266,20 +1018,20 @@ PL.6	gpurify	poly2	fail	PL.2_MV	-2681804 543041 -2676444 546148	untraced
 PL.6	gpurify	poly2	fail	PL.2_MV	-2685417 387011 -2679915 390118	untraced
 PL.6	gpurify	poly2	fail	PL.2_MV	-2685534 491031 -2679749 494138	untraced
 PL.6	gpurify	poly2	pass	PL.2_MV	-2575935 543041 -2570560 546148	untraced
-PL.6	gpurify	poly2	pass	PL.2_MV	-2579241 491031 -2573442 494138	untraced
+PL.6	gpurify	poly2	pass	PL.2_MV	-2579241 491031 -2573442 494138	the bend is cut by 7 nm; ours reads a cut under two grid steps as a corner; the manual backs [KL]
 PL.6	gpurify	poly2	pass	PL.2_MV	-2579407 387011 -2573891 390118	untraced
 PL.6	gpurify	poly2	pass	PL.2_MV	-2581810 543041 -2576435 546148	untraced
 PL.6	gpurify	poly2	pass	PL.2_MV	-2585423 387011 -2579907 390118	untraced
-PL.6	gpurify	poly2	pass	PL.2_MV	-2585540 491031 -2579741 494138	untraced
+PL.6	gpurify	poly2	pass	PL.2_MV	-2585540 491031 -2579741 494138	the bend is cut by 7 nm; ours reads a cut under two grid steps as a corner; the manual backs [KL]
 PL.6	gpurify	rules	fail	MDP.9b	943267 1009663 957751 1024587	untraced
-PL.7_3.3V	foundry	poly2	fail	PL.3a	-2991372 644905 -2983617 652915	untraced
-PP.1	foundry	pplus	fail	PP.5ci	-213695 746961 -213354 747303	untraced
-PP.1	foundry	pplus	fail	PP.5dii	-208946 813959 -208755 814378	untraced
-PP.1	foundry	pplus	several	-	-	untraced
+PL.7_3.3V	foundry	poly2	fail	PL.3a	-2991372 644905 -2983617 652915	two gates turned 45 degrees nearly meet; [KL] reads across the gap; the manual backs ours; PL.3a flags it too, on both sides
+PP.1	foundry	pplus	fail	PP.5ci	-213695 746961 -213354 747303	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; PP.5ci flags it too, on both sides
+PP.1	foundry	pplus	fail	PP.5dii	-208946 813959 -208755 814378	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure; PP.5dii flags it too, on both sides
+PP.1	foundry	pplus	several	-	-	one finding per figure: its narrowest place lies in the structure beside this one; both flag the figure
 PP.12	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 PP.12	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
 PP.4a	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
-PP.4b	gpurify	pplus	fail	PP.12	-474487 768613 -470567 771676	untraced
+PP.4b	gpurify	pplus	fail	PP.12	-474487 768613 -470567 771676	PP.4b and PP.12 name one place: Pplus over the gate's Poly2; the manual backs ours; PP.12 flags it too, on both sides
 PP.4b	gpurify	rules	fail	MDP.9ei	1264150 1009663 1278634 1024386	untraced
 PP.4b	gpurify	rules	fail	MDP.9eii	1371114 1009663 1385595 1024386	untraced
 PP.4b	gpurify	rules	fail	PP.12	126399 1669449 129012 1672255	untraced
@@ -1287,13 +1039,13 @@ PP.5a	gpurify	rules	pass	NP.12	394290 1389663 396900 1392469	untraced
 PP.5a	gpurify	rules	pass	NP.4b	1621595 1389663 1624205 1392481	untraced
 PP.5a	gpurify	rules	pass	PL.2_MV	1519871 1615045 1523021 1618645	untraced
 PP.5a	gpurify	rules	pass	SB.14b	1510834 1949457 1513678 1953198	untraced
-PP.5di	foundry	pplus	fail	PP.3e	-424437 821455 -420617 824855	untraced
-PP.5di	foundry	pplus	fail	PP.3e	-474437 821624 -470617 824686	untraced
-PP.5dii	gpurify	pplus	pass	PP.5di	-141039 810715 -123543 820168	untraced
+PP.5di	foundry	pplus	fail	PP.3e	-424437 821455 -420617 824855	an N+ COMP that butts the tap: ours holds its edge to PP.5dii or PP.6; the manual does not say; PP.3e flags it too, on both sides
+PP.5di	foundry	pplus	fail	PP.3e	-474437 821624 -470617 824686	an N+ COMP that butts the tap: ours holds its edge to PP.5dii or PP.6; the manual does not say; PP.3e flags it too, on both sides
+PP.5dii	gpurify	pplus	pass	PP.5di	-141039 810715 -123543 820168	the implant ends 20 nm past COMP; [KL] leaves out a part that butts, which PP.5di holds; the manual backs [KL]
 PP.5dii	gpurify	rules	pass	PP.5di	1542893 1669449 1554645 1673380	untraced
-PP.9	gpurify	pplus	fail	PP.7	-393918 661900 -391118 664700	untraced
-PP.9	gpurify	pplus	fail	PP.7	-434158 661925 -430558 665125	untraced
-PP.9	gpurify	pplus	fail	PP.7	-447158 661925 -443558 665125	untraced
+PP.9	gpurify	pplus	fail	PP.7	-393918 661900 -391118 664700	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours; PP.7 flags it too, on both sides
+PP.9	gpurify	pplus	fail	PP.7	-434158 661925 -430558 665125	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours; PP.7 flags it too, on both sides
+PP.9	gpurify	pplus	fail	PP.7	-447158 661925 -443558 665125	the SAB's Poly2 meets Pplus along an edge or corner, 0 nm inside; the manual backs ours; PP.7 flags it too, on both sides
 S.CO.6_ii_LV	gpurify	rules	fail	S.CO.3_LV	453169 1809449 507849 1816533	untraced
 S.CO.6_ii_LV	gpurify	rules	fail	S.CO.4_LV	640399 1809449 694959 1816513	untraced
 S.CO.6_ii_LV	gpurify	rules	pass	S.CO.3_LV	359499 1809449 414169 1816523	untraced
@@ -1407,8 +1159,8 @@ SB.12	gpurify	sab	pass	SB.14b	-98423 1308594 -94862 1311961	untraced
 SB.5a	foundry	sab	fail	SB.14b	-119495 1308594 -115934 1311961	untraced
 SB.5a	foundry	sab	fail	SB.14b	-131286 1308594 -127725 1311961	untraced
 SB.5a	foundry	sab	pass	SB.14b	-76024 1308594 -72463 1311961	untraced
-SB.7	gpurify	sab	fail	SB.6	-380040 1064099 -373180 1070959	untraced
-SB.7	gpurify	sab	fail	SB.6	-399320 1064099 -392900 1070959	untraced
+SB.7	gpurify	sab	fail	SB.6	-380040 1064099 -373180 1070959	SAB flush with COMP, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours; SB.6 flags it too, on both sides
+SB.7	gpurify	sab	fail	SB.6	-399320 1064099 -392900 1070959	SAB flush with COMP, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours; SB.6 flags it too, on both sides
 SB.8	foundry	sab	fail	SB.4	-385508 698265 -378978 705525	untraced
 SB.9	foundry	rules	pass	SB.14b	1510834 1949457 1513678 1953198	untraced
 SB.9	foundry	sab	fail	SB.12	-427528 230285 -420063 237545	untraced
@@ -1430,14 +1182,14 @@ SB.9	gpurify	rules	pass	HRES.1	1139025 2423552 1152025 2436552	untraced
 SB.9	gpurify	rules	pass	HRES.1	1191025 2423552 1204025 2436552	untraced
 SB.9	gpurify	rules	pass	HRES.1	1243025 2423552 1257025 2430552	untraced
 SB.9	gpurify	rules	pass	HRES.10	1590051 396010 1608981 400214	untraced
-SB.9	gpurify	sab	fail	SB.10	-398815 75909 -391975 82769	untraced
+SB.9	gpurify	sab	fail	SB.10	-398815 75909 -391975 82769	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours; SB.10 flags it too, on both sides
 SB.9	gpurify	sab	fail	SB.16	-139000 1339608 -134540 1345468	untraced
 SB.9	gpurify	sab	fail	SB.16	-148356 1339608 -143896 1345468	untraced
 SB.9	gpurify	sab	pass	SB.16	-103670 1339608 -99210 1345468	untraced
 SB.9	gpurify	sab	pass	SB.16	-113026 1339608 -108566 1345468	untraced
 SB.9	gpurify	sab	pass	SB.16	-389558 1339608 -385098 1345468	untraced
 SB.9	gpurify	sab	pass	SB.16	-398914 1339608 -394454 1345468	untraced
-V1.1	gpurify	via1	fail	V1.2a	210373 50767 211778 51836	untraced
+V1.1	gpurify	via1	fail	V1.2a	210373 50767 211778 51836	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V1.2a flags it too, on both sides
 V1.2b	gpurify	rules	fail	V1.2a	538765 2667552 549765 2673552	untraced
 V1.2b	gpurify	rules	fail	V1.2a	588765 2667552 599765 2678552	untraced
 V1.2b	gpurify	rules	fail	V1.2a	638765 2667552 649765 2678552	untraced
@@ -1506,7 +1258,7 @@ V1.3d	gpurify	rules	pass	V1.2a	39760 2667552 50760 2678552	untraced
 V1.3d	gpurify	rules	pass	V1.2a	89760 2667552 100760 2678552	untraced
 V1.3d	gpurify	rules	pass	V1.4c	82585 2007457 86010 2010142	untraced
 V1.3d	gpurify	via1	fail	V1.3a	218434 33051 219536 33938	untraced
-V1.3d	gpurify	via1	fail	V1.3a	220022 33051 221124 33938	untraced
+V1.3d	gpurify	via1	fail	V1.3a	220022 33051 221124 33938	the cut sticks out of its metal; the manual backs ours; V1.3a flags it too, on both sides
 V1.4b	gpurify	rules	fail	MSLOT1.7	309955 1089663 313410 1100663	untraced
 V1.4b	gpurify	rules	fail	MSLOT2.8	1426615 1089663 1430070 1100663	untraced
 V1.4b	gpurify	rules	fail	V1.2a	1972319 1949457 1974094 1950717	untraced
@@ -1571,9 +1323,9 @@ V1.4c	gpurify	rules	pass	V1.2a	39760 2667552 50760 2678552	untraced
 V1.4c	gpurify	rules	pass	V1.2a	89760 2667552 100760 2678552	untraced
 V1.4c	gpurify	rules	pass	V1.3d	-500 2007457 2925 2010142	untraced
 V1.4c	gpurify	via1	fail	V1.4a	218560 9446 219304 10107	untraced
-V1.4c	gpurify	via1	fail	V1.4a	220172 9446 220916 10107	untraced
-V1.4c	gpurify	via1	pass	V1.3a	216347 33122 217449 34009	untraced
-V2.1	gpurify	via2	fail	V2.2a	-243089 106887 -241684 107956	untraced
+V1.4c	gpurify	via1	fail	V1.4a	220172 9446 220916 10107	the cut sticks out of its metal; the manual backs ours; V1.4a flags it too, on both sides
+V1.4c	gpurify	via1	pass	V1.3a	216347 33122 217449 34009	the cut sticks out of its metal; the manual backs ours
+V2.1	gpurify	via2	fail	V2.2a	-243089 106887 -241684 107956	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V2.2a flags it too, on both sides
 V2.2b	gpurify	rules	fail	V2.2a	1528030 2667552 1539030 2673552	untraced
 V2.2b	gpurify	rules	fail	V2.2a	1578030 2667552 1589030 2678552	untraced
 V2.2b	gpurify	rules	fail	V2.2a	1628030 2667552 1639030 2678552	untraced
@@ -1641,7 +1393,7 @@ V2.3d	gpurify	rules	pass	V2.2a	788765 2667552 799765 2678552	untraced
 V2.3d	gpurify	rules	pass	V2.2a	888765 2667552 899765 2678552	untraced
 V2.3d	gpurify	rules	pass	V2.2a	988765 2667552 990025 2668812	untraced
 V2.3d	gpurify	rules	pass	V2.4c	332087 2007457 335515 2010142	untraced
-V2.3d	gpurify	via2	fail	V2.3b	-233440 89207 -232338 90094	untraced
+V2.3d	gpurify	via2	fail	V2.3b	-233440 89207 -232338 90094	the cut sticks out of its metal; the manual backs ours; V2.3b flags it too, on both sides
 V2.3d	gpurify	via2	fail	V2.3b	-235028 89207 -233926 90094	untraced
 V2.4b	gpurify	rules	fail	MSLOT2.7	1341700 1089663 1345155 1100663	untraced
 V2.4b	gpurify	rules	fail	MSLOT3.8	436870 1189663 440325 1200663	untraced
@@ -1705,9 +1457,9 @@ V2.4c	gpurify	rules	pass	V2.2a	788765 2667552 799765 2678552	untraced
 V2.4c	gpurify	rules	pass	V2.2a	888765 2667552 899765 2678552	untraced
 V2.4c	gpurify	rules	pass	V2.2a	988765 2667552 990025 2668812	untraced
 V2.4c	gpurify	rules	pass	V2.3d	248996 2007457 252424 2010142	untraced
-V2.4c	gpurify	via2	fail	V2.4a	-233290 65566 -232546 66227	untraced
+V2.4c	gpurify	via2	fail	V2.4a	-233290 65566 -232546 66227	the cut sticks out of its metal; the manual backs ours; V2.4a flags it too, on both sides
 V2.4c	gpurify	via2	fail	V2.4a	-234902 65566 -234158 66227	untraced
-V3.1	gpurify	via3	fail	V3.2a	-304037 50767 -302632 51836	untraced
+V3.1	gpurify	via3	fail	V3.2a	-304037 50767 -302632 51836	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V3.2a flags it too, on both sides
 V3.2b	gpurify	rules	fail	V3.2a	498505 2727552 509505 2733552	untraced
 V3.2b	gpurify	rules	fail	V3.2a	548505 2727552 559505 2738552	untraced
 V3.2b	gpurify	rules	fail	V3.2a	598505 2727552 609505 2738552	untraced
@@ -1775,7 +1527,7 @@ V3.3d	gpurify	rules	pass	V3.2a	416943 2007457 418723 2008717	untraced
 V3.3d	gpurify	rules	pass	V3.2a	49500 2727552 60500 2738552	untraced
 V3.3d	gpurify	rules	pass	V3.2a	99500 2727552 111500 2732552	untraced
 V3.3d	gpurify	rules	pass	V3.4c	581583 2007457 585008 2010142	untraced
-V3.3d	gpurify	via3	fail	V3.3b	-294388 33102 -293286 33989	untraced
+V3.3d	gpurify	via3	fail	V3.3b	-294388 33102 -293286 33989	the cut sticks out of its metal; the manual backs ours; V3.3b flags it too, on both sides
 V3.3d	gpurify	via3	fail	V3.3b	-295976 33102 -294874 33989	untraced
 V3.4b	gpurify	rules	fail	MSLOT3.7	351955 1189663 355410 1200663	untraced
 V3.4b	gpurify	rules	fail	MSLOT4.8	1468695 1189663 1472150 1200663	untraced
@@ -1839,9 +1591,9 @@ V3.4c	gpurify	rules	pass	V3.2a	416943 2007457 418723 2008717	untraced
 V3.4c	gpurify	rules	pass	V3.2a	49500 2727552 60500 2738552	untraced
 V3.4c	gpurify	rules	pass	V3.2a	99500 2727552 111500 2732552	untraced
 V3.4c	gpurify	rules	pass	V3.3d	498498 2007457 501923 2010142	untraced
-V3.4c	gpurify	via3	fail	V3.4a	-294238 9446 -293494 10107	untraced
+V3.4c	gpurify	via3	fail	V3.4a	-294238 9446 -293494 10107	the cut sticks out of its metal; the manual backs ours; V3.4a flags it too, on both sides
 V3.4c	gpurify	via3	fail	V3.4a	-295850 9446 -295106 10107	untraced
-V4.1	gpurify	via4	fail	V4.2a	-235455 50767 -234050 51836	untraced
+V4.1	gpurify	via4	fail	V4.2a	-235455 50767 -234050 51836	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V4.2a flags it too, on both sides
 V4.2b	gpurify	rules	fail	V4.2a	1487770 2727552 1498770 2733552	untraced
 V4.2b	gpurify	rules	fail	V4.2a	1537770 2727552 1548770 2738552	untraced
 V4.2b	gpurify	rules	fail	V4.2a	1587770 2727552 1598770 2738552	untraced
@@ -1909,7 +1661,7 @@ V4.3d	gpurify	rules	pass	V4.2a	848505 2727552 859505 2738552	untraced
 V4.3d	gpurify	rules	pass	V4.2a	948505 2727552 949765 2728812	untraced
 V4.3d	gpurify	rules	pass	V4.2a	988765 2727552 999765 2738552	untraced
 V4.3d	gpurify	rules	pass	V4.4c	831081 2007457 834508 2010142	untraced
-V4.3d	gpurify	via4	fail	V4.3b	-225806 33041 -224704 33928	untraced
+V4.3d	gpurify	via4	fail	V4.3b	-225806 33041 -224704 33928	the cut sticks out of its metal; the manual backs ours; V4.3b flags it too, on both sides
 V4.3d	gpurify	via4	fail	V4.3b	-227394 33041 -226292 33928	untraced
 V4.4b	gpurify	rules	fail	MSLOT4.7	1383780 1189663 1387235 1200663	untraced
 V4.4b	gpurify	rules	fail	MSLOT5.8	478870 1289663 482325 1300663	untraced
@@ -1973,9 +1725,9 @@ V4.4c	gpurify	rules	pass	V4.2a	848505 2727552 859505 2738552	untraced
 V4.4c	gpurify	rules	pass	V4.2a	948505 2727552 949765 2728812	untraced
 V4.4c	gpurify	rules	pass	V4.2a	988765 2727552 999765 2738552	untraced
 V4.4c	gpurify	rules	pass	V4.3d	747992 2007457 751419 2010142	untraced
-V4.4c	gpurify	via4	fail	V4.4a	-225656 9446 -224912 10107	untraced
+V4.4c	gpurify	via4	fail	V4.4a	-225656 9446 -224912 10107	the cut sticks out of its metal; the manual backs ours; V4.4a flags it too, on both sides
 V4.4c	gpurify	via4	fail	V4.4a	-227268 9446 -226524 10107	untraced
-V5.1	gpurify	via5	fail	V5.2a	-215788 43297 -214383 44366	untraced
+V5.1	gpurify	via5	fail	V5.2a	-215788 43297 -214383 44366	two cuts that meet at a corner read as one figure, larger than a cut; the manual does not say; V5.2a flags it too, on both sides
 V5.2b	gpurify	rules	fail	V5.2a	448505 2787552 459505 2793552	untraced
 V5.2b	gpurify	rules	fail	V5.2a	498505 2787552 509505 2798552	untraced
 V5.2b	gpurify	rules	fail	V5.2a	548505 2787552 559505 2798552	untraced
@@ -2043,7 +1795,7 @@ V5.3d	gpurify	rules	pass	V5.2a	1978030 2727552 1989030 2738552	untraced
 V5.3d	gpurify	rules	pass	V5.2a	49500 2787552 61500 2792552	untraced
 V5.3d	gpurify	rules	pass	V5.2a	915935 2007457 917199 2008717	untraced
 V5.3d	gpurify	rules	pass	V5.4c	1080071 2007457 1091060 2011462	untraced
-V5.3d	gpurify	via5	fail	V5.3b	-206139 25604 -205037 26491	untraced
+V5.3d	gpurify	via5	fail	V5.3b	-206139 25604 -205037 26491	the cut sticks out of its metal; the manual backs ours; V5.3b flags it too, on both sides
 V5.3d	gpurify	via5	fail	V5.3b	-207727 25604 -206625 26491	untraced
 V5.4b	gpurify	rules	fail	MSLOT5.7	393955 1289663 397410 1300663	untraced
 V5.4b	gpurify	rules	fail	MSLOT6.8	1425780 1289663 1429235 1300663	untraced
@@ -2103,5 +1855,5 @@ V5.4c	gpurify	rules	pass	V5.2a	1978030 2727552 1989030 2738552	untraced
 V5.4c	gpurify	rules	pass	V5.2a	49500 2787552 61500 2792552	untraced
 V5.4c	gpurify	rules	pass	V5.2a	915935 2007457 917199 2008717	untraced
 V5.4c	gpurify	rules	pass	V5.3d	996978 2007457 1000407 2010142	untraced
-V5.4c	gpurify	via5	fail	V5.4a	-205947 2493 -205203 3154	untraced
+V5.4c	gpurify	via5	fail	V5.4a	-205947 2493 -205203 3154	the cut sticks out of its metal; the manual backs ours; V5.4a flags it too, on both sides
 V5.4c	gpurify	via5	fail	V5.4a	-207538 2549 -206794 3210	untraced

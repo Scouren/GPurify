@@ -33,7 +33,7 @@ NW.1a	NW.1a_LV NW.1a_MV	NW.1a_LV NW.1a_MV	differs	on structures of other checks 
 NW.1b	NW.1b_LV NW.1b_MV	NW.1b_LV NW.1b_MV	agrees	
 NW.5	NW.5_LV NW.5_MV	NW.5_LV NW.5_MV	differs	on structures of other checks only (cross.tsv)
 PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	differs	on structures of other checks only (cross.tsv)
-PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	differs	on structures of other checks only (cross.tsv)
+PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	agrees	
 OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	agrees	
 ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	agrees	
 ANT.2 ANT.2.DG	ANT.16_i_ANT.2 ANT.16_ii_ANT.2	ANT.16_i_ANT.2 ANT.16_ii_ANT.2	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
@@ -56,10 +56,10 @@ LPW.11	LPW.11	LPW.11	agrees
 NW.2a_3.3V NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	differs	on structures of other checks only (cross.tsv)
 NW.2a_5V NW.2a_5V.notch NW.2a_5V.corner	NW.2a_MV	NW.2a_MV	differs	on structures of other checks only (cross.tsv)
 NW.3	NW.3	NW.3	agrees	
-DF.1a_3.3V	DF.1a_LV	DF.1a_LV	differs	on structures of other checks only (cross.tsv)
-DF.1a_5V	DF.1a_MV	DF.1a_MV	differs	on structures of other checks only (cross.tsv)
+DF.1a_3.3V	DF.1a_LV	DF.1a_LV	agrees	
+DF.1a_5V	DF.1a_MV	DF.1a_MV	agrees	
 DF.1c	DF.1c	DF.1c	agrees	
-DF.2a_3.3V	DF.2a_LV	DF.2a_LV	differs	on structures of other checks only (cross.tsv)
+DF.2a_3.3V	DF.2a_LV	DF.2a_LV	agrees	
 DF.2a_5V	DF.2a_MV	DF.2a_MV	agrees	
 DF.2b	DF.2b	DF.2b	agrees	
 DF.3a_3.3V DF.3a_3.3V.notch DF.3a_3.3V.corner	DF.3a_LV	DF.3a_LV	differs	on structures of other checks only (cross.tsv)
@@ -77,13 +77,13 @@ DF.4e_3.3V	DF.4e_LV	DF.4e_LV	differs	on structures of other checks only (cross.t
 DF.4e_5V	DF.4e_MV	DF.4e_MV	differs	on structures of other checks only (cross.tsv)
 DF.5_3.3V	DF.5_LV	DF.5_LV	differs	on structures of other checks only (cross.tsv)
 DF.5_5V	DF.5_MV	DF.5_MV	differs	on structures of other checks only (cross.tsv)
-DF.6_3.3V	DF.6_LV	DF.6_LV	differs	on structures of other checks only (cross.tsv)
-DF.6_5V	DF.6_MV	DF.6_MV	differs	on structures of other checks only (cross.tsv)
+DF.6_3.3V	DF.6_LV	DF.6_LV	agrees	
+DF.6_5V	DF.6_MV	DF.6_MV	agrees	
 DF.7_3.3V	DF.7_LV	DF.7_LV	differs	on structures of other checks only (cross.tsv)
 DF.7_5V	DF.7_MV	DF.7_MV	agrees	
 DF.8_3.3V	DF.8_LV	DF.8_LV	differs	on structures of other checks only (cross.tsv)
 DF.8_5V	DF.8_MV	DF.8_MV	differs	on structures of other checks only (cross.tsv)
-DF.9	DF.9	DF.9	differs	on structures of other checks only (cross.tsv)
+DF.9	DF.9	DF.9	agrees	
 DF.10	DF.10	DF.10	agrees	
 DF.13_3.3V	DF.13_LV	DF.13_LV	differs	The deck holds every point of the PCOMP within 20 um of a tap (tap_distance); the foundry grows the tap 20 um inside the Nwell and holds the PCOMP's nearest point, so a PCOMP whose near edge is 19.96 um away passes there. The deck applies 3.3 V rows to 5 V shapes too, and the mcu7t5v0 cells, tapless by design (taps are in the filltie cells), fail both decks' 5 V rows.
 DF.13_5V	DF.13_MV	DF.13_MV	differs	As DF.13_3.3V (nearest point against every point); the tapless mcu7t5v0 cells fail both decks: they are clean only in a row with filltie cells.
@@ -102,10 +102,10 @@ DV.3	DV.3	DV.3	agrees
 DV.5	DV.5	DV.5	agrees	
 DV.6	DV.6	DV.6	differs	on structures of other checks only (cross.tsv)
 DV.8	DV.8	DV.8	agrees	
-PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	differs	on structures of other checks only (cross.tsv)
-PL.1_5V	PL.1_MV	PL.1_MV	differs	on structures of other checks only (cross.tsv)
+PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	agrees	
+PL.1_5V	PL.1_MV	PL.1_MV	agrees	
 PL.2_3.3V	PL.2_LV	PL.2_LV	differs	on structures of other checks only (cross.tsv)
-PL.3a PL.3a.notch PL.3a.corner	PL.3a	PL.3a	differs	on structures of other checks only (cross.tsv)
+PL.3a PL.3a.notch PL.3a.corner	PL.3a	PL.3a	agrees	
 PL.5a_3.3V	PL.5a_LV	PL.5a_LV	differs	on structures of other checks only (cross.tsv)
 PL.5a_5V	PL.5a_MV	PL.5a_MV	differs	on structures of other checks only (cross.tsv)
 PL.8	PL.8	PL.8	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
@@ -149,11 +149,11 @@ CO.1	CO.1	CO.1	agrees
 CO.2a	CO.2a	CO.2a	agrees	
 CO.2b	CO.2b	CO.2b	agrees	
 CO.3	CO.3	CO.3	differs	on structures of other checks only (cross.tsv)
-CO.4	CO.4	CO.4	differs	on structures of other checks only (cross.tsv)
+CO.4	CO.4	CO.4	agrees	
 CO.6	CO.6	CO.6	agrees	
 CO.7	CO.7	CO.7	differs	on structures of other checks only (cross.tsv)
 CO.8	CO.8	CO.8	differs	on structures of other checks only (cross.tsv)
-M1.1	M1.1	M1.1	differs	on structures of other checks only (cross.tsv)
+M1.1	M1.1	M1.1	agrees	
 M1.2a M1.2a.notch M1.2a.corner	M1.2a	M1.2a	agrees	
 M1.2b M1.2b.diag M1.2b.diag2	M1.2b	M1.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M1.2b.diag).
 M1.3	M1.3	M1.3	agrees	
@@ -263,7 +263,7 @@ NW.4	NW.4	NW.4	agrees
 NW.6	NW.6	NW.6	agrees	
 DV.7	DV.7	DV.7	differs	on structures of other checks only (cross.tsv)
 PL.9	PL.9	PL.9	agrees	
-PL.11	PL.11	PL.11	differs	on structures of other checks only (cross.tsv)
+PL.11	PL.11	PL.11	agrees	
 PL.12	PL.12	PL.12	agrees	
 SB.8	SB.8	SB.8	differs	on structures of other checks only (cross.tsv)
 ESD.3b	ESD.3b	ESD.3b	agrees	
