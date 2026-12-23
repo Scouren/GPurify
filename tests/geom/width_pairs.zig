@@ -2,7 +2,7 @@
 //! the edge-pair relation. Ported from crates/geom/tests/core/width_pairs.rs.
 //!
 //! Oracle: on rectilinear polygons, a differential against the rectilinear
-//! measures (`narrowestWidth2`, `narrowestFacing`); on 45-degree polygons,
+//! measures (`narrowestWidth2`, `narrowestUnder`); on 45-degree polygons,
 //! hand-derived widths; and the edge-pair port in `relation` against
 //! `narrowestPair2`.
 
@@ -54,7 +54,7 @@ fn pair2(poly: geom.Polygon, gap: width.Gap) !?i128 {
 }
 
 /// The general measure equals the rectilinear one on every figure: width
-/// twice-squared, notch twice-squared, or both absent.
+/// twice-squared, notch floored, or both absent.
 fn agrees(_: Allocator, rings: []const Ring, why: *prop.Why) anyerror!void {
     var layer = try fx.layerOf(rings, .octilinear, true);
     defer layer.deinit(gpa);
@@ -65,9 +65,10 @@ fn agrees(_: Allocator, rings: []const Ring, why: *prop.Why) anyerror!void {
         const w = 2 * try width.narrowestWidth2(gpa, poly, &scratch);
         const general = try pair2(poly, .width);
         if (general == null or general.? != w) return why.fail("figure {d}: width {d} rectilinear, {?d} general", .{ i, w, general });
-        const facing = try width.narrowestFacing(gpa, poly, .notch, &scratch);
-        const notch: ?i128 = if (facing) |f| 2 * geom.mulWide(f.gap, f.gap) else null;
-        const general_notch = try pair2(poly, .notch);
+        // The rectilinear notch is floored, a length; so the general one here.
+        const under = try width.narrowestUnder(gpa, poly, .notch, far, &scratch);
+        const notch: ?i64 = if (under) |f| f.gap else null;
+        const general_notch: ?i64 = if (try pair2(poly, .notch)) |d2| geom.ops.isqrt(@divExact(d2, 2)) else null;
         if (!std.meta.eql(notch, general_notch)) return why.fail("figure {d}: notch {?d} rectilinear, {?d} general", .{ i, notch, general_notch });
     }
 }
@@ -119,7 +120,7 @@ fn segment(a: [2]i64, b: [2]i64) Seg {
 }
 
 test "the general width and notch are the rectilinear ones on rectilinear figures" {
-    // Oracle: differential against `narrowest_width2` and `narrowest_facing`
+    // Oracle: differential against `narrowestWidth2` and `narrowestUnder`
     // on random merged rectangles (overlaps, necks, notches, holes, corner
     // touches), over 300 named seeds.
     try prop.check(gpa, []const Ring, "width_pairs", 300, &.{}, rectangles, shrinkRings, agrees);

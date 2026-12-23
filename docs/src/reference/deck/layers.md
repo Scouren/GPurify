@@ -230,8 +230,7 @@ across empty space, closer than `len` in a straight line. A gap of exactly `len`
   space between them have that space, as far out as they are nearer than `len`.
 
 What else lies between the two shapes makes no difference, and gaps that touch or overlap are one
-shape. A corner of a shape that faces another corner of the same shape is a gap too, which `notch`
-does not read.
+shape.
 
 ```text
 layer near   = met1.gaps(< 200nm)

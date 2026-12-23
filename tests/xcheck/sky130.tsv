@@ -82,7 +82,7 @@ licon.13	licon.13	licon.13 licon.13_a	agrees
 licon.17	licon.17	licon.17	agrees	
 li.1	li.1	li.1	agrees	
 li.1a	li.1a	-	theirs_missing	sky130A_mr.drc has no check for it
-li.3 li.3.notch	li.3	li.3	differs	on structures of other checks only (cross.tsv)
+li.3 li.3.notch	li.3	li.3	agrees	
 li.5	li.5	li.5	differs	on structures of other checks only (cross.tsv)
 li.6	li.6	li.6	agrees	
 li.7	li.7	MR_li.WID.4	agrees	
@@ -90,7 +90,7 @@ ct.1	ct.1	MR_mcon.WID.1 MR_mcon.LEN.1 MR_mcon.ANG.1	agrees
 ct.2	ct.2	MR_mcon.SP.1	agrees	
 ct.4	ct.4	MR_mcon.CON.10	agrees	
 m1.1	m1.1	MR_met1.WID.1	agrees	
-m1.2 m1.2.notch	m1.2	MR_met1.SP.1	differs	our `notch` measures facing edges alone, not two corners of one shape across a gap; every .notch rule has it
+m1.2 m1.2.notch	m1.2	MR_met1.SP.1	agrees	
 m1.3a m1.3b	m1.3a m1.3b	MRW_met1.SP.2	agrees	
 m1.4	m1.4	MR_met1.ENC.1 MR_met1.CON.1	agrees	
 m1.5	m1.5	m1.5 MR_met1.CON.1	agrees	the manual's 'mcon must be enclosed by met1 on one of two adjacent sides by at least 0.060' is broken by an mcon off met1 too; the foundry reports that half under MR_met1.CON.1

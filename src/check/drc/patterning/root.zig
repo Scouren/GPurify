@@ -236,9 +236,9 @@ pub fn sadp(c: *const Ctx, r: rows.Sadp) Error!Verdict {
         const figure = s.p.layer_out.get(f[1]);
         const poly: PolyId = @fromBackingInt(shapes.start + f[0]);
         const centre = rects.centre(store.polyBbox(poly));
-        if (try geom.width.narrowestFacing(gpa, figure, .notch, &s.facing)) |notch| if (notch.gap < r.different) {
+        if (try geom.width.narrowestUnder(gpa, figure, .notch, r.different, &s.facing) != null) {
             try c.finding(r.layer, centre, .count(1), .count(0), poly);
-        };
+        }
         const track = r.track orelse continue;
         const w = try geom.width.narrowestWidth(gpa, figure, &s.facing);
         const step = 2 * (track[0] + track[1]);
@@ -360,8 +360,8 @@ fn conflictGraph(c: *const Ctx, layer: LayerId, spacing: Dbu, figure_node: *std.
     for (s.owners.items, 0..) |owner, idx| {
         const node = s.p.labels.items[@backingInt(owner) - first_row];
         try figure_node.append(gpa, node);
-        const notch = try geom.width.narrowestFacing(gpa, s.p.layer_out.get(@intCast(idx)), .notch, &s.facing);
-        if (notch) |f| if (f.gap < spacing) try s.p.edges.append(gpa, .{ node, node });
+        const notch = try geom.width.narrowestUnder(gpa, s.p.layer_out.get(@intCast(idx)), .notch, spacing, &s.facing);
+        if (notch != null) try s.p.edges.append(gpa, .{ node, node });
     }
     return true;
 }

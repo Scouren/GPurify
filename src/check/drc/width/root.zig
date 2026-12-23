@@ -4,7 +4,7 @@
 //! offending merged figure, on the lowest drawn row under it. Exact on the
 //! whole input domain. Each finding is marked (gap report F02): min width
 //! and notch by the two sides measured across (a rectilinear layer's
-//! facing pair; a diagonal neck and a slanted layer keep their point), the
+//! facing pair; two corners and a slanted layer keep their point), the
 //! rest by the offending figure's outer boundary. Ported from crates/check/src/drc/rules/width.rs
 //! (`facing`, `max_width`, `cut_size`, `cut_class`, `allowed_width`,
 //! `protrusion_width`); `width_table` (LEF58 `WIDTHTABLE`, D06) is
@@ -46,9 +46,10 @@ pub const edges = @import("edges.zig");
 pub const step = @import("step.zig");
 pub const diagonal_limits = @import("diagonal.zig");
 
-/// Min width (`.width`: Euclidean at concave corners) and notch (`.notch`:
-/// facing edges across empty space only). One violation per offending
-/// figure of the self-merged layer. `examined` is the drawn polygon count.
+/// Min width and notch, Euclidean: across a figure's material (`.width`) or
+/// across empty space between its own parts (`.notch`), between two facing
+/// edges or two corners. One violation per offending figure of the
+/// self-merged layer. `examined` is the drawn polygon count.
 /// A layer with 45-degree edges is measured by `narrowestPair2`, one at any
 /// other angle by `narrowestPairAny`, each figure named by the lowest drawn
 /// row inside it.
@@ -80,15 +81,9 @@ pub fn facing(c: *const Ctx, layer: LayerId, limit: Dbu, gap: Gap) Error!Verdict
     for (s.owners.items, 0..) |owner, idx| {
         const poly = figures.get(@intCast(idx));
         // A convex shape has no notch, and that is not a violation.
-        var best = try geom.width.narrowestFacing(c.gpa, poly, gap, &s.facing);
-        // Width is Euclidean: a diagonal neck between concave corners counts.
-        if (gap == .width) if (try geom.width.narrowestNeck(c.gpa, poly, limit)) |neck| {
-            if (best == null or neck.gap < best.?.gap) best = neck;
-        };
-        const found = best orelse continue;
-        if (found.gap >= limit) continue;
+        const found = try geom.width.narrowestUnder(c.gpa, poly, gap, limit, &s.facing) orelse continue;
         try c.finding(layer, found.at, .length(found.gap), .length(limit), owner);
-        // The two sides measured across; a diagonal neck keeps its point.
+        // The two sides measured across; two corners keep their point.
         try c.markPair(poly, if (gap == .width) .width else .notch, geom.mulWide(found.gap, found.gap));
     }
     return ran(polys);
