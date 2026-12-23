@@ -414,7 +414,7 @@ fn gateExtension(gate: Polygon, line: Polygon, reference: *const SortedRects) st
             crossed[axis] = false;
             continue;
         }
-        const run = strips.strips(edge, line)[@backingInt(side)].d;
+        const run = strips.strips(edge, .{ .whole = line })[@backingInt(side)].d;
         if (best[axis] == null or run < best[axis].?.d or (run == best[axis].?.d and @backingInt(side) < @backingInt(best[axis].?.side))) best[axis] = .{ .d = run, .side = side, .edge = edge };
     }
     var pick: ?Run = null;
