@@ -338,3 +338,42 @@ test "a deck that never extracts leaves a selection by net refused, not empty" {
     try testing.expect(store.isUncomputed(deck.layers.id(&strings, "w").?));
     try testing.expectEqual(0, store.polysOnLayer(deck.layers.id(&strings, "v").?).len());
 }
+
+test "a rule on a layer picked by a name whose label lies on no shape is refused, saying so" {
+    // Oracle: by hand: VDD's one text is over nothing, so which met1 is
+    // VDD's, or is not, is unknown: the rules on both selections and on a
+    // layer made from one are refused by the label's rule id; the selection
+    // of CLK, which is placed, is asked and finds its one 1000 x 120 shape.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var layout: Layout = .{};
+    try layout.rect(arena, "met1", 0, 0, 1000, 120);
+    try layout.rect(arena, "met1", 0, 1000, 1000, 1120);
+    try layout.label(arena, "lbl", 500, 60, "CLK");
+    try layout.label(arena, "lbl", 5000, 5000, "VDD");
+    const rules =
+        \\layer on = met1.nets("VDD")
+        \\layer off = met1.not_nets("V*")
+        \\layer grown = on.sized(10nm)
+        \\layer clk = met1.nets("CLK")
+        \\rule r.on forbidden(on)
+        \\rule r.off forbidden(off)
+        \\rule r.grown forbidden(grown)
+        \\rule r.clk forbidden(clk)
+        \\
+    ;
+    var f: Fixture = .init("net_select/unplaced", &.{"DRC-121"}, try c.newDeck(arena, &layer_names, connect ++ rules), harness.drc);
+    f.layout = layout;
+    const ran = try harness.run(arena, &f);
+    const strings = &ran.loaded.strings;
+    for (ran.outputs.runs.items) |run| {
+        const id = strings.resolve(run.rule);
+        if (!std.mem.startsWith(u8, id, "r.")) continue;
+        const asked = std.mem.eql(u8, id, "r.clk");
+        try testing.expectEqual(@as(@TypeOf(run.outcome), if (asked) .ran else .refused), run.outcome);
+        try testing.expectEqual(@as(u32, @intFromBool(asked)), run.violations);
+        const why = for (ran.outputs.refusals.items) |r| (if (r.rule == run.rule) break r.why) else "";
+        try testing.expectEqual(!asked, std.mem.indexOf(u8, why, "lvs.unplaced_label") != null);
+    }
+}

@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const Picks = struct`, `deinit`, `view(p: *const Picks) NetPicks`
-//! - `pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const Deck, strings: *const StrTable, nets: *const NetTable, ports: *const PortTable, out: *Picks) Allocator.Error!void`
+//! - `pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const Deck, strings: *const StrTable, nets: *const NetTable, ports: *const PortTable, unplaced: []const PlacedLabel, out: *Picks) Allocator.Error!void`
 //! - `pub fn coverInto(gpa: Allocator, store: *const GeometryStore, nets: *NetTable) Allocator.Error!void`
 
 const std = @import("std");
@@ -27,6 +27,7 @@ const Pair = geom.index.Pair;
 const ingest = @import("ingest");
 const Deck = ingest.deck.Deck;
 const NetPicks = ingest.layout.NetPicks;
+const PlacedLabel = ingest.provenance.PlacedLabel;
 const net_mod = @import("net.zig");
 const NetId = net_mod.NetId;
 const NetTable = net_mod.NetTable;
@@ -37,6 +38,8 @@ const PortTable = @import("port.zig").PortTable;
 pub const Picks = struct {
     start: std.ArrayList(u32) = .empty,
     rows: std.ArrayList(PolyId) = .empty,
+    /// The selections whose nets are not known.
+    unknown: std.ArrayList(LayerId) = .empty,
     /// Per net, whether the current selection keeps it: scratch.
     kept: std.ArrayList(bool) = .empty,
     index: SpatialIndex = .empty,
@@ -46,6 +49,7 @@ pub const Picks = struct {
     pub fn deinit(p: *Picks, gpa: Allocator) void {
         p.start.deinit(gpa);
         p.rows.deinit(gpa);
+        p.unknown.deinit(gpa);
         p.kept.deinit(gpa);
         p.index.deinit(gpa);
         p.pairs.deinit(gpa);
@@ -56,7 +60,7 @@ pub const Picks = struct {
     pub fn view(p: *const Picks) NetPicks {
         assert(p.start.items.len > 0);
         assert(p.start.items[p.start.items.len - 1] == p.rows.items.len);
-        return .{ .start = p.start.items, .rows = p.rows.items };
+        return .{ .start = p.start.items, .rows = p.rows.items, .unknown = p.unknown.items };
     }
 };
 
@@ -64,14 +68,17 @@ pub const Picks = struct {
 /// a selection by net lists its receiver's rows on a kept net, ascending;
 /// any other layer lists none. `nets` and `ports` were extracted from
 /// `store`, whose layers below `netStart()` are derived; `strings` names
-/// the labels and the deck.
-pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const Deck, strings: *const StrTable, nets: *const NetTable, ports: *const PortTable, out: *Picks) Allocator.Error!void {
+/// the labels and the deck. A selection by name that one of the labels on
+/// no shape (`unplaced`) alone would match is unknown: it lacks a net, or
+/// keeps one it should not.
+pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const Deck, strings: *const StrTable, nets: *const NetTable, ports: *const PortTable, unplaced: []const PlacedLabel, out: *Picks) Allocator.Error!void {
     const layers = &deck.layers;
     const first = layers.netStart();
     assert(store.layerCount() == layers.len());
     assert(nets.poly_net.items.len == store.polyCount());
     out.start.clearRetainingCapacity();
     out.rows.clearRetainingCapacity();
+    out.unknown.clearRetainingCapacity();
     try out.start.append(gpa, 0);
     try out.kept.resize(gpa, nets.netCount());
     for (first..layers.len()) |i| {
@@ -83,10 +90,18 @@ pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const De
                 .nets => |sel| blk: {
                     const patterns = layers.netPatterns(op);
                     for (out.kept.items, 0..) |*k, n| k.* = namedAny(strings, ports.namesOf(@fromBackingInt(@intCast(n))), patterns);
+                    for (unplaced) |l| if (ports.netsOf(l.name).len == 0 and namedAny(strings, &.{l.name}, patterns)) {
+                        try out.unknown.append(gpa, layer);
+                        break;
+                    };
                     break :blk sel.keep;
                 },
                 .supply_nets => |keep| blk: {
                     for (out.kept.items, 0..) |*k, n| k.* = supplyAny(ports.namesOf(@fromBackingInt(@intCast(n))), deck.lvs.supply);
+                    for (unplaced) |l| if (ports.netsOf(l.name).len == 0 and supplyAny(&.{l.name}, deck.lvs.supply)) {
+                        try out.unknown.append(gpa, layer);
+                        break;
+                    };
                     break :blk keep;
                 },
                 .nets_touching => |keep| blk: {

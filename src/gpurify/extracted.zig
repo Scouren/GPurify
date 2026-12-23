@@ -62,7 +62,7 @@ pub fn deriveByNet(arena: Allocator, loaded: *Loaded, extracted: *Extracted) All
     assert(extracted.nets.poly_net.items.len == loaded.store.polyCount());
     var picks: topology.picks.Picks = .{};
     defer picks.deinit(arena);
-    try topology.picks.netPicksInto(arena, &loaded.store, deck, &loaded.strings, &extracted.nets, &extracted.ports, &picks);
+    try topology.picks.netPicksInto(arena, &loaded.store, deck, &loaded.strings, &extracted.nets, &extracted.ports, loaded.provenance.unplaced.items, &picks);
     try ingest.layout.deriveNetLayersInto(arena, &loaded.store, &deck.layers, &loaded.provenance, &loaded.strings, picks.view());
     try topology.picks.coverInto(arena, &loaded.store, &extracted.nets);
     assert(extracted.nets.poly_net.items.len == loaded.store.polyCount());

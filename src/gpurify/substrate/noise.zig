@@ -41,6 +41,7 @@ const Loaded = @import("../load.zig").Loaded;
 const Extracted = @import("../extracted.zig").Extracted;
 const substrate = @import("root.zig");
 const Refusal = @import("../run.zig").Refusal;
+const unplaced = @import("../unplaced.zig");
 
 /// The rows' answers and, when asked and any row solved, the CSV (in the
 /// run arena; empty otherwise).
@@ -98,7 +99,7 @@ fn refuseAll(run_arena: Allocator, t: *const noise_rows.SubstrateNoiseTable, why
 fn nodeOf(run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, circuit: *const noise.Circuit, name: StrId, why: *[]const u8) RowError!u32 {
     const text = loaded.strings.resolve(name);
     const net = extracted.ports.netOf(name) orelse {
-        why.* = try std.fmt.allocPrint(run_arena, "substrate_noise: \"{s}\" labels no one net", .{text});
+        why.* = try std.fmt.allocPrint(run_arena, "substrate_noise: \"{s}\" labels no one net{s}", .{ text, if (extracted.ports.netsOf(name).len == 0) try unplaced.clause(run_arena, loaded, text) else "" });
         return error.Refused;
     };
     return circuit.nodeOf(@backingInt(net)) orelse {
@@ -121,7 +122,12 @@ fn rowAnswer(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     var quiet: std.ArrayList(u32) = .empty;
     defer quiet.deinit(scratch);
     for (r.quiet) |name| {
-        const net = extracted.ports.netOf(name) orelse continue;
+        const net = extracted.ports.netOf(name) orelse {
+            // A quiet net the deck lists and the layout lacks holds nothing;
+            // one whose label missed its shape would hold a node.
+            if (extracted.ports.netsOf(name).len == 0 and unplaced.labelOf(loaded, loaded.strings.resolve(name)) != null) _ = try nodeOf(run_arena, loaded, extracted, circuit, name, why);
+            continue;
+        };
         if (circuit.nodeOf(@backingInt(net))) |node| try quiet.append(scratch, node);
     }
     const nodes = circuit.nodeCount();

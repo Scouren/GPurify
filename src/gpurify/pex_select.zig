@@ -23,6 +23,7 @@ const ParasiticNetwork = extract.network.ParasiticNetwork;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const Outputs = @import("run.zig").Outputs;
+const unplaced = @import("unplaced.zig");
 
 /// Sets `keep[net]` (one per layout net) for every net the deck's
 /// `pex_select` lines select, every flag set when there is none; null when
@@ -34,7 +35,7 @@ pub fn keptNetsInto(run_arena: Allocator, loaded: *const Loaded, extracted: *con
     for (select.nets.items) |name| {
         // `get`, never `intern`: a name the run never saw is no net.
         const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
-        if (pieces.len == 0) return try std.fmt.allocPrint(run_arena, "pex_select: no extracted net is named {s}", .{name});
+        if (pieces.len == 0) return try std.fmt.allocPrint(run_arena, "pex_select: no extracted net is named {s}{s}", .{ name, try unplaced.clause(run_arena, loaded, name) });
         for (pieces) |n| keep[@backingInt(n)] = true;
     }
     if (select.active) {

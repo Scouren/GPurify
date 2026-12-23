@@ -58,31 +58,31 @@ test "a label binds to its split flank and one on the channel refuses the load" 
     defer strings.deinit(gpa);
     const s_name = try strings.intern(gpa, "VSS");
     const d_name = try strings.intern(gpa, "Y");
-    var unplaced: ingest.provenance.PlacedLabel = undefined;
 
     var provenance: ingest.Provenance = .{};
     defer provenance.deinit(gpa);
     try provenance.placeLabel(gpa, .{ .x = 100, .y = 100, .layer = text, .name = s_name });
     try provenance.placeLabel(gpa, .{ .x = 300, .y = 100, .layer = text, .name = d_name });
     const want = [_]Label{ .{ .poly = ids.of(source), .name = s_name }, .{ .poly = ids.of(drain), .name = d_name } };
-    try ingest.resolveLabels(gpa, &provenance, &store, &connectivity, &unplaced);
+    try ingest.resolveLabels(gpa, &provenance, &store, &connectivity);
     try testing.expectEqualSlices(Label, &want, provenance.labels());
     // F35: binding again rebinds; it does not bind every label a second time.
-    try ingest.resolveLabels(gpa, &provenance, &store, &connectivity, &unplaced);
+    try ingest.resolveLabels(gpa, &provenance, &store, &connectivity);
     try testing.expectEqualSlices(Label, &want, provenance.labels());
 
     var channel: ingest.Provenance = .{};
     defer channel.deinit(gpa);
     try channel.placeLabel(gpa, .{ .x = 225, .y = 100, .layer = text, .name = try strings.intern(gpa, "pin_on_channel") });
-    try testing.expectError(error.Unplaced, ingest.resolveLabels(gpa, &channel, &store, &connectivity, &unplaced));
-    try testing.expectEqual(text, unplaced.layer);
-    try testing.expectEqual([2]i64{ 225, 100 }, [2]i64{ unplaced.x, unplaced.y });
+    try ingest.resolveLabels(gpa, &channel, &store, &connectivity);
+    try testing.expectEqual(0, channel.labels().len);
+    try testing.expectEqualSlices(ingest.provenance.PlacedLabel, &.{channel.placed.get(0)}, channel.unplaced.items);
 }
 
 test "label binding matches a brute-force scan" {
     // Oracle: brute force. Random overlapping rectangles on two conductors
     // paired with one text layer, in row order; each label binds where a scan
-    // of rows, then polygons by id, first finds it inside (edge inclusive).
+    // of rows, then polygons by id, first finds it inside (edge inclusive),
+    // and the texts the scan finds nothing under are the unplaced ones.
     const gpa = testing.allocator;
     const text: LayerId = @fromBackingInt(2);
     const conductors = [_]LayerId{ @fromBackingInt(0), @fromBackingInt(1) };
@@ -95,7 +95,6 @@ test "label binding matches a brute-force scan" {
         var buf: [4]u8 = undefined;
         n.* = try strings.intern(gpa, try std.fmt.bufPrint(&buf, "{d}", .{i}));
     }
-    var unplaced: ingest.provenance.PlacedLabel = undefined;
     for (0..30) |_| {
         var lb: testgen.shapes.LayoutBuilder = .init(3);
         defer lb.deinit(gpa);
@@ -116,6 +115,8 @@ test "label binding matches a brute-force scan" {
         defer bound.deinit(gpa);
         var want: std.ArrayList(Label) = .empty;
         defer want.deinit(gpa);
+        var stray: std.ArrayList(ingest.provenance.PlacedLabel) = .empty;
+        defer stray.deinit(gpa);
         for (names) |name| {
             const p: geom.Point = .{ .x = rng.range(0, 1300), .y = rng.range(0, 1300) };
             const hit: ?PolyId = scan: for (conductors) |layer| {
@@ -126,22 +127,16 @@ test "label binding matches a brute-force scan" {
                 }
             } else null;
             const placed: ingest.provenance.PlacedLabel = .{ .x = p.x, .y = p.y, .layer = text, .name = name };
-            if (hit) |poly| {
-                try bound.placeLabel(gpa, placed);
-                try want.append(gpa, .{ .poly = poly, .name = name });
-            } else {
-                var alone: ingest.Provenance = .{};
-                defer alone.deinit(gpa);
-                try alone.placeLabel(gpa, placed);
-                try testing.expectError(error.Unplaced, ingest.resolveLabels(gpa, &alone, &store, &connectivity, &unplaced));
-            }
+            try bound.placeLabel(gpa, placed);
+            if (hit) |poly| try want.append(gpa, .{ .poly = poly, .name = name }) else try stray.append(gpa, placed);
         }
-        try ingest.resolveLabels(gpa, &bound, &store, &connectivity, &unplaced);
+        try ingest.resolveLabels(gpa, &bound, &store, &connectivity);
         std.mem.sort(Label, want.items, {}, struct {
             fn less(_: void, a: Label, b: Label) bool {
                 return @backingInt(a.poly) < @backingInt(b.poly);
             }
         }.less);
         try testing.expectEqualSlices(Label, want.items, bound.labels());
+        try testing.expectEqualSlices(ingest.provenance.PlacedLabel, stray.items, bound.unplaced.items);
     }
 }

@@ -83,7 +83,8 @@ error: intent bad_intent.json: Malformed
 
 Every net in the file is named by the text labels of the layout (see
 [Connectivity](deck/connectivity.md#labels)). A net the file names that the layout has no label for
-is not in the run. When none of the file's supplies and limited nets is in the layout, the rules
+is not in the run. If its label is there but lies on no shape, the rules that need intent report
+`refused` and name the label. When none of the file's supplies and limited nets is in the layout, the rules
 that need intent report `skipped`, as if no file had been given.
 
 ## temperature_c

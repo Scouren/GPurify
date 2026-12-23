@@ -57,6 +57,7 @@ const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const Outputs = @import("run.zig").Outputs;
 const subckt = @import("export/subckt.zig");
+const unplaced = @import("unplaced.zig");
 const Subckt = subckt.Subckt;
 const naming = @import("export/network.zig");
 
@@ -378,7 +379,7 @@ fn pairedNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
         layout_of[ref_row] = layout_row;
     }
     for (ref_graph.port_net.items) |p| {
-        if (layout_of[p] == lvs.compare.unpaired) return refuse(arena, why, "reference pin {s} pairs with no layout net", .{strings.resolve(ref_graph.net_name.items[p].?)});
+        if (layout_of[p] == lvs.compare.unpaired) return refuse(arena, why, "reference pin {s} pairs with no layout net{s}", .{ strings.resolve(ref_graph.net_name.items[p].?), try unplaced.clause(arena, loaded, strings.resolve(ref_graph.net_name.items[p].?)) });
         try out.pin_net.append(arena, layout_of[p]);
     }
 

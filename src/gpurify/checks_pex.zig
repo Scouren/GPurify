@@ -66,6 +66,7 @@ const pex_effects = @import("pex_effects.zig");
 const pex_patterns = @import("pex_patterns.zig");
 const pex_fill = @import("pex_fill.zig");
 const substrate = @import("substrate/root.zig");
+const unplaced = @import("unplaced.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
 pub const no_halo = "the deck states no `coupling_halo` on its `extraction` line, so no lateral coupling reach is the deck's";
@@ -476,7 +477,7 @@ pub fn namedNets(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded
         const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
         switch (pieces.len) {
             1 => try out.append(scratch, @backingInt(pieces[0])),
-            0 => return try std.fmt.allocPrint(run_arena, "no extracted net is named {s}, so it cannot be field solved", .{name}),
+            0 => return try std.fmt.allocPrint(run_arena, "no extracted net is named {s}, so it cannot be field solved{s}", .{ name, try unplaced.clause(run_arena, loaded, name) }),
             else => return try std.fmt.allocPrint(run_arena, "{s} labels {d} disconnected nets, an open, so no one net of that name can be field solved", .{ name, pieces.len }),
         }
     }

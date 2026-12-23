@@ -364,3 +364,36 @@ test "opening every box keeps the verdict and the pairing" {
         try expectSameNames(ours[1], theirs[1]);
     }
 }
+
+test "a black box pin whose label lies on no shape is named with its box" {
+    // Oracle: by hand, and the box drawn with no `Q` text at all (the
+    // `unlabelled_pin` fixture, a match): the stray `Q` of BLK leaves that
+    // verdict alone, and its row names the pin, the box and the place, the
+    // text's own point in BLK moved to the placement.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const d = try Design.init(arena);
+    const boxed = circuit.full_deck ++ "lvs blackbox \"BLK\"\n";
+    const reference = try boxes.boxedSpice(arena, &d.top, "BLK", &d.written, &.{&.{ 0, 1, 2 }});
+    var layout = try boxes.boxedLayout(arena, &d.top, "BLK", &d.q_open, 1, false);
+    const without = try runReport(arena, boxed, &layout, reference);
+    try layout.cells.items[0].layout.label(arena, "met2_label", 100, 90_000, "Q");
+    const run = try runReport(arena, boxed, &layout, reference);
+    try testing.expect(matched(&without) and matched(&run));
+    try testing.expectEqual(1, run.outputs.lost.len);
+    try testing.expectEqualStrings("Q", run.loaded.strings.resolve(run.outputs.lost[0].name));
+    try testing.expect(std.mem.startsWith(u8, run.outputs.lost[0].why, "a pin of black box BLK: its label at ("));
+    const v = &run.outputs.violations;
+    var rows: u32 = 0;
+    for (0..v.len()) |row| {
+        const got = v.get(@intCast(row));
+        if (!std.mem.eql(u8, run.loaded.strings.resolve(got.rule), "lvs.unplaced_label")) continue;
+        rows += 1;
+        try testing.expect(got.measured.eql(.count(0)));
+        try testing.expectEqual(layout.instances.items[0].dx + 100, got.at.x);
+        try testing.expectEqual(90_000, got.at.y);
+        try testing.expectEqualStrings("BLK", run.loaded.strings.resolve(v.subjectOf(@intCast(row)).?.cell.?));
+    }
+    try testing.expectEqual(1, rows);
+}

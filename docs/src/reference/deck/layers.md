@@ -269,7 +269,9 @@ A layer selected by net, and every layer made from one, takes an id after every 
 layer, whatever order the deck declares them in. Extraction reads the layers the `connect` and
 `device` statements name, so those may not be selected by net, and a deck that names one there is
 refused. A run that does not extract (the Liberty and system flows, incremental DRC) leaves these
-layers empty and marked, and a rule reading one reports `refused`. Under
+layers empty and marked, and a rule reading one reports `refused`. So does a rule on a selection by
+name that a label on no shape (`lvs.unplaced_label`) matches when no other label has its text: the
+net it was to name is unknown. Under
 `hierarchy hierarchical`, a rule reading one runs flat.
 
 | Code | Refused |

@@ -54,6 +54,7 @@ const load_ = @import("../load.zig");
 const Die = load_.Die;
 const extracted_ = @import("../extracted.zig");
 const Extracted = extracted_.Extracted;
+const unplaced = @import("unplaced.zig");
 const run_ = @import("../run.zig");
 const Outputs = run_.Outputs;
 const Summary = run_.Summary;
@@ -238,12 +239,15 @@ pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, di
     }
     try sys.checkPins(a, pins.items, strings, &out.violations, &out.runs);
 
+    const labels = try a.alloc(unplaced.DieLabels, dies.len);
+    for (labels, spec.dies, dies, b.placed) |*l, d, *read, *p| l.* = .{ .name = d.name, .grid = read.grid, .provenance = &read.provenance, .layers = &read.deck.deck.layers, .ports = &p.extracted.ports, .placement = p.placement };
+    try unplaced.recordInto(a, labels, strings, &out.violations, &out.runs);
     const lvs_status = try compare(a, &b, &flat, reference, top, spec, dies, strings, out);
     try alone.compareDies(a, .{ .spec = spec, .dies = dies, .extracted = try extractions(a, b.placed), .instance_of = instance_of, .reference = reference }, strings, &out.violations, &out.runs, &diag.load.netlist);
     // Bonds, alignment, pins and the dies alone count as LVS, the stage the
     // system's summary reports them under (DRC is not selected).
     try run_.tagRuns(a, out, .lvs);
-    const erc: StageStatus = if (spec.esd) |esd| try esdRows(a, spec, esd, b.placed, intents, b.faces, b.package, &b.layout, b.at, strings, out, diag) else .not_selected;
+    const erc: StageStatus = if (spec.esd) |esd| try esdRows(a, spec, esd, b.placed, labels, intents, b.faces, b.package, &b.layout, b.at, strings, out, diag) else .not_selected;
     try run_.tagRuns(a, out, .erc);
     if (parasitics) |request| {
         const extracted = try a.alloc(*const Extracted, b.placed.len);
@@ -474,8 +478,9 @@ fn compare(a: Allocator, b: *const Built, flat: *const Netlist, reference: *cons
 
 /// The ESD rows: `system.esd_d2d` per die through its own clamps,
 /// `system.esd_package` through the assembly's, `system.esd_iec` for the
-/// named pins through the system-rated clamps; skipped for no intent.
-fn esdRows(a: Allocator, spec: *const System, esd: ingest.system.EsdSpec, placed: []const Placed, intents: []const ?DesignIntent, faces: []const [2][]const Bump, package: []const Bump, layout: *const Graph, at: Assembly, strings: *StrTable, out: *Outputs, diag: *Diagnostic) Error!StageStatus {
+/// named pins through the system-rated clamps; skipped for no intent,
+/// refused when a die's intent names a supply only a label on no shape has.
+fn esdRows(a: Allocator, spec: *const System, esd: ingest.system.EsdSpec, placed: []const Placed, labels: []const unplaced.DieLabels, intents: []const ?DesignIntent, faces: []const [2][]const Bump, package: []const Bump, layout: *const Graph, at: Assembly, strings: *StrTable, out: *Outputs, diag: *Diagnostic) Error!StageStatus {
     const clamps = try internAll(a, strings, esd.clamps);
     const rated = try internAll(a, strings, esd.system_clamps);
     const named = try internAll(a, strings, esd.system_pins);
@@ -486,6 +491,7 @@ fn esdRows(a: Allocator, spec: *const System, esd: ingest.system.EsdSpec, placed
         for (rules[0..configured]) |rule| try out.runs.append(a, .{ .rule = rule, .outcome = .{ .skipped = .no_design_intent }, .examined = 0, .violations = 0 });
         return .ran;
     }
+    for (labels, intents) |l, intent| if (intent) |i| if (try unplaced.lostSupply(a, l, i.supply_net, strings)) |why| return .{ .refused = why };
     const supply = try a.alloc([]u8, placed.len);
     for (placed, intents, supply) |*p, intent, *s| s.* = try rails(a, p, if (intent) |*i| i else null);
     const assembled = try a.alloc(u8, layout.netCount());

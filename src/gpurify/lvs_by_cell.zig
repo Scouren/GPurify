@@ -36,6 +36,7 @@ const checks_lvs = @import("checks_lvs.zig");
 const paramNames = checks_lvs.paramNames;
 const Extracted = @import("extracted.zig").Extracted;
 const shorts = @import("shorts.zig");
+const unplaced = @import("unplaced.zig");
 
 /// The layout's hierarchy to compare, or why the run compares flat.
 const Cells = union(enum) { cells: *const geom.hier.HierStore, flat: []const u8 };
@@ -120,6 +121,9 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
             return null;
         },
     };
+    // The flat extraction, when there is one, records its own.
+    const top = &ext.circuits[@backingInt(ext.top)];
+    if (loaded.hierarchy != null) try unplaced.recordInto(run_arena, loaded, &top.provenance, &top.extracted.ports, out);
     var compare = options;
     compare.params = paramNames(&loaded.strings);
     compare.param_tolerance = deck.lvs.default_tolerance.?;

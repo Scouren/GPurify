@@ -1,6 +1,7 @@
 //! The LVS report a designer opens, as text and as JSON, both from one
 //! `lvs_result.Report`. Sections in this fixed order, in both forms:
 //! header and verdict (the verdict line says `early` in an early run),
+//! `names no net carries` (only when a label on no shape leaves some),
 //! `settings`, `left_out` (early only, every check left out), `counts`
 //! (per side and model: given, ignored, filtered, each merge law's
 //! merges and devices removed, compared; then each side's totals),
@@ -42,6 +43,11 @@ pub fn writeText(w: *Writer, header: Header, r: *const Report, strings: *const S
     const how = if (by_cell) " (compared cell by cell)" else if (r.flat_because != null) " (compared flat: " else "";
     try w.print("lvs report\nlayout: {s}{s}{s}{s}\nreference: {s}, top {s}\n", .{ header.layout, how, r.flat_because orelse "", if (r.flat_because != null) ")" else "", header.reference, strings.resolve(r.reference_top) });
     try w.print("verdict: {s}{s}\n", .{ verdictName(r), if (r.mode == .early) " (early: blocks and top-level connectivity only)" else "" });
+
+    if (r.lost.len > 0) {
+        try w.writeAll("\nnames no net carries:\n");
+        for (r.lost) |l| try w.print("  {s}, {s}\n", .{ strings.resolve(l.name), l.why });
+    }
 
     try w.writeAll("\nsettings:\n");
     for (r.settings.name.items, r.settings.value.items, r.settings.source.items) |name, value, source| {
@@ -113,6 +119,17 @@ pub fn writeJson(w: *Writer, header: Header, r: *const Report, strings: *const S
         try w.writeAll("\"compared_flat_because\":");
         try writeString(w, why);
         try w.writeByte(',');
+    }
+    if (r.lost.len > 0) {
+        try w.writeAll("\"names_no_net_carries\":[");
+        for (r.lost, 0..) |l, k| {
+            try w.writeAll(if (k == 0) "{\"name\":" else ",{\"name\":");
+            try writeString(w, strings.resolve(l.name));
+            try w.writeAll(",\"why\":");
+            try writeString(w, l.why);
+            try w.writeByte('}');
+        }
+        try w.writeAll("],");
     }
     try w.writeAll("\"settings\":[");
     for (r.settings.name.items, r.settings.value.items, r.settings.source.items, 0..) |name, value, source, k| {

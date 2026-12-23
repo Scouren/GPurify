@@ -64,6 +64,7 @@ const checkpoint = @import("checkpoint/root.zig");
 const incremental = @import("incremental/root.zig");
 const erc_debug = @import("erc_debug.zig");
 const floorplan = @import("floorplan.zig");
+const unplaced = @import("unplaced.zig");
 const unwritten = @import("unwritten.zig");
 
 /// Which checks to run; the default selects none, which passes having
@@ -227,6 +228,8 @@ pub const Outputs = struct {
     /// Why a refused rule was refused, for the rules that can say (a
     /// simulated ERC rule without its simulator; simulate.zig).
     refusals: std.ArrayList(Refusal) = .empty,
+    /// The unplaced labels whose name no net carries (unplaced.zig).
+    lost: []const unplaced.Lost = &.{},
     /// Each run's stage, parallel to `runs` once `summarize` has run.
     run_domain: std.ArrayList(Domain) = .empty,
     /// The comparison: non-null whenever LVS ran with a reference,
@@ -438,6 +441,10 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const layout_checked = options.checks.lvs and loaded.reference != null;
     const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
     if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
+    // A label on no shape names no net: a warning whatever was selected
+    // (`compareAlone` records it from the cells it read alone).
+    if (loaded.hierarchy == null) try unplaced.recordInto(run_arena, loaded, &loaded.provenance, &extracted.ports, out);
+    if (out.lvs_report) |*r| r.lost = out.lost;
     try tagRuns(run_arena, out, .lvs);
     // What the deck knows it leaves unwritten on a layer this layout draws:
     // rules in the DRC stage, devices in the first stage that reads them.

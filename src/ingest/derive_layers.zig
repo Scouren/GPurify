@@ -44,6 +44,9 @@ const reads = @import("selection_texts.zig").reads;
 pub const NetPicks = struct {
     start: []const u32,
     rows: []const PolyId,
+    /// The selections that stay uncomputed: a label on no shape would have
+    /// named one of their nets.
+    unknown: []const LayerId = &.{},
 };
 
 /// Placed texts as `with_text` reads them: `Provenance.selection_texts`'s
@@ -373,7 +376,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
 /// and marked). A selection by net copies its receiver's rows `picks`
 /// lists, as stored; any other layer is computed as the first pass
 /// computes it, reading the same `provenance` and `strings`. A selection
-/// whose operand was not computed is marked again, as is any layer that
+/// whose operand was not computed, or `picks` does not know, is marked again, as is any layer that
 /// cannot be computed.
 pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, picks: NetPicks) Allocator.Error!void {
     const first = layers.netStart();
@@ -395,7 +398,7 @@ pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const
         const operands = layers.operands(layer);
         const read = for (operands) |o| {
             if (store.isUncomputed(o)) break false;
-        } else true;
+        } else std.mem.findScalar(LayerId, picks.unknown, layer) == null;
         if (read) {
             for (picks.rows[lo..hi]) |row| {
                 assert(store.polyLayer(row) == operands[0]);

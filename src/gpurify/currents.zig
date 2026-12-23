@@ -52,6 +52,7 @@ const Load = check.report.Load;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const checks_lvs = @import("checks_lvs.zig");
+const unplaced = @import("unplaced.zig");
 
 /// The placed rows being collected, one per layout terminal share.
 const Rows = struct {
@@ -178,7 +179,7 @@ pub fn placeCurrents(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
         }
     }
     const placed = try rows.sorted(scratch);
-    try requirePorts(run_arena, &placed, extracted, strings, why);
+    try requirePorts(run_arena, loaded, &placed, extracted, strings, why);
     return placed;
 }
 
@@ -307,7 +308,7 @@ fn inverseOrigin(gpa: Allocator, nets: u32, origin: []const u32) Allocator.Error
 /// not balance. ponytail: balanced within 0.1 % of the net's total plus
 /// 1 pA, the simulator's own Kirchhoff tolerance (reltol 1e-3); its
 /// `.option reltol` if a deck tightens it.
-fn requirePorts(run_arena: Allocator, placed: *const TerminalCurrents, extracted: *const Extracted, strings: *const StrTable, why: *[]const u8) error{ Refused, OutOfMemory }!void {
+fn requirePorts(run_arena: Allocator, loaded: *const Loaded, placed: *const TerminalCurrents, extracted: *const Extracted, strings: *const StrTable, why: *[]const u8) error{ Refused, OutOfMemory }!void {
     var i: usize = 0;
     while (i < placed.net.len) {
         const net = placed.net[i];
@@ -320,7 +321,7 @@ fn requirePorts(run_arena: Allocator, placed: *const TerminalCurrents, extracted
         }
         if (extracted.ports.namesOf(net).len == 0 and @abs(sum) > 1e-3 * total + 1e-6) {
             const name = placed.name[i];
-            return refuse(run_arena, why, "--currents: {s} {s} is on a net with no label to return its current through, and the net's terminal currents sum to {d} uA, not 0", .{ strings.resolve(name.instance), strings.resolve(name.terminal), sum });
+            return refuse(run_arena, why, "--currents: {s} {s} is on a net with no label to return its current through, and the net's terminal currents sum to {d} uA, not 0{s}", .{ strings.resolve(name.instance), strings.resolve(name.terminal), sum, try unplaced.clauseOfAll(run_arena, loaded, &extracted.ports) });
         }
         i = end;
     }

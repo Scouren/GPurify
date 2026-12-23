@@ -134,12 +134,13 @@ connect label met1_label names met1
 connect label met1_pin   names met1
 ```
 
-A text on a label layer that lies on no shape of the layer it names refuses the layout, with the
-text and its position: a dropped label would leave its net without its name. A text layer may name
-several layers, one row each; the first row whose layer has a shape under the text wins.
+A text on a label layer that lies on no shape of the layer it names names nothing. The run goes on
+and reports it as `lvs.unplaced_label`, a warning with the text, the layer, the place and the cell
+([LVS-001](../lvs/extraction.md#lvs-001-port-and-label-consistency)). A text layer may name several
+layers, one row each; the first row whose layer has a shape under the text wins.
 
 A global layer is one net everywhere, so a text that names one and lies on no shape of any layer its
-rows name still names that net. It is refused only when the layout has no shape on the global layer.
+rows name still names that net. It is unplaced only when the layout has no shape on the global layer.
 The `sky130` deck names its substrate this way, after the isolated p-well inside a deep n-well:
 
 ```text

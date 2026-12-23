@@ -222,9 +222,8 @@ pub const Diagnostic = struct {
     unknown: []const ingest.layout.UnknownLayer = &.{},
     /// The cell selection's refusal (`SeveralRoots`, `UnknownCell`, `NotARoot`).
     top: top_cell.Diagnostic = .{},
-    /// The label that landed on no shape (`Unplaced`).
-    label: ingest.provenance.PlacedLabel = undefined,
-    /// The temporary labels' line at fault (`BadShortLabel`), from 1.
+    /// The temporary labels' line at fault (`BadShortLabel`), or whose
+    /// label lies on no shape (`Unplaced`), from 1.
     line: u32 = 0,
 };
 
@@ -291,7 +290,7 @@ pub fn readDie(load_arena: Allocator, gds: []const u8, deck: []const u8, deck_fi
     try ingest.applyTextPolicy(load_arena, &out.provenance, strings, out.deck.deck.layout.text);
     if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(load_arena, &out.provenance, strings);
     try portNamesInto(load_arena, &out.deck.deck, &out.provenance, &out.store, strings);
-    try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
+    try ingest.resolveLabels(load_arena, &out.provenance, &out.store, &out.deck.deck.connectivity);
     return out;
 }
 
@@ -560,7 +559,7 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         try ingest.applyTextPolicy(arena, &out.provenance, &out.strings, out.deck.deck.layout.text);
         if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(arena, &out.provenance, &out.strings);
         try portNamesInto(arena, &out.deck.deck, &out.provenance, &out.store, &out.strings);
-        try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity, &diag.label);
+        try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity);
     }
 
     return readRest(gpa, arena, io, dir, inputs, out, diag);
@@ -587,7 +586,7 @@ fn readRest(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, input
         const text = try readFile(arena, io, dir, path, .labels, diag);
         diag.* = .{ .stage = .labels, .path = path };
         const d = &out.deck.deck;
-        out.short_labels = try short_labels.bindInto(arena, text, out.grid, &d.layers, &d.connectivity, &out.store, &out.strings, &diag.line, &diag.label);
+        out.short_labels = try short_labels.bindInto(arena, text, out.grid, &d.layers, &d.connectivity, &out.store, &out.strings, &diag.line);
     }
     assert((out.reference != null) == (inputs.reference.len != 0));
     return out.*;

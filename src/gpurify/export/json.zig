@@ -287,6 +287,14 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         if (v.subjectOf(row)) |x| {
             try w.print(",\"{t}\":", .{x.what});
             try writeString(w, strings.resolve(x.name));
+            if (x.layer) |layer| {
+                try w.writeAll(",\"label_layer\":");
+                try writeString(w, strings.resolve(layer));
+            }
+            if (x.cell) |cell| {
+                try w.writeAll(",\"cell\":");
+                try writeString(w, strings.resolve(cell));
+            }
         }
         try writeProperties(w, strings, grid, v, row);
         try w.writeByte('}');

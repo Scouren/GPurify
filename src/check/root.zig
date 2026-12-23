@@ -257,6 +257,7 @@
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |
 //! | `lvs.must_join` | `lvs.checkMustJoin` | a pin of a LEF macro stating LEF58_MUSTJOINALLPORTS whose ports lie on two nets or more | LVS-002 |
+//! | `lvs.unplaced_label` | `ingest.resolveLabels` | a warning: a label on a label layer that lies on no shape, so it names no net | LVS-001 |
 //! | `lvs.soft_conflict` | `lvs.checkSoftConflicts` | a lower piece two nets or more reach through `connect soft_via` cuts | LVS-003 |
 //!
 //! Contents:

@@ -90,16 +90,24 @@ test "a text on an unpaired layer is documentation and binds nothing" {
     try expectNames(&.{}, try l.boundTop(&.{note}));
 }
 
-test "a claimed label on no shape is refused rather than dropped" {
-    // Oracle: the label binding's documented contract (`Unplaced` "for a
-    // claimed label on no shape"): (9000, 9000) is far from the only square
-    // (0..400), so the refusal names that point.
+test "a claimed label on no shape is listed with its cell, and the others bind" {
+    // Oracle: construct-from-answer: (9000, 9000) is far from the only square
+    // (0..400), so `unplaced` holds that text alone, drawn by CHILD at 9000
+    // less its placement's 1000, and the text at (200, 200) names the square.
     var l: Labelling = try .init();
     defer l.deinit();
     var r: fx.Read = .{};
     defer r.deinit();
-    try testing.expectError(error.Unplaced, l.bound(&r, &.{.{ .name = "TOP", .boundaries = &.{fx.square}, .texts = &.{vdd(68, 5, 9_000, 9_000)} }}));
-    try testing.expectEqual([2]i64{ 9_000, 9_000 }, [2]i64{ r.unplaced.x, r.unplaced.y });
+    try l.bound(&r, &.{
+        .{ .name = "CHILD", .texts = &.{vdd(68, 5, 8_000, 9_000)} },
+        .{ .name = "TOP", .boundaries = &.{fx.square}, .texts = &.{vdd(68, 5, 200, 200)}, .refs = &.{.{ .cell = "CHILD", .x = 1_000 }} },
+    });
+    try expectNames(&.{"0 VDD"}, try r.boundNames(l.state.allocator()));
+    try testing.expectEqual(1, r.provenance.unplaced.items.len);
+    const stray = r.provenance.unplaced.items[0];
+    try testing.expectEqual([2]i64{ 9_000, 9_000 }, [2]i64{ stray.x, stray.y });
+    try testing.expectEqualStrings("VDD", r.strings.resolve(stray.name));
+    try testing.expectEqualStrings("CHILD", r.strings.resolve(stray.cell));
 }
 
 test "a label under a mirrored instance moves with the shape it names" {
@@ -142,14 +150,16 @@ test "a sub-cell label is not placed by default" {
 test "a label in a keyhole's hole is on no shape, and one on the hole's edge names the outer" {
     // Oracle: the label binding's documented contract ("holes counting as no
     // shape"; "A point on a hole's edge is material"): the keyhole is 0..1000
-    // square less 300..700, so (500, 500) is in the hole and refused, and
+    // square less 300..700, so (500, 500) is in the hole and names nothing, and
     // (300, 500) on the hole's edge binds the counter-clockwise outer row.
     var l: Labelling = try .init();
     defer l.deinit();
     const keyhole: fixture.Boundary = .{ .layer = 68, .datatype = 20, .xs = &.{ 0, 0, 300, 300, 700, 700, 0, 0, 1000, 1000 }, .ys = &.{ 0, 700, 700, 300, 300, 700, 700, 1000, 1000, 0 } };
     var inside: fx.Read = .{};
     defer inside.deinit();
-    try testing.expectError(error.Unplaced, l.bound(&inside, &.{.{ .name = "TOP", .boundaries = &.{keyhole}, .texts = &.{vdd(68, 5, 500, 500)} }}));
+    try l.bound(&inside, &.{.{ .name = "TOP", .boundaries = &.{keyhole}, .texts = &.{vdd(68, 5, 500, 500)} }});
+    try testing.expectEqual(0, inside.provenance.labels().len);
+    try testing.expectEqual(1, inside.provenance.unplaced.items.len);
     var edge: fx.Read = .{};
     defer edge.deinit();
     try l.bound(&edge, &.{.{ .name = "TOP", .boundaries = &.{keyhole}, .texts = &.{vdd(68, 5, 300, 500)} }});
@@ -164,7 +174,7 @@ test "a text on a global layer names its one net, on a shape or off" {
     // Two substrate squares, 0..400 and 1000..1400: a text on the second names
     // the second (the shape under it), a text at 5000 on neither names the
     // lowest; the well's row comes first, so a text on the well names the well.
-    // With no substrate shape there is no net to name: the text is refused.
+    // With no substrate shape there is no net to name: the text is unplaced.
     const deck_text =
         \\grid 1nm
         \\layer psub = gds(68, 20)
@@ -192,11 +202,8 @@ test "a text on a global layer names its one net, on a shape or off" {
         defer gpa.free(bytes);
         try r.run(bytes, &deck.layers, .reject);
         errdefer std.debug.print("case {d}\n", .{k});
-        const want = case.want orelse {
-            try testing.expectError(error.Unplaced, r.bind(&deck.connectivity));
-            continue;
-        };
         try r.bind(&deck.connectivity);
-        try expectNames(&.{want}, try r.boundNames(state.allocator()));
+        try expectNames(if (case.want) |want| &.{want} else &.{}, try r.boundNames(state.allocator()));
+        try testing.expectEqual(@intFromBool(case.want == null), r.provenance.unplaced.items.len);
     }
 }

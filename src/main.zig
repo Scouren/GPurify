@@ -396,6 +396,9 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     if (session) |*s| try s.writeNotes(err);
     // A hierarchical ERC or PEX run that had to run flat says why.
     for ([_]?[]const u8{ out.outputs.erc_flat_because, out.outputs.pex_flat_because }, [_][]const u8{ "erc", "pex" }) |said, stage| if (said) |because| try err.print("note: hierarchy: {s} runs flat: {s}\n", .{ stage, because });
+    // The other formats list no findings: a label on no shape is said here.
+    if (cli_.format != .text and cli_.format != .json) for (out.loaded.provenance.unplaced.items) |l|
+        try err.print("note: layout: the label {s} {s} lies on no shape, so it names no net\n", .{ out.loaded.strings.resolve(l.name), try gpurify.unplaced.whereOf(arena, &out.loaded, l) });
     // A --tile too small for the layout ran at a larger edge: say which.
     if (out.outputs.tile_raised) |r| {
         const per_um: f64 = @floatFromInt(out.loaded.grid.dbu_per_um);
@@ -433,7 +436,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
     try text.writeMerges(w, strings, placements, o.lvs_unpaired.items, &traced.layout_merges, &traced.reference_merges);
-    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items, o.lvs_mode == .early);
+    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items, o.lost, o.lvs_mode == .early);
     try text.writeSummary(w, ran.summary);
 }
 
@@ -647,6 +650,7 @@ test {
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
+    _ = @import("cli/tests/unplaced.zig");
     _ = @import("cli/tests/unwritten.zig");
     _ = @import("cli/tests/xref.zig");
 }
