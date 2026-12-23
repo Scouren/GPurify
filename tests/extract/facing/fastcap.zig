@@ -29,7 +29,7 @@ fn perUm(a: std.mem.Allocator, dir: std.Io.Dir, wires: u32, gap: i64) ![]f64 {
         for (0..wires) |w| {
             const x: f64 = @as(f64, @floatFromInt(@as(i64, @intCast(w)) * (width + gap))) / 1e3;
             const lo = [3]f64{ x, 0, row.height / 1e3 };
-            const hi = [3]f64{ x + width / 1e3, length, (row.height + row.thickness) / 1e3 };
+            const hi = [3]f64{ x + @as(f64, width) / 1e3, length, (row.height + row.thickness) / 1e3 };
             for (0..3) |axis| {
                 const u = (axis + 1) % 3;
                 const v = (axis + 2) % 3;
@@ -52,10 +52,10 @@ fn perUm(a: std.mem.Allocator, dir: std.Io.Dir, wires: u32, gap: i64) ![]f64 {
 }
 
 test "fastcap: a wire among 3, 5 and 10 couples to its neighbours as the closed form says" {
-    // Oracle: FastCap 2.0 on the same boxes. A parallel plate carries no
-    // fringe, so the nearest coupling reads low, more so at a wide gap;
-    // what facing sidewalls alone leave out is every coupling past the
-    // nearest, which FastCap holds under 16 % of it.
+    // Oracle: FastCap 2.0 on the same boxes. The largest errors found are
+    // 1.5 % of a total and 5.0 % of a nearest coupling. What the closed form
+    // couples past the nearest neighbour is ground, so a second one reads
+    // 0; FastCap holds it under 16 % of the nearest.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -79,7 +79,7 @@ test "fastcap: a wire among 3, 5 and 10 couples to its neighbours as the closed 
         const ours = try a.alloc(f64, wires);
         @memset(ours, 0.0);
         for (n.from.items, n.to.items, n.kind.items, n.value.items) |from, to, kind, v| {
-            const ends = [2]u32{ n.node_net.items[@backingInt(from)], if (kind == .coupling_cap) n.node_net.items[@backingInt(to)] else mid };
+            const ends = [2]u32{ n.node_net.items[@backingInt(from)], n.node_net.items[@backingInt(if (kind == .coupling_cap) to else from)] };
             if (kind == .resistance or (ends[0] != mid and ends[1] != mid)) continue;
             ours[if (kind == .ground_cap) mid else ends[0] ^ ends[1] ^ mid] += v / 100 * 1e3;
         }
@@ -89,8 +89,9 @@ test "fastcap: a wire among 3, 5 and 10 couples to its neighbours as the closed 
         const second = if (mid + 2 < wires) -line[mid + 2] else 0.0;
         const nearest = [2]f64{ ours[mid + 1], -line[mid + 1] };
         std.debug.print("{d} nm, {d:>2} wires: total {d:.1} FastCap {d:.1} ({d:.1} %), nearest {d:.1} FastCap {d:.1} ({d:.1} %), second {d:.1} FastCap {d:.1}\n", .{ gap, wires, total, line[mid], (total / line[mid] - 1) * 100, nearest[0], nearest[1], (nearest[0] / nearest[1] - 1) * 100, if (mid + 2 < wires) ours[mid + 2] else 0.0, second });
-        try testing.expect(@abs(total / line[mid] - 1) < 0.08);
-        try testing.expect(nearest[0] < nearest[1] and nearest[0] > 0.5 * nearest[1]);
+        try testing.expect(@abs(total / line[mid] - 1) < 0.018);
+        try testing.expect(@abs(nearest[0] / nearest[1] - 1) < 0.055);
+        try testing.expect(mid + 2 >= wires or ours[mid + 2] == 0);
         try testing.expect(second < 0.16 * nearest[1]);
     };
 }

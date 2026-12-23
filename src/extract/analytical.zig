@@ -9,9 +9,10 @@
 //! A region is one edge-connected piece of a net's merged shapes on one
 //! layer (conductor.zig), so a wire reads the same however it was cut into
 //! polygons. R is `Rs·L/W` of the rectangle with the region's area and
-//! perimeter; C is `Ca·A + Cf·P`. Both coupling terms are parallel plates between
-//! shapes with no metal between them, without fringing, so a coupling reads
-//! low; the ground C is not shielded, so it reads high in a dense bus. A layer
+//! perimeter; C is `Ca·A + Cf·P`. Coupling is plates between shapes
+//! with no metal between them, and the fringe of each side, shared between the
+//! metal beside, under and over it and taken off the ground C (fringe.zig,
+//! wire_fringe.zig); ends, corners and second neighbours have no term. A layer
 //! with 45-degree edges is read on its true outline (report P15): area and
 //! perimeter exact, plates overlapping by their trapezoids' shared area,
 //! sidewalls facing along their own direction (lateral.zig). A layer with an
@@ -56,6 +57,7 @@ const network_mod = @import("network.zig");
 const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const RectStore = @import("rects.zig").RectStore;
+const Shares = @import("shares.zig").Shares;
 const joins = @import("joins.zig");
 const lateral = @import("lateral.zig");
 const overlap = @import("overlap.zig");
@@ -188,16 +190,28 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     }
     const node_of = try gpa.alloc(NodeId, regions.len());
     defer gpa.free(node_of);
+    // Region `i`'s node, past one closing node for each net before its own.
+    var closed: usize = 0;
+    for (node_of, 0..) |*node, r| {
+        closed += @intFromBool(r > 0 and regions.net.items[r] != regions.net.items[r - 1]);
+        node.* = .at(r + closed);
+    }
     const colour = try gpa.alloc(u8, regions.len());
     defer gpa.free(colour);
-    try nodesInto(gpa, &regions, problem, node_of, colour, out, refusal);
+    const values = try gpa.alloc([2]f64, regions.len());
+    defer gpa.free(values);
+    try valuesInto(gpa, &regions, problem, values, colour, refusal);
     var rects: RectStore = .empty;
     defer rects.deinit(gpa);
     try rects.build(gpa, problem.store, problem.vias.cut, &regions, node_of);
     rects.region_colour = colour;
     rects.absent = problem.absent;
-    try lateral.coupleInto(gpa, &rects, problem, out, refusal);
-    try overlap.overlapsInto(gpa, &rects, problem, out);
+    var shares: Shares = try .init(gpa, regions.len());
+    defer shares.deinit(gpa);
+    try lateral.coupleInto(gpa, &rects, problem, &shares, refusal);
+    try overlap.overlapsInto(gpa, &rects, problem, &shares);
+    try nodesInto(gpa, &regions, values, &shares, node_of, out);
+    try shares.couplingsInto(gpa, &rects, out);
     try patternsInto(gpa, &rects, problem, out);
     try joins.viasInto(gpa, &rects, problem, out, refusal);
     try out.sortCanonical(gpa);
@@ -393,18 +407,13 @@ fn regionsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetPoly
     }
 }
 
-/// Every region's node, ground C and R, net by net, into `out`; each
-/// region's node into `node_of`. Region `i` of a net is a resistor from node
-/// `i` to `i + 1`, chained in region order (a comb's fingers come out in
-/// series; the net's total is unchanged), and a net closes on one more node.
-/// Length and width are the sides of the rectangle with the region's area
-/// and perimeter (`Regions.sides`).
-fn nodesInto(gpa: Allocator, regions: *const Regions, problem: Problem, node_of: []NodeId, colour: []u8, out: *ParasiticNetwork, refusal: *Refusal) Error!void {
+/// Every region's R, ohms, and ground C with nothing near it, fF, into
+/// `values`, and its mask into `colour`. Length and width are the sides of
+/// the rectangle with the region's area and perimeter (`Regions.sides`).
+fn valuesInto(gpa: Allocator, regions: *const Regions, problem: Problem, values: [][2]f64, colour: []u8, refusal: *Refusal) Error!void {
     const stack = problem.stack;
-    const grid = problem.grid;
-    const patterns = problem.patterns;
     const n = regions.len();
-    assert(node_of.len == n);
+    assert(values.len == n and colour.len == n);
     const ohm = try gpa.alloc(f64, n);
     defer gpa.free(ohm);
     const ff = try gpa.alloc(f64, n);
@@ -415,17 +424,28 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, problem: Problem, node_of:
         const row = @backingInt(layer);
         const sides = regions.sides(@intCast(region));
         r.* = if (sides[1] > 0.0) stack.sheet_res_ohm_sq[row] * (sides[0] / sides[1]) else 0.0;
-        c.* = if (pattern.covers(patterns, layer)) 0.0 else regions.groundFf(@intCast(region), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), grid);
+        c.* = if (pattern.covers(problem.patterns, layer)) 0.0 else regions.groundFf(@intCast(region), stack_mod.value(stack.area_cap_af_um2, row), stack_mod.value(stack.fringe_cap_af_um, row), problem.grid);
     }
     @memset(colour, process.no_colour);
     if (!problem.effects.isEmpty()) {
         var why: process.Refusal = .{};
-        const ctx: process.Regional = .{ .regions = regions, .store = problem.store, .stack = stack, .effects = &problem.effects, .grid = grid };
+        const ctx: process.Regional = .{ .regions = regions, .store = problem.store, .stack = stack, .effects = &problem.effects, .grid = problem.grid };
         process.regionsInto(gpa, ctx, ohm, ff, colour, problem.clamps, &why) catch |err| {
             refusal.layer = why.layer;
             return err;
         };
     }
+    for (values, ohm, ff) |*v, r, c| v.* = .{ r, c };
+}
+
+/// Every region's node, ground C and R, net by net, into `out`. Region `i`
+/// of a net is a resistor from node `i` to `i + 1`, chained in region order
+/// (a comb's fingers come out in series; the net's total is unchanged), and
+/// a net closes on one more node. The ground C is `values`' less what the
+/// metal around the region takes of it (`shares`).
+fn nodesInto(gpa: Allocator, regions: *const Regions, values: []const [2]f64, shares: *const Shares, node_of: []const NodeId, out: *ParasiticNetwork) Allocator.Error!void {
+    const n = regions.len();
+    assert(values.len == n and node_of.len == n);
     var first: usize = 0;
     while (first < n) {
         const net = regions.net.items[first];
@@ -433,13 +453,14 @@ fn nodesInto(gpa: Allocator, regions: *const Regions, problem: Problem, node_of:
         while (end < n and regions.net.items[end] == net) end += 1;
         for (first..end) |region| {
             const node: NodeId = .at(out.node_net.items.len);
-            assert(@backingInt(node) + 1 < std.math.maxInt(u32));
+            assert(node == node_of[region] and @backingInt(node) + 1 < std.math.maxInt(u32));
             try out.node_net.append(gpa, net);
             try out.node_layer.append(gpa, regions.layer.items[region]);
-            node_of[region] = node;
             // Zero values are dropped: a zero-ohm resistor is a short.
-            if (ff[region] > 0.0 and std.math.isFinite(ff[region])) try out.push(gpa, node, .ground, .ground_cap, ff[region]);
-            if (ohm[region] > 0.0 and std.math.isFinite(ohm[region])) try out.push(gpa, node, .at(@backingInt(node) + 1), .resistance, ohm[region]);
+            const ohm = values[region][0];
+            const ff = shares.groundOf(region, values[region][1]);
+            if (ff > 0.0 and std.math.isFinite(ff)) try out.push(gpa, node, .ground, .ground_cap, ff);
+            if (ohm > 0.0 and std.math.isFinite(ohm)) try out.push(gpa, node, .at(@backingInt(node) + 1), .resistance, ohm);
         }
         try out.node_net.append(gpa, net);
         try out.node_layer.append(gpa, regions.layer.items[end - 1]);

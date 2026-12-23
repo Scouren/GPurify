@@ -581,8 +581,8 @@ test "point to point resistance and net coupling are reported" {
     // Oracle: closed forms (PEX-016). Between x = 10 and 60 µm along a
     // 0.2 µm wire of 0.1 Ω/□ the resistance is 0.1 · 50 / 0.2 = 25 Ω (0
     // from a point to itself); the wires, 100.2 µm long and 0.8 µm apart in
-    // k = 3.9 with met1 0.1 µm thick, couple by ε₀ k t L / S (Weste &
-    // Harris ch. 6). A point off the net, and a net the layout lacks, refuse.
+    // k = 3.9 with met1 0.1 µm thick, couple by the closed form of two facing
+    // walls (PEX-003), worked by hand below. A point off the net, and a net the layout lacks, refuse.
     const d = try std.mem.concat(gpa, u8, &.{
         deck,
         \\report p2p "a" at [(10um, 0um), (60um, 50nm), (10um, 0um)]
@@ -610,7 +610,10 @@ test "point to point resistance and net coupling are reported" {
     try testing.expectEqual(gpurify.p2p.Pair{ .i = 0, .j = 2, .ohms = 0 }, pairs.items[1]);
     const network = &r.outputs.parasitics.?;
     const got = try gpurify.p2p.coupling(a, &r.loaded, &r.extracted, network, reports.coupling.items[0].a, reports.coupling.items[0].b, &why);
-    try testing.expectApproxEqAbs(8.8541878128 * 3.9 * 0.1 * 100.2 / 0.8 / 1000.0, got, 1e-9);
+    // The PEX page's form for wires 0.2 wide and 0.1 thick, 1 over a plane
+    // and 0.8 apart, which is 0.4 of the way in from a reach of 1.
+    const faced = 0.1 / 0.8 * @exp(-0.0546 * 0.8) + 1.3 * 0.2 / (0.2 + 5.33 * 0.8) + 0.868 * std.math.pow(f64, 0.2, 0.235) * @exp(-0.644 * 0.8);
+    try testing.expectApproxEqAbs(8.8541878128 * 3.9 * 100.2 * 0.4 * faced / 1000.0, got, 1e-9);
     pairs.clearRetainingCapacity();
     try testing.expectError(error.Refused, gpurify.p2p.resistanceInto(a, a, &r.loaded, &r.extracted, reports.p2p.items[1].net, reports.p2p.items[1].points, &pairs, &why));
     try testing.expect(std.mem.indexOf(u8, why, "no conducting shape") != null);

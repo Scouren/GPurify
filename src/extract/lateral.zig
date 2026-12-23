@@ -1,8 +1,11 @@
 //! Coupling between shapes side by side on one layer. In: every region's
 //! rectangles and slanted boundaries (`RectStore`), the stack, the process
-//! effects. Out: one coupling capacitance per pair of regions, `ε₀εr·t·L/S`
-//! over the run `L` they face each other across the gap `S`. Ported from
-//! crates/extract/src/analytical.rs (`couple_into`).
+//! effects. Out, into `Shares`: every pair of sidewalls that face each other
+//! priced over the run they do, and every stretch of sidewall that faces
+//! none, by the fringe forms (fringe.zig). On a layer the deck states no
+//! fringe or height for, the walls are plates alone, `ε₀εr·t·L/S` over the
+//! run `L` across the gap `S`. Ported from crates/extract/src/analytical.rs
+//! (`couple_into`), which had the plates.
 //!
 //! Metal in the gap takes the field: from each sidewall the nearest shape
 //! is the one it faces, and what stands behind that one, by any stretch of
@@ -20,7 +23,7 @@
 //! shields none.
 //!
 //! Contents:
-//! - `pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
+//! - `pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, shares: *Shares, refusal: *Refusal) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,7 +39,9 @@ const none = stack_mod.none;
 const RectStore = @import("rects.zig").RectStore;
 const trapezoid = @import("trapezoid.zig");
 const Edge = trapezoid.Edge;
-const ParasiticNetwork = @import("network.zig").ParasiticNetwork;
+const Shares = @import("shares.zig").Shares;
+const fringe = @import("fringe.zig");
+const wire = @import("wire_fringe.zig");
 const closed_form = @import("closed_form.zig");
 const pattern = @import("pattern/root.zig");
 const analytical = @import("analytical.zig");
@@ -82,15 +87,16 @@ const Near = struct {
     box: Bbox,
     side: u32,
 
-    /// Nearest to the right (`axis` 0) or above (1) first.
-    fn less(axis: u1, a: Near, b: Near) bool {
-        const at = if (axis == 0) [2]Dbu{ a.box.xlo, b.box.xlo } else .{ a.box.ylo, b.box.ylo };
+    /// Nearest in the direction looked in first.
+    fn less(by: NearBy, a: Near, b: Near) bool {
+        const at = if (by.up) [2]Dbu{ along(a.box, by.axis)[0], along(b.box, by.axis)[0] } else .{ -along(a.box, by.axis)[1], -along(b.box, by.axis)[1] };
         return at[0] < at[1] or (at[0] == at[1] and a.row < b.row);
     }
 };
 
-/// Two regions' coupling so far, fF, and a row of each.
-const Coupled = struct { regions: [2]u32, rows: [2]u32, ff: f64 };
+/// The direction a sidewall looks in: along `axis`, toward greater
+/// coordinates when `up`.
+const NearBy = struct { axis: u1, up: bool };
 
 /// One layer's shapes against those that share its plane, and the lists a
 /// shape's look around needs, reused.
@@ -99,6 +105,10 @@ const Plane = struct {
     rects: *const RectStore,
     problem: Problem,
     refusal: *Refusal,
+    shares: *Shares,
+    pricer: fringe.Pricer,
+    /// The layer in hand's own side in `sides`, null when it has none.
+    own_side: ?u32 = null,
     sides: std.ArrayList(Side) = .empty,
     /// Per side, the layer looked at and its index.
     layers: std.ArrayList(LayerId) = .empty,
@@ -108,13 +118,13 @@ const Plane = struct {
     /// The stretches of a sidewall no shape stands before yet, ascending.
     open: std.ArrayList([2]Dbu) = .empty,
     rest: std.ArrayList([2]Dbu) = .empty,
-    found: std.AutoHashMapUnmanaged([2]u32, Coupled) = .empty,
     /// Pairs with a slanted region (`neighbourOf`), each with its side.
     slanted: std.ArrayList(struct { side: u32, pair: [2]u32 }) = .empty,
 
     fn deinit(p: *Plane) void {
         for (p.indexes.items) |*i| i.deinit(p.gpa);
-        inline for (.{ "sides", "layers", "indexes", "pairs", "near", "open", "rest", "found", "slanted" }) |f| @field(p, f).deinit(p.gpa);
+        inline for (.{ "sides", "layers", "indexes", "pairs", "near", "open", "rest", "slanted" }) |f| @field(p, f).deinit(p.gpa);
+        p.pricer.deinit();
     }
 
     /// Lists `position`'s layer, and every one coplanar with it by a
@@ -124,12 +134,14 @@ const Plane = struct {
         const layer = conductors[position];
         p.sides.clearRetainingCapacity();
         p.layers.clearRetainingCapacity();
+        p.own_side = null;
         if (pattern.covers(p.problem.patterns, layer)) return; // the tables' own
         for (conductors, 0..) |other, i| {
             if (std.mem.findScalar(LayerId, conductors[0..i], other) != null or pattern.covers(p.problem.patterns, other)) continue;
             // In deck order, so the layer named is the same from both.
             const by = if (other == layer) layer else coplanarFill(p.problem, if (i < position) .{ other, layer } else .{ layer, other }) orelse continue;
             const side = Side.of(p.problem, by) orelse continue;
+            if (other == layer) p.own_side = @intCast(p.sides.items.len);
             try p.sides.append(p.gpa, side);
             try p.layers.append(p.gpa, other);
             if (p.indexes.items.len < p.sides.items.len) try p.indexes.append(p.gpa, .empty);
@@ -155,9 +167,10 @@ const Plane = struct {
         return .{ .xlo = box.xlo + dx, .xhi = box.xhi + dx, .ylo = box.ylo + dy, .yhi = box.yhi + dy };
     }
 
-    /// Adds what row `a` faces to its right and above it: every pair is met
-    /// once, from its left or lower shape. A pair with a slanted region goes
-    /// to `slanted`, once each. `Shorted` when a mask shift closes a gap.
+    /// Prices row `a`'s four sidewalls: what faces it to its right and above
+    /// it, so every pair is met once, from its left or lower shape, and what
+    /// faces nothing on any side. A pair with a slanted region goes to
+    /// `slanted`, once each. `Shorted` when a mask shift closes a gap.
     fn look(p: *Plane, a: u32) Error!void {
         const rects = p.rects;
         const own_slanted = rects.slant.items[a] != none;
@@ -181,7 +194,8 @@ const Plane = struct {
                 if (run[0] > 0 or run[1] > 0) try p.near.append(p.gpa, .{ .row = b, .box = box, .side = @intCast(k) });
             }
         }
-        for ([2]u1{ 0, 1 }) |axis| try p.sidewall(a, axis);
+        if (own_slanted) return;
+        for ([2]u1{ 0, 1 }) |axis| for ([2]bool{ true, false }) |up| try p.sidewall(a, axis, up);
     }
 
     fn shorted(p: *Plane, side: Side) Error {
@@ -189,24 +203,25 @@ const Plane = struct {
         return error.Shorted;
     }
 
-    /// Adds what `a`'s right (`axis` 0) or upper sidewall faces, nearest
-    /// first: each shape takes the stretches of it still open.
-    fn sidewall(p: *Plane, a: u32, axis: u1) Error!void {
-        std.mem.sortUnstable(Near, p.near.items, axis, Near.less);
-        var begun = false;
+    /// Prices `a`'s sidewall on `axis`, the right or upper one when `up`:
+    /// what it faces, nearest first, each shape taking the stretches still
+    /// open, then what is left open. The left and lower walls' facing pairs
+    /// were priced from the other shape.
+    fn sidewall(p: *Plane, a: u32, axis: u1, up: bool) Error!void {
+        std.mem.sortUnstable(Near, p.near.items, NearBy{ .axis = axis, .up = up }, Near.less);
+        const own_index = p.own_side orelse return;
+        const drawn = p.boxOf(a, p.sides.items[own_index]);
+        p.open.clearRetainingCapacity();
+        try p.open.append(p.gpa, across(drawn, axis));
         for (p.near.items) |n| {
+            if (p.open.items.len == 0) return;
             const side = p.sides.items[n.side];
             const own = p.boxOf(a, side);
-            const gap = if (axis == 0) n.box.xlo - own.xhi else n.box.ylo - own.yhi;
+            const edges = if (up) [2]Dbu{ along(own, axis)[1], along(n.box, axis)[0] } else .{ along(own, axis)[0], along(n.box, axis)[1] };
+            const gap = if (up) edges[1] - edges[0] else edges[0] - edges[1];
             if (gap < 0) continue;
-            if (!begun) {
-                begun = true;
-                p.open.clearRetainingCapacity();
-                try p.open.append(p.gpa, if (axis == 0) .{ own.ylo, own.yhi } else .{ own.xlo, own.xhi });
-            }
-            const span = if (axis == 0) [2]Dbu{ n.box.ylo, n.box.yhi } else .{ n.box.xlo, n.box.xhi };
+            const span = across(n.box, axis);
             p.rest.clearRetainingCapacity();
-            var run: Dbu = 0;
             for (p.open.items) |o| {
                 const lo = @max(o[0], span[0]);
                 const hi = @min(o[1], span[1]);
@@ -214,53 +229,76 @@ const Plane = struct {
                     try p.rest.append(p.gpa, o);
                     continue;
                 }
-                run += hi - lo;
                 if (o[0] < lo) try p.rest.append(p.gpa, .{ o[0], lo });
                 if (hi < o[1]) try p.rest.append(p.gpa, .{ hi, o[1] });
+                if (gap > 0 and up) try p.facing(.{ a, n.row }, side, axis, edges, .{ lo, hi });
             }
             std.mem.swap(std.ArrayList([2]Dbu), &p.open, &p.rest);
-            if (run > 0 and gap > 0 and !p.rects.sameNet(a, n.row)) try p.add(.{ a, n.row }, side, run, gap);
-            if (p.open.items.len == 0) break;
         }
+        const side = p.sides.items[own_index];
+        if (!p.pricer.prices(side.layer)) return;
+        const edge = along(drawn, axis)[@intFromBool(up)];
+        for (p.open.items) |run| try p.pricer.price(.{
+            .row = a,
+            .other = null,
+            .side = .{ .layer = side.layer, .k = side.k, .reach = side.halo },
+            .axis = axis,
+            .up = up,
+            .edge = edge,
+            .far = if (up) edge + side.halo else edge - side.halo,
+            .run = run,
+        }, p.shares);
     }
 
-    /// Adds a run of two facing sidewalls to their regions' coupling.
-    fn add(p: *Plane, rows: [2]u32, side: Side, run: Dbu, gap: Dbu) Error!void {
-        assert(run > 0 and gap > 0);
+    /// Prices two sidewalls that face each other from `edges[0]` to
+    /// `edges[1]` over `run`: the first wall is `rows[0]`'s upper one.
+    fn facing(p: *Plane, rows: [2]u32, side: Side, axis: u1, edges: [2]Dbu, run: [2]Dbu) Error!void {
+        assert(run[0] < run[1] and edges[0] < edges[1]);
         const grid = p.problem.grid;
-        const ff = blk: {
-            const plain = closed_form.couplingCapacitance(side.coefficient, run, gap, grid);
+        const gap = edges[1] - edges[0];
+        const length = run[1] - run[0];
+        const priced = p.pricer.prices(side.layer);
+        if (priced) try p.pricer.price(.{
+            .row = rows[0],
+            .other = rows[1],
+            .side = .{ .layer = side.layer, .k = side.k, .reach = side.halo },
+            .axis = axis,
+            .up = true,
+            .edge = edges[0],
+            .far = edges[1],
+            .run = run,
+        }, p.shares);
+        if (p.rects.sameNet(rows[0], rows[1])) return;
+        const plain = closed_form.couplingCapacitance(side.coefficient, length, gap, grid);
+        const wall = blk: {
             const e = side.effect orelse break :blk plain;
             const per_um = process.lateralAfPerUm(e.profile, side.k, side.thickness_nm / closed_form.nm_per_um, closed_form.micrometres(gap, grid)) orelse break :blk plain;
             if (std.math.isInf(per_um)) return p.shorted(side);
-            break :blk per_um * closed_form.micrometres(run, grid) / 1000.0;
+            break :blk per_um * closed_form.micrometres(length, grid) / 1000.0;
         };
-        var key = [2]u32{ p.rects.region.items[rows[0]], p.rects.region.items[rows[1]] };
-        var by = rows;
-        if (key[0] > key[1]) {
-            std.mem.swap(u32, &key[0], &key[1]);
-            std.mem.swap(u32, &by[0], &by[1]);
-        }
-        const slot = try p.found.getOrPut(p.gpa, key);
-        if (!slot.found_existing) slot.value_ptr.* = .{ .regions = key, .rows = by, .ff = 0.0 };
-        slot.value_ptr.ff += ff;
+        // The fringe forms hold the walls as plates; a layer's cross-section
+        // changes those and not the fringe.
+        const near = wire.nearness(closed_form.micrometres(gap, grid), closed_form.micrometres(side.halo, grid));
+        try p.shares.add(p.gpa, p.rects, rows, if (priced) near * (wall - plain) else wall);
     }
 };
 
-/// Appends lateral coupling: per pair of regions of different nets on one
-/// layer, `ε₀εr·t·L/S` summed over the sidewalls that face each other within
-/// `halo` thicknesses with nothing between.
+/// Adds the lateral coupling and the fringe of every sidewall to `shares`:
+/// per pair of regions on one layer the sidewalls that face each other
+/// within `halo` thicknesses with nothing between, and what each side's
+/// fringe gives the metal over and under it (fringe.zig).
 /// A `pex_fill` layer (`Problem.fill`) at another conductor layer's height
 /// and thickness couples sideways to it, and stands before it, as if the two
 /// were one layer: the other layer's dielectric, reach and process effects.
-/// A non-positive or non-finite value is left out. A layer's process
-/// effects (process/root.zig) move the rows of mask 2 by the mask shift
-/// before anything is measured, and read the coupling by the layer's
-/// cross-section; `Shorted` when a shift closes a gap or sloped walls meet,
-/// naming the layer. The layers the pattern tables price are left to them.
-pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void {
-    var plane: Plane = .{ .gpa = gpa, .rects = rects, .problem = problem, .refusal = refusal };
+/// A layer's process effects (process/root.zig) move the rows of mask 2 by
+/// the mask shift before anything is measured, and read the walls by the
+/// layer's cross-section; `Shorted` when a shift closes a gap or sloped
+/// walls meet, naming the layer. The layers the pattern tables price are
+/// left to them.
+pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, shares: *Shares, refusal: *Refusal) Error!void {
+    var plane: Plane = .{ .gpa = gpa, .rects = rects, .problem = problem, .refusal = refusal, .shares = shares, .pricer = .{ .gpa = gpa, .rects = rects, .problem = problem } };
     defer plane.deinit();
+    try plane.pricer.start();
     var neighbours: std.ArrayList([2]u32) = .empty;
     defer neighbours.deinit(gpa);
     for (problem.conductors, 0..) |layer, position| {
@@ -273,22 +311,21 @@ pub fn coupleInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out
         for (plane.sides.items, 0..) |side, k| {
             neighbours.clearRetainingCapacity();
             for (plane.slanted.items) |s| if (s.side == k) try neighbours.append(gpa, s.pair);
-            try slantedLateral(gpa, rects, neighbours.items, side.coefficient, side.halo, problem.grid, out);
+            try slantedLateral(gpa, rects, neighbours.items, side.coefficient, side.halo, problem.grid, shares);
         }
     }
-    const found = try gpa.alloc(Coupled, plane.found.count());
-    defer gpa.free(found);
-    var it = plane.found.valueIterator();
-    for (found) |*f| f.* = it.next().?.*;
-    std.mem.sortUnstable(Coupled, found, {}, struct {
-        fn less(_: void, a: Coupled, b: Coupled) bool {
-            return pairLess({}, a.regions, b.regions);
-        }
-    }.less);
-    for (found) |f| try rects.couple(gpa, f.rows, f.ff, out);
 }
 
 // ---- private ----
+
+/// A box's extent on `axis`, and on the other one.
+fn along(b: Bbox, axis: u1) [2]Dbu {
+    return if (axis == 0) .{ b.xlo, b.xhi } else .{ b.ylo, b.yhi };
+}
+
+fn across(b: Bbox, axis: u1) [2]Dbu {
+    return along(b, 1 - axis);
+}
 
 /// The layer whose cross-section two coplanar layers couple by when one
 /// is a `pex_fill` layer at the other's height and thickness (the other,
@@ -319,7 +356,7 @@ fn neighbourOf(rects: *const RectStore, p: index.Pair) [2]u32 {
 /// the neighbour's (a row's four sides, or a slanted region's boundary),
 /// every facing pair with a perpendicular gap within `halo`, summed into
 /// one element.
-fn slantedLateral(gpa: Allocator, rects: *const RectStore, neighbours: [][2]u32, coefficient: f64, halo: Dbu, grid: geom.Grid, out: *ParasiticNetwork) Allocator.Error!void {
+fn slantedLateral(gpa: Allocator, rects: *const RectStore, neighbours: [][2]u32, coefficient: f64, halo: Dbu, grid: geom.Grid, shares: *Shares) Allocator.Error!void {
     std.mem.sortUnstable([2]u32, neighbours, {}, pairLess);
     var last: ?[2]u32 = null;
     for (neighbours) |pair| {
@@ -344,7 +381,7 @@ fn slantedLateral(gpa: Allocator, rects: *const RectStore, neighbours: [][2]u32,
             ff += closed_form.couplingCapacitance(coefficient, facing_pair.run, facing_pair.gap, grid);
         };
         const row_b: u32 = if (pair[1] & slanted_bit != 0) rects.slant_row.items[pair[1] & ~slanted_bit] else pair[1];
-        try rects.couple(gpa, .{ rects.slant_row.items[pair[0]], row_b }, ff, out);
+        try shares.add(gpa, rects, .{ rects.slant_row.items[pair[0]], row_b }, ff);
     }
 }
 

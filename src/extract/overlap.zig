@@ -1,7 +1,9 @@
 //! Interlayer coupling: the plates two layers face each other with. In:
 //! every region's rectangles and trapezoids (`RectStore`) and the stack.
-//! Out: one coupling capacitance per pair of regions on two layers,
-//! `ε₀εr·A/d`, `A` the area where nothing else conducts between them.
+//! Out, into `Shares`: per pair of regions on two layers `ε₀εr·A/d`, `A`
+//! the area where nothing else conducts between them, and per region the
+//! plate capacitance to ground it loses over the area it stands above
+//! another conductor.
 //!
 //! Metal between two plates takes the field: a plate covered whole by the
 //! layers between couples nothing past them. So `A` is measured on the
@@ -19,7 +21,7 @@
 //! the plane was cut.
 //!
 //! Contents:
-//! - `pub fn overlapsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void`
+//! - `pub fn overlapsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, shares: *Shares) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -27,36 +29,20 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
-const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
 const stack_mod = @import("stack.zig");
 const RectStore = @import("rects.zig").RectStore;
 const Trap = @import("trapezoid.zig").Trap;
-const ParasiticNetwork = @import("network.zig").ParasiticNetwork;
 const closed_form = @import("closed_form.zig");
-const pattern = @import("pattern/root.zig");
+const levels_mod = @import("levels.zig");
+const Level = levels_mod.Level;
+const Shares = @import("shares.zig").Shares;
 const Problem = @import("analytical.zig").Problem;
 
 /// Rectangles a window is swept at (a rounded tuning constant), or twice
 /// the levels where that is more: a window can hold one covering it whole
 /// on every level, and halving it would not thin those.
 const window_rects: usize = 32;
-
-/// One conductor layer in the stack: bottom, top, the permittivity above
-/// it, and whether the closed forms price it.
-const Level = struct {
-    layer: LayerId,
-    bottom: f64,
-    top: f64,
-    k: f64,
-    priced: bool,
-
-    fn less(_: void, a: Level, b: Level) bool {
-        if (a.bottom != b.bottom) return a.bottom < b.bottom;
-        if (a.top != b.top) return a.top < b.top;
-        return @backingInt(a.layer) < @backingInt(b.layer);
-    }
-};
 
 /// A pair of regions, the lower one first, with a row of each and the area
 /// they face over, square database units.
@@ -97,31 +83,25 @@ const Sweep = struct {
     /// it is positive for.
     area: std.ArrayList(f64) = .empty,
     touched: std.ArrayList([2]u32) = .empty,
+    /// Per region, the area it stands above another conductor.
+    hidden: std.ArrayList(f64) = .empty,
+    /// Per level, whether the shape on it stands above one now.
+    above: std.ArrayList(bool) = .empty,
 
     const none = std.math.maxInt(u32);
     /// Halvings: 2 axes of at most 2^42 units.
     const max_depth = 90;
 
     fn deinit(s: *Sweep) void {
-        inline for (.{ "levels", "level_of", "stack", "found", "shapes", "cuts", "ends", "on", "area", "touched" }) |f| @field(s, f).deinit(s.gpa);
+        inline for (.{ "levels", "level_of", "stack", "found", "shapes", "cuts", "ends", "on", "area", "touched", "hidden", "above" }) |f| @field(s, f).deinit(s.gpa);
     }
 
     /// Lists the levels and every row on one, and returns the window that
     /// holds them; null when there is nothing to face.
     fn start(s: *Sweep, problem: Problem) Allocator.Error!?Bbox {
         const store = &s.rects.store;
-        for (problem.conductors, 0..) |layer, i| {
-            if (std.mem.findScalar(LayerId, problem.conductors[0..i], layer) != null) continue;
-            const row = @backingInt(layer);
-            if (row >= problem.stack.sheet_res_ohm_sq.len) continue;
-            const bottom = stack_mod.value(problem.stack.height_nm, row);
-            const top = bottom + stack_mod.value(problem.stack.thickness_nm, row);
-            if (!std.math.isFinite(bottom) or !std.math.isFinite(top) or store.polysOnLayer(layer).len() == 0) continue;
-            const k = stack_mod.value(problem.stack.dielectric_k, row);
-            try s.levels.append(s.gpa, .{ .layer = layer, .bottom = bottom, .top = top, .k = k, .priced = !pattern.covers(problem.patterns, layer) });
-        }
+        try levels_mod.levelsInto(s.gpa, s.rects, problem, &s.levels);
         if (s.levels.items.len < 2) return null;
-        std.mem.sortUnstable(Level, s.levels.items, {}, Level.less);
         try s.level_of.resize(s.gpa, store.layerCount());
         var window = Bbox.empty;
         for (s.levels.items, 0..) |level, i| {
@@ -134,6 +114,7 @@ const Sweep = struct {
             }
         }
         try s.on.appendNTimes(s.gpa, none, s.levels.items.len);
+        try s.above.appendNTimes(s.gpa, false, s.levels.items.len);
         return window;
     }
 
@@ -255,21 +236,27 @@ const Sweep = struct {
         for (s.on.items) |at| assert(at == none);
     }
 
-    /// Adds `area` to every two of the shapes `on` now that face each other.
+    /// Adds `area` to every two of the shapes `on` now that face each other,
+    /// and to what each that stands above one hides from the ground.
     fn faces(s: *Sweep, area: f64) Allocator.Error!void {
         const n = s.shapes.items.len;
         // The highest top so far: a layer inside another's height is hidden by it.
         var highest = -std.math.inf(f64);
+        @memset(s.above.items, false);
         for (s.on.items, s.levels.items, 0..) |a, low, i| {
             if (a == none) continue;
             defer highest = @max(highest, low.top);
             if (highest > low.top) continue;
             var roof = std.math.inf(f64);
-            for (s.on.items[i + 1 ..], s.levels.items[i + 1 ..]) |b, high| {
+            for (s.on.items[i + 1 ..], s.levels.items[i + 1 ..], s.above.items[i + 1 ..]) |b, high, *above| {
                 if (b == none) continue;
                 if (high.bottom > roof) break;
                 if (high.top > low.top) roof = high.bottom;
                 if (!(high.bottom > low.top) or !(low.k > 0.0) or !low.priced or !high.priced) continue;
+                if (!above.*) {
+                    above.* = true;
+                    s.hidden.items[s.rects.region.items[s.shapes.items[b].row]] += area;
+                }
                 if (s.rects.sameNet(s.shapes.items[a].row, s.shapes.items[b].row)) continue;
                 const cell = &s.area.items[a * n + b];
                 if (cell.* == 0.0) try s.touched.append(s.gpa, .{ a, b });
@@ -279,32 +266,32 @@ const Sweep = struct {
     }
 };
 
-/// Appends, per pair of regions of different nets on two layers one above
+/// Adds, per pair of regions of different nets on two layers one above
 /// the other, `ε₀εr·A/d`: `εr` the dielectric above the lower, `d` the gap,
 /// `A` where the plan views overlap and no other conductor is in the gap.
-/// A layer the pattern tables price is left to them. Pairs ascend, lower
-/// layer's region first; a value that is not positive is left out.
-pub fn overlapsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, out: *ParasiticNetwork) Allocator.Error!void {
+/// Over the area a region stands above another, of its own net too, its
+/// plate faces that and not the ground, and its ground C loses it. A layer
+/// the pattern tables price is left to them.
+pub fn overlapsInto(gpa: Allocator, rects: *const RectStore, problem: Problem, shares: *Shares) Allocator.Error!void {
     var sweep: Sweep = .{ .gpa = gpa, .rects = rects };
     defer sweep.deinit();
+    try sweep.hidden.appendNTimes(gpa, 0.0, shares.taken.len);
     const window = try sweep.start(problem) orelse return;
     try sweep.halve(.{ 0, sweep.stack.items.len }, window, 0);
-    const found = try gpa.alloc(Facing, sweep.found.count());
-    defer gpa.free(found);
     var it = sweep.found.valueIterator();
-    for (found) |*f| f.* = it.next().?.*;
-    std.mem.sortUnstable(Facing, found, {}, struct {
-        fn less(_: void, a: Facing, b: Facing) bool {
-            return a.regions[0] < b.regions[0] or (a.regions[0] == b.regions[0] and a.regions[1] < b.regions[1]);
-        }
-    }.less);
-    for (found) |f| {
+    while (it.next()) |f| {
         const low = sweep.levelOf(f.rows[0]);
         const high = sweep.levelOf(f.rows[1]);
         const gap_nm = high.bottom - low.top;
         assert(gap_nm > 0.0 and f.area > 0.0);
         const per_um2 = closed_form.epsilon0_af_per_um * low.k / (gap_nm / closed_form.nm_per_um);
-        try rects.couple(gpa, f.rows, closed_form.groundCapacitanceOf(per_um2, 0.0, f.area, 0.0, problem.grid), out);
+        try shares.add(gpa, rects, f.rows, closed_form.groundCapacitanceOf(per_um2, 0.0, f.area, 0.0, problem.grid));
+    }
+    for (rects.region.items, 0..) |region, row| {
+        if (region == stack_mod.none or sweep.hidden.items[region] == 0.0) continue;
+        const layer = rects.store.polyLayer(@fromBackingInt(@intCast(row)));
+        shares.taken[region] += closed_form.groundCapacitanceOf(stack_mod.value(problem.stack.area_cap_af_um2, @backingInt(layer)), 0.0, sweep.hidden.items[region], 0.0, problem.grid);
+        sweep.hidden.items[region] = 0.0; // its other rows are on the layer too
     }
 }
 

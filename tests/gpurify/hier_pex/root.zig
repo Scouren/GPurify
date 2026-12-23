@@ -341,6 +341,10 @@ test "an instance's coupling lands on the region of the boundary net it faces" {
     // Oracle: the flat run, node by node, and a hand count. The rail's net
     // has one met1 region per joined leaf before its met2 one, and each
     // leaf's internal wire couples to its own: four different nodes met.
+    // The met2 one, the fifth, stands over the last 20 nm of the gap
+    // between the two wires, so each internal wire's fringe meets it too,
+    // by 0.940 aF (the forms on this leaf, worked outside the Zig). It is
+    // the net's port, so SPEF writes it as the bare name.
     // The top's SPEF couples each to that instance's wire, so its total
     // for the rail is the flat file's, and the rail is a net of no other
     // document.
@@ -359,11 +363,12 @@ test "an instance's coupling lands on the region of the boundary net it faces" {
         if (r == .port) try met.append(a, hp.class_at[first + c]);
     };
     std.mem.sort(u32, met.items, {}, std.sort.asc(u32));
-    try testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3 }, met.items);
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 2, 3, 4, 4, 4, 4 }, met.items);
     const text = try spefOf(a, &hier);
     for (0..4) |i| {
         const coupling = try std.fmt.allocPrint(a, " VDD:{d} X{d}/n0:0 ", .{ met.items[i], i });
         try testing.expectEqual(1, std.mem.count(u8, text, coupling));
+        try testing.expectEqual(1, std.mem.count(u8, text, try std.fmt.allocPrint(a, " VDD X{d}/n0:0 0.000940\n", .{i})));
     }
     var totals: std.ArrayList(f64) = .empty;
     try flat.outputs.parasitics.?.capacitancePerNetInto(a, &totals);
@@ -413,9 +418,10 @@ test "derived conductors and cuts are owned by shape" {
     // Oracle: the flat run, and a hand count. Every read layer is a
     // boolean, so no polygon is the hierarchy's ring for ring. The rail
     // and the joined leaves' tabs merge into one met2 comb, the top's, whose
-    // box covers every leaf: its rectangles cross the upper wire alone, so
-    // in a joined leaf the lower wire and the strap's net stay internal
-    // (2 x 4); the turned leaf keeps its four.
+    // box covers every leaf: its rectangles cross the upper wire and pass
+    // 100 nm from the lower one, inside the reach of 1 um, and 1.1 um from
+    // the strap's net, outside it. So in a joined leaf that net alone stays
+    // internal (1 x 4); the turned leaf keeps its four.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -435,7 +441,7 @@ test "derived conductors and cuts are owned by shape" {
     if (hier.outputs.pex_flat_because) |why| std.debug.print("flat because {s}\n", .{why});
     try expectFlatEqual(a, &flat, &hier);
     try testing.expectEqual(@as(u32, 2), hier.outputs.pex_trace.masters);
-    try testing.expectEqual(@as(u32, 4 * 2 + 4), hier.outputs.pex_trace.internal_nets);
+    try testing.expectEqual(@as(u32, 4 * 1 + 4), hier.outputs.pex_trace.internal_nets);
 }
 
 test "the shipped sky130 deck extracts a placed transistor once" {
@@ -497,8 +503,9 @@ test "real PDK cells on their shipped decks give the flat network" {
     // Oracle: the flat run, node by node, on cells and decks no code here
     // drew: a flip-flop abutted, whose rails and wells merge across the
     // cells, then cells far apart, where the hierarchical SPICE holds each
-    // of their transistors once. (An abutted NAND keeps no net internal,
-    // so it would test the context alone.)
+    // of their transistors once. The abutted cells keep no net internal, by
+    // hand: they are 2.72 um high between two met1 rails that all of them
+    // share, and met1 reaches ten times 0.36 um.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -515,7 +522,7 @@ test "real PDK cells on their shipped decks give the flat network" {
         const hier = try runPex(a, bytes, c[0], true, 1);
         if (hier.outputs.pex_flat_because) |why| std.debug.print("{s}: flat because {s}\n", .{ c[0], why });
         try expectFlatEqual(a, &flat, &hier);
-        try testing.expect(hier.outputs.pex_trace.internal_nets > 0);
+        try testing.expectEqual(k != 0, hier.outputs.pex_trace.internal_nets > 0);
         if (k == 0) continue;
         const cards = std.mem.count(u8, try spiceOf(a, &hier), "\nXM");
         try testing.expectEqual(flat.extracted.devices.len(), 4 * cards);

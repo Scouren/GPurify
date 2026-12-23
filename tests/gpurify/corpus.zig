@@ -236,7 +236,7 @@ pub fn checkPexCase(arena: Allocator, case: json, failed: *std.ArrayList([]const
 /// A PEX case's field solve against the closed forms and its own laws
 /// (testing-plan F6): the stage outcome and drawn nets; a derived straight
 /// bar's resistance agrees in both methods; a coupling is at least the
-/// closed form's, which has no fringing field; a ground cap is positive.
+/// closed form's, which has no corner or end; a ground cap is positive.
 pub fn checkPexCaseFieldSolved(arena: Allocator, case: json, failed: *std.ArrayList([]const u8)) !void {
     const id = str(case, "id");
     const r = runCaseFieldSolved(arena, id) catch |err| return fail(arena, failed, "{s}: did not field solve: {t}", .{ id, err });
@@ -262,17 +262,17 @@ pub fn checkPexCaseFieldSolved(arena: Allocator, case: json, failed: *std.ArrayL
     } else if (!(std.math.isFinite(got) and got > 0)) try fail(arena, failed, "{s}: field-solved capacitance {d} aF is not finite and positive", .{ id, got });
 }
 
-/// The two claims the corpus can make about lateral coupling: it goes as
-/// 1/S, and it does not depend on the axis.
+/// The two claims the corpus can make about lateral coupling: a doubled
+/// gap leaves more than half of it, and it does not depend on the axis.
 pub fn checkCouplingLaws(arena: Allocator, failed: *std.ArrayList([]const u8)) !void {
     var c: [4]f64 = undefined;
     for ([_][]const u8{ "PEX_SPACING_100", "PEX_COUPLING_C", "PEX_SPACING_400", "PEX_VERT_COUPLING" }, &c) |id, *v| {
         v.* = if (runCase(arena, "pex", id, .{ .pex = true }, null, null)) |r| totalsOf(&r, null).coupling_cap_af else |_| std.math.nan(f64);
     }
-    if (!(c[0] > 0 and c[1] > 0 and c[2] > 0)) return fail(arena, failed, "the lateral-coupling cells extract {d}, {d}, {d} aF: no 1/S law to check", .{ c[0], c[1], c[2] });
+    if (!(c[0] > 0 and c[1] > 0 and c[2] > 0)) return fail(arena, failed, "the lateral-coupling cells extract {d}, {d}, {d} aF: no spacing law to check", .{ c[0], c[1], c[2] });
     for ([_][2]f64{ .{ c[0], c[1] }, .{ c[1], c[2] } }) |pair| {
         const implied = pair[0] / pair[1];
-        if (@abs(implied - 2.0) > 0.02 * 2.0) try fail(arena, failed, "lateral coupling scales as {d:.4} when the gap doubles; parallel plates give exactly 2", .{implied});
+        if (!(implied > 1.0 and implied < 2.0)) try fail(arena, failed, "lateral coupling scales as {d:.4} when the gap doubles; walls alone give 2, and their fringe falls off slower", .{implied});
     }
     if (@abs(c[1] - c[3]) > 1e-6 * @max(c[1], 1.0)) try fail(arena, failed, "PEX_CC couples at {d} aF and PEX_VERT, the same bars turned a quarter, at {d}", .{ c[1], c[3] });
 }

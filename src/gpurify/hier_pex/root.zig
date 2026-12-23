@@ -204,8 +204,8 @@ const Extraction = struct {
     }
 
     /// The context's network on every stack: the top nets, with the
-    /// neighbours a pattern piece reads and the shapes that can stand
-    /// between two of them, extracted whole and kept to the
+    /// neighbours a pattern piece reads and the shapes that share a top
+    /// net's fringe or stand between two, extracted whole and kept to the
     /// elements between top nets; the field solve laid over it.
     fn context(x: Extraction, stacks: []const *const ingest.deck.ProcessStack, patterns: bool, out: []ParasiticNetwork) Allocator.Error!?[]const u8 {
         const net_count: u32 = @intCast(x.home.len);
@@ -362,7 +362,9 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     if (engine.nets.len > 0) try engines.append(scratch, if (random_walk != null) .random_walk else .field);
     const per_um: f64 = @floatFromInt(loaded.grid.dbu_per_um);
     const table_reach = if (tables) |t| routes.tableReach(t.table, per_um) else 0;
-    const widest = routes.reachOf(engines.items, routes.couplingReach(stacks, conn.conductors, halo, per_um), table_reach);
+    var drawn: std.ArrayList(LayerId) = .empty;
+    for (conn.conductors) |layer| if (loaded.store.polysOnLayer(layer).len() > 0) try drawn.append(scratch, layer);
+    const widest = routes.reachOf(engines.items, routes.couplingReach(stacks, drawn.items, halo, per_um), table_reach);
     const reach = routes.reachesInto(engines.items, stacks, layers, try unread(scratch, conn), halo, per_um, widest, try scratch.alloc(?geom.Dbu, layers.len));
     // Homes: labelled nets and the field's stay at the top.
     const poly_net = extracted.nets.netColumn();

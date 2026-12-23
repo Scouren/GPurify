@@ -48,6 +48,9 @@ pub const RectStore = struct {
     edges: std.ArrayList(Edge) = .empty,
     /// The row's region (`none` for a cut).
     region: std.ArrayList(u32) = .empty,
+    /// Each region's width, database units: the short side of the rectangle
+    /// with its area and perimeter (`Regions.sides`).
+    width: std.ArrayList(f64) = .empty,
     /// Each region's mask (`process.no_colour` for none), set by the
     /// caller after `build`; empty: no region has one.
     region_colour: []const u8 = &.{},
@@ -66,6 +69,7 @@ pub const RectStore = struct {
         rs.edge_start.deinit(gpa);
         rs.edges.deinit(gpa);
         rs.region.deinit(gpa);
+        rs.width.deinit(gpa);
     }
 
     /// Whether `row` shares a point with `box`, boundaries included.
@@ -102,6 +106,8 @@ pub const RectStore = struct {
         rs.edges.clearRetainingCapacity();
         rs.edge_start.clearRetainingCapacity();
         try rs.edge_start.append(gpa, 0);
+        try rs.width.resize(gpa, regions.len());
+        for (rs.width.items, 0..) |*w, region| w.* = regions.sides(@intCast(region))[1];
         for (0..regions.len()) |region| {
             const slanted = regions.isSlanted(@intCast(region));
             const k: u32 = if (slanted) @intCast(rs.edge_start.items.len - 1) else none;

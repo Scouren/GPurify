@@ -13,7 +13,7 @@
 //!
 //! | Engine | Per master | Reach |
 //! |---|---|---|
-//! | analytical (closed forms) | yes | the coupling reach: each element reads one region, or two rectangles facing within `coupling_halo` thicknesses, or overlapping plates, and what stands between the two, nearer to each than they are to each other |
+//! | analytical (closed forms) | yes | the coupling reach: a sidewall reads its neighbour within `coupling_halo` thicknesses and every conductor over and under the ground up to it, a plate what overlaps it |
 //! | pattern tables | yes | twice the tables' farthest spacing: a piece reads its neighbourhood, and a coupling both ends' |
 //! | field solve | no | a solve reads every solved conductor at once; its nets and every net within the coupling reach of one stay in context |
 //! | random walk | no | as the field solve |
@@ -65,7 +65,7 @@ pub const Route = struct {
 
 /// How far around a net a run looks, by the pair of layers: shapes on one
 /// read layer (`same`, one per read layer, null for a layer no element
-/// reads) and on two (`cross`).
+/// reads) and on two (the farther of theirs, `cross` at least).
 pub const Reaches = struct {
     same: []const ?Dbu,
     cross: Dbu,
@@ -74,17 +74,19 @@ pub const Reaches = struct {
     pub fn of(r: Reaches, a: usize, b: usize) ?Dbu {
         assert(a < r.same.len and b < r.same.len);
         if (r.same[a] == null or r.same[b] == null) return null;
-        return if (a == b) r.same[a] else r.cross;
+        if (a == b) return r.same[a];
+        return @max(r.cross, r.same[a].?, r.same[b].?);
     }
 };
 
 /// The route of every engine, one line each (module doc's table).
 pub fn route(e: Engine) Route {
     return switch (e) {
-        // A region's R and ground C read its own area and perimeter; a
-        // lateral coupling one facing pair's run and gap; a plate one
-        // overlap and what is drawn in it (overlap.zig); a via one cut and
-        // its two landings (joins.zig).
+        // A region's R reads its own area and perimeter; its ground C and
+        // a lateral coupling the strip beside each sidewall, and what is
+        // drawn over and under it (fringe.zig); a plate one overlap and
+        // what is drawn in it (overlap.zig); a via one cut and its two
+        // landings (joins.zig).
         .analytical => .{ .per_cell = true, .reach = .pair },
         // Area pieces split by the nearest conductor below, edge pieces by
         // the nearest lateral neighbour and the conductors over and under
@@ -136,10 +138,13 @@ pub fn reachOf(engines: []const Engine, coupling: Dbu, table: Dbu) Dbu {
 }
 
 /// The reach on each pair of read `layers`, into `same` and the result.
-/// The closed forms alone couple laterally on one layer, within its own
-/// thicknesses, and across layers only plates that overlap
-/// (overlap.zig), so a thin layer does not look as far as a thick one.
-/// With any other engine every pair looks `widest` (`reachOf`). No
+/// The closed forms alone couple laterally on one layer within its own
+/// thicknesses, so a thin layer does not look as far there as a thick one;
+/// across layers a sidewall's fringe lands on what is over and under it up
+/// to the reach of its own layer, so two layers look as far as the thicker.
+/// A third layer's strip joins no other two: the shapes it lands on are
+/// priced cell by cell, apart, unless one hides the other, and then they
+/// overlap. With any other engine every pair looks `widest` (`reachOf`). No
 /// element reads an `unread` layer (`connect global` alone: it joins nets
 /// and is not a conductor the engines price).
 pub fn reachesInto(engines: []const Engine, stacks: []const *const ingest.deck.ProcessStack, layers: []const LayerId, unread: []const LayerId, halo: f64, dbu_per_um: f64, widest: Dbu, same: []?Dbu) Reaches {
@@ -189,13 +194,13 @@ test "the reach is the thickest conductor's halo, and twice the tables' for patt
     try std.testing.expectEqual(@as(Dbu, 1201), reachOf(&.{ .analytical, .pattern }, c, 501));
     try std.testing.expectEqual(@as(Dbu, 2002), reachOf(&.{.pattern}, c, 1001));
     try std.testing.expectEqual(@as(Dbu, 0), reachOf(&.{}, c, 1001));
-    // The closed forms alone: each layer its own halo, across layers a
-    // touch. With the tables, the widest reach, but none on a layer no
+    // The closed forms alone: each layer its own halo, across layers the
+    // thickest one's. With the tables, the widest reach, but none on a layer no
     // element reads.
     var same: [2]?Dbu = undefined;
     const own = reachesInto(&.{.analytical}, &.{&s}, &layers, &.{}, 4.0, 1000.0, c, &same);
     try std.testing.expectEqualSlices(?Dbu, &.{ 401, 1201 }, own.same);
-    try std.testing.expectEqual(@as(?Dbu, 1), own.of(0, 1));
+    try std.testing.expectEqual(@as(?Dbu, 1201), own.of(0, 1));
     const wide = reachesInto(&.{ .analytical, .pattern }, &.{&s}, &layers, layers[1..], 4.0, 1000.0, 2002, &same);
     try std.testing.expectEqual(@as(?Dbu, 2002), wide.of(0, 0));
     try std.testing.expectEqual(@as(?Dbu, null), wide.of(0, 1));

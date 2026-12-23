@@ -479,8 +479,10 @@ test "a fill layer at a metal's height and thickness couples sideways as that me
         try capacitancesInto(&n, out);
     }
     try testing.expectEqualSlices([3]f64, got[1].items, got[0].items);
-    // ε₀·4.5·0.36 µm·1 µm / 0.5 µm from the square to each bar.
-    for (got[0].items) |e| if (e[1] == 2 and e[0] != 2) try testing.expectApproxEqRel(8.854_187_812_8 * 4.5 * 0.36 / 0.5 / 1000.0, e[2], 1e-12);
+    // From the square to each bar, the fringe form over 1 µm across
+    // 0.5 µm, half from a side 0.5 µm wide and half from one of 1 µm,
+    // worked outside this code (Python).
+    for (got[0].items) |e| if (e[1] == 2 and e[0] != 2) try testing.expectApproxEqRel(0.06334969401233928, e[2], 1e-12);
     for (got[2].items) |e| try testing.expect(e[1] != 2 or e[0] == 2);
 }
 
@@ -522,11 +524,10 @@ test "coplanar fill reads the metal's dielectric and profile, whichever layer is
 
 test "coplanar fill coupled by the closed form is under the field and nearer it than none" {
     // Oracle: the field solve on the same geometry, which sees shapes and
-    // heights and no layer names. The square's coupling to a bar is the
-    // flux tube straight across their gap, a lower bound (Thomson's
-    // principle), so it is nearer the field's than the zero of leaving it
-    // out. For this square, small beside its gap, the fringe is most of the
-    // coupling: 0.0287 fF of the field's 0.1081, which the page states.
+    // heights and no layer names. The square's coupling to a bar is that of
+    // a run as long as it, without what goes around its ends, so it reads
+    // low, and nearer the field's than the zero of leaving it out:
+    // 0.0633 fF of the field's 0.1081, which the page states.
     const metal: fixture.Row = .{ .thickness = 360, .height = 1_376, .sheet = 0.125, .k = 4.5, .area = 25.78, .fringe = 40.57 };
     const rows: Rows = .of(metal, metal, metal);
     var c = try Case.init(&.{
@@ -548,7 +549,7 @@ test "coplanar fill coupled by the closed form is under the field and nearer it 
     for (got.items) |e| if (e[1] == 2 and e[0] != 2) {
         const want = -field[@as(usize, @intFromFloat(e[0])) * 3 + 2];
         if (!(e[2] < want and e[2] > want / 4)) std.debug.print("closed form {d} fF, field {d} fF\n", .{ e[2], want });
-        try testing.expect(e[2] < want and e[2] > want / 4);
+        try testing.expect(e[2] < want and e[2] > want * 0.55);
         couplings += 1;
     };
     try testing.expectEqual(2, couplings);

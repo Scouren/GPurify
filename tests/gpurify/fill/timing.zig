@@ -1,7 +1,7 @@
 //! Timing-aware `gpurify fill` (report F22): a critical net's larger
 //! keep-out, the capacitance fill adds to it (floating and grounded)
-//! against hand-worked parallel plates and series capacitors, and the
-//! deck's bound on it.
+//! against the extraction's form for two facing wires, worked by hand, and
+//! series capacitors, and the deck's bound on it.
 
 const std = @import("std");
 const testing = std.testing;
@@ -11,10 +11,9 @@ const work = @import("work.zig");
 const Work = work.Work;
 const Rect = work.Rect;
 
-/// One square's lateral coupling to the clock wire: `ε₀·k·t·L/S` with
-/// ε₀ = 8.8541878128 aF/um (CODATA 2018), k = 3.9, t = 0.1 um, L = S =
-/// 1 um: 3.45313324699 aF, in fF.
-const lateral_ff = 8.8541878128 * 3.9 * 0.1 * 1.0 / 1.0 / 1000.0;
+/// One square's coupling to the clock wire, 1 um away along 1 um under a
+/// reach of 2 um: 26.78288 aF, in fF.
+const lateral_ff = facingFf(1, 1, 1, 2);
 
 /// One 1 um square's capacitance to ground: 30 aF/um² over 1 um² plus
 /// 40 aF/um along its 4 um perimeter, 190 aF, in fF.
@@ -22,7 +21,7 @@ const ground_ff = (30.0 * 1.0 + 40.0 * 4.0) / 1000.0;
 
 /// What a floating square adds to the clock: the lateral coupling in
 /// series with the square's own capacitance to ground (two capacitors in
-/// series, the piece charge-free): 3.39149 aF, in fF.
+/// series, the piece charge-free): 23.47393 aF, in fF.
 const floating_ff = lateral_ff * ground_ff / (lateral_ff + ground_ff);
 
 /// The die and the clock wire up its left edge, 1 um wide.
@@ -31,8 +30,19 @@ const clk: Rect = .{ "met1", 0, 0, 1_000, 10_000 };
 
 // ---- private ----
 
+/// Two sidewalls that face each other along `run` across `gap`, µm, fF:
+/// the PEX page's form for wires 0.1 um thick, 1 um over a plane, k 3.9,
+/// written out again. The net's wire counts as wide as the `reach`, and a
+/// gap past half of that fades out to none at it. ε₀ = 8.8541878128 aF/um
+/// (CODATA 2018).
+fn facingFf(run: f64, gap: f64, wide: f64, reach: f64) f64 {
+    var sum: f64 = 0;
+    for ([_]f64{ wide, reach }) |w| sum += 0.1 / gap * @exp(-0.0546 * gap) + 1.3 * w / (w + 5.33 * gap) + 0.868 * std.math.pow(f64, w / (w + gap), 0.235) * @exp(-0.644 * gap);
+    return 8.8541878128 * 3.9 * run * @min(1.0, 2.0 - 2.0 * gap / reach) * sum / 2.0 / 1000.0;
+}
+
 /// A 10 um die with a labelled met1 stack (100 nm thick, k 3.9, a
-/// coupling halo of ten thicknesses: 1 um), a minimum density of 0.3, and
+/// coupling halo of twenty thicknesses: 2 um), a minimum density of 0.3, and
 /// a `fill` line naming `CLK*` critical with `keys` after it. With
 /// `grounded`, fill1 is a conductor PEX treats as grounded fill.
 fn deck(gpa: Allocator, grounded: bool, keys: []const u8) ![]u8 {
@@ -46,7 +56,7 @@ fn deck(gpa: Allocator, grounded: bool, keys: []const u8) ![]u8 {
         \\connect conductors [met1{s}]
         \\connect label m1lbl names met1
         \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um
-        \\extraction rcc coupling_halo 10
+        \\extraction rcc coupling_halo 20
         \\{s}
         \\rule pd.min density(m1all, die; window: 10um, step: 10um) >= 0.3
         \\rule f.d space(fill1, met1) >= 1um
@@ -55,12 +65,12 @@ fn deck(gpa: Allocator, grounded: bool, keys: []const u8) ![]u8 {
     , .{ if (grounded) ", fill1" else "", if (grounded) "pex fill1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um\npex_fill fill1 grounded" else "", keys });
 }
 
-test "fill reports the coupling it adds to a critical net, a parallel plate per facing square" {
-    // Oracle: hand-worked parallel plates. The clock wire runs up x = 0 to
+test "fill reports the coupling it adds to a critical net, two facing walls per facing square" {
+    // Oracle: the hand-worked form (`facingFf`). The clock wire runs up x = 0 to
     // 1 um; sites are 1 um squares on a 2 um pitch. The column at x = 2 um
-    // is 1 um from the wire (inside the 1 um halo) and faces it along a
+    // is 1 um from the wire (inside the 2 um halo) and faces it along a
     // 1 um run: each of its five floating squares adds `floating_ff`; the
-    // columns at 4 um and beyond are past the halo and add nothing. The
+    // columns at 4 um and beyond are 3 um away, past the halo, and add nothing. The
     // minimum takes all twenty free sites.
     var w: Work = try .init(try deck(testing.allocator, false, "critical_keep 1um"), &.{ die, clk }, &.{.{ "m1lbl", "CLK", 500, 5_000 }});
     defer w.deinit();
@@ -72,7 +82,7 @@ test "fill reports the coupling it adds to a critical net, a parallel plate per 
 }
 
 test "grounded fill adds its whole lateral coupling to a critical net" {
-    // Oracle: hand-worked parallel plates. `pex_fill fill1 grounded` ties
+    // Oracle: the hand-worked form. `pex_fill fill1 grounded` ties
     // each square to ground, so the clock gains each facing square's
     // lateral coupling whole: five times `lateral_ff`, more than floating.
     var w: Work = try .init(try deck(testing.allocator, true, "critical_keep 1um"), &.{ die, clk }, &.{.{ "m1lbl", "CLK", 500, 5_000 }});
@@ -83,16 +93,16 @@ test "grounded fill adds its whole lateral coupling to a critical net" {
 }
 
 test "max_coupling bounds the coupling a critical net gains" {
-    // Oracle: hand-worked parallel plates against the bound. With
-    // `max_coupling 10aF` two floating squares of the x = 2 um column fit
-    // (6.783 aF) and a third would pass 10 aF (10.174): the column keeps
+    // Oracle: the hand-worked form against the bound. With
+    // `max_coupling 75aF` two squares of the x = 2 um column fit
+    // (53.566 aF) and a third would pass 75 aF (80.349): the column keeps
     // rows 0 and 1, the other fifteen add nothing, and the net gains two.
-    var w: Work = try .init(try deck(testing.allocator, false, "critical_keep 1um max_coupling 10aF"), &.{ die, clk }, &.{.{ "m1lbl", "CLK", 500, 5_000 }});
+    var w: Work = try .init(try deck(testing.allocator, false, "critical_keep 1um max_coupling 75aF"), &.{ die, clk }, &.{.{ "m1lbl", "CLK", 500, 5_000 }});
     defer w.deinit();
     const filled = (try w.fill(.{}))[0][0];
     try testing.expectEqual(17, filled.squares.len);
     try testing.expectApproxEqRel(2.0 * floating_ff, filled.coupling[0].added_ff, 1e-12);
-    try testing.expect(filled.coupling[0].added_ff <= 10.0 / 1000.0);
+    try testing.expect(filled.coupling[0].added_ff <= 75.0 / 1000.0);
     var near: usize = 0;
     for (filled.squares) |s| near += @intFromBool(s.xlo == 2_000);
     try testing.expectEqual(2, near);
@@ -115,7 +125,7 @@ test "a critical net keeps its larger keep-out, other nets the line's keep" {
 
 test "the reported coupling is that of the squares written, wherever short windows are packed again" {
     // Oracle: the coupling summed afresh over the squares in the written
-    // layout, hand-worked parallel plates (grounded fill: the lateral
+    // layout by the hand-worked form (grounded fill: the lateral
     // coupling whole) to the one rectangle the clock is, on 10 random
     // layouts. No window reaches its minimum, so the ones along the clock,
     // which hold the squares that couple to it, are all packed again.
@@ -162,7 +172,8 @@ test "the reported coupling is that of the squares written, wherever short windo
             const up = @min(b[3], clock[4]) - @max(b[1], clock[2]);
             const run: f64 = @floatFromInt(@max(across, up));
             const gap: f64 = @floatFromInt(-@min(across, up));
-            if (run > 0 and gap > 0 and gap <= 1_000) want += lateral_ff * run / gap;
+            const deep: f64 = @floatFromInt(if (across < up) b[2] - b[0] else b[3] - b[1]);
+            if (run > 0 and gap > 0 and gap <= 1_000) want += facingFf(run / 1000, gap / 1000, deep / 1000, 1);
         }
         errdefer std.debug.print("seed {d}: {d} fF reported, {d} fF written\n", .{ seed, got[0][0].coupling[0].added_ff, want });
         try testing.expect(want > 0);

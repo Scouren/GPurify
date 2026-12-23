@@ -12,6 +12,7 @@
 //! - `pub fn candidatePairsInto(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void`
 //! - `pub fn crossLayerPairsInto(gpa: Allocator, store: *const GeometryStore, a_layer: LayerId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void`
 //! - `pub fn pairsOfAppend(gpa: Allocator, store: *const GeometryStore, a: PolyId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void`
+//! - `pub fn rowsInAppend(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, box: Bbox, out: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -207,6 +208,31 @@ pub fn crossLayerPairsInto(gpa: Allocator, store: *const GeometryStore, a_layer:
 pub fn pairsOfAppend(gpa: Allocator, store: *const GeometryStore, a: PolyId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void {
     assert(b_index.layer != null and distance >= 0);
     _ = try gatherRow(gpa, store, b_index, distance, a, .cross, out);
+}
+
+/// Every row of the index's layer whose box shares a point with `box`,
+/// appended to `out`, ascending and without repeats. Asserts `ix` was built.
+pub fn rowsInAppend(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, box: Bbox, out: *std.ArrayList(u32)) Allocator.Error!void {
+    assert(ix.layer != null and box.xlo <= box.xhi and box.ylo <= box.yhi);
+    const from = out.items.len;
+    for (ix.levels.items) |*level| {
+        const f = level.cells(ix.extent, box, 0);
+        for (f[2]..f[3] + 1) |row| for (f[0]..f[1] + 1) |col| {
+            const k = level.bucket(row, col);
+            for (ix.rows.items[ix.bucket_start.items[k]..ix.bucket_start.items[k + 1]]) |r| {
+                if (box.within(store.polyBbox(@fromBackingInt(r)), 0)) try out.append(gpa, r);
+            }
+        };
+    }
+    const found = out.items[from..];
+    std.mem.sortUnstable(u32, found, {}, std.sort.asc(u32));
+    var kept: usize = 0;
+    for (found) |r| {
+        if (kept > 0 and found[kept - 1] == r) continue;
+        found[kept] = r;
+        kept += 1;
+    }
+    out.shrinkRetainingCapacity(from + kept);
 }
 
 // ---- private ----

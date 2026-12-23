@@ -12,14 +12,14 @@
   \node[caption,anchor=west] at (6.1,0.9) {met1\_fill};
   \draw[dim] (5.4,0.3) -- (5.4,0.6) node[dim label,midway,right=2pt] {\SI{0.5}{\micro\metre}};
   % One piece before the treatment: coupled to both bars and to ground.
-  \draw (8.2,1.6) node[circ,label=above:{a}]{} to[C, l=\SI{28.7}{\atto\farad}] (10.2,1.6) node[circ,label=above:{fill}]{}
-    to[C, l=\SI{28.7}{\atto\farad}] (12.2,1.6) node[circ,label=above:{b}]{};
-  \draw (10.2,1.6) to[C, l=\SI{188}{\atto\farad}] (10.2,0) node[ground]{};
+  \draw (8.2,1.6) node[circ,label=above:{a}]{} to[C, l=\SI{63.4}{\atto\farad}] (10.2,1.6) node[circ,label=above:{fill}]{}
+    to[C, l=\SI{63.4}{\atto\farad}] (12.2,1.6) node[circ,label=above:{b}]{};
+  \draw (10.2,1.6) to[C, l=\SI{131}{\atto\farad}] (10.2,0) node[ground]{};
   \node[caption] at (10.2,-0.8) {one piece of three, before};
   % After the floating pieces are eliminated.
-  \draw (14,1.6) node[circ,label=above:{a}]{} to[C, l=\SI{0.0818}{\femto\farad}] (16.4,1.6) node[circ,label=above:{b}]{};
-  \draw (14,1.6) to[C, l_=\SI{1.047}{\femto\farad}] (14,0) node[ground]{};
-  \draw (16.4,1.6) to[C, l=\SI{1.047}{\femto\farad}] (16.4,0) node[ground]{};
+  \draw (14,1.6) node[circ,label=above:{a}]{} to[C, l=\SI{0.161}{\femto\farad}] (16.4,1.6) node[circ,label=above:{b}]{};
+  \draw (14,1.6) to[C, l_=\SI{0.928}{\femto\farad}] (14,0) node[ground]{};
+  \draw (16.4,1.6) to[C, l=\SI{0.928}{\femto\farad}] (16.4,0) node[ground]{};
   \node[caption] at (15.2,-0.8) {floating, after};
 \end{circuitikz}
 \end{document}

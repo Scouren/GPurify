@@ -16,9 +16,10 @@
 //! Known gaps, so a number reads for what it is: analytical R chains a
 //! net's regions in layer order, not along the current path, and a region
 //! reads as the rectangle of its area and perimeter; analytical coupling is
-//! parallel-plate between rectangles (between facing 45-degree edges on a
-//! slanted region), no fringe, and only where no metal is between them, while
-//! the ground C stays unshielded (docs, PEX-003); a layer
+//! plates and the closed forms of long wires' fringe between rectangles
+//! (plates alone between facing 45-degree edges), and only where no metal is
+//! between them, without line ends, corners, crossings or second neighbours
+//! (docs, PEX-003); a layer
 //! with an edge off a multiple of 45 degrees is refused, and the field
 //! solves, inductance and Liberty still refuse a 45-degree one; dielectric interfaces in the field solve are windowed and
 //! horizontal only; a junction (height 0) is closed form; only selected
@@ -62,6 +63,7 @@
 //! - `pi_model`: `Pi`, `piOf`, `elmoreFs` (pi_model.zig)
 //! - `select`: `keepNetsInto`, a network kept to some nets (select.zig)
 //! - `closed_form`: the Weste & Harris closed forms, `couplingCapacitance`, ... (closed_form.zig)
+//! - `wire_fringe`: a wire side's fringe and coupling over the metal around it (wire_fringe.zig)
 //! - `scale`: `Factors`, `scale`, what-if RC scaling (scale.zig)
 //! - `gpdb`: `Database`, `readInto`, the multi-corner parasitic database read back (gpdb.zig)
 //! - `analytical`: `Problem`, `Error`, `Refusal`, `extractInto`, `nodeRectsInto` (analytical.zig)
@@ -89,6 +91,7 @@ pub const quasistatic = @import("quasistatic.zig");
 pub const analytical = @import("analytical.zig");
 /// The closed forms the analytical extraction prices R and C by.
 pub const closed_form = @import("closed_form.zig");
+pub const wire_fringe = @import("wire_fringe.zig");
 /// Pattern capacitance tables (P01, P02).
 pub const pattern = @import("pattern/root.zig");
 pub const reduce = @import("reduce.zig");

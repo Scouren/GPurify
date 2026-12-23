@@ -69,7 +69,7 @@ gpurify pex pair.gds --deck wires.deck --format spef > pair.spef
 ```
 
 ```text
-*D_NET a 1.964144
+*D_NET a 2.020625
 ...
 *RES
 1 a a:1 8.878497

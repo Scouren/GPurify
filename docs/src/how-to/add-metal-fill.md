@@ -89,10 +89,10 @@
 
 6. To fill past the minimum, or to even out windows, add a target to the `fill` line: `cover_density 0.4` fills every window to 40%, `density_balance 0.1` keeps neighbouring windows within 10% of each other, and `density_cmp 0.2` keeps every window within 20% of the densest. To fill narrow gaps, give several sizes, largest first: `size [2um, 1um]`. To offset rows, add `stagger 1um`. To keep a different distance from one avoided layer, add `keep_by [(nofill, 0um)]`.
 
-7. To keep fill off timing-critical nets, name them and give them a larger keep-out: `critical "CLK*" critical_keep 2um`. The deck needs a `connect` stack, a `pex` line with thickness and dielectric for each avoided conductor, and `extraction rcc coupling_halo <n>`. Add `max_coupling 50aF` to bound the coupling fill may add to each net. Standard error reports it per net. On a 10 µm die with a 1 µm clock wire up one edge, 100 nm thick metal with k = 3.9, 1 µm squares 1 µm apart, five floating squares face the wire across 1 µm. Each couples to it by ε₀ · 3.9 · 0.1 µm · 1 µm / 1 µm = 3.453 aF, in series with its own 190 aF to ground (30 aF/µm² area, 40 aF/µm fringe), and adds 3.391 aF:
+7. To keep fill off timing-critical nets, name them and give them a larger keep-out: `critical "CLK*" critical_keep 2um`. The deck needs a `connect` stack, a `pex` line with thickness and dielectric for each avoided conductor, and `extraction rcc coupling_halo <n>`. Add `max_coupling 50aF` to bound the coupling fill may add to each net. Standard error reports it per net. On a 10 µm die with a 1 µm clock wire up one edge, 100 nm thick metal 1 µm over the substrate with k = 3.9, `coupling_halo 20`, 1 µm squares 1 µm apart, five floating squares face the wire across 1 µm. Each couples to it by 26.78 aF, the two facing walls with their fringe ([PEX-003](../reference/pex/capacitance.md#pex-003-coupling-capacitance)), in series with its own 190 aF to ground (30 aF/µm² area, 40 aF/µm fringe), and adds 23.47 aF:
 
    ```text
-   wrote filled.gds: 20 fill squares; CLK: 0.016957 fF coupling added
+   wrote filled.gds: 20 fill squares; CLK: 0.117370 fF coupling added
    ```
 
 8. To fill a double-patterned layer, give each mask its own fill layer: `masks [(met1_a, fill_a), (met1_b, fill_b)] mask_space 80nm`. To ground the fill, name the net and the cut to tie it with: `ground "VSS" tie via1 tie_size 200nm tie_enclosure 100nm tie_space 200nm link 300nm`.

@@ -69,10 +69,13 @@ away along rows and columns, where `level` is that window's density or its own o
 
 With `critical`, fill reads the deck's connectivity, finds every net whose name matches, and keeps
 `critical_keep` from those nets' shapes on the `avoid` layers. It estimates the coupling each
-square adds to each critical net as the analytical extraction's lateral term: a square edge facing
-a critical shape on the same layer across a gap `S` over a run `L` adds `ε₀ · k · t · L / S`, with
-the layer's `pex` thickness `t` and dielectric `k`, up to the `coupling_halo` reach of the
-`extraction` line. The square's own capacitance to ground is the layer's `area_cap` and
+square adds to each critical net as the most the analytical extraction finds: a square edge facing
+a critical shape on the same layer adds the coupling of two facing walls with their fringe
+([PEX-003](../pex/capacitance.md#pex-003-coupling-capacitance)), up to the `coupling_halo` reach of the
+`extraction` line. The critical wire counts as wide as that reach, and no plane nearer than the deck's
+`height` is assumed, so the value reads up to a quarter high. Under `max_coupling`, a critical shape on
+another layer beside the square, in the view from above, takes the fringe of each one's side that lands
+on the other. The square's own capacitance to ground is the layer's `area_cap` and
 `fringe_cap` over its area and perimeter. What a net gains is what PEX's fill treatment makes of
 that square (the deck's `pex_fill` line for the fill layer, `floating` when there is none; see
 [extraction](extraction.md#metal-fill)): the lateral coupling whole for `grounded` fill, the
@@ -81,12 +84,15 @@ coupling in series with the square's other capacitances for `floating` fill, not
 
 The reported value is an estimate. It leaves out coupling between squares and to the metal above and
 below, which for floating fill can make a net gain more than reported, though never more than the
-lateral coupling whole. So `max_coupling` does not use it: a square is drawn only while each
-critical net's lateral coupling, summed whole whatever the treatment, stays within the bound, and,
+coupling whole. So `max_coupling` does not use it: a square is drawn only while each
+critical net's coupling, summed whole whatever the treatment, stays within the bound, and,
 under `max_coupling`, no square is drawn over or under a critical net on a conductor the line does
-not avoid. No net then gains more than the bound in the analytical extraction. Two cases are outside
-it: a deck whose `pex_patterns` or `pex_field` lines measure these couplings another way, and, for
-the reported value alone, a line without `max_coupling` whose fill crosses under a critical net.
+not avoid. The bound is on the coupling, before the wire's ground capacitance gives any up for it: a
+wire 10 µm long, 0.1 µm thick and 1 µm over the substrate couples 258 aF to the squares 0.3 µm beside it
+and loses 160 aF to ground, and 258 aF or more of the bound is spent. No net then gains more than the
+bound in the analytical extraction, but for one part with no term: a square next to a third wire draws in that wire's fringe, which can raise what the wire already
+couples to the net by a few percent. Two more cases are outside it: a deck whose `pex_patterns` or
+`pex_field` lines measure these couplings another way, and, for the reported value alone, a line without `max_coupling` whose fill crosses under a critical net.
 
 ### Multi-patterning-aware fill
 
