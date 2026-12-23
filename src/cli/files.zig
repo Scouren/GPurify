@@ -2,18 +2,86 @@
 //! the bytes go to a temporary name in the same directory, renamed onto the
 //! path at the end, so a run out of memory or disk, or stopped midway,
 //! leaves the earlier file or none, never a part that reads as a result.
+//! What stands at the path and is no regular file (a device, a FIFO, a
+//! symlink) keeps its place, and the bytes are written through it.
 //!
 //! Contents:
 //! - `pub fn replace(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8) !void`
 
 const std = @import("std");
 const assert = std.debug.assert;
+const testing = std.testing;
 
-/// Puts `data` at `path` in `dir`, over any file there.
+/// Puts `data` at `path` in `dir`, over any file there, whose permissions
+/// stay. A symlink is written through as well: its target may be a stream
+/// this process already holds (`/dev/stdout`), which a rename would cut off.
 pub fn replace(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     assert(path.len > 0);
+    const there: ?std.Io.File.Stat = dir.statFile(io, path, .{ .follow_symlinks = false }) catch |e| switch (e) {
+        error.FileNotFound => null,
+        else => return e,
+    };
+    if (there) |stat| if (stat.kind != .file) {
+        const file = try dir.createFile(io, path, .{});
+        defer file.close(io);
+        return file.writeStreamingAll(io, data);
+    };
     var file = try dir.createFileAtomic(io, path, .{ .replace = true });
     defer file.deinit(io);
     try file.file.writePositionalAll(io, data, 0);
+    if (there) |stat| try file.file.setPermissions(io, stat.permissions);
     try file.replace(io);
+}
+
+// ---- tests ----
+
+test "a FIFO stays a FIFO and its reader gets the bytes" {
+    // Oracle: the kernel: the kind it gives for the path before and after,
+    // and what the end held open for reading receives.
+    const linux = std.os.linux;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try testing.expectEqual(.SUCCESS, linux.errno(linux.mknodat(tmp.dir.handle, "pipe", linux.S.IFIFO | 0o600, 0)));
+    const opened = linux.openat(tmp.dir.handle, "pipe", .{ .ACCMODE = .RDWR, .NONBLOCK = true }, 0); // both ends, so no open waits
+    try testing.expectEqual(.SUCCESS, linux.errno(opened));
+    const end: linux.fd_t = @intCast(opened);
+    defer _ = linux.close(end);
+    try replace(io, tmp.dir, "pipe", "report\n");
+    try testing.expectEqual(.named_pipe, (try tmp.dir.statFile(io, "pipe", .{ .follow_symlinks = false })).kind);
+    var got: [16]u8 = undefined;
+    const n = linux.read(end, &got, got.len);
+    try testing.expectEqual(.SUCCESS, linux.errno(n));
+    try testing.expectEqualStrings("report\n", got[0..n]);
+}
+
+test "a symlink stays one and its target gets the bytes, there before or not" {
+    // Oracle: the kernel's kind for the link, and the target read back by
+    // its own name. The first target was longer, so a tail left would show.
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "old", .data = "a longer report than the next\n" });
+    var buffer: [64]u8 = undefined;
+    for ([_][2][]const u8{ .{ "old", "link" }, .{ "new", "dangling" } }) |pair| {
+        try tmp.dir.symLink(io, pair[0], pair[1], .{});
+        try replace(io, tmp.dir, pair[1], "report\n");
+        try testing.expectEqual(.sym_link, (try tmp.dir.statFile(io, pair[1], .{ .follow_symlinks = false })).kind);
+        try testing.expectEqualStrings("report\n", try tmp.dir.readFile(io, pair[0], &buffer));
+    }
+}
+
+test "a file written over keeps its permission bits" {
+    // Oracle: the kernel's mode for the path, 0o640 as set before: neither
+    // a new file's 0o666 under any usual umask nor all of it.
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "f", .data = "before\n" });
+    try tmp.dir.setFilePermissions(io, "f", .fromMode(0o640), .{});
+    try replace(io, tmp.dir, "f", "report\n");
+    const stat = try tmp.dir.statFile(io, "f", .{});
+    try testing.expectEqual(0o640, stat.permissions.toMode() & 0o777);
+    var buffer: [64]u8 = undefined;
+    try testing.expectEqualStrings("report\n", try tmp.dir.readFile(io, "f", &buffer));
 }

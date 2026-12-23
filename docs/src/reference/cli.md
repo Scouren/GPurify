@@ -375,6 +375,10 @@ where the stage is `load`, `layers` (the derived layers), `nets`, `DRC`,
 `ERC`, `LVS`, `PEX` or `report`. It prints no part of a report, unless
 standard output itself fails. Each file it was to write is whole, or the
 one that was there before, or not there: a file is written under a
-temporary name in the same directory and renamed at the end.
+temporary name in the same directory and renamed at the end, with the
+permissions of the file it replaces. A path that is a device, a FIFO or a
+symlink stays what it is and is written in place: `--rdb /dev/stdout` prints,
+and a symlink's target is overwritten where it stands, so a full disk can
+leave part of a file there.
 
 [How a run passes](../explanation/outcomes.md) explains why a skipped rule fails the run.

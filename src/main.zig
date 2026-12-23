@@ -673,6 +673,7 @@ test {
     _ = options;
     _ = select;
     _ = serve;
+    _ = @import("cli/files.zig");
     _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/debug.zig");
