@@ -6,7 +6,7 @@ with the sources of every number in its header.
 
 | Name | Process | Grid | Design rules | Electrical rules | Device models |
 |---|---|---|---:|---:|---:|
-| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 340 | 38 | 27 |
+| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 345 | 38 | 27 |
 | `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 280 | 58 | 27 |
 | `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 569 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |

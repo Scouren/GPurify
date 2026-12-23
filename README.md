@@ -121,7 +121,7 @@ Four decks ship in `pdks/`:
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 268 | 618 | 17 |
 | `gf180mcu` | 105 | 813 | 50 |
-| `sky130` | 390 | 378 | 32 |
+| `sky130` | 390 | 383 | 32 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the

@@ -167,7 +167,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("ptap_body", l("tap").interacting(l("psdm")).notInteracting(l("diff")));
     try b.derived("p_lone", l("pdifftap").notInteracting(l("ndifftap")));
     try b.derived("n_lone", l("ndifftap").notInteracting(l("pdifftap")));
-    try b.derived("hv_nwell", l("nwell").interacting(l("hvi")));
+    try b.derived("hv_nwell", l("nwell").overlapping(l("hvi")));
     try b.derived("hdiff", l("diff").inside(l("hvi")).notInteracting(l("diff_rs")));
     try b.derived("hndiff", l("ndiff").inside(l("hvi")));
     try b.derived("hpdiff", l("pdiff").inside(l("hvi")));
@@ -456,8 +456,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("m1.5", row(.adjacent_enclosure, .{ .inner = l("mcon"), .outer = l("met1") }, .{ .min_one_side = 60 }));
     try b.rule("via.1a", row(.cut_size, .{ .layer = l("via_box") }, .{ .width = 150, .height = 150 }));
     try b.rule("via.2", row(.min_spacing, .{ .layer = l("via") }, .{ .limit = 170 }));
-    try b.rule("via.4a", row(.min_enclosure, .{ .inner = l("via"), .outer = l("met1") }, .{ .limit = 55 }));
-    try b.rule("via.5a", row(.adjacent_enclosure, .{ .inner = l("via"), .outer = l("met1") }, .{ .min_one_side = 85 }));
+    try b.rule("via.4a", row(.min_enclosure, .{ .inner = l("via_box"), .outer = l("met1") }, .{ .limit = 55 }));
+    try b.rule("via.5a", row(.adjacent_enclosure, .{ .inner = l("via_box"), .outer = l("met1") }, .{ .min_one_side = 85 }));
     try b.rule("m2.4", row(.min_enclosure, .{ .inner = l("via_peri"), .outer = l("met2") }, .{ .limit = 55 }));
     try b.rule("m2.4.core", row(.min_enclosure, .{ .inner = l("via_core"), .outer = l("met2") }, .{ .limit = 45 }));
     try b.rule("m2.5", row(.adjacent_enclosure, .{ .inner = l("via_peri"), .outer = l("met2") }, .{ .min_one_side = 85 }));

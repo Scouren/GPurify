@@ -61,6 +61,14 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("ldntm.2.notch", row(.notch, .{ .layer = l("ldntm_core") }, .{ .limit = 700 }));
     try b.rule("x.1b", row(.off_grid, .{}, .{ .pitch = 5 }));
     try b.rule("x.3a", row(.angle, .{}, .{ .angle = &.{ 0, 45, 90, 135 } }));
+    try b.derived("square_diff", l("diff").not(l("areaid_seal")).group().not(l("v20")));
+    try b.derived("square_tap", l("tap").not(l("areaid_seal")).group().not(l("v20")).group().not(l("areaid_extendedDrain")));
+    try b.derived("square_poly", l("poly").not(l("areaid_seal")).group().not(l("areaid_ed")).group().not(l("npn")));
+    try b.derived("square_capm", l("capm").not(l("areaid_seal")));
+    try b.rule("x.2", row(.angle, .{ .layer = l("square_diff") }, .{ .angle = &.{ 0, 90 } }));
+    try b.rule("x.2.tap", row(.angle, .{ .layer = l("square_tap") }, .{ .angle = &.{ 0, 90 } }));
+    try b.rule("x.2.poly", row(.angle, .{ .layer = l("square_poly") }, .{ .angle = &.{ 0, 90 } }));
+    try b.rule("x.2.capm", row(.angle, .{ .layer = l("square_capm") }, .{ .angle = &.{ 0, 90 } }));
     try b.derived("pantenna_short", l("tap").not(l("poly")).group().not(l("nwell")));
     try b.derived("antenna_diode", l("diff").@"or"(l("tap")).group().not(l("poly").@"or"(l("pantenna_short"))));
     try b.rule("ar.poly.1", row(.antenna, .{ .gate = l("gate"), .collectors = &.{"poly_c"} }, .{ .max_ratio = 50.0, .sidewall_thickness = 180, .diode_layer = "pantenna_short" }));
@@ -218,8 +226,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("rpm.8", row(.forbidden, .{ .layer = l("poly").@"and"(l("rpm")).group().interacting(l("poly").not(l("rpm"))) }, .{}));
     try b.rule("varac.7", row(.forbidden, .{ .layer = l("nwell").interacting(l("var_channel")).@"and"(l("pdiff")) }, .{}));
     try b.rule("nwell.9", row(.must_be_inside, .{ .inner = l("hv_nwell"), .outer = l("hvi") }, .{}));
+    try b.rule("MR_nwell.CON.1", row(.must_be_inside, .{ .inner = l("nwell").overlapping(l("v20").@"or"(l("vhvi"))), .outer = l("hvi").@"or"(l("v20")).group().@"or"(l("vhvi")) }, .{}));
     try b.rule("hvnwell.8", row(.net_spacing, .{ .layer = l("hv_nwell"), .other = l("nwell") }, .{ .same_net = false, .limit = 2000 }));
-    try b.derived("nwell_vhvi", l("nwell").interacting(l("vhvi")));
+    try b.derived("nwell_vhvi", l("nwell").overlapping(l("vhvi")));
     try b.rule("vhvi.1", row(.min_width, .{ .layer = l("vhvi") }, .{ .limit = 20 }));
     try b.rule("vhvi.2", row(.forbidden, .{ .layer = l("vhvi").@"and"(l("areaid_ce")) }, .{}));
     try b.rule("vhvi.8", row(.net_spacing, .{ .layer = l("nwell_vhvi"), .other = l("nwell") }, .{ .same_net = false, .limit = 11240 }));
