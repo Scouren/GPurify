@@ -123,3 +123,22 @@ width step). L. F. Richardson, *Phil. Trans. R. Soc. A* 210 (1911) 307, and G. S
 values are the
 [SkyWater SKY130 parasitic tables](https://github.com/google/skywater-pdk/tree/main/docs/rules/rcx)
 and the cut resistances in Magic's SKY130 technology file.
+
+### PEX-020: A conductor with no stated sheet resistance
+
+**What it catches.** A layer that joins nets, a well most often, whose process states no sheet
+resistance. GPurify never fills in a number, and the output says what it leaves out.
+
+**How GPurify measures it.** With `pex <layer> sheet unstated` in the deck, the layer's resistance
+and capacitance and the vias into it are left out. A net its other layers hold together keeps every
+element of theirs. A net only this layer joins is written as one node with its other layers'
+capacitance; the rules and reports that need its resistance refuse it by name and run on the rest.
+
+**In the deck.** See [a layer with no stated resistance](../deck/extraction.md#a-layer-with-no-stated-resistance).
+
+**What a report looks like.**
+
+```text
+pex note: layer nwell: its sheet resistance is unstated (...)
+pex note: net VDD: one node with no resistance: only layer nwell joins (...)
+```

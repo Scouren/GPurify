@@ -106,7 +106,7 @@ pub fn fieldSolve(arena: Allocator, loaded: *const Loaded, extracted: *const Ext
     }
     var net_polys: extract.NetPolys = .empty;
     try net_polys.buildInto(arena, nets.netColumn(), nets.netCount());
-    const problem: extract.capacitance.Problem = .{ .store = &wires, .nets = &net_polys, .global = deck.connectivity.global, .stack = stackOf(&deck.stack), .grid = loaded.grid };
+    const problem: extract.capacitance.Problem = .{ .store = &wires, .nets = &net_polys, .global = deck.connectivity.bare, .stack = stackOf(&deck.stack), .grid = loaded.grid };
     const per_um = loaded.grid.dbu_per_um;
     const edge: i64 = @max(@divTrunc(how.edge_nm * per_um, 1000), 1);
     const meshing: extract.mesh.MeshOptions = .{ .max_edge = edge, .proximity_refine = edge, .max_panels = 1 << 22 };

@@ -53,8 +53,9 @@
 //!   and `rules`, the rule ids it holds in deck order.
 //! - `connectivity`: `conductors`, `vias` (`cut`, `connects: [a, b]`),
 //!   `soft_vias` (`cut`, `connects: [upper, lower]`; only when the deck
-//!   states one), `touch_within_layer`, `global`, `labels` (`layer`,
-//!   `names`).
+//!   states one), `touch_within_layer`, `global`, `sheet_unstated` (the
+//!   conductors of a `pex … sheet unstated` line; only when the deck has
+//!   one), `labels` (`layer`, `names`).
 //! - `devices`: `kind` (`mos`, `bjt`, `resistor`, `capacitor`, `diode`,
 //!   `inductor`), `model`, `marker`, `terminals` (mos gate, source, drain
 //!   [, bulk]; bjt base, emitter, collector [, bulk]; two-pin kinds pin 0,
@@ -70,7 +71,8 @@
 //!   models and names as strings, `tolerance` rows' `absolute` with its
 //!   `absolute_unit` (as stated), `range` bounds as `{value, unit}`,
 //!   `max_res_ohm`, `min_caps_af`, `lde` `max_nm` and `well`
-//!   (`{layer, scref_nm}`), and `netlist_scale_nm`.
+//!   (`{layer, scref_nm}`), `netlist_scale_nm` and
+//!   `netlist_scale_all`.
 //! - `pex`: `temperature_k`, `nominal_k`; `extraction` (`kind`,
 //!   `coupling_threshold_af`, `coupling_halo`, a ratio); `resistance`
 //!   (`model`, `cell_nm`, `plate_ratio`, `mesh_nets`); `stack`, one row
@@ -388,6 +390,10 @@ fn connectivity(w: *Writer, cd: *const CompiledDeck) Writer.Error!void {
     }
     try w.print(",\"touch_within_layer\":{},\"global\":", .{c.intra_layer_touch});
     try ids(w, c.global);
+    if (c.unstated.len > 0) {
+        try w.writeAll(",\"sheet_unstated\":");
+        try ids(w, c.unstated);
+    }
     try w.writeAll(",\"labels\":[");
     for (c.label_layer, c.label_names, 0..) |l, n, i| {
         try w.print("{s}{{\"layer\":{d},\"names\":{d}}}", .{ if (i > 0) "," else "", @backingInt(l), @backingInt(n) });
@@ -531,7 +537,7 @@ fn lvs(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!void
     try names(w, strings, c.supply);
     try w.writeAll(",\"netlist_scale_nm\":");
     try optNumber(w, cd.deck.devices.netlist_scale_nm);
-    try w.writeByte('}');
+    try w.print(",\"netlist_scale_all\":{}}}", .{cd.deck.devices.netlist_scale_all});
 }
 
 /// Opens a row object with its `model` and `param`; the caller closes it.
@@ -712,7 +718,7 @@ test "a small deck dumps to the bytes worked out by hand from its text" {
         \\"matching":[
         \\{"model":"nfet","basis":"pair","coefficients":{"avt_v_m":0.000000005,"abeta_m":null,"ar_m":null,"svt_v_per_m":null,"ka_m":null}}
         \\],
-        \\"lvs":{"default_tolerance":0.02,"tolerance":[],"ignore_parameter":[],"asymmetric":[],"permute":[],"ignore":[],"ignore_shorted":[],"ports_by_name":false,"range":[{"model":"nfet","param":"w","min":{"value":420,"unit":"nm"},"max":null}],"relaxed":false,"connect_implicit":[],"connect_explicit":[],"max_res_ohm":null,"min_caps_af":null,"same_nets":[],"count":[],"lde":[],"recognize_gates":false,"split_gates":false,"blackbox":[],"filter_unused":[],"supply":[],"netlist_scale_nm":null},
+        \\"lvs":{"default_tolerance":0.02,"tolerance":[],"ignore_parameter":[],"asymmetric":[],"permute":[],"ignore":[],"ignore_shorted":[],"ports_by_name":false,"range":[{"model":"nfet","param":"w","min":{"value":420,"unit":"nm"},"max":null}],"relaxed":false,"connect_implicit":[],"connect_explicit":[],"max_res_ohm":null,"min_caps_af":null,"same_nets":[],"count":[],"lde":[],"recognize_gates":false,"split_gates":false,"blackbox":[],"filter_unused":[],"supply":[],"netlist_scale_nm":null,"netlist_scale_all":false},
         \\"pex":{"temperature_k":null,"nominal_k":null,"extraction":{"kind":"rcc","coupling_threshold_af":0,"coupling_halo":null},"resistance":{"model":"region","cell_nm":0,"plate_ratio":null,"mesh_nets":[]},"stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.125,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40,"sheet_nominal_ohm_sq":null,"tc1_per_k":null,"tc2_per_k2":null}],"corners":[{"name":"slow","stack":[{"layer":0,"thickness_nm":360,"height_nm":1000,"sheet_ohm_sq":0.15,"dielectric_k":4,"area_cap_af_um2":25,"fringe_cap_af_um":40}]}]},
         \\"answers":{"layers":[
         \\{"layer":0,"min_width_nm":140,"min_area_nm2":83000,"min_enclosed_area_nm2":null,"min_step_nm":null,"max_aspect_ratio":null,"max_total_area_nm2":null,"allowed_widths_nm":null,"allowed_widths_from_nm":null,"cut_classes_nm":null,"spacing_nm":{"min_width":140,"strictest":140},"cut_spacing_nm":null,"cut_spacing_center_nm":null,"max_via_stack":null,"via_array_spacing":[],"cut_class_spacing":null,"density":[{"rule":"m1.d","window_nm":[700000,70000],"limit":0.77,"sense":"maximum"}],"antenna":[],"em":[]},

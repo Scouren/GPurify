@@ -20,6 +20,7 @@ const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const centre = geom.ops.centre;
 const net_ = @import("../../topology/net.zig");
+const bridge = @import("../../topology/bridge.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
 const DeviceTable = @import("../../topology/device.zig").DeviceTable;
@@ -103,8 +104,9 @@ const Shared = struct {
 /// One network per net with at least two device attach points; `out` is
 /// cleared and refilled, rows ascending by net. Each device on the net taps
 /// the nearest shape its marker touches (else the nearest); one with a
-/// terminal on the net is an attach point, once. `NoSheetResistance` as
-/// `extract.extractInto`, `out` left empty.
+/// terminal on the net is an attach point, once. A net of
+/// `process.bridged` has no row and is named in `out.bridged_net`.
+/// `NoSheetResistance` as `extract.extractInto`, `out` left empty.
 pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, devices: *const DeviceTable, process: Process, out: *NetNetworks, diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.clear();
     var s: Shared = .{ .gpa = gpa };
@@ -160,6 +162,10 @@ pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, nets: *const
         sortDedup(&terminal);
         // Under two attach points: no pair to measure, so no row.
         if (terminal.items.len < 2) continue;
+        if (bridge.holds(process.bridged, id)) {
+            try out.bridged_net.append(gpa, id);
+            continue;
+        }
         try out.net.append(gpa, id);
         try s.pushRow(store, process, shapes, terminal.items, metal, via, reqs, out);
     }
@@ -172,10 +178,15 @@ pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, nets: *const
 /// resistance report measures between, catalog PEX-016): each point taps
 /// the conducting shape of the net that holds it, boundary included. Fills
 /// `nodes` with each point's node, in order. `NotOnNet` (`diag` the point's
-/// index) for a point on no conducting shape of the net.
+/// index) for a point on no conducting shape of the net; `UnknownResistance`
+/// (`diag` the net) for a net of `process.bridged`.
 pub fn extractPointsInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, process: Process, net: NetId, points: []const Point, out: *NetNetworks, nodes: *std.ArrayList(u32), diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     out.clear();
     nodes.clearRetainingCapacity();
+    if (bridge.holds(process.bridged, net)) {
+        diag.at = @backingInt(net);
+        return error.UnknownResistance;
+    }
     var s: Shared = .{ .gpa = gpa };
     defer s.deinit();
     try s.prepare(store, process, diag);

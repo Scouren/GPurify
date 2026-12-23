@@ -34,6 +34,7 @@ const Diag = diagnostic.Diag;
 const lower_tables = @import("tables.zig");
 const lower_nets = @import("nets.zig");
 const lower_props = @import("props.zig");
+const lower_unstated = @import("unstated.zig");
 
 /// What every lowering step allocates with and reports through.
 pub const Ctx = struct {
@@ -113,7 +114,9 @@ pub fn lower(arena: Allocator, gpa: Allocator, doc: *const DeckSource, strings: 
         .value, .layer => {},
     };
     const rules = try buildRules(c, doc.rules.items, &layers);
-    const connectivity = early orelse try buildConnectivity(c, &doc.connectivity, &layers);
+    var connectivity = early orelse try buildConnectivity(c, &doc.connectivity, &layers);
+    try lower_unstated.resolve(c, doc, &layers, &connectivity);
+    try lower_unstated.check(c, doc, &layers, &connectivity);
     if (net_rows != null) try lower_nets.checkSelections(c, doc, &layers, connectivity);
     try checkNetted(c, doc, &layers, connectivity);
     var devices = try buildDevices(c, doc.devices.items, &layers);
