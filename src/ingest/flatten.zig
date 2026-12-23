@@ -336,7 +336,7 @@ pub fn layoutInto(
     defer tags.deinit(scratch);
     try walkInto(scratch, gpa, lib, layers, strings, unknown, depth, &work, provenance, &tags, diag);
     try deriveLayersInto(scratch, &work, layers, provenance, strings, tags.items);
-    const exact = try work.cloneExact(gpa);
+    const exact = try work.moveExact(scratch, gpa);
     store.deinit(gpa);
     store.* = exact;
 }
