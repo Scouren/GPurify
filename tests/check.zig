@@ -183,6 +183,7 @@ test {
     _ = @import("check/erc/antenna_hints.zig");
     _ = @import("check/erc/antenna_wells.zig");
     _ = @import("check/erc/antenna_repair.zig");
+    _ = @import("check/erc/antenna_shared.zig");
     _ = @import("check/erc/antenna_technology.zig");
     _ = @import("check/erc/closed_form/root.zig");
     _ = @import("check/erc/ported_antenna/root.zig");

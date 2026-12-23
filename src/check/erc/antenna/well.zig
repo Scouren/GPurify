@@ -16,7 +16,7 @@
 //!
 //! Contents:
 //! - `pub const Row = struct`
-//! - `pub fn wellRow(work: Allocator, r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64`
+//! - `pub fn wellRow(r: Record, held: *Held, row: Row) Allocator.Error!?u64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -33,12 +33,12 @@ const NetId = @import("../../topology/net.zig").NetId;
 const head_ = @import("../head.zig");
 const Record = head_.Record;
 const Design = head_.Design;
-const Scratch = @import("../scratch.zig").Scratch;
 const tables = @import("tables.zig");
 const Stack = tables.Stack;
 const WellMeasure = tables.WellMeasure;
 const stage_ = @import("stage.zig");
 const Figures = stage_.Figures;
+const Held = @import("held.zig").Held;
 
 /// One `antenna_well` row as `wellRow` reads it.
 pub const Row = struct {
@@ -54,9 +54,10 @@ pub const Row = struct {
 /// One row's working tables, per figure (gates, junctions) or per net.
 const Work = struct {
     gpa: Allocator,
-    gates: Figures = .{},
-    junctions: Figures = .{},
-    wells: Figures = .{},
+    /// Figures are `Held`'s, borrowed.
+    gates: *const Figures = &.{},
+    junctions: *const Figures = &.{},
+    wells: *const Figures = &.{},
     net_of: std.ArrayList(NetId) = .empty,
     /// Doubled well area per net.
     well_area: std.ArrayList(i128) = .empty,
@@ -72,20 +73,19 @@ const Work = struct {
     junction_order: std.ArrayList(u32) = .empty,
 
     fn deinit(w: *Work) void {
-        w.gates.deinit(w.gpa);
-        w.junctions.deinit(w.gpa);
-        w.wells.deinit(w.gpa);
         w.under.deinit(w.gpa);
         inline for (.{ "net_of", "well_area", "labels", "gate_net", "gate_well", "junction_net", "junction_well", "gate_order", "junction_order" }) |f| @field(w, f).deinit(w.gpa);
     }
 
-    fn run(w: *Work, r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64 {
+    fn run(w: *Work, r: Record, held: *Held, row: Row) Allocator.Error!?u64 {
         const gpa = w.gpa;
+        const design = held.design;
+        const scratch = &held.scratch;
         const store = design.store;
-        for ([_]LayerId{ row.well, row.junction }) |l| if (std.mem.indexOfScalar(LayerId, stack.conductors, l) == null) return null;
-        if (!try stage_.mergedInto(gpa, design, row.gate, scratch, &w.gates)) return null;
-        if (!try stage_.mergedInto(gpa, design, row.junction, scratch, &w.junctions)) return null;
-        if (!try stage_.mergedInto(gpa, design, row.well, scratch, &w.wells)) return null;
+        for ([_]LayerId{ row.well, row.junction }) |l| if (std.mem.indexOfScalar(LayerId, held.stack.conductors, l) == null) return null;
+        w.gates = try held.figuresOf(row.gate) orelse return null;
+        w.junctions = try held.figuresOf(row.junction) orelse return null;
+        w.wells = try held.figuresOf(row.well) orelse return null;
         if (w.gates.len() == 0) return 0;
 
         // Every row of the three layers on its finished net (a gate on its
@@ -96,16 +96,16 @@ const Work = struct {
         if (layers[0] == layers[1]) return null;
         try w.net_of.resize(gpa, store.polyCount());
         @memset(w.net_of.items, .none);
-        const count = try stage_.stageNetsInto(gpa, design, stack, null, layers[0..distinct], &scratch.staged_nets, w.net_of.items, scratch) orelse return null;
+        const count = try held.netsInto(null, layers[0..distinct], w.net_of.items) orelse return null;
         try w.wells.areaPerNetInto(gpa, w.net_of.items, count, &w.well_area);
         if (!try w.wellRects(design, row.well, scratch)) return null;
-        if (!try w.place(design, row.gate, &w.gates, &w.gate_net, &w.gate_well, scratch)) return null;
-        if (!try w.place(design, row.junction, &w.junctions, &w.junction_net, &w.junction_well, scratch)) return null;
+        if (!try w.place(design, row.gate, w.gates, &w.gate_net, &w.gate_well, scratch)) return null;
+        if (!try w.place(design, row.junction, w.junctions, &w.junction_net, &w.junction_well, scratch)) return null;
         return try w.judge(r, design, row);
     }
 
     /// The well layer's rectangles, labelled by their polygon's net.
-    fn wellRects(w: *Work, design: Design, well: LayerId, scratch: *Scratch) Allocator.Error!bool {
+    fn wellRects(w: *Work, design: Design, well: LayerId, scratch: *@import("../scratch.zig").Scratch) Allocator.Error!bool {
         const gpa = w.gpa;
         if (try geom.view.validateLayer(gpa, design.store, well, .rectilinear, &scratch.layer_a) != null) return false;
         var lr: rects.LayerRects = .{};
@@ -120,7 +120,7 @@ const Work = struct {
     /// Each figure's own net and its well's: the lowest net of a well
     /// rectangle one of its drawn rows overlaps with positive area, none
     /// outside every well (the substrate).
-    fn place(w: *Work, design: Design, layer: LayerId, figures: *const Figures, own: *std.ArrayList(NetId), in: *std.ArrayList(NetId), scratch: *Scratch) Allocator.Error!bool {
+    fn place(w: *Work, design: Design, layer: LayerId, figures: *const Figures, own: *std.ArrayList(NetId), in: *std.ArrayList(NetId), scratch: *@import("../scratch.zig").Scratch) Allocator.Error!bool {
         const gpa = w.gpa;
         if (try geom.view.validateLayer(gpa, design.store, layer, .rectilinear, &scratch.layer_a) != null) return false;
         var lr: rects.LayerRects = .{};
@@ -242,12 +242,12 @@ const ByNet = struct {
 /// One row over the finished nets: null (refused) when the well or the
 /// junction layer is not a deck conductor or a layer will not validate,
 /// else the gate groups the measure applied to. Memory as `row.antennaRow`.
-pub fn wellRow(work: Allocator, r: Record, design: Design, row: Row, stack: Stack, scratch: *Scratch) Allocator.Error!?u64 {
+pub fn wellRow(r: Record, held: *Held, row: Row) Allocator.Error!?u64 {
     assert(row.max_ratio > 0.0);
     assert(std.math.isFinite(row.max_ratio));
-    var w: Work = .{ .gpa = work };
+    var w: Work = .{ .gpa = held.gpa };
     defer w.deinit();
-    return w.run(r, design, row, stack, scratch);
+    return w.run(r, held, row);
 }
 
 // ---- private ----

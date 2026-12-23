@@ -169,15 +169,17 @@ pub fn run(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: RunInputs, s
     try supply.checkFloatingSupply(r, d, in.ports, in.intent, in.process, &t.floating_supply);
     try supply.checkMixedTag(r, d, &t.mixed_tag);
 
-    // An antenna row cuts the layout's metal into rectangles, so it works in
-    // memory that is given back.
-    var staged: Scratch = .{};
-    defer staged.deinit(work);
-    try antenna.checkAntenna(work, r, d, in.antenna_pins, &t.antenna, rs.stack(), &staged);
-    try antenna.checkAntennaElectrical(work, r, d, in.antenna_pins, grid, &t.antenna_electrical, rs.stack(), &staged);
-    try antenna.checkDensityCmp(r, d, in.die, &t.density_cmp, scratch);
-    try antenna.checkAntennaWell(work, r, d, &t.antenna_well, rs.stack(), &staged);
-    try antenna.checkAntennaTechnology(work, r, d, &t.antenna_technology, rs.stack(), &staged);
+    {
+        // The rows hold the layout's metal between them, so they work in
+        // memory that is given back, all of it before the grids are read.
+        var held: antenna.Held = .init(work, d, rs.stack());
+        defer held.deinit();
+        try antenna.checkAntenna(r, &held, in.antenna_pins, &t.antenna);
+        try antenna.checkAntennaElectrical(r, &held, in.antenna_pins, grid, &t.antenna_electrical);
+        try antenna.checkDensityCmp(r, d, in.die, &t.density_cmp, scratch);
+        try antenna.checkAntennaWell(r, &held, &t.antenna_well);
+        try antenna.checkAntennaTechnology(r, &held, &t.antenna_technology);
+    }
 
     try electrical.checkP2pResistance(r, d, in.networks, &t.p2p_resistance, scratch);
     const ir = in.ir orelse in.power;

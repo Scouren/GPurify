@@ -1,13 +1,12 @@
 //! What an antenna row reads at one etch stage: the conductors standing and
-//! the vias between them (`Stage`), the net of every store row of the
-//! layers the row measures (`stageNetsInto`: a conductor's from the stage's
-//! nets, any other layer attached to one conductor it overlaps), a layer
-//! merged into figures with their doubled areas and perimeters (`Figures`),
-//! and a macro pin's LEF values as a stage sees them. In: the store, the
-//! etch stack, the finished nets. Out: per-row nets, figures. Ported from
+//! the vias between them (`Stage`), the conductor a shape on no conductor
+//! belongs to (`Pick`), a layer merged into figures with their doubled
+//! areas and perimeters (`Figures`), and a macro pin's LEF values as a
+//! stage sees them. held.zig keeps what they make for every row. In: the
+//! store, the etch stack. Out: connectivity, figures. Ported from
 //! crates/check/src/erc/rules/antenna.rs (`Stack::standing`,
 //! `Stack::stage`, `MacroPinAntenna::joined`/`on`, `attach`, `Figures`,
-//! `merged`, `stage_nets`).
+//! `merged`).
 //!
 //! Contents:
 //! - `pub fn standing(stack: Stack, layer: LayerId) ?usize`
@@ -18,7 +17,7 @@
 //! - `pub const Figures = struct`, `deinit`, `len(f) usize`, `rows(f, figure: usize) []const PolyId`, `net(f, figure: usize, net_of: []const NetId) NetId`,
 //!   `areaPerNetInto(f, gpa: Allocator, net_of: []const NetId, count: usize, out: *std.ArrayList(i128)) Allocator.Error!void`
 //! - `pub fn mergedInto(gpa: Allocator, design: Design, layer: LayerId, scratch: *Scratch, out: *Figures) Allocator.Error!bool`
-//! - `pub fn stageNetsInto(gpa: Allocator, design: Design, stack: Stack, stage: ?usize, layers: []const LayerId, staged: *NetTable, net_of: []NetId, scratch: *Scratch) Allocator.Error!?usize`
+//! - `pub const Pick = struct`, `of(gpa: Allocator, stack: Stack, conductors: []const LayerId, layer: LayerId) Allocator.Error!Pick`, `deinit`, `top(p, hit: []const NetId, gate_only: bool) ?usize`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -30,9 +29,7 @@ const Connectivity = @import("ingest").deck.Connectivity;
 const AntennaKind = @import("ingest").lefdef.AntennaKind;
 const Oxide = @import("ingest").lefdef.Oxide;
 const rects = @import("../../rects.zig");
-const net_ = @import("../../topology/net.zig");
-const NetId = net_.NetId;
-const NetTable = net_.NetTable;
+const NetId = @import("../../topology/net.zig").NetId;
 const Design = @import("../head.zig").Design;
 const Scratch = @import("../scratch.zig").Scratch;
 const antenna = @import("tables.zig");
@@ -111,22 +108,48 @@ pub const Figures = struct {
     }
 };
 
-/// Which overlapped conductor a non-conductor row is on.
-const Pick = struct {
+/// Which overlapped conductor a non-conductor row is on. `over[a * width +
+/// b]`: `conductors[b]` is above `conductors[a]`, reached from it through
+/// cuts taken bottom-up.
+pub const Pick = struct {
     width: usize,
-    over: []const bool,
+    over: []bool,
     conductors: []const LayerId,
-    named: []const LayerId,
+    named: std.ArrayList(LayerId),
     gates: []const LayerId,
 
-    fn lies(p: Pick, hit: []const NetId, c: usize, gate_only: bool) bool {
-        const joins = p.named.len == 0 or std.mem.indexOfScalar(LayerId, p.named, p.conductors[c]) != null;
-        const gate = std.mem.indexOfScalar(LayerId, p.gates, p.conductors[c]) != null;
-        return hit[c] != .none and joins and (!gate_only or gate);
+    /// For rows on `layer` among `conductors` (bottom-up, borrowed).
+    pub fn of(gpa: Allocator, stack: Stack, conductors: []const LayerId, layer: LayerId) Allocator.Error!Pick {
+        const width = conductors.len;
+        const over = try gpa.alloc(bool, width * width);
+        errdefer gpa.free(over);
+        @memset(over, false);
+        for (stack.via_connects) |ends| {
+            const a = std.mem.indexOfScalar(LayerId, conductors, ends[0]) orelse continue;
+            const b = std.mem.indexOfScalar(LayerId, conductors, ends[1]) orelse continue;
+            const pa = std.mem.indexOfScalar(LayerId, stack.conductors, conductors[a]) orelse continue;
+            const pb = std.mem.indexOfScalar(LayerId, stack.conductors, conductors[b]) orelse continue;
+            const lo, const hi = if (pa < pb) .{ a, b } else .{ b, a };
+            over[lo * width + hi] = over[lo * width + hi] or pa != pb;
+        }
+        for (0..width) |via| for (0..width) |a| if (over[a * width + via]) {
+            for (0..width) |b| over[a * width + b] = over[a * width + b] or over[via * width + b];
+        };
+        var named: std.ArrayList(LayerId) = .empty;
+        errdefer named.deinit(gpa);
+        for (stack.via_cut, stack.via_connects) |cut, ends| if (cut == layer) try named.appendSlice(gpa, &ends);
+        return .{ .width = width, .over = over, .conductors = conductors, .named = named, .gates = stack.gates };
     }
 
-    /// The topmost candidate that is over no other candidate.
-    fn top(p: Pick, hit: []const NetId, gate_only: bool) ?usize {
+    pub fn deinit(p: *Pick, gpa: Allocator) void {
+        gpa.free(p.over);
+        p.named.deinit(gpa);
+    }
+
+    /// The topmost candidate that is over no other candidate, `hit[c]` the
+    /// net overlapped on `conductors[c]`; only gate terminal layers count
+    /// under `gate_only`.
+    pub fn top(p: *const Pick, hit: []const NetId, gate_only: bool) ?usize {
         var c = p.width;
         while (c > 0) {
             c -= 1;
@@ -137,6 +160,12 @@ const Pick = struct {
             if (!routed) return c;
         }
         return null;
+    }
+
+    fn lies(p: *const Pick, hit: []const NetId, c: usize, gate_only: bool) bool {
+        const joins = p.named.items.len == 0 or std.mem.indexOfScalar(LayerId, p.named.items, p.conductors[c]) != null;
+        const gate = std.mem.indexOfScalar(LayerId, p.gates, p.conductors[c]) != null;
+        return hit[c] != .none and joins and (!gate_only or gate);
     }
 };
 
@@ -247,125 +276,12 @@ pub fn mergedInto(gpa: Allocator, design: Design, layer: LayerId, scratch: *Scra
     return true;
 }
 
-/// Puts every store row of `layers` on its net as the stack stands at
-/// `stage` (null: the finished nets), cutting the stage's nets into
-/// `staged`: a conductor's rows read the stage's nets, any other layer is
-/// attached. The stage's net count, or null when a layer will not validate.
-pub fn stageNetsInto(gpa: Allocator, design: Design, stack: Stack, stage: ?usize, layers: []const LayerId, staged: *NetTable, net_of: []NetId, scratch: *Scratch) Allocator.Error!?usize {
-    const store = design.store;
-    var st: Stage = .{};
-    defer st.deinit(gpa);
-    const nets: *const NetTable = if (stage) |top| blk: {
-        try st.fill(gpa, stack, top);
-        const c = st.connectivity();
-        try net_.extractNetsInto(gpa, gpa, store, &c, staged);
-        break :blk staged;
-    } else design.nets;
-    if (nets.netCount() == 0) {
-        for (layers) |layer| {
-            const r = store.polysOnLayer(layer);
-            @memset(net_of[r.start..r.end], .none);
-        }
-        return 0;
-    }
-    // Conductors: the stage's, or (finished nets) every layer carrying a net.
-    var found: std.ArrayList(LayerId) = .empty;
-    defer found.deinit(gpa);
-    const conductors: []const LayerId = if (stage != null) st.conductors else blk: {
-        for (0..store.layerCount()) |l| {
-            const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
-            // Nothing reads it, connectivity included: it carries no net.
-            if (store.isSkipped(layer)) continue;
-            const r = store.polysOnLayer(layer);
-            for (r.start..r.end) |row| if (nets.netOf(@fromBackingInt(@as(u32, @intCast(row)))) != .none) {
-                try found.append(gpa, layer);
-                break;
-            };
-        }
-        break :blk found.items;
-    };
-    for (layers) |layer| {
-        if (std.mem.indexOfScalar(LayerId, conductors, layer) != null) {
-            const r = store.polysOnLayer(layer);
-            for (r.start..r.end) |row| net_of[row] = nets.netOf(@fromBackingInt(@as(u32, @intCast(row))));
-        } else if (!try attach(gpa, design, layer, stack, conductors, nets, net_of, scratch)) return null;
-    }
-    return nets.netCount();
-}
-
 // ---- private ----
 
 /// Whether statement `pv` is of `kind` and, for a kind the oxide model
 /// governs, of `oxide`.
 fn counts(pv: antenna.PinValue, kind: AntennaKind, oxide: Oxide) bool {
     return pv.kind == kind and (!kind.modelled() or pv.oxide == oxide);
-}
-
-/// The net of every store row on `layer`, a non-conductor: that of the one
-/// conductor among `conductors` (bottom-up) it overlaps with positive area
-/// (touching alone does not join), the lowest net among that conductor's
-/// shapes there. A cut joins only conductors its `connect via` rows name; a
-/// MOS gate terminal layer is taken first; one another overlapped conductor
-/// reaches upward through cuts is routed over it and passed over; of the
-/// rest the topmost wins. False when a layer will not validate.
-fn attach(gpa: Allocator, design: Design, layer: LayerId, stack: Stack, conductors: []const LayerId, nets: *const NetTable, net_of: []NetId, scratch: *Scratch) Allocator.Error!bool {
-    const store = design.store;
-    const rows = store.polysOnLayer(layer);
-    if (rows.len() == 0) return true;
-    if (try geom.view.validateLayer(gpa, store, layer, .rectilinear, &scratch.layer_a) != null) return false;
-    var mine: rects.LayerRects = .{};
-    defer mine.deinit(gpa);
-    try mine.build(gpa, store, layer, &scratch.layer_a);
-    // `hit[poly * width + c]`: the lowest net of `conductors[c]` under `poly`.
-    const width = conductors.len;
-    const hit = try gpa.alloc(NetId, mine.len() * width);
-    defer gpa.free(hit);
-    @memset(hit, .none);
-    var theirs: rects.LayerRects = .{};
-    defer theirs.deinit(gpa);
-    var labels: std.ArrayList(u32) = .empty;
-    defer labels.deinit(gpa);
-    var under: rects.SortedRects = .{};
-    defer under.deinit(gpa);
-    for (conductors, 0..) |conductor, c| {
-        if (try geom.view.validateLayer(gpa, store, conductor, .rectilinear, &scratch.layer_b) != null) return false;
-        try theirs.build(gpa, store, conductor, &scratch.layer_b);
-        try theirs.rowLabelsInto(gpa, &labels);
-        try under.build(gpa, theirs.rects.items, labels.items);
-        for (0..mine.len()) |poly| {
-            const slot = &hit[poly * width + c];
-            for (mine.of(@intCast(poly))) |r| {
-                var it = under.overlapping(r);
-                while (it.next()) |h| slot.* = @fromBackingInt(@min(@backingInt(slot.*), @backingInt(nets.netOf(@fromBackingInt(h.label)))));
-            }
-        }
-    }
-    // `over[a * width + b]`: `conductors[b]` is above `conductors[a]`,
-    // reached from it through cuts taken bottom-up.
-    const over = try gpa.alloc(bool, width * width);
-    defer gpa.free(over);
-    @memset(over, false);
-    for (stack.via_connects) |ends| {
-        const a = std.mem.indexOfScalar(LayerId, conductors, ends[0]) orelse continue;
-        const b = std.mem.indexOfScalar(LayerId, conductors, ends[1]) orelse continue;
-        const pa = std.mem.indexOfScalar(LayerId, stack.conductors, conductors[a]) orelse continue;
-        const pb = std.mem.indexOfScalar(LayerId, stack.conductors, conductors[b]) orelse continue;
-        const lo, const hi = if (pa < pb) .{ a, b } else .{ b, a };
-        over[lo * width + hi] = over[lo * width + hi] or pa != pb;
-    }
-    for (0..width) |via| for (0..width) |a| if (over[a * width + via]) {
-        for (0..width) |b| over[a * width + b] = over[a * width + b] or over[via * width + b];
-    };
-    var named: std.ArrayList(LayerId) = .empty;
-    defer named.deinit(gpa);
-    for (stack.via_cut, stack.via_connects) |cut, ends| if (cut == layer) try named.appendSlice(gpa, &ends);
-    const pick: Pick = .{ .width = width, .over = over, .conductors = conductors, .named = named.items, .gates = stack.gates };
-    for (mine.poly_of_row.items, 0..) |poly, offset| {
-        const row_hit = hit[poly * width ..][0..width];
-        const on = pick.top(row_hit, true) orelse pick.top(row_hit, false);
-        net_of[rows.start + offset] = if (on) |c| row_hit[c] else .none;
-    }
-    return true;
 }
 
 // ---- tests ----

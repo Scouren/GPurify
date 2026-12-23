@@ -128,9 +128,9 @@ fn antennaRow(t: *at.AntennaTable, id: geom.StrId, gate: u16, collectors: []cons
 }
 
 fn runAntenna(sink: *common.Sink, d: *const Drawn, t: *const at.AntennaTable, stack: Stack) !void {
-    var scratch: erc.scratch.Scratch = .{};
-    defer scratch.deinit(gpa);
-    try erc.antenna.checkAntenna(gpa, sink.record(), d.design(), &.{}, t, stack, &scratch);
+    var held: erc.antenna.Held = .init(gpa, d.design(), stack);
+    defer held.deinit();
+    try erc.antenna.checkAntenna(sink.record(), &held, &.{}, t);
 }
 
 /// One antenna row (rule 90) over `stack`, against no finished nets (the
@@ -219,11 +219,11 @@ fn fixOf(wire: []const [4]i64, diode: ?[2]i64, model: [3]f64, table: []const at.
     const id = common.rule(90);
     var t = try creditRow(id, model, table, 3);
     defer erc.rule_set.deinitTable(gpa, &t);
-    var scratch: erc.scratch.Scratch = .{};
-    defer scratch.deinit(gpa);
+    var held: erc.antenna.Held = .init(gpa, d.design(), .{});
+    defer held.deinit();
     var sink: common.Sink = .{};
     defer sink.deinit();
-    try erc.antenna.checkAntennaElectrical(gpa, sink.record(), d.design(), &.{}, common.manufacturingGrid(), &t, .{}, &scratch);
+    try erc.antenna.checkAntennaElectrical(sink.record(), &held, &.{}, common.manufacturingGrid(), &t);
     try testing.expectEqual(@as(u64, 1), (try testgen.assertRuleRan(sink.runs.items, id)).examined);
     try testing.expectEqual(@as(u32, 1), sink.out.len());
     return sink.out.fixOf(0);
@@ -284,11 +284,11 @@ test "the cumulative antenna ratio with no diode is the same division" {
     const id = common.rule(72);
     var t = try creditRow(id, .{ 0.0, 0.0, 3.0 }, &.{}, null);
     defer erc.rule_set.deinitTable(gpa, &t);
-    var scratch: erc.scratch.Scratch = .{};
-    defer scratch.deinit(gpa);
+    var held: erc.antenna.Held = .init(gpa, d.design(), .{});
+    defer held.deinit();
     var sink: common.Sink = .{};
     defer sink.deinit();
-    try erc.antenna.checkAntennaElectrical(gpa, sink.record(), d.design(), &.{}, common.manufacturingGrid(), &t, .{}, &scratch);
+    try erc.antenna.checkAntennaElectrical(sink.record(), &held, &.{}, common.manufacturingGrid(), &t);
     try testing.expectEqual(@as(u32, 1), sink.out.len());
     try testing.expectEqual(gate, sink.out.shape_a.items[0]);
     try testgen.assertCloseRelative("the cumulative ratio", try measuredRatio(&sink.out, 0), 4.0, 1e-12);

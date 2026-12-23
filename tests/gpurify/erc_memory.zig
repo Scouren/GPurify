@@ -1,6 +1,6 @@
-//! The memory of the ERC stage. An antenna row's figures are given back
-//! before the next row runs, and the supply networks are built where memory
-//! is given back, so the stage's peak follows the layout and not the length
+//! The memory of the ERC stage. Antenna rows hold each layer's figures and
+//! each etch stage's nets once between them and give them back, and the
+//! supply networks are built where memory is given back, so the stage's peak follows the layout and not the length
 //! of the deck. Measured with an allocator that counts bytes, on the synthetic
 //! benchmark layout.
 //!
@@ -55,9 +55,9 @@ const Design = struct {
 /// `gpa`, and the layout's polygons.
 const Held = struct { peak: usize, polys: usize };
 
-/// What `erc.check` asks of each allocator: the peak in `work`, and every
-/// byte asked of `gpa`, which an arena keeps.
-const Asked = struct { work_peak: usize, kept: usize, polys: usize };
+/// What `erc.check` asks of each allocator: the peak and every byte asked
+/// in `work`, and every byte asked of `gpa`, which an arena keeps.
+const Asked = struct { work_peak: usize, work: usize, kept: usize, polys: usize };
 
 // ---- private ----
 
@@ -102,7 +102,7 @@ fn askedOf(deck: []const u8) !Asked {
         .strings = &d.loaded.strings,
     }, &out, &runs);
     try testing.expectEqual(0, work.live);
-    return .{ .work_peak = work.peak, .kept = kept.asked, .polys = d.loaded.store.polyCount() };
+    return .{ .work_peak = work.peak, .work = work.asked, .kept = kept.asked, .polys = d.loaded.store.polyCount() };
 }
 
 test "seven more antenna rows do not raise the ERC stage's peak memory" {
@@ -128,4 +128,14 @@ test "ERC builds the resistor networks where memory is given back" {
     const built = try askedOf(head ++ rule);
     try testing.expect(built.work_peak >= refused.work_peak + 4 * built.polys);
     try testing.expectEqual(refused.kept, built.kept);
+}
+
+test "antenna rows over the same layers merge them and trace their nets once" {
+    // Oracle: a count of bytes asked, not time. The first row merges both
+    // layers and traces the nets of its etch stage; the same row seven times
+    // more has all of that at hand. Were each to do it again, the eight
+    // would ask eight times what one does.
+    const once = try askedOf(bare ++ comptime row("a"));
+    const eight = try askedOf(bare ++ comptime (row("a") ++ row("b") ++ row("c") ++ row("d") ++ row("e") ++ row("f") ++ row("g") ++ row("h")));
+    try testing.expect(eight.work < 2 * once.work);
 }

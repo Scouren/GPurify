@@ -17,8 +17,8 @@
 //! Contents:
 //! - `pub const Op = enum(u8) { add, remove }`, `pub const Delta = struct`, `deinit`, `len(d) usize`
 //! - `pub const Jumper = struct`, `pub const Diode = struct`
-//! - `pub fn jumperInto(gpa: Allocator, design: Design, stack: Stack, j: Jumper, gate: PolyId, scratch: *Scratch, out: *Delta) Allocator.Error!bool`
-//! - `pub fn diodeInto(gpa: Allocator, design: Design, stack: Stack, d: Diode, gate: PolyId, area: DbuArea, scratch: *Scratch, out: *Delta) Allocator.Error!bool`
+//! - `pub fn jumperInto(gpa: Allocator, design: Design, stack: Stack, j: Jumper, gate: PolyId, out: *Delta) Allocator.Error!bool`
+//! - `pub fn diodeInto(gpa: Allocator, design: Design, stack: Stack, d: Diode, gate: PolyId, area: DbuArea, out: *Delta) Allocator.Error!bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,10 +32,9 @@ const PolyId = geom.PolyId;
 const NetId = @import("../../topology/net.zig").NetId;
 const head_ = @import("../head.zig");
 const Design = head_.Design;
-const Scratch = @import("../scratch.zig").Scratch;
 const tables = @import("tables.zig");
 const Stack = tables.Stack;
-const stage_ = @import("stage.zig");
+const Held = @import("held.zig").Held;
 
 /// Whether a delta row adds its box to its layer or cuts it out.
 pub const Op = enum(u8) { add, remove };
@@ -108,11 +107,11 @@ const Orient = struct {
 /// layer) into `out`: false, writing nothing, when that net has no
 /// rectangle on `wire` reached from below, or the edit has no room on it
 /// or would touch a shape of `upper` or a cut it does not place.
-pub fn jumperInto(gpa: Allocator, design: Design, stack: Stack, j: Jumper, gate: PolyId, scratch: *Scratch, out: *Delta) Allocator.Error!bool {
+pub fn jumperInto(gpa: Allocator, design: Design, stack: Stack, j: Jumper, gate: PolyId, out: *Delta) Allocator.Error!bool {
     assert(j.cut_side > 0 and j.gap > 0 and j.enclosure >= 0);
     assert(j.wire != j.upper);
     const store = design.store;
-    const net = try gateNet(gpa, design, stack, gate, scratch) orelse return false;
+    const net = try gateNet(gpa, design, stack, gate) orelse return false;
     const wire = longest(design, j.wire, net) orelse return false;
     const box = store.polyBbox(wire);
     // Along the wire's long side: `a` the axis, `c` across it.
@@ -170,11 +169,11 @@ pub fn jumperInto(gpa: Allocator, design: Design, stack: Stack, j: Jumper, gate:
 /// of at least `area` (square database units) on a corner of the net's
 /// first rectangle on `d.conductor` where it touches no shape but that
 /// rectangle's layer. False, writing nothing, when no corner has room.
-pub fn diodeInto(gpa: Allocator, design: Design, stack: Stack, d: Diode, gate: PolyId, area: DbuArea, scratch: *Scratch, out: *Delta) Allocator.Error!bool {
+pub fn diodeInto(gpa: Allocator, design: Design, stack: Stack, d: Diode, gate: PolyId, area: DbuArea, out: *Delta) Allocator.Error!bool {
     assert(area > 0 and d.layers.len > 0);
     assert(d.cut_side > 0 and d.enclosure >= 0);
     const store = design.store;
-    const net = try gateNet(gpa, design, stack, gate, scratch) orelse return false;
+    const net = try gateNet(gpa, design, stack, gate) orelse return false;
     const rows = store.polysOnLayer(d.conductor);
     const shape: PolyId = for (rows.start..rows.end) |r| {
         const p: PolyId = @fromBackingInt(@as(u32, @intCast(r)));
@@ -208,13 +207,15 @@ pub fn diodeInto(gpa: Allocator, design: Design, stack: Stack, d: Diode, gate: P
 
 /// The finished net `gate` joins (a gate layer attaches to its device's
 /// gate conductor), or null for none or a layer that will not validate.
-fn gateNet(gpa: Allocator, design: Design, stack: Stack, gate: PolyId, scratch: *Scratch) Allocator.Error!?NetId {
+fn gateNet(gpa: Allocator, design: Design, stack: Stack, gate: PolyId) Allocator.Error!?NetId {
     const store = design.store;
     const net_of = try gpa.alloc(NetId, store.polyCount());
     defer gpa.free(net_of);
     @memset(net_of, .none);
     const layer = store.polyLayer(gate);
-    _ = try stage_.stageNetsInto(gpa, design, stack, null, &.{layer}, &scratch.staged_nets, net_of, scratch) orelse return null;
+    var held: Held = .init(gpa, design, stack);
+    defer held.deinit();
+    _ = try held.netsInto(null, &.{layer}, net_of) orelse return null;
     const net = net_of[@backingInt(gate)];
     return if (net == .none) null else net;
 }
