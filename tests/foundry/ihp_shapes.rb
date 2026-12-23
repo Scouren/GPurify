@@ -43,7 +43,10 @@ sheet "small", gap: 6_000, width: 200_000 do
 
   # 5.19 note 1: an array's cuts 0.29 um apart in one direction, or in neither
   METALS.first(4).each_with_index do |_, i|
-    array = ->(pen, x, y) { 5.times { |c| 5.times { |r| pen.rect :"via#{i + 1}", c * (190 + x), r * (190 + y), c * (190 + x) + 190, r * (190 + y) + 190 } } }
+    array = lambda do |pen, x, y|
+      5.times { |c| 5.times { |r| pen.rect :"via#{i + 1}", c * (190 + x), r * (190 + y), c * (190 + x) + 190, r * (190 + y) + 190 } }
+      2.times { |m| pen.rect :"metal#{i + 1 + m}", -50, -50, 1_000 + 4 * x, 1_000 + 4 * y }
+    end
     [220, 285].each { |at| pair("V#{i + 1}.b1", 290, 285) { |v| array.(self, at, v) } }
     pair("V#{i + 1}.b1", 290, 220) { |v| array.(self, v, 285) }
   end
