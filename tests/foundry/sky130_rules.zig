@@ -30,8 +30,6 @@ pub const Structure = struct {
     /// Our rules the line above it names.
     rules: []const []const u8,
     fail: bool,
-    /// A `miss` line: a fail structure ours is known to call clean.
-    miss: bool,
     /// Its marker box: the shapes and `margin` round them.
     at: klayout.Rect,
 };
@@ -87,8 +85,7 @@ pub fn draw(arena: Allocator, which: Shapes, out: *std.ArrayList(u8)) ![]const S
             continue;
         }
         const body = std.mem.trim(u8, line, " ");
-        const miss = std.mem.startsWith(u8, body, "miss ");
-        const fail = miss or std.mem.startsWith(u8, body, "fail ");
+        const fail = std.mem.startsWith(u8, body, "fail ");
         if (!fail and !std.mem.startsWith(u8, body, "pass ") or rules.len == 0) return error.TestTableLine;
         const i: i32 = @intCast(found.items.len);
         const origin: [2]i32 = .{ @rem(i, columns) * pitch, @divFloor(i, columns) * pitch };
@@ -113,7 +110,7 @@ pub fn draw(arena: Allocator, which: Shapes, out: *std.ArrayList(u8)) ![]const S
         assert(box[2] - box[0] < pitch and box[3] - box[1] < pitch);
         try rects.append(arena, .{ if (fail) fail_layer else pass_layer, mark, box });
         try texts.append(arena, .{ text_layer, mark, box[0] + 100, box[1] + 100, label });
-        try found.append(arena, .{ .label = label, .rules = rules, .fail = fail, .miss = miss, .at = .{ box[0], box[1], box[2], box[3] } });
+        try found.append(arena, .{ .label = label, .rules = rules, .fail = fail, .at = .{ box[0], box[1], box[2], box[3] } });
     }
     assert(found.items.len != 0);
     try cells.append(arena, .{ .name = "TOP", .rects = rects.items, .polys = polys.items, .refs = refs.items, .texts = texts.items });
@@ -191,8 +188,8 @@ test "sky130 rules: each holds at its limit and flags one grid step past it" {
             slot.value_ptr.* = slot.value_ptr.* or here and s.fail;
             flagged = flagged or here;
         }
-        if (flagged != (s.fail and !s.miss)) try problems.append(a, try std.fmt.allocPrint(a, "{s}: a {s} structure at {d} {d} is {s}", .{
-            s.label, if (s.miss) "miss" else if (s.fail) "fail" else "pass", s.at[0], s.at[1], if (flagged) "flagged" else "clean",
+        if (flagged != s.fail) try problems.append(a, try std.fmt.allocPrint(a, "{s}: a {s} structure at {d} {d} is {s}", .{
+            s.label, if (s.fail) "fail" else "pass", s.at[0], s.at[1], if (flagged) "flagged" else "clean",
         }));
     }
     for (fired.keys(), fired.values()) |id, once| if (!once) try problems.append(a, try std.fmt.allocPrint(a, "{s}: flags none of its fail structures", .{id}));

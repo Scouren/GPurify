@@ -24,6 +24,7 @@
 //! - `pub fn polyDist2(store: *const GeometryStore, a: PolyId, b: PolyId) DbuArea`
 //! - `pub fn segDist2(p: Seg, q: Seg) DbuArea`
 //! - `pub const Holes = struct`, `deinit`, `build(h: *Holes, gpa: Allocator, store: *const GeometryStore, layers: []const LayerId) Allocator.Error!void`,
+//!   `buildAll(h: *Holes, gpa: Allocator, store: *const GeometryStore) Allocator.Error!void`,
 //!   `isHole(h: *const Holes, poly: PolyId) bool`, `holesOf(h: *const Holes, outer: PolyId) []const PolyId`,
 //!   `outers(h: *const Holes) []const PolyId`, `holes(h: *const Holes) []const PolyId`
 //! - `pub fn inMaterial(store: *const GeometryStore, holes: *const Holes, outer: PolyId, p: Point) bool`
@@ -44,6 +45,7 @@ const ValidatedLayer = geom.ValidatedLayer;
 const Polygon = geom.Polygon;
 const ops = geom.ops;
 const derive = geom.derive;
+const box_tree = @import("box_tree.zig");
 const no_shape = @import("report.zig").no_shape;
 
 /// A `LayerRects.poly_of_row` slot no polygon claimed (a row of a layer
@@ -106,52 +108,43 @@ pub const LayerRects = struct {
 /// Labelled rectangles sorted by `xlo` (ties by input order), for "which of
 /// these overlap that with positive area". A label is a `u32`: a figure, a
 /// store row, a net. Invariant: `rects` ascends by `xlo`, parallel to
-/// `labels`; `nodes` bounds them as a tree over that order (`build`), so a
-/// query visits only the subtrees whose box meets it, and one wide
-/// rectangle widens only its own ancestors' boxes. Hits come in `xlo`
-/// order, as callers that read the first or last hit rely on. The cost of
-/// a query is its hits plus the boxes on the paths to them; within a run
-/// of equal `xlo` the order is the input's, so the `y` pruning there is as
-/// coherent as the input (a flattened layout's is).
+/// `labels`; `by_xlo` bounds them in that order and `by_place` in the order
+/// `places` (box_tree.zig). Hits come in `xlo` order, as callers that read
+/// the first or last hit rely on. The cost of a query of `box_tree.held`
+/// hits or fewer is its hits plus the boxes on the paths to them; one with
+/// more also tests the rectangles in its column.
 pub const SortedRects = struct {
     rects: std.ArrayList(Bbox) = .empty,
     labels: std.ArrayList(u32) = .empty,
-    /// The tree's boxes, level by level from the leaves: node `i` of level
-    /// 0 bounds `rects[leaf * i ..][0..leaf]` (fewer at the end), node `i`
-    /// of level `l > 0` bounds nodes `2i` and `2i + 1` of level `l - 1`;
-    /// the last level is one node.
-    nodes: std.ArrayList(Bbox) = .empty,
-    /// Where level `l` starts in `nodes`; `level_start[levels]` is its length.
-    level_start: [max_levels + 1]u32 = @splat(0),
-    /// 0 exactly when `rects` is empty.
-    levels: u8 = 0,
+    by_xlo: box_tree.Tree = .{},
+    /// Empty for few rectangles.
+    places: std.ArrayList(u32) = .empty,
+    by_place: box_tree.Tree = .{},
 
     pub const Hit = struct { clip: Bbox, label: u32 };
 
-    /// The hits of one query, in `xlo` order; `walk.tested` counts the
-    /// boxes compared with the query, the lookup's cost.
+    /// The hits of one query, in `xlo` order.
     pub const Overlap = struct {
-        walk: Walk(meets),
+        s: *const SortedRects,
+        q: Bbox,
+        found: box_tree.Lookup(meets),
 
         /// The next rectangle overlapping the query with positive area,
         /// clipped to it.
         pub fn next(o: *Overlap) ?Hit {
-            const i = o.walk.next() orelse return null;
-            const s = o.walk.s;
-            const c = s.rects.items[i].intersection(o.walk.q).?;
+            const i = o.found.next() orelse return null;
+            const c = o.s.rects.items[i].intersection(o.q).?;
             assert(c.xlo < c.xhi);
             assert(c.ylo < c.yhi);
-            return .{ .clip = c, .label = s.labels.items[i] };
+            return .{ .clip = c, .label = o.s.labels.items[i] };
         }
     };
 
     pub fn deinit(s: *SortedRects, gpa: Allocator) void {
-        s.rects.deinit(gpa);
-        s.labels.deinit(gpa);
-        s.nodes.deinit(gpa);
+        inline for (@typeInfo(SortedRects).@"struct".field_names) |name| @field(s, name).deinit(gpa);
     }
 
-    /// Refills from parallel `rects` and `labels`, then builds the tree.
+    /// Refills from parallel `rects` and `labels`, then builds the trees.
     /// Asserts equal lengths, at most `maxInt(u32)`.
     pub fn build(s: *SortedRects, gpa: Allocator, rects: []const Bbox, labels: []const u32) Allocator.Error!void {
         assert(rects.len == labels.len);
@@ -170,111 +163,20 @@ pub const SortedRects = struct {
             r.* = rects[p];
             l.* = labels[p];
         }
-        // Level sizes: ceil(n / leaf) leaves, then halving up to one root.
-        s.levels = 0;
-        var count: u32 = @intCast(std.math.divCeil(usize, rects.len, leaf) catch unreachable);
-        var total: u32 = 0;
-        while (count > 0) : (s.levels += 1) {
-            assert(s.levels < max_levels);
-            s.level_start[s.levels] = total;
-            total += count;
-            count = if (count == 1) 0 else std.math.divCeil(u32, count, 2) catch unreachable;
-        }
-        s.level_start[s.levels] = total;
-        try s.nodes.resize(gpa, total);
-        if (s.levels == 0) return;
-        for (s.nodes.items[0..s.level_start[1]], 0..) |*node, i| {
-            var box = Bbox.empty;
-            for (s.rects.items[leaf * i .. @min(leaf * (i + 1), rects.len)]) |r| box = box.merge(r);
-            node.* = box;
-        }
-        for (1..s.levels) |l| {
-            const below = s.nodes.items[s.level_start[l - 1]..s.level_start[l]];
-            for (s.nodes.items[s.level_start[l]..s.level_start[l + 1]], 0..) |*node, i| {
-                node.* = if (2 * i + 1 < below.len) below[2 * i].merge(below[2 * i + 1]) else below[2 * i];
-            }
-        }
-        assert(s.level_start[s.levels] - s.level_start[s.levels - 1] == 1);
+        try s.by_xlo.build(gpa, s.rects.items, null);
+        try box_tree.placesInto(gpa, if (rects.len < box_tree.few) &.{} else s.rects.items, &s.places);
+        try s.by_place.build(gpa, s.rects.items, s.places.items);
     }
 
     pub fn overlapping(s: *const SortedRects, q: Bbox) Overlap {
-        return .{ .walk = .init(s, q) };
+        return .{ .s = s, .q = q, .found = s.lookup(meets, q) };
     }
 
     // ---- private ----
 
-    /// Rectangles per leaf: a leaf is scanned whole once its box meets a
-    /// query, so a few cache lines' worth.
-    const leaf = 8;
-    /// `ceil(maxInt(u32) / leaf)` leaves halve to one in at most this many levels.
-    const max_levels = 32;
-
-    /// A walk of the tree in `rects` order, yielding the index of each
-    /// rectangle `keep(rect, q)` holds for. `keep` must hold for a box
-    /// whenever it holds for a box inside it, so a node whose box fails
-    /// holds no rectangle that passes.
-    fn Walk(comptime keep: fn (Bbox, Bbox) bool) type {
-        return struct {
-            s: *const SortedRects,
-            q: Bbox,
-            /// The next node to test, or `done`.
-            level: u8,
-            node: u32,
-            /// The leaf being scanned: `rects[at..end]`.
-            at: u32 = 0,
-            end: u32 = 0,
-            /// Boxes compared with `q` so far, nodes and rectangles.
-            tested: u64 = 0,
-
-            const Self = @This();
-            const done = std.math.maxInt(u8);
-
-            fn init(s: *const SortedRects, q: Bbox) Self {
-                return .{ .s = s, .q = q, .level = if (s.levels == 0) done else s.levels - 1, .node = 0 };
-            }
-
-            fn next(w: *Self) ?u32 {
-                const s = w.s;
-                while (true) {
-                    // Each node and rectangle is tested at most once.
-                    assert(w.tested <= s.nodes.items.len + s.rects.items.len);
-                    while (w.at < w.end) {
-                        const i = w.at;
-                        w.at += 1;
-                        w.tested += 1;
-                        if (keep(s.rects.items[i], w.q)) return i;
-                    }
-                    if (w.level == done) return null;
-                    w.tested += 1;
-                    if (!keep(s.nodes.items[s.level_start[w.level] + w.node], w.q)) {
-                        w.advance();
-                    } else if (w.level > 0) {
-                        w.level -= 1;
-                        w.node *= 2;
-                    } else {
-                        w.at = w.node * leaf;
-                        w.end = @intCast(@min(@as(usize, w.at) + leaf, s.rects.items.len));
-                        w.advance();
-                    }
-                }
-            }
-
-            /// To the node after the current one's subtree in walk order:
-            /// its right sibling, else its nearest ancestor's.
-            fn advance(w: *Self) void {
-                const s = w.s;
-                while (w.level + 1 < s.levels) {
-                    const count = s.level_start[w.level + 1] - s.level_start[w.level];
-                    if (w.node % 2 == 0 and w.node + 1 < count) {
-                        w.node += 1;
-                        return;
-                    }
-                    w.node /= 2;
-                    w.level += 1;
-                }
-                w.level = done;
-            }
-        };
+    /// The indices into `rects`, ascending, that `keep` holds for against `q`.
+    fn lookup(s: *const SortedRects, comptime keep: fn (Bbox, Bbox) bool, q: Bbox) box_tree.Lookup(keep) {
+        return .init(s.rects.items, &s.by_xlo, &s.by_place, s.places.items, q);
     }
 };
 
@@ -328,6 +230,21 @@ pub const Holes = struct {
             o.* = @fromBackingInt(@intCast(k >> 32));
             x.* = @fromBackingInt(@truncate(k));
         }
+    }
+
+    /// `build` for every layer the store holds.
+    pub fn buildAll(h: *Holes, gpa: Allocator, store: *const GeometryStore) Allocator.Error!void {
+        const all = try gpa.alloc(LayerId, store.layerCount());
+        defer gpa.free(all);
+        var n: usize = 0;
+        for (0..all.len) |l| {
+            const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
+            // One nothing reads has no rows to bind.
+            if (store.isSkipped(layer)) continue;
+            all[n] = layer;
+            n += 1;
+        }
+        return h.build(gpa, store, all[0..n]);
     }
 
     pub fn isHole(h: *const Holes, poly: PolyId) bool {
@@ -431,7 +348,7 @@ pub fn figuresHolding(gpa: Allocator, figures: *const ValidatedLayer, drawn: *co
         const b = shape.bbox();
         slot.* = null;
         // The figures whose box holds the shape's, in `xlo` order.
-        var holding: SortedRects.Walk(holds) = .init(&by_xlo, b);
+        var holding = by_xlo.lookup(holds, b);
         while (holding.next()) |i| {
             const figure = by_xlo.labels.items[i];
             if (derive.containsScaled(figures.get(figure), p8[0], p8[1], 8)) {
@@ -684,7 +601,7 @@ test "the holding walk gives the old reach window's holders, in its order" {
         for (rects) |r| reach = @max(reach, r.xhi - r.xlo);
         for (0..60) |_| {
             const b = randomRect(&state, round + 1);
-            var walk: SortedRects.Walk(holds) = .init(&sorted, b);
+            var walk = sorted.lookup(holds, b);
             for (sorted.rects.items, 0..) |r, i| {
                 if (r.xlo < b.xhi - reach or r.xlo > b.xlo or !r.contains(b)) continue;
                 try std.testing.expectEqual(@as(?u32, @intCast(i)), walk.next());
@@ -782,7 +699,7 @@ fn arrayCost(gpa: Allocator, k: i64, wide: bool) Allocator.Error!u64 {
         var found: u32 = 0;
         while (hits.next()) |_| found += 1;
         assert(found == 1);
-        tested += hits.walk.tested;
+        tested += hits.found.tested();
     }
     return tested;
 }

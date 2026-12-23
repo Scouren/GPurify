@@ -167,6 +167,7 @@ pub const CustomCtx = struct {
 /// per rule to `runs` and its findings, canonical, to `out`. `nets` is what
 /// `CustomCtx.nets` answers.
 pub fn runCustom(gpa: Allocator, rules: []const CustomRule, store: *const GeometryStore, nets: ?*const NetTable, grid: Grid, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+    if (rules.len == 0) return;
     var extent = Bbox.empty;
     for (0..store.layerCount()) |l| for (store.layerBboxes(@fromBackingInt(@as(u16, @intCast(l))))) |b| {
         extent = extent.merge(b);

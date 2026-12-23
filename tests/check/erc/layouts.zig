@@ -39,8 +39,8 @@ pub const Extracted = struct {
         var e: Extracted = .{ .case = undefined };
         e.case = try nl.layoutFromNetlist(gpa, spec, .{}, &e.strings);
         errdefer e.deinit();
-        try topology.extractNetsInto(gpa, &e.case.store, &e.case.connectivity, &e.nets);
-        try topology.recogniseInto(gpa, &e.case.store, &e.nets, &e.case.recognition, &e.devices);
+        try topology.extractNetsInto(gpa, gpa, &e.case.store, &e.case.connectivity, &e.nets);
+        try topology.recogniseInto(gpa, gpa, &e.case.store, &e.nets, &e.case.recognition, &e.devices);
         try erc.facts.classifyNetsInto(gpa, &e.nets, &e.devices, &e.facts);
         return e;
     }
@@ -85,7 +85,7 @@ pub const Drawn = struct {
         var d: Drawn = .{};
         errdefer d.deinit();
         try lb.finish(gpa, &d.store, &d.ids);
-        try topology.extractNetsInto(gpa, &d.store, &connectivity, &d.nets);
+        try topology.extractNetsInto(gpa, gpa, &d.store, &connectivity, &d.nets);
         return d;
     }
 

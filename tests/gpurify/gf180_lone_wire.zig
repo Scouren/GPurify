@@ -8,7 +8,7 @@
 //! imaged in it, and no infinite wire, so `C'` is the difference between a
 //! wire 160 µm long and one of 80, where the ends cancel. The two faces of
 //! the nitride over the top metal's oxide are dielectric panels
-//! (../extract/run_fastcap.zig, `solveLayered`), 30 µm past the wire on every
+//! (../extract/run_fastcap.zig, `solveCoated`), 30 µm past the wire on every
 //! side and finest over it.
 //!
 //! FastCap's own error: six panels to a side of the cross-section instead of
@@ -25,13 +25,16 @@ const gpurify = @import("gpurify");
 const fastcap_run = @import("../extract/run_fastcap.zig");
 const gpa = testing.allocator;
 
+/// A flat face at `z`, µm, and the relative permittivity from it upward.
+const Face = struct { z: f64, above: f64 };
+
 /// ε₀ in aF/µm (CODATA 2018).
 const epsilon0_af_per_um = 8.854_187_812_8;
 
 /// Table 4 of the foundry's inter_specs, typical column: the 9 kA oxide,
 /// 2.0025 µm from the foot of the 1.0025 µm top metal at 7.28 µm, then 0.3 µm
 /// of nitride (k 7), then air; both faces flat, as its section 3.22 draws them.
-const passivation = [_]fastcap_run.Layers.Face{
+const passivation = [_]Face{
     .{ .z = 9.2825, .above = 7 },
     .{ .z = 9.5825, .above = 1 },
 };
@@ -59,6 +62,25 @@ fn graded(lo: f64, hi: f64, n: usize, i: usize) f64 {
     return lo + (hi - lo) * (1 - @cos(turn)) / 2;
 }
 
+/// The passivation's faces over dielectric `k`, each with its image, in the
+/// panels `xs` by `ys`.
+fn faces(a: Allocator, k: f64, xs: []const f64, ys: []const f64) ![]fastcap_run.Interface {
+    var out: std.ArrayList(fastcap_run.Interface) = .empty;
+    var below = k;
+    for (passivation) |face| {
+        for ([_]f64{ 1, -1 }) |mirror| {
+            const z = mirror * face.z;
+            var flat: fastcap_run.Interface = try .init(a, face.above, below, .{ 0, 0, mirror * (face.z + 1) });
+            for (xs[0 .. xs.len - 1], xs[1..]) |x0, x1| for (ys[0 .. ys.len - 1], ys[1..]) |y0, y1| {
+                try flat.quad(.{ .{ x0, y0, z }, .{ x1, y0, z }, .{ x1, y1, z }, .{ x0, y1, z } });
+            };
+            try out.append(a, flat);
+        }
+        below = face.above;
+    }
+    return out.items;
+}
+
 /// The capacitance to ground, aF, of `length` µm of `wire` in dielectric `k`
 /// under the passivation.
 fn solve(a: Allocator, dir: std.Io.Dir, wire: Wire, length: f64, k: f64) !f64 {
@@ -82,7 +104,7 @@ fn solve(a: Allocator, dir: std.Io.Dir, wire: Wire, length: f64, k: f64) !f64 {
     for (&xs, 0..) |*x, i| x.* = wire.w / 2 + face_reach * std.math.sinh(4 * (2 * @as(f64, @floatFromInt(i)) / face_cols - 1)) / std.math.sinh(@as(f64, 4));
     const ys = try a.alloc(f64, 1 + @as(usize, @intFromFloat((length + 2 * face_reach) / face_row)));
     for (ys, 0..) |*y, i| y.* = face_row * @as(f64, @floatFromInt(i)) - face_reach;
-    return (try fastcap_run.solveLayered(a, dir, "wire.qui", &in, k, .{ .faces = &passivation, .xs = &xs, .ys = ys }, 4))[0] * 1e3;
+    return (try fastcap_run.solveCoated(a, dir, "wire", &in, try faces(a, k, &xs, ys), k, 4))[0] * 1e3;
 }
 
 // ---- tests ----

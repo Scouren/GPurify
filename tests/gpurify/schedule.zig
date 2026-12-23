@@ -357,7 +357,7 @@ fn drcPeak(deck: []const u8, threads: u16) !usize {
     var diag: gpurify.LoadDiagnostic = .{};
     const loaded = try gpurify.loadBytes(gpa, arena, io, tmp.dir, .{ .layout = "synth.gds", .deck = "synth.deck" }, bytes.items, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, &loaded, &ediag);
+    const extracted = try gpurify.extract(gpa, arena, &loaded, &ediag);
     var counting: testgen.Counting = .{ .child = gpa };
     var out: gpurify.Outputs = .{};
     const device: geom.Device = .{ .backend = .cpu, .min_work = .never, .threads = threads };

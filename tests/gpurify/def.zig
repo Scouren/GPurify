@@ -611,9 +611,9 @@ test "point to point resistance and net coupling are reported" {
     const network = &r.outputs.parasitics.?;
     const got = try gpurify.p2p.coupling(a, &r.loaded, &r.extracted, network, reports.coupling.items[0].a, reports.coupling.items[0].b, &why);
     // The PEX page's form for wires 0.2 wide and 0.1 thick, 1 over a plane
-    // and 0.8 apart, which is 0.4 of the way in from a reach of 1.
+    // and 0.8 apart, inside nine tenths of a reach of 1.
     const faced = 0.1 / 0.8 * @exp(-0.0546 * 0.8) + 1.3 * 0.2 / (0.2 + 5.33 * 0.8) + 0.868 * std.math.pow(f64, 0.2, 0.235) * @exp(-0.644 * 0.8);
-    try testing.expectApproxEqAbs(8.8541878128 * 3.9 * 100.2 * 0.4 * faced / 1000.0, got, 1e-9);
+    try testing.expectApproxEqAbs(8.8541878128 * 3.9 * 100.2 * faced / 1000.0, got, 1e-9);
     pairs.clearRetainingCapacity();
     try testing.expectError(error.Refused, gpurify.p2p.resistanceInto(a, a, &r.loaded, &r.extracted, reports.p2p.items[1].net, reports.p2p.items[1].points, &pairs, &why));
     try testing.expect(std.mem.indexOf(u8, why, "no conducting shape") != null);

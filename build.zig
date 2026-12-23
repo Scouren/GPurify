@@ -216,6 +216,25 @@ pub fn build(b: *Build) void {
             }
             step.dependOn(&suite_run.step);
         }
+        // A layer a run left out stops its reader whatever the build mode:
+        // tests/left_out.zig ends by that stop, which no test block can.
+        if (std.mem.eql(u8, o.name, "ingest")) for ([_]std.lang.Optimize{ optimize, .fast }) |mode| {
+            const left_out = b.addExecutable(.{ .name = b.fmt("left-out-{t}", .{mode}), .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/left_out.zig"),
+                .target = target,
+                .optimize = mode,
+                .imports = &.{ .{ .name = "geom", .module = mods.get("geom").? }, .{ .name = "ingest", .module = mods.get("ingest").? } },
+            }) });
+            const kept = b.addRunArtifact(left_out);
+            kept.addArg("kept");
+            kept.expectExitCode(0);
+            step.dependOn(&kept.step);
+            const dropped = b.addRunArtifact(left_out);
+            dropped.addArg("dropped");
+            dropped.addCheck(.{ .expect_term = .{ .signal = .ABRT } });
+            dropped.addCheck(.{ .expect_stderr_match = "derived layer 2 is read, and was left out as one nothing reads" });
+            step.dependOn(&dropped.step);
+        };
         test_all.dependOn(step);
     }
 }

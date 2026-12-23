@@ -133,7 +133,7 @@ pub fn extractCell(arena: Allocator, w: *Work, rules: *const Rules, deck: *const
     for (labels) |l| try out.provenance.placeLabel(arena, l);
     try ingest.layout.deriveLayersInto(arena, &out.store, &deck.layers, &out.provenance, strings, &.{});
     try ingest.resolveLabels(arena, &out.provenance, &out.store, &deck.connectivity);
-    out.extracted = try extracted_.extractLayout(arena, &out.store, deck, &out.provenance, &diag.extract);
+    out.extracted = try extracted_.extractLayout(arena, arena, &out.store, deck, &out.provenance, &diag.extract);
 
     const nets = &out.extracted.nets;
     const n = nets.netCount();

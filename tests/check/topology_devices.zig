@@ -64,7 +64,7 @@ const Run = struct {
     /// one-row table of `kind` on `marker` over `terminals`.
     fn recognise(r: *Run, lb: *LayoutBuilder, connectivity: Connectivity, kind: ingest.deck.DeviceKind, marker: u16, terminals: []const LayerId, value: []const ingest.deck.DeviceValue) !void {
         try lb.finish(gpa, &r.store, &r.ids);
-        try topology.extractNetsInto(gpa, &r.store, &connectivity, &r.nets);
+        try topology.extractNetsInto(gpa, gpa, &r.store, &connectivity, &r.nets);
         const model = [1]geom.StrId{try r.strings.intern(gpa, "dev")};
         const kinds = [1]ingest.deck.DeviceKind{kind};
         const markers = [1]LayerId{lid(marker)};
@@ -77,7 +77,7 @@ const Run = struct {
             .model = &model,
             .value = value,
         };
-        try topology.recogniseInto(gpa, &r.store, &r.nets, &recognition, &r.devices);
+        try topology.recogniseInto(gpa, gpa, &r.store, &r.nets, &recognition, &r.devices);
     }
 };
 
@@ -183,10 +183,10 @@ test "two identical devices on two marker polygons are two devices, not one" {
     const recognition = try oneMosRecogniser(&case, &row, &strings);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     var table: DeviceTable = .{};
     defer table.deinit(gpa);
-    try topology.recogniseInto(gpa, &case.store, &nets, &recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &recognition, &table);
     try testing.expectEqual(@as(u32, 2), table.len());
     var markers = [2]PolyId{ case.expected_devices[0].marker, case.expected_devices[1].marker };
     if (@backingInt(markers[0]) > @backingInt(markers[1])) std.mem.swap(PolyId, &markers[0], &markers[1]);
@@ -213,10 +213,10 @@ test "the reverse index lists exactly the devices each net carries" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     var table: DeviceTable = .{};
     defer table.deinit(gpa);
-    try topology.recogniseInto(gpa, &case.store, &nets, &case.recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &case.recognition, &table);
     try testing.expectEqual(@as(u32, 2), table.len());
     const deviceOf = struct {
         fn of(t: *const DeviceTable, marker: PolyId) topology.DeviceId {
@@ -250,16 +250,16 @@ test "a reused device table is refilled and an empty deck recognises nothing" {
     const recognition = try oneMosRecogniser(&case, &row, &strings);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     var table: DeviceTable = .{};
     defer table.deinit(gpa);
-    try topology.recogniseInto(gpa, &case.store, &nets, &recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &recognition, &table);
     var markers: [2]PolyId = undefined;
     try testing.expectEqual(@as(usize, 2), table.marker.items.len);
     @memcpy(&markers, table.marker.items);
-    try topology.recogniseInto(gpa, &case.store, &nets, &recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &recognition, &table);
     try testing.expectEqualSlices(PolyId, &markers, table.marker.items);
-    try topology.recogniseInto(gpa, &case.store, &nets, &.{}, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &.{}, &table);
     try testing.expectEqual(@as(u32, 0), table.len());
     try testing.expectEqual(@as(usize, 0), table.marker.items.len);
 }
@@ -430,7 +430,7 @@ test "a finned channel is sized by the fins under it, touching pieces once, and 
     _ = try lb.rect(gpa, 4, -50, 170, 225, 177);
     _ = try lb.rect(gpa, 4, 225, 170, 1050, 177);
     try lb.finish(gpa, &r.store, &r.ids);
-    try topology.extractNetsInto(gpa, &r.store, &Fingers.connectivity, &r.nets);
+    try topology.extractNetsInto(gpa, gpa, &r.store, &Fingers.connectivity, &r.nets);
     const model = [1]geom.StrId{try r.strings.intern(gpa, "nmos_rvt")};
     const recognition: DeviceRecognition = .{
         .kind = &.{.mos},
@@ -440,7 +440,7 @@ test "a finned channel is sized by the fins under it, touching pieces once, and 
         .model = &model,
         .fins = &.{lid(4)},
     };
-    try topology.recogniseInto(gpa, &r.store, &r.nets, &recognition, &r.devices);
+    try topology.recogniseInto(gpa, gpa, &r.store, &r.nets, &recognition, &r.devices);
     try testing.expectEqual(@as(u32, 2), r.devices.len());
     for (0..2) |d| {
         const p = r.devices.paramsOf(did(@intCast(d)));
@@ -461,10 +461,10 @@ test "a bjt recogniser names its three terminals base emitter collector" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     var table: DeviceTable = .{};
     defer table.deinit(gpa);
-    try topology.recogniseInto(gpa, &case.store, &nets, &case.recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &case.recognition, &table);
     try testing.expectEqual(@as(u32, 1), table.len());
     const t = table.terminalsOf(did(0));
     try testing.expect(rolesEql(t.roles, &.{ .base, .emitter, .collector }));
@@ -481,10 +481,10 @@ test "a resistor recogniser gives its two terminals interchangeable pins" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     var table: DeviceTable = .{};
     defer table.deinit(gpa);
-    try topology.recogniseInto(gpa, &case.store, &nets, &case.recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &case.recognition, &table);
     try testing.expectEqual(@as(u32, 1), table.len());
     const t = table.terminalsOf(did(0));
     try testing.expectEqual(@as(usize, 2), t.roles.len);

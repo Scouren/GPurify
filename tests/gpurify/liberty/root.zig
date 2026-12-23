@@ -60,7 +60,7 @@ fn run(arena: Allocator, loaded: *const gpurify.Loaded, macro: *const MacroSpec,
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = gpurify.extract(arena, loaded, &ediag) catch return error.Geometry;
+    const extracted = gpurify.extract(testing.allocator, arena, loaded, &ediag) catch return error.Geometry;
     return liberty.generate(arena, loaded, &extracted, .{
         .spec = macro,
         .accuracy = accuracy,
@@ -155,14 +155,14 @@ test "two pins labelled on one net are refused as shorted" {
     var diag: liberty.Diagnostic = .{};
     var start: std.ArrayList(u32) = .empty;
     var nets: std.ArrayList(@import("check").topology.net.NetId) = .empty;
-    const clean = try gpurify.extract(a, &loaded, &ediag);
+    const clean = try gpurify.extract(testing.allocator, a, &loaded, &ediag);
     try liberty.circuit.pinNetsInto(a, &loaded, &clean, &macro, &start, &nets, &diag);
 
     const output = loaded.strings.get("LVS_INV_n4").?;
     const net = clean.ports.netOf(output).?;
     const input = loaded.strings.get("LVS_INV_n5").?;
     try loaded.provenance.label(a, clean.nets.polysOf(net)[0], input);
-    const shorted = try gpurify.extract(a, &loaded, &ediag);
+    const shorted = try gpurify.extract(testing.allocator, a, &loaded, &ediag);
     try testing.expectError(error.ShortedPins, liberty.circuit.pinNetsInto(a, &loaded, &shorted, &macro, &start, &nets, &diag));
     try testing.expectEqualStrings("pins LVS_INV_n5 and LVS_INV_n4 are labelled on one net: the layout shorts them", diag.message);
 }

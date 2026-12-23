@@ -69,15 +69,16 @@ fn layout(arena: Allocator, extra: bool) !Layout {
     return l;
 }
 
-fn runAt(arena: Allocator, text: []const u8, drawn: Layout, threads: u16, checks: gpurify.Checks, markers: bool) !Ran {
+fn runAt(arena: Allocator, text: []const u8, drawn: Layout, threads: u16, options: gpurify.RunOptions) !Ran {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const gds = try harness.written(arena, text, &drawn);
     try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds });
     var diag: gpurify.RunDiagnostic = .{};
-    const device: gpurify.Device = .{ .backend = .cpu, .min_work = .never, .threads = threads };
-    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .checks = checks, .device = device, .markers = markers }, &.{}, &diag);
+    var asked = options;
+    asked.device = .{ .backend = .cpu, .min_work = .never, .threads = threads };
+    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, asked, &.{}, &diag);
     return .{ .run = r, .gds = gds };
 }
 
@@ -88,7 +89,7 @@ fn loadBytes(arena: Allocator, text: []const u8, gds: []const u8) !Ran {
     try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
     try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = gds });
     var diag: gpurify.RunDiagnostic = .{};
-    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{}, &.{}, &diag);
+    const r = try gpurify.run(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck" }, .{ .reads_layout = true }, &.{}, &diag);
     return .{ .run = r, .gds = gds };
 }
 
@@ -165,7 +166,7 @@ test "each kind's marker is the gap or figure it measured" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .drc = true }, true);
+    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .checks = .{ .drc = true }, .markers = true });
     const v = &ran.run.outputs.violations;
     const strings = &ran.run.loaded.strings;
     var seen: [6]u32 = @splat(0);
@@ -220,7 +221,7 @@ test "a corner-to-corner gap whose squared length is no square draws its edge pa
     var l: Layout = .{};
     try l.rect(arena, "met1", 0, 0, 1000, 1000);
     try l.rect(arena, "met1", 1030, 1041, 2030, 2041);
-    const ran = try runAt(arena, three_deck, l, 1, .{ .drc = true }, true);
+    const ran = try runAt(arena, three_deck, l, 1, .{ .checks = .{ .drc = true }, .markers = true });
     const v = &ran.run.outputs.violations;
     try testing.expectEqual(1, v.len());
     const r = v.get(0);
@@ -250,8 +251,8 @@ test "a run that did not ask for markers computes and stores none" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const drawn = try layout(arena, true);
-    const without = try runAt(arena, deck, drawn, 1, .{ .drc = true }, false);
-    const with = try runAt(arena, deck, drawn, 1, .{ .drc = true }, true);
+    const without = try runAt(arena, deck, drawn, 1, .{ .checks = .{ .drc = true }, .markers = false });
+    const with = try runAt(arena, deck, drawn, 1, .{ .checks = .{ .drc = true }, .markers = true });
     const a = &without.run.outputs.violations;
     const b = &with.run.outputs.violations;
     try testing.expectEqual(b.len(), a.len());
@@ -273,7 +274,7 @@ test "the lyrdb and ascii writers write the hand-written files" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runAt(arena, three_deck, try layout(arena, false), 1, .{ .drc = true }, true);
+    const ran = try runAt(arena, three_deck, try layout(arena, false), 1, .{ .checks = .{ .drc = true }, .markers = true });
     const rep = reportOf(&ran.run, "TOP");
     var lyrdb: std.Io.Writer.Allocating = .init(arena);
     try rdb.writeLyrdb(arena, &lyrdb.writer, &rep, null);
@@ -293,7 +294,7 @@ test "the heat map sums to the findings and the dump reads back as the derived l
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .drc = true }, true);
+    const ran = try runAt(arena, deck, try layout(arena, true), 1, .{ .checks = .{ .drc = true }, .markers = true, .reads_layout = true });
     const v = &ran.run.outputs.violations;
     var heat: rdb.HeatMap = .{};
     try rdb.heatMapInto(arena, v, gpurify.designExtent(&ran.run.loaded), null, &heat);
@@ -344,7 +345,7 @@ test "every marker output is the same on one thread and on eight" {
     const drawn = try layout(arena, true);
     var outs: [2][4][]const u8 = undefined;
     for ([_]u16{ 1, 8 }, &outs) |threads, *got| {
-        const ran = try runAt(arena, deck, drawn, threads, .{ .drc = true }, true);
+        const ran = try runAt(arena, deck, drawn, threads, .{ .checks = .{ .drc = true }, .markers = true, .reads_layout = true });
         const rep = reportOf(&ran.run, "TOP");
         var heat: rdb.HeatMap = .{};
         try rdb.heatMapInto(arena, &ran.run.outputs.violations, gpurify.designExtent(&ran.run.loaded), 500, &heat);

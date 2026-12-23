@@ -35,7 +35,7 @@ const Fixture = struct {
     fn init(f: *Fixture) !void {
         f.* = .{};
         f.case = try nl.layoutFromNetlist(gpa, two_pin_resistor, .{}, &f.strings);
-        try topology.extractNetsInto(gpa, &f.case.store, &f.case.connectivity, &f.nets);
+        try topology.extractNetsInto(gpa, gpa, &f.case.store, &f.case.connectivity, &f.nets);
     }
 
     fn deinit(f: *Fixture) void {

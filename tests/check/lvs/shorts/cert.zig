@@ -201,7 +201,7 @@ fn certify(rects: []const Rect, adj: []const Set, vdd: Set, vss: Set, steps: *st
     try lb.finish(gpa, &store, &ids);
     var polys: [shapes_max]PolyId = undefined;
     for (rects, 0..) |_, i| polys[i] = ids.of(handles[i]);
-    try topology.extractNetsInto(gpa, &store, &connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &connectivity, &nets);
     try lvs.internRuleIds(gpa, &strings);
     const names = [2]StrId{ try strings.intern(gpa, "VDD"), try strings.intern(gpa, "VSS") };
     var labels: std.ArrayList(Label) = .empty;
@@ -215,7 +215,7 @@ fn certify(rects: []const Rect, adj: []const Set, vdd: Set, vss: Set, steps: *st
     var runs: std.ArrayList(RuleRun) = .empty;
     defer runs.deinit(gpa);
     const design: lvs.Design = .{ .store = &store, .nets = &nets, .devices = &devices };
-    try lvs.isolateShorts(gpa, design, .{ .connectivity = &connectivity, .labels = labels.items, .supplies = &.{} }, &strings, .{}, &out, &runs);
+    try lvs.isolateShorts(gpa, gpa, design, .{ .connectivity = &connectivity, .labels = labels.items, .supplies = &.{} }, &strings, .{}, &out, &runs);
     // Read in the order the report lists them.
     try out.sortCanonical(gpa);
     const p = polys[0..rects.len];

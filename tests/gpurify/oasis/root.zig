@@ -43,7 +43,7 @@ fn report(arena: Allocator, root: std.Io.Dir, deck_path: []const u8, layout: []c
     const inputs: gpurify.Inputs = .{ .layout = layout, .deck = deck_path };
     var diag: gpurify.RunDiagnostic = .{};
     const loaded = try gpurify.loadBytes(gpa, ra, io, root, inputs, bytes, &.{}, &diag.load);
-    const extracted = try gpurify.extract(ra, &loaded, &diag.extract);
+    const extracted = try gpurify.extract(gpa, ra, &loaded, &diag.extract);
     var outputs: gpurify.Outputs = .{};
     const summary = try gpurify.runChecks(gpa, ra, &loaded, &extracted, .{ .checks = .all }, &outputs);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = deck_path, .layout_path = layout };

@@ -73,7 +73,7 @@ const Lay = struct {
         for (rects) |r| try handles.append(gpa, try lb.rect(gpa, @intCast(r[0]), r[1], r[2], r[3], r[4]));
         try lb.finish(gpa, &l.store, &l.ids);
         for (handles.items) |h| try l.polys.append(gpa, l.ids.of(h));
-        try topology.extractNetsInto(gpa, &l.store, &connectivity, &l.nets);
+        try topology.extractNetsInto(gpa, gpa, &l.store, &connectivity, &l.nets);
         try lvs.internRuleIds(gpa, &l.strings);
     }
 
@@ -91,7 +91,7 @@ const Lay = struct {
         l.out = .{};
         l.runs.clearRetainingCapacity();
         const design: lvs.Design = .{ .store = &l.store, .nets = &l.nets, .devices = &l.devices };
-        try lvs.isolateShorts(gpa, design, .{ .connectivity = &connectivity, .labels = l.labels.items, .supplies = supplies }, &l.strings, options, &l.out, &l.runs);
+        try lvs.isolateShorts(gpa, gpa, design, .{ .connectivity = &connectivity, .labels = l.labels.items, .supplies = supplies }, &l.strings, options, &l.out, &l.runs);
     }
 
     /// The last run's rows of `id`, in order.
@@ -129,6 +129,26 @@ fn drawTwoRoutes(l: *Lay) !void {
     try l.draw(&two_routes);
     try l.label(0, "VDD");
     try l.label(1, "VSS");
+}
+
+/// Every deferred row gives `why`, in its place and in words.
+fn expectWhy(l: *const Lay, why: report.Place.Deferral) !void {
+    for (l.out.rule.items, 0..) |rule, row| {
+        if (rule != l.name("lvs.short_deferred")) continue;
+        const place = l.out.placeOf(@intCast(row));
+        try testing.expectEqual(why, place.deferred);
+        const r = l.out.get(@intCast(row));
+        var buf: [128]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&buf);
+        try place.write(&w, r.measured.exact(), r.limit.exact());
+        var want: [128]u8 = undefined;
+        const cause = switch (why) {
+            .net_pairs => "past the pairs of one net",
+            .supplies_first => "behind the supplies",
+            .run_work => "past the work of one run",
+        };
+        try testing.expectEqualStrings(try std.fmt.bufPrint(&want, "{d} of {d} pairs of names not searched, {s}; shorted all the same", .{ r.measured.exact(), r.limit.exact(), cause }), w.buffered());
+    }
 }
 
 fn expectCount(m: report.Measurement, n: u32) !void {
@@ -333,6 +353,7 @@ test "supplies first holds the other shorts back, counted" {
     try testing.expectEqual(@as(usize, 1), held.len);
     try expectCount(held[0].measured, 1);
     try expectCount(held[0].limit, 1);
+    try expectWhy(&l, .supplies_first);
     try testing.expectEqual(l.polys.items[two_routes.len], held[0].shape_a);
     try l.isolate(.{}, &supplies);
     try testing.expectEqual(@as(usize, 2), l.count("lvs.short_routes"));
@@ -382,5 +403,83 @@ test "past the pair cap the pairs left are counted on the net" {
     try testing.expectEqual(@as(usize, 1), held.len);
     try expectCount(held[0].measured, 21 - shorts.pairs_max);
     try expectCount(held[0].limit, 21);
+    try expectWhy(&l, .net_pairs);
     try testing.expectEqual(@as(usize, shorts.pairs_max), l.count("lvs.short_routes") + l.count("lvs.short_uncuttable"));
+}
+
+test "the run's work parts the pairs searched whole from those counted" {
+    // Oracle: construct-from-answer and a filter. Two shorted nets of a rail
+    // and three named stubs: 4 shapes and 3 joins, each read from both ends,
+    // so a pair costs 10. The pairs begun before the work is spent are
+    // searched whole, their rows the full run's first ones, and the rest are
+    // counted on their nets: at every work the two add up to the 6 pairs.
+    var l: Lay = .{};
+    defer l.deinit();
+    var rects: [8][5]i64 = undefined;
+    for ([_]i64{ 0, 1000 }, 0..) |y, net| {
+        rects[4 * net] = .{ m1, 0, y, 1000, y + 100 };
+        for (rects[4 * net + 1 ..][0..3], 0..) |*r, i| r.* = .{ m1, @intCast(100 * i), y + 90, @intCast(100 * i + 50), y + 200 };
+    }
+    try l.draw(&rects);
+    for ([_][]const u8{ "A0", "A1", "A2", "B0", "B1", "B2" }, [_]usize{ 1, 2, 3, 5, 6, 7 }) |text, rect| try l.label(rect, text);
+    var full: [8]Violation = undefined;
+    try l.isolate(.{}, &.{});
+    const all = l.rows("lvs.short_routes", &full);
+    try testing.expectEqual(@as(usize, 6), all.len);
+    const cases = [_]struct { work: u64, searched: usize, held: []const u32 }{
+        .{ .work = 0, .searched = 1, .held = &.{ 2, 3 } },
+        .{ .work = 10, .searched = 1, .held = &.{ 2, 3 } },
+        .{ .work = 11, .searched = 2, .held = &.{ 1, 3 } },
+        .{ .work = 20, .searched = 2, .held = &.{ 1, 3 } },
+        .{ .work = 21, .searched = 3, .held = &.{3} },
+        .{ .work = 50, .searched = 5, .held = &.{1} },
+        .{ .work = 51, .searched = 6, .held = &.{} },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("work {d}\n", .{c.work});
+        try l.isolate(.{ .work = c.work }, &.{});
+        var buf: [8]Violation = undefined;
+        try testing.expectEqualSlices(Violation, all[0..c.searched], l.rows("lvs.short_routes", &buf));
+        const held = l.rows("lvs.short_deferred", &buf);
+        try testing.expectEqual(c.held.len, held.len);
+        for (held, c.held) |row, count| {
+            try expectCount(row.measured, count);
+            try expectCount(row.limit, 3);
+        }
+        try expectWhy(&l, .run_work);
+    }
+}
+
+test "the rows are all that is left, however many shapes the net has" {
+    // Oracle: metamorphic. Stubs on VDD's pad lie on no route, so a net with
+    // 600 of them has the rows of a net with none, and must leave as many
+    // bytes with the results' allocator and take as many from it.
+    var left: [2]usize = undefined;
+    for ([_]usize{ 0, 600 }, &left) |stubs, *bytes| {
+        var l: Lay = .{};
+        defer l.deinit();
+        var rects: std.ArrayList([5]i64) = .empty;
+        defer rects.deinit(gpa);
+        try rects.appendSlice(gpa, &two_routes);
+        for (0..stubs) |i| {
+            const at = -10 * @as(i64, @intCast(i + 1));
+            try rects.append(gpa, .{ m1, at, 100, at + 10, 200 });
+        }
+        try l.draw(rects.items);
+        for ([_][]const u8{ "VDD", "VSS", "A", "B" }, [_]usize{ 0, 1, 3, 5 }) |text, rect| try l.label(rect, text);
+        var results: std.testing.FailingAllocator = .init(gpa, .{});
+        const kept = results.allocator();
+        var out: Violations = .{};
+        defer out.deinit(kept);
+        var runs: std.ArrayList(RuleRun) = .empty;
+        defer runs.deinit(kept);
+        const design: lvs.Design = .{ .store = &l.store, .nets = &l.nets, .devices = &l.devices };
+        try lvs.isolateShorts(gpa, kept, design, .{ .connectivity = &connectivity, .labels = l.labels.items, .supplies = &.{} }, &l.strings, .{}, &out, &runs);
+        try testing.expect(out.len() > 6);
+        // Nothing but the rows went through it: what a table outgrew is all
+        // that was ever freed.
+        bytes.* = results.allocated_bytes - results.freed_bytes;
+        try testing.expect(results.allocated_bytes < 4 * bytes.*);
+    }
+    try testing.expectEqual(left[0], left[1]);
 }

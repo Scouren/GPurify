@@ -30,8 +30,11 @@ test {
     _ = @import("gpurify/rail_export.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
-    if (@import("paths").comparison_tests) _ = @import("gpurify/fastcap_3d.zig");
-    if (@import("paths").comparison_tests) _ = @import("gpurify/gf180_lone_wire.zig");
+    if (@import("paths").comparison_tests) {
+        _ = @import("gpurify/fastcap_3d.zig");
+        _ = @import("gpurify/fastcap_fringe.zig");
+        _ = @import("gpurify/gf180_lone_wire.zig");
+    }
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     _ = @import("gpurify/mos_bent.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
@@ -61,6 +64,7 @@ test {
     _ = @import("gpurify/hier_inputs.zig");
     _ = @import("gpurify/hier_flatless.zig");
     _ = @import("gpurify/shape_numbers.zig");
+    _ = @import("gpurify/reads.zig");
     _ = @import("gpurify/tile/root.zig");
     _ = @import("gpurify/hier_metamorphic.zig");
     _ = @import("gpurify/hier_arrays.zig");

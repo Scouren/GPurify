@@ -49,8 +49,8 @@ const mixed: nl.NetlistSpec = .{ .nets = 5, .devices = &.{
 fn classify(spec: nl.NetlistSpec) !Classified {
     var c: Classified = .{ .case = undefined };
     c.case = try nl.layoutFromNetlist(gpa, spec, .{}, &c.strings);
-    try topology.extractNetsInto(gpa, &c.case.store, &c.case.connectivity, &c.nets);
-    try topology.recogniseInto(gpa, &c.case.store, &c.nets, &c.case.recognition, &c.devices);
+    try topology.extractNetsInto(gpa, gpa, &c.case.store, &c.case.connectivity, &c.nets);
+    try topology.recogniseInto(gpa, gpa, &c.case.store, &c.nets, &c.case.recognition, &c.devices);
     try facts.classifyNetsInto(gpa, &c.nets, &c.devices, &c.facts);
     return c;
 }

@@ -158,7 +158,7 @@ pub fn enhanceGds(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir,
 fn checked(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, gds: []const u8, decks: []const NamedDeck, diag: *Diagnostic) Error!Checked {
     var out: Checked = undefined;
     out.loaded = try load_.loadBytes(gpa, arena, io, dir, inputs, gds, decks, &diag.load);
-    out.extracted = try extracted_.extract(arena, &out.loaded, &diag.extract);
+    out.extracted = try extracted_.extract(gpa, arena, &out.loaded, &diag.extract);
     try extracted_.deriveByNet(arena, &out.loaded, &out.extracted);
     out.outputs = .{};
     _ = try run_.runChecks(gpa, arena, &out.loaded, &out.extracted, .{ .checks = .{ .drc = true } }, &out.outputs);

@@ -89,6 +89,7 @@ pub fn erasedInto(gpa: Allocator, store: *const GeometryStore, poly_net: []const
     const layer_count = store.layerCount();
     for (0..layer_count) |l| {
         const layer: LayerId = @fromBackingInt(@intCast(l));
+        if (store.isSkipped(layer)) continue;
         const rows = store.polysOnLayer(layer);
         order.clearRetainingCapacity();
         for (rows.start..rows.end) |row| {
@@ -124,6 +125,7 @@ pub fn erasedInto(gpa: Allocator, store: *const GeometryStore, poly_net: []const
     var permutation: std.ArrayList(u32) = .empty;
     defer permutation.deinit(gpa);
     try builder.finish(gpa, @intCast(layer_count), &out.store, &permutation);
+    try out.store.skipAs(gpa, store);
     try out.poly_net.resize(gpa, permutation.items.len);
     for (out.poly_net.items, permutation.items) |*n, old| n.* = nets.items[old];
     try out.nets.buildInto(gpa, out.poly_net.items, net_count);

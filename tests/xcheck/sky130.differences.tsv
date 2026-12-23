@@ -12,7 +12,6 @@
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2, in the layout's database units
 MRW_licon.SP.16	foundry	flags	sky130_rules	pass	licon.SP.16	997700 6097700 1003300 6112300
-m1.2	gpurify	misses	sky130_rules	fail	m1.2	998000 2898000 1003090 2903500
 m1.6	foundry	flags	sky130_fd_sc_hd	cell	sky130_fd_sc_hd__tapvgnd2_1	113690 1138560 114530 1141760
 m1.6	foundry	flags	sky130_fd_sc_hd	cell	sky130_fd_sc_hd__tapvgnd_1	170630 1138560 171470 1141760
 m1.6	gpurify	flags	sky130_fd_sc_hd	cell	sky130_fd_sc_hd__tapvgnd2_1	113690 1138560 114530 1141760

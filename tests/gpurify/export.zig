@@ -60,7 +60,7 @@ const World = struct {
         const ib = w.ids.of(b);
         w.lower = if (@backingInt(ia) < @backingInt(ib)) ia else ib;
         w.upper = if (@backingInt(ia) < @backingInt(ib)) ib else ia;
-        try topology.extractNetsInto(gpa, &w.store, &.{ .conductors = &.{conductor}, .intra_layer_touch = true }, &w.nets);
+        try topology.extractNetsInto(gpa, gpa, &w.store, &.{ .conductors = &.{conductor}, .intra_layer_touch = true }, &w.nets);
         const lower_net = w.nets.netOf(w.lower);
         w.upper_net = w.nets.netOf(w.upper);
 

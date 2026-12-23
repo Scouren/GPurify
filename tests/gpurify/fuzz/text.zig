@@ -124,7 +124,7 @@ pub fn deck(gpa: Allocator, data: []const u8) !void {
 
     const loaded: gpurify.Loaded = .{ .strings = strings, .grid = grid, .deck = cd, .store = store, .provenance = provenance, .reference = null, .intent = null, .design = null };
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = gpurify.extract(arena, &loaded, &ediag) catch return;
+    const extracted = gpurify.extract(gpa, arena, &loaded, &ediag) catch return;
     var outputs: gpurify.Outputs = .{};
     const summary = gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true, .erc = true } }, &outputs) catch |err| switch (err) {
         error.OutOfMemory => return err,

@@ -344,7 +344,7 @@ test "mos measure: w, l and the diffusions against KLayout and Magic" {
         var ldiag: gpurify.LoadDiagnostic = .{};
         const die = try gpurify.loadDie(gpa, a, io, tmp.dir, try a.print("{s}.gds", .{cell.name}), "measure.deck", &strings, &ldiag);
         var ediag: gpurify.ExtractDiagnostic = .none;
-        const extracted = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &ediag);
+        const extracted = try gpurify.extractLayout(gpa, a, &die.store, &die.deck.deck, &die.provenance, &ediag);
         const ours = ranked(try oursOf(a, &extracted.devices, die.grid.dbu_per_um));
         for ([_]struct { []const u8, []Six, f64 }{ .{ "klayout", kl, 1e-9 }, .{ "magic", mg, 1e-5 } }) |tool| {
             if (tool[1].len != ours.len) {

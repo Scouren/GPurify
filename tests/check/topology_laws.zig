@@ -209,8 +209,8 @@ const Run = struct {
         defer ids.deinit(gpa);
         try lb.finish(gpa, &r.store, &ids);
         for (&r.ids, handles) |*id, h| id.* = ids.of(h);
-        try topology.extractNetsInto(gpa, &r.store, &connectivity, &r.nets);
-        try topology.recogniseInto(gpa, &r.store, &r.nets, &recognition, &r.devices);
+        try topology.extractNetsInto(gpa, gpa, &r.store, &connectivity, &r.nets);
+        try topology.recogniseInto(gpa, gpa, &r.store, &r.nets, &recognition, &r.devices);
     }
 };
 

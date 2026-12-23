@@ -15,7 +15,7 @@
 //! Over a strip the nearest conductor above and below change from place to
 //! place: it is cut into cells where they do not, each cell takes the
 //! share of the fringe that lands in it, and the coupling is the cells'
-//! mean. Past half the reach a neighbour counts less, a side alone more
+//! mean. In the last tenth of the reach a neighbour counts less, a side alone more
 //! (`wire_fringe.nearness`), so no value jumps as one leaves the reach.
 //! Inside a recognised capacitor the fringe from one of its plates to the
 //! other is the device's and couples nothing (capacitors.zig); the ground

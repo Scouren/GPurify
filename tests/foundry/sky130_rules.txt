@@ -3,15 +3,14 @@
 # past it, and the shapes the rule must leave alone.
 #
 #   <label>: <our rule ids>
-#     pass|fail|miss <layer> <numbers>; <layer> <numbers>; ...
+#     pass|fail <layer> <numbers>; <layer> <numbers>; ...
 #
 # <label> is the `foundry` column of the rule's row of tests/xcheck/sky130.tsv.
 # A shape is a layer of the deck and four numbers, a box x1 y1 x2 y2, or six
 # or more, a polygon's x y pairs, in nm; `@<cell>` before it draws it in a cell
 # of that name, placed there. Every rule listed must flag one of
 # its `fail` structures and none of its `pass`; each `fail` is flagged by one
-# of them. A `miss` must be flagged too and is not: a known fault of ours, a line
-# of tests/xcheck/sky130.differences.tsv, which fails here once ours flags it.
+# of them.
 # tests/foundry/sky130_rules.zig reads it.
 # Wells and implants
 pwde.1: pwde.1
@@ -612,12 +611,11 @@ rdl: MR_rdl.CON.1
   fail nwell 0 0 3000 3000; rdl 3000 -5000 13000 8000
 # hvi and rdl cover one n-well between them
   fail nwell 0 0 3000 3000; hvi -700 -700 1500 3700; rdl 1500 -5000 11500 8000
-# One shape whose two corners are 0.108 apart across a gap: `notch` measures
-# facing edges alone, so ours calls the last one clean.
+# The last is one shape whose two corners are 0.108 apart across a gap.
 m1.2: m1.2.notch
   pass met1 0 0 500 500; met1 600 600 1100 1100; met1 0 500 200 1300; met1 0 1300 1100 1500; met1 800 1100 1100 1300
   fail met1 0 0 500 500; met1 635 0 1140 500; met1 0 500 1140 700
-  miss met1 0 0 500 500; met1 590 560 1090 1060; met1 0 500 200 1300; met1 0 1300 1090 1500; met1 800 1060 1090 1300
+  fail met1 0 0 500 500; met1 590 560 1090 1060; met1 0 500 200 1300; met1 0 1300 1090 1500; met1 800 1060 1090 1300
 # Both slants of the other layers that take right angles alone
 x.2.capm: x.2.capm
   fail capm 0 0 2000 0 2000 2000; met3 -200 -200 2200 2200

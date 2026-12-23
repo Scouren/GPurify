@@ -144,7 +144,7 @@ test "liberty reads the diffusions lvs compares" {
     const decks = [_]gpurify.NamedDeck{.{ .name = "full", .build = fullDeck }};
     const loaded = try gpurify.loadBytes(gpa, a, testing.io, std.Io.Dir.cwd(), .{ .layout = "liberty_diffusions.gds", .deck = "full" }, bytes.items, &decks, &load_diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(a, &loaded, &ediag);
+    const extracted = try gpurify.extract(testing.allocator, a, &loaded, &ediag);
     var diag: liberty.Diagnostic = .{};
     const macro = try liberty.spec.parse(a,
         \\{"cell": "TOP", "pins": [

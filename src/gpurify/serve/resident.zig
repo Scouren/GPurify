@@ -149,12 +149,6 @@ pub const Resident = struct {
         assert(options.incremental == null and options.checkpoint == null);
         const layout = &r.layout.?;
         var inputs: load_.Inputs = .{ .layout = layout.path, .deck = r.source.path };
-        inputs.request = run_.requestOf(options);
-        var out: Checked = .{ .run = undefined, .reused = 0, .rechecked = 0 };
-        const run = &out.run;
-        run.loaded = try load_.loadPrepared(gpa, arena, io, dir, inputs, layout.bytes.items, &layout.prepared, &diag.load);
-        run.extracted = if (run.loaded.hierarchy != null) .{} else try extracted_.extract(arena, &run.loaded, &diag.extract);
-        try extracted_.deriveByNet(arena, &run.loaded, &run.extracted);
         // DRC answers from the state the last check of this marker choice left.
         const slot = @intFromBool(options.markers);
         var next: std.heap.ArenaAllocator = .init(gpa);
@@ -162,6 +156,12 @@ pub const Resident = struct {
         var session: incremental.Session = .init(next.allocator(), if (r.held[slot]) |*h| &h.state else null, .{});
         var with = options;
         if (options.checks.drc) with.incremental = &session;
+        inputs.request = run_.requestOf(with);
+        var out: Checked = .{ .run = undefined, .reused = 0, .rechecked = 0 };
+        const run = &out.run;
+        run.loaded = try load_.loadPrepared(gpa, arena, io, dir, inputs, layout.bytes.items, &layout.prepared, &diag.load);
+        run.extracted = if (run.loaded.hierarchy != null) .{} else try extracted_.extract(gpa, arena, &run.loaded, &diag.extract);
+        try extracted_.deriveByNet(arena, &run.loaded, &run.extracted);
         run.outputs = .{};
         run.summary = try run_.runChecks(gpa, arena, &run.loaded, &run.extracted, with, &run.outputs);
         for (session.trace.items) |t| if (t.whole == null) {
@@ -205,7 +205,7 @@ pub const Resident = struct {
         } orelse return error.UnknownLayer;
         const inputs: load_.Inputs = .{ .layout = layout.path, .deck = r.source.path };
         var loaded_ = try load_.loadPrepared(gpa, arena, io, dir, inputs, layout.bytes.items, &layout.prepared, &diag.load);
-        var traced = try extracted_.extract(arena, &loaded_, &diag.extract);
+        var traced = try extracted_.extract(gpa, arena, &loaded_, &diag.extract);
         try extracted_.deriveByNet(arena, &loaded_, &traced);
         const store = &loaded_.store;
         assert(traced.nets.poly_net.items.len == store.polyCount());

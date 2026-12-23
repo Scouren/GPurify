@@ -1,22 +1,22 @@
 //! One FastCap 2.0 run: panels written as its `.qui` input, the tool run,
 //! its printed Maxwell matrix read back in fF. Shared by the differentials
-//! (fastcap.zig, ../gpurify/fastcap_3d.zig), which choose the panels.
+//! (fastcap.zig, ../gpurify/fastcap_3d.zig, ../gpurify/fastcap_fringe.zig),
+//! which choose the panels.
 //!
 //! Coordinates are written in µm, which FastCap reads as metres, so its
 //! picofarads are attofarads here (C scales with length). FastCap solves
-//! in vacuum and the matrix is multiplied by εr, exact in one dielectric.
+//! in vacuum and the matrix is multiplied by εr, exact in one dielectric;
+//! with interfaces between dielectrics it solves for them.
 //! With images, each panel is written again mirrored below z = 0 as
 //! conductor `i<net>`, and the grounded-plane matrix is read by the method
 //! of images (exact for a grounded plane in one dielectric): `C =
-//! M[real][real] − M[real][image]`. Flat dielectric layers over the wires
-//! are panels too (`Layers`), mirrored with the conductors, which keeps the
-//! images exact; FastCap then holds the permittivities itself.
+//! M[real][real] − M[real][image]`.
 //!
 //! Contents:
 //! - `pub const Input = struct`, `init`, `quad`, `tri`: the panels
-//! - `pub const Layers = struct`, `Face`: flat dielectric faces over the conductors
+//! - `pub const Interface = struct`, `init`, `quad`: a face between two dielectrics
 //! - `pub fn solve(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, k: f64, order: u8) ![]f64`
-//! - `pub fn solveLayered(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, k: f64, layers: Layers, order: u8) ![]f64`
+//! - `pub fn solveCoated(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, faces: []Interface, k: f64, order: u8) ![]f64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -61,15 +61,29 @@ pub const Input = struct {
     }
 };
 
-/// Flat dielectric faces above every conductor, each cut into the panels
-/// `xs × ys` (µm, ascending), which must reach far past the conductors.
-pub const Layers = struct {
-    faces: []const Face,
-    xs: []const f64,
-    ys: []const f64,
+/// The face between two dielectrics, `outer` and `inner`: panels in planes
+/// that all have `outside` on their outer side. The caller draws a face's
+/// mirror image itself, `outside` mirrored with it.
+pub const Interface = struct {
+    text: std.Io.Writer.Allocating,
+    outer: f64,
+    inner: f64,
+    outside: [3]f64,
 
-    /// The plane `z`, µm, and the relative permittivity from it upward.
-    pub const Face = struct { z: f64, above: f64 };
+    /// A face without panels.
+    pub fn init(a: Allocator, outer: f64, inner: f64, outside: [3]f64) !Interface {
+        assert(outer >= 1 and inner >= 1);
+        var face: Interface = .{ .text = .init(a), .outer = outer, .inner = inner, .outside = outside };
+        try face.text.writer.writeAll("0 GPurify dielectric interface\n");
+        return face;
+    }
+
+    /// A quadrilateral panel, corners in µm in order around it.
+    pub fn quad(face: *Interface, corners: [4][3]f64) !void {
+        try face.text.writer.writeAll("Q d");
+        for (corners) |c| try face.text.writer.print(" {e} {e} {e}", .{ c[0], c[1], c[2] });
+        try face.text.writer.writeByte('\n');
+    }
 };
 
 /// Bound on conductors per structure (FastCap sees twice as many imaged).
@@ -87,36 +101,24 @@ pub fn solve(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, k: 
     return matrixOf(a, out, input.nets, input.imaged, k);
 }
 
-/// `solve` with imaged conductors in dielectric `k` under `layers`, faces
-/// ascending: FastCap's list file `<name>.lst` names the conductors, then
-/// each face and its image as a dielectric boundary.
-pub fn solveLayered(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, k: f64, layers: Layers, order: u8) ![]f64 {
-    assert(input.imaged and order >= 1 and order <= 9);
-    assert(layers.faces.len != 0 and layers.xs.len > 1 and layers.ys.len > 1);
-    try dir.writeFile(io, .{ .sub_path = name, .data = input.text.written() });
+/// As `solve`, the conductors all in dielectric `k` and `faces` between
+/// other dielectrics round them; an imaged input's faces are drawn with
+/// their images. Writes `name`.qui, `name`.lst and `name`<i>.qui.
+pub fn solveCoated(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, faces: []Interface, k: f64, order: u8) ![]f64 {
+    assert(order >= 1 and order <= 9);
+    assert(faces.len != 0);
     var list: std.Io.Writer.Allocating = .init(a);
-    try list.writer.print("C {s} {d} 0 0 0\n", .{ name, k });
-    var below = k;
-    for (layers.faces, 0..) |face, i| {
-        for ([_]f64{ 1, -1 }) |mirror| {
-            const file = try std.fmt.allocPrint(a, "{s}.{d}{c}", .{ name, i, @as(u8, if (mirror > 0) 'p' else 'm') });
-            var text: std.Io.Writer.Allocating = .init(a);
-            try text.writer.writeAll("0 dielectric face\n");
-            for (layers.xs[0 .. layers.xs.len - 1], layers.xs[1..]) |x0, x1| for (layers.ys[0 .. layers.ys.len - 1], layers.ys[1..]) |y0, y1| {
-                const z = mirror * face.z;
-                try text.writer.print("Q d {e} {e} {e} {e} {e} {e} {e} {e} {e} {e} {e} {e}\n", .{ x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z });
-            };
-            try dir.writeFile(io, .{ .sub_path = file, .data = text.written() });
-            // The last three words are a point on the `above` side.
-            try list.writer.print("D {s} {d} {d} 0 0 0 0 0 {e}\n", .{ file, face.above, below, mirror * (face.z + 1) });
-        }
-        below = face.above;
+    try dir.writeFile(io, .{ .sub_path = try a.print("{s}.qui", .{name}), .data = input.text.written() });
+    try list.writer.print("C {s}.qui {d} 0 0 0\n", .{ name, k });
+    for (faces, 0..) |*f, i| {
+        const file = try a.print("{s}{d}.qui", .{ name, i });
+        try dir.writeFile(io, .{ .sub_path = file, .data = f.text.written() });
+        try list.writer.print("D {s} {d} {d} 0 0 0 {d} {d} {d}\n", .{ file, f.outer, f.inner, f.outside[0], f.outside[1], f.outside[2] });
     }
-    const lst = try std.fmt.allocPrint(a, "{s}.lst", .{name});
-    try dir.writeFile(io, .{ .sub_path = lst, .data = list.written() });
+    try dir.writeFile(io, .{ .sub_path = try a.print("{s}.lst", .{name}), .data = list.written() });
     var diag: oracle.Diagnostic = .{};
-    const out = try oracle.run(a, io, dir, &.{ "fastcap", "-t1e-5", try std.fmt.allocPrint(a, "-o{d}", .{order}), try std.fmt.allocPrint(a, "-l{s}", .{lst}) }, 1800, &diag);
-    return matrixOf(a, out, input.nets, true, 1);
+    const out = try oracle.run(a, io, dir, &.{ "fastcap", "-t1e-5", try a.print("-o{d}", .{order}), try a.print("-l{s}.lst", .{name}) }, 1800, &diag);
+    return matrixOf(a, out, input.nets, input.imaged, 1);
 }
 
 // ---- private ----

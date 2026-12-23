@@ -155,10 +155,10 @@ pub fn lvsMatches(gpa: Allocator, drawn: *const Circuit, reference: []const u8, 
     try topology.refuseConductingChannels(gpa, &store, &dk.connectivity, &dk.devices, &channel_diag);
     var nets: topology.NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &store, &dk.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &dk.connectivity, &nets);
     var devices: topology.DeviceTable = .{};
     defer devices.deinit(gpa);
-    try topology.recogniseInto(gpa, &store, &nets, &dk.devices, &devices);
+    try topology.recogniseInto(gpa, gpa, &store, &nets, &dk.devices, &devices);
     var port_table: topology.PortTable = .{};
     defer port_table.deinit(gpa);
     try topology.bindPortsInto(gpa, &nets, provenance.labels(), &port_table);

@@ -15,6 +15,7 @@ test {
     _ = @import("check/topology_ports.zig");
     _ = @import("check/topology_laws.zig");
     _ = @import("check/topology_measure.zig");
+    _ = @import("check/sorted_rects.zig");
     _ = @import("check/topology_props.zig");
     _ = @import("check/topology_passives.zig");
     _ = @import("check/topology_finfet.zig");
@@ -125,6 +126,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_pad.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_holes.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_gaps.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_notch.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/lvtn_magic.zig");
     _ = @import("check/drc/drc_kinds/root.zig");

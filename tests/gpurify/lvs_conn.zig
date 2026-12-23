@@ -197,7 +197,7 @@ fn duplicateRun(arena: Allocator, statement: []const u8) ![]const []const u8 {
     try testing.expectEqual(1, loaded.duplicate_cells.len);
     try testing.expectEqualStrings("LEAF", loaded.strings.resolve(loaded.duplicate_cells[0]));
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, &loaded, &ediag);
+    const extracted = try gpurify.extract(testing.allocator, arena, &loaded, &ediag);
     var out: gpurify.Outputs = .{};
     _ = try gpurify.runChecks(testing.allocator, arena, &loaded, &extracted, .{ .checks = .{ .drc = true } }, &out);
     const ids = try arena.alloc([]const u8, out.violations.rule.items.len);

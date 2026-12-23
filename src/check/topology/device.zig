@@ -15,7 +15,7 @@
 //!   `terminalsOf(t: *const DeviceTable, device: DeviceId) Terminals`,
 //!   `paramsOf(t: *const DeviceTable, device: DeviceId) Params`,
 //!   `devicesOn(t: *const DeviceTable, net: NetId) []const DeviceId`
-//! - `pub fn recogniseInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, recognition: *const DeviceRecognition, out: *DeviceTable) Allocator.Error!void`
+//! - `pub fn recogniseInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, recognition: *const DeviceRecognition, out: *DeviceTable) Allocator.Error!void`
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -36,6 +36,7 @@ const DeviceRecognition = deck.DeviceRecognition;
 const DeviceValue = deck.DeviceValue;
 const DeviceGeometry = deck.DeviceGeometry;
 const Holes = @import("../rects.zig").Holes;
+const keep = @import("keep.zig");
 const meet = @import("meet.zig");
 const net = @import("net.zig");
 const NetId = net.NetId;
@@ -141,14 +142,6 @@ pub const DeviceTable = struct {
         const i = @backingInt(n);
         return t.net_device.items[t.net_start.items[i]..t.net_start.items[i + 1]];
     }
-
-    // ---- private ----
-
-    fn clear(t: *DeviceTable, gpa: Allocator) Allocator.Error!void {
-        inline for (@typeInfo(DeviceTable).@"struct".field_names) |name| @field(t, name).clearRetainingCapacity();
-        try t.terminal_start.append(gpa, 0);
-        try t.param_start.append(gpa, 0);
-    }
 };
 
 /// No polygon: a terminal drawn in pieces, or not measured.
@@ -243,10 +236,21 @@ pub fn roleAt(kind: DeviceKind, position: u8) TerminalRole {
 /// as the positions (one net each, in order of each net's lowest shape) or
 /// all one net; any other surplus refuses the marker. Of two recognisers
 /// binding one marker the earlier row wins; a marker none binds is listed
-/// as refused. `nets` must come from `store`. Asserts fewer than 256
-/// terminals a recogniser.
-pub fn recogniseInto(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, recognition: *const DeviceRecognition, out: *DeviceTable) Allocator.Error!void {
-    try out.clear(gpa);
+/// as refused. `out` grows by `gpa`, everything else by `scratch`. `nets`
+/// must come from `store`. Asserts fewer than 256 terminals a recogniser.
+pub fn recogniseInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, recognition: *const DeviceRecognition, out: *DeviceTable) Allocator.Error!void {
+    var built: DeviceTable = .{};
+    defer built.deinit(scratch);
+    try recognise(scratch, store, nets, recognition, &built);
+    try keep.copyInto(gpa, &built, out);
+}
+
+// ---- private ----
+
+/// `recogniseInto` with every table in `gpa`, into an empty `out`.
+fn recognise(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, recognition: *const DeviceRecognition, out: *DeviceTable) Allocator.Error!void {
+    try out.terminal_start.append(gpa, 0);
+    try out.param_start.append(gpa, 0);
     var w: Work = .{};
     defer w.deinit(gpa);
     // Roles, indexed by the recogniser's terminal offsets.
@@ -285,8 +289,6 @@ pub fn recogniseInto(gpa: Allocator, store: *const GeometryStore, nets: *const N
     if (recognition.code.programs.len > 0) try @import("props/root.zig").applyMatched(gpa, store, &nets.holes, recognition, w.matched.items, w.bound_poly.items, w.served.items, out);
     try buildReverseIndex(gpa, nets, w.attach.items, out);
 }
-
-// ---- private ----
 
 fn terminalsOfRow(recognition: *const DeviceRecognition, row: usize) []const LayerId {
     return recognition.terminal[recognition.terminal_start[row]..recognition.terminal_start[row + 1]];
