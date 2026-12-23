@@ -14,7 +14,9 @@ const gds = @import("testgen").gds;
 const gpa = testing.allocator;
 const io = testing.io;
 
-/// Each derived layer is read by what its name says, or by nothing.
+/// Each derived layer is read by what its name says, or by nothing:
+/// `by_name` by a statement that keeps the layer's name, `by_param` by a
+/// rule's parameter alone.
 const deck =
     \\grid 1nm
     \\layer a = gds(1, 0)
@@ -26,19 +28,24 @@ const deck =
     \\layer by_erc = a or b
     \\layer by_net = a not b
     \\layer by_device = a.interacting(b)
+    \\layer by_name = b.sized(5nm)
+    \\layer by_param = a.sized(3nm)
     \\layer by_nothing = a.sized(5nm)
     \\connect conductors [by_net, b]
     \\connect touch_within_layer
     \\connect label t names by_net
     \\device resistor by_device model "r" terminals [b, b] sheet 1ohm
+    \\lvs port_text t
+    \\lvs port_polygon by_name
     \\rule drc.w width(by_drc) >= 1nm
     \\rule other.w width(by_other) >= 1nm
     \\rule erc.pin floating_well(by_erc, b)
+    \\rule erc.hv hv_domain(; max_delta: 1V, isolation: by_param)
     \\
 ;
 
 /// Every derived layer, in the deck's order.
-const names = [_][]const u8{ "by_drc", "under_other", "by_other", "by_erc", "by_net", "by_device", "by_nothing" };
+const names = [_][]const u8{ "by_drc", "under_other", "by_other", "by_erc", "by_net", "by_device", "by_name", "by_param", "by_nothing" };
 
 const Case = struct {
     checks: gpurify.Checks,
@@ -49,13 +56,13 @@ const Case = struct {
 };
 
 const cases = [_]Case{
-    .{ .checks = .{ .drc = true }, .left_out = &.{ "by_erc", "by_nothing" } },
-    .{ .checks = .{ .drc = true }, .rules = &.{"drc.w"}, .left_out = &.{ "under_other", "by_other", "by_erc", "by_nothing" } },
-    .{ .checks = .{ .drc = true }, .rules = &.{"other.w"}, .left_out = &.{ "by_drc", "by_erc", "by_nothing" } },
+    .{ .checks = .{ .drc = true }, .left_out = &.{ "by_erc", "by_param", "by_nothing" } },
+    .{ .checks = .{ .drc = true }, .rules = &.{"drc.w"}, .left_out = &.{ "under_other", "by_other", "by_erc", "by_param", "by_nothing" } },
+    .{ .checks = .{ .drc = true }, .rules = &.{"other.w"}, .left_out = &.{ "by_drc", "by_erc", "by_param", "by_nothing" } },
     // ERC runs every row of its tables and withdraws those not asked for.
     .{ .checks = .{ .erc = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_nothing" } },
-    .{ .checks = .{ .lvs = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_erc", "by_nothing" } },
-    .{ .checks = .{ .pex = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_erc", "by_nothing" } },
+    .{ .checks = .{ .lvs = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_erc", "by_param", "by_nothing" } },
+    .{ .checks = .{ .pex = true }, .left_out = &.{ "by_drc", "under_other", "by_other", "by_erc", "by_param", "by_nothing" } },
     .{ .checks = .all, .left_out = &.{"by_nothing"} },
 };
 
