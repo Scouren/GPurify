@@ -25,6 +25,7 @@ read by name.
 | Source | Layers | One item | Columns |
 |---|---|---|---|
 | `figures(L)` | One | Each shape of `L`, after touching pieces merge | `area` (the shape's area, holes excluded), `holes` (how many holes it has), `width` and `height` (its bounding box along x and along y) |
+| `figures(A, B)` | Two | Each shape of `A`, after touching pieces merge | The columns of `figures(A)`, and `covered` (the area `B` covers inside the shape: overlapping shapes of `B` count once, the part of `B` outside the shape or in one of its holes does not count, and a shape of `B` over two shapes of `A` counts in each for its part there) |
 | `holes(L)` | One | Each hole in a shape of `L` | `area` (the hole's area) |
 | `pairs(L; within: d)` | One | Each two different shapes of `L` closer than `d` | `space` (the least distance between them), and with `manhattan`, `run` (the longest parallel run of their facing edges at most `d` apart) |
 | `pairs(A, B; within: d)` | Two | Each shape of `A` and shape of `B` closer than `d`, overlapping pairs included | `space`, 0 where they touch or overlap |
@@ -39,6 +40,9 @@ read by name.
   not items: write `within` equal to the spacing the rule requires.
 - `window` and `step` are both required on `windows` and allowed nowhere else. The die is the
   extent of every drawn layer; a boundary layer cannot be named yet.
+- `covered` is exact where the edges of both layers are horizontal or vertical. With any other edge it
+  is the area of the shapes of `A and B` inside the shape of `A`, rounded down: where two edges
+  cross between grid points, the crossing moves to the grid as it does in `A and B`.
 - Shapes that touch, even only at a corner, are one shape after merging: two squares meeting at a
   corner are one of `layer`'s `figures`.
 - **Examined.** A rule counts each item its `where` holds for as examined, except `layer`, whose
@@ -128,14 +132,14 @@ Each error in a `measure` rule names its code, line and column:
 | E3106 | An unknown function, or the wrong number of arguments |
 | E3107 | `require` is not one comparison (or, over `nets` or `devices`, not a condition) |
 | E3108 | An unknown source, the wrong number of layers, or an unknown modifier or parameter; `devices` with no model, or a model not in quotes |
-| E3109 | A column the source cannot measure as stated (`run` without `manhattan` or over two layers, `area` or `perimeter` of `layer` without `manhattan`) |
+| E3109 | A column the source cannot measure as stated (`run` without `manhattan` or over two layers, `covered` over one, `area` or `perimeter` of `layer` without `manhattan`) |
 | E3110 | A part missing (`require`, `within` on `pairs`, `window` or `step` on `windows`), given twice, or unknown; a property named twice, or more than eight |
 | E3111 | A quantity past what the language carries: a number of 2^53 or more, more than four lengths multiplied, `sqrt` of an odd power, or a `require` side or a property beyond an area |
 | E3112 | Expressions nested more than 64 deep, or more than 65536 nodes in a deck |
 
 ## Built-in checks in the language
 
-Ten built-in checks are measure rules too. Written as below, each gives the same report, byte
+Eleven built-in checks are measure rules too. Written as below, each gives the same report, byte
 for byte, as the built-in rule on every DRC fixture (tests/gpurify/measure.zig):
 
 | Built-in | As a measure rule |
@@ -150,10 +154,11 @@ for byte, as the built-in rule on every DRC fixture (tests/gpurify/measure.zig):
 | `edge_length(L) >= l` | `measure(edges(L), require: length >= l)` |
 | `density(L; window: w, step: s) >= d` (or `<=`) | `measure(windows(L; window: w, step: s), require: density >= d)` |
 | `total_area(L) <= a` | `measure(layer(L, manhattan), require: area <= a)` |
+| `region_density(L, R) <= r` (or `>=`) | `measure(figures(R, L, manhattan), require: covered / area <= r)` |
 
 The other built-in DRC checks need a source or column the language does not have yet. Among them:
 widths of one shape (`width`, `notch`), pairs of facing edges and end-of-line runs, corners,
-enclosure and extension between layers, two-layer and banded densities, and nets.
+enclosure and extension between layers, densities balanced over two layers or banded, and nets.
 tests/gpurify/measure.zig names each check with what it lacks.
 
 ## ERC rules
@@ -217,6 +222,5 @@ Not expressible, and why:
 
 ## Limits
 
-- `gpurify deck` refuses a deck holding a `measure` rule: the JSON dump has no place for one yet.
 - An ERC measure rule cannot follow a path through a chosen device kind, count devices between
   two nets, or read geometry; see [ERC rules](#erc-rules) for what it cannot say.

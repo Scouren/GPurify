@@ -148,14 +148,17 @@ fn colOf(name: []const u8, source: measure.Source) u8 {
 }
 
 /// Each merged figure: its area (holes excluded; at any angle floored), its
-/// hole count and its box, at its first rectangle's centre or, with slanted
-/// edges, a point of its material (as `min_area` marks it).
+/// hole count, its box and, over two layers, the second layer's area inside
+/// it, at its first rectangle's centre or, with slanted edges, a point of
+/// its material (as `min_area` marks it).
 fn figures(c: *const Ctx, m: Measure, needed: Needed, rows: *Rows) Error!bool {
     const gpa = c.gpa;
     const layer = m.layers[0];
     if (!try area.mergeLayer(c, layer, !m.manhattan)) return false;
     try area.figureOwners(c, layer);
     const s = c.s;
+    const at_covered = colOf("covered", .figures);
+    if (needed[at_covered]) if (!try areas.coveredInto(c, m.layers[1], !m.manhattan, &rows.cols[at_covered])) return false;
     const at_area = colOf("area", .figures);
     const at_holes = colOf("holes", .figures);
     const at_width = colOf("width", .figures);

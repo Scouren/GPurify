@@ -97,11 +97,21 @@ fn withNet(arena: Allocator, c: *const Circuit, name: []const u8, port: bool) !C
 /// Floating nets, label conflicts and shorts between named nets.
 fn netsInto(arena: Allocator, one: *const Circuit, out: *std.ArrayList(Fixture)) !void {
     // LVS-006: an unlabelled track no terminal lands on floats; a labelled
-    // one is a port and does not.
+    // one is a port and does not. The row is a warning, so the comparison
+    // decides whether the run passes: it does against its own circuit, and
+    // not against one with a transistor more.
     const floating = try withNet(arena, one, "n3", false);
     var f = try lf.compared(arena, "checks/floating_net", &.{ "LVS-006", "LVS-015" }, &floating, one);
     // `lvs.floating_net` examines every net: the four tracks drawn.
     try f.claim(arena, Expect.rule("lvs.floating_net", &.{.any()}).examined(floating.nets()));
+    try f.claim(arena, .{ .passes = true });
+    try out.append(arena, f);
+    var more = try one.clone(arena);
+    more.devs = try std.mem.concat(arena, Dev, &.{ more.devs, &.{Dev.mos(.n, 0, 1, 2)} });
+    f = try lf.compared(arena, "checks/floating_net_beside_a_mismatch", &.{ "LVS-006", "LVS-015" }, &floating, &more);
+    try f.claim(arena, .{ .lvs = false });
+    try f.claim(arena, Expect.rule("lvs.floating_net", &.{.any()}).examined(floating.nets()));
+    try f.claim(arena, .{ .passes = false });
     try out.append(arena, f);
     var port = try floating.clone(arena);
     port.ports[3] = true;

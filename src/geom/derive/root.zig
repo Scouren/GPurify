@@ -4,7 +4,7 @@
 //! transforms.
 //!
 //! Contents:
-//! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (size.zig)
+//! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `cornersInto`, `boxesInto` (size.zig)
 //! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withHolesInto`, `withRectInto`, `rectanglesInto` (measure.zig)
 //! - `interactingInto`, `insideInto`, `insideFlags`, `outsideInto`, `overlappingInto`, `overlappingFlags`,
 //!   `coveringInto`, `touchingInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
@@ -27,6 +27,7 @@ pub const mergeInto = size.mergeInto;
 pub const sizedInto = size.sizedInto;
 pub const holesInto = size.holesInto;
 pub const extentsInto = size.extentsInto;
+pub const cornersInto = size.cornersInto;
 pub const boxesInto = size.boxesInto;
 
 pub const withAreaInto = measure.withAreaInto;

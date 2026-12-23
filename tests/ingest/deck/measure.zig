@@ -23,6 +23,7 @@ const every_form =
     \\rule m.prl measure(pairs(met1, manhattan; within: 200nm), where: run >= 500nm and not (space == 0nm), require: space >= 200nm)
     \\rule m.arith measure(figures(met1), where: holes != 0 or -width < -1um or width / height > 50%, require: sqrt(area) * 2 - abs(width - height) / 2 + min(width, height, 5um) > 50nm)
     \\rule m.expr measure(figures(met1 and met2), require: area >= 0.04um2)
+    \\rule m.inside measure(figures(met1, met2), where: covered > 0um2, require: covered / area <= 50%)
     \\rule m.edge measure(edges(met1), require: length >= 100nm)
     \\rule m.dense measure(windows(met1; step: 50um, window: 100um), where: area > 0nm2, require: density >= 0.2)
     \\rule m.total measure(layer(met2, manhattan), where: figures <= 40, require: area + perimeter * 10nm <= 2um2)
@@ -116,7 +117,7 @@ test "every form prints and reads back to the same source and the same deck" {
     defer arena.deinit();
     const a = arena.allocator();
     const src = try parsed(a, fx.head ++ every_form);
-    try testing.expectEqual(13, src.measures.rules.items.len);
+    try testing.expectEqual(14, src.measures.rules.items.len);
     try testing.expectEqual(3, src.measures.properties.items.len);
     var why: []const u8 = "";
     const printed = deck.print(a, &src, try .init(1000), &why) catch |err| {
@@ -156,7 +157,8 @@ test "each measure diagnostic carries its code at its span" {
     try coded("rule a measure(figures(met1), require: abs(area, area) >= 1um2)\n", .E3106, "abs(area, area)", 0);
     try coded("rule a measure(figures(met1), require: area + 1um2)\n", .E3107, "area + 1um2", 0);
     try coded("rule a measure(blobs(met1), require: area >= 1um2)\n", .E3108, "blobs", 0);
-    try coded("rule a measure(figures(met1, met2), require: area >= 1um2)\n", .E3108, "figures(met1, met2)", 0);
+    try coded("rule a measure(holes(met1, met2), require: area >= 1um2)\n", .E3108, "holes(met1, met2)", 0);
+    try coded("rule a measure(figures(met1), require: covered <= 1um2)\n", .E3109, "covered", 0);
     try coded("rule a measure(pairs(met1, met2; within: 100nm), require: run >= 1um)\n", .E3109, "run", 0);
     try coded("rule a measure(pairs(met1; within: 100nm), require: run >= 1um)\n", .E3109, "run", 0);
     try coded("rule a measure(layer(met1), require: area >= 1um2)\n", .E3109, "area", 0);

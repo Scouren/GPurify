@@ -78,6 +78,26 @@ test "overrides keep their places and say where each rule came from" {
     try testing.expectEqual(@as(i64, 200), cd.drc.get(1).min_spacing.limit);
 }
 
+test "removing a measure rule takes its program with it" {
+    // Oracle: construct-from-answer: two measure rules, one removed or
+    // replaced by a typed rule, leave the other; a program with no rule is
+    // refused by the lowering, so `finish` itself would fail.
+    const two = text ++ "\nrule m1.8 measure(figures(met1), require: area >= 1um2)\nrule m1.9 measure(figures(met1), require: holes <= 1)\n";
+    for ([_]bool{ true, false }) |remove| {
+        var c = try common.compileText(two, 1000);
+        defer c.deinit();
+        var b = try DeckBuilder.fromDeck(c.arena.allocator(), &c.cd, &c.strings);
+        if (remove) try b.remove("m1.8") else try b.replace("m1.8", row(.max_width, .{ .layer = l("met1") }, .{ .limit = 5000 }));
+        var diag: deck.compile.Diag = .{};
+        var cd = try b.finish(gpa, &diag);
+        defer cd.deinit(gpa);
+        try testing.expectEqual(1, cd.measures.items.len);
+        try testing.expectEqualStrings("m1.9", cd.deck.measures.rules.items[0].rule);
+        // The base keeps both.
+        try testing.expectEqual(2, c.cd.deck.measures.rules.items.len);
+    }
+}
+
 test "what the builder refuses is reported not dropped" {
     // Oracle: construct-from-answer: a duplicate id, an override of a rule
     // the deck lacks, a name no deck can write and a length off the grid are

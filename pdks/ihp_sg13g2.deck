@@ -1506,6 +1506,26 @@ lvs ignore_parameter "sg13_lv_nmos" ng
 lvs ignore_parameter "sg13_hv_nmos" ng
 lvs ignore_parameter "sg13_lv_pmos" ng
 lvs ignore_parameter "sg13_hv_pmos" ng
+# Its schematics guess each source and drain as one 340 nm wide
+# (sg13g2_stdcell.spice), whether two gates share it or not. The PDK compares
+# neither: libs.tech/netgen/ihp-sg13g2_setup.tcl:138 deletes `as ad pd ps`, and
+# KLayout's MOS4 class compares W and L alone.
+lvs ignore_parameter "sg13_lv_nmos" as
+lvs ignore_parameter "sg13_lv_nmos" ad
+lvs ignore_parameter "sg13_lv_nmos" ps
+lvs ignore_parameter "sg13_lv_nmos" pd
+lvs ignore_parameter "sg13_hv_nmos" as
+lvs ignore_parameter "sg13_hv_nmos" ad
+lvs ignore_parameter "sg13_hv_nmos" ps
+lvs ignore_parameter "sg13_hv_nmos" pd
+lvs ignore_parameter "sg13_lv_pmos" as
+lvs ignore_parameter "sg13_lv_pmos" ad
+lvs ignore_parameter "sg13_lv_pmos" ps
+lvs ignore_parameter "sg13_lv_pmos" pd
+lvs ignore_parameter "sg13_hv_pmos" as
+lvs ignore_parameter "sg13_hv_pmos" ad
+lvs ignore_parameter "sg13_hv_pmos" ps
+lvs ignore_parameter "sg13_hv_pmos" pd
 device resistor rsil_body  model "rsil"  terminals [gatpoly_c, gatpoly_c] subckt
 device resistor rppd_body  model "rppd"  terminals [gatpoly_c, gatpoly_c] subckt
 device resistor rhigh_body model "rhigh" terminals [gatpoly_c, gatpoly_c] subckt

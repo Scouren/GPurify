@@ -79,6 +79,8 @@ const pdks = [_]Pdk{
             .{ .active = "comp", .over = &.{ "pplus", "nwell" } },
             .{ .active = "comp", .over = &.{ "nplus", "dualgate" } },
             .{ .active = "comp", .over = &.{ "pplus", "nwell", "dualgate" } },
+            // Nothing over it, so the pairs draw each implant in each well.
+            .{ .active = "comp", .over = &.{} },
         },
         .readings = &.{
             .{ .kind = 0, .under = "dualgate", .model = "nfet_06v0" },
@@ -100,6 +102,9 @@ const pdks = [_]Pdk{
             .{ .kind = 0, .under = "lvs_source", .model = null },
             .{ .kind = 0, .under = "diode_mk", .model = null },
             .{ .kind = 1, .under = "lvpwell", .model = null },
+            .{ .kind = 4, .under = "nplus", .model = "nfet_03v3" },
+            .{ .kind = 4, .under = "pplus", .model = null },
+            .{ .kind = 4, .under = "nwell", .model = null },
         },
     },
     .{

@@ -99,6 +99,7 @@ const extra_deck =
     \\rule hole measure(holes(m1), require: area >= 0.01um2)
     \\rule pair measure(pairs(m1; within: 200nm), require: space >= 150nm)
     \\rule edge measure(edges(m1), require: length >= 50nm)
+    \\rule cov measure(figures(m1, m2), require: covered <= 0.02um2)
     \\
 ;
 

@@ -358,6 +358,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     b.doc.boundary = "prboundary";
     _ = b.doc.lvs.defaultTolerance(0.02);
     for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = "ng" });
+    for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| {
+        for ([_][]const u8{ "as", "ad", "ps", "pd" }) |param| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = param });
+    }
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dantenna", .b = "w" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dantenna", .b = "l" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "w" });
