@@ -115,6 +115,14 @@ fn deckText(arena: Allocator, overrides: []const Override, operating: f64, extra
     return w.written();
 }
 
+/// `deckText` with every `fringe_cap` 0: the closed forms below are of an
+/// area, two facing walls and an overlap, which no neighbour changes.
+fn platesText(arena: Allocator, operating: f64, extra: []const u8) ![]const u8 {
+    var text = try deckText(arena, &.{}, operating, extra);
+    for ([_][]const u8{ "fringe_cap 40aF", "fringe_cap 30aF" }) |stated| text = try std.mem.replaceOwned(u8, arena, text, stated, "fringe_cap 0aF");
+    return text;
+}
+
 /// The `corner` lines that state `s`.
 fn cornerLines(arena: Allocator, s: Spec) ![]const u8 {
     var w: std.Io.Writer.Allocating = .init(arena);
@@ -247,7 +255,7 @@ test "a wire and a plate move by their closed forms" {
     // Oracle: closed forms, from the row values alone. At 125C (ΔT = 100 K)
     // wire A, L × W = (10000 + Δw) × (200 + Δw) nm, is
     // R = 0.1·(1 + 3e-3·ΔT + 1e-6·ΔT²)·L/W Ω and
-    // C = (30·L·W/1e6 + 40·2(L + W)/1e3)·(1 − 2e-4·ΔT)/1e3 fF; plate C over
+    // C = 30·L·W/1e6·(1 − 2e-4·ΔT)/1e3 fF on rows without fringe; plate C over
     // A couples ε0·3.9·(1 − 2e-4·ΔT)·(2000 × W)/1e6 / 0.9 aF across met1's
     // 900 nm gap to met2, and the plate moved 2050 left over 1950 × 200 nm
     // of A (it then overhangs A's end at x 0).
@@ -255,7 +263,7 @@ test "a wire and a plate move by their closed forms" {
     defer arena.deinit();
     const a = arena.allocator();
     const extra = "corner hot temperature 125C\ncorner wide bias met1 40nm\ncorner moved shift met2 -2050nm 0nm\n";
-    const r = try runOf(a, "corners/closed", try deckText(a, &.{}, 25, extra), try layout(a, 0, .{ 0, 0 }));
+    const r = try runOf(a, "corners/closed", try platesText(a, 25, extra), try layout(a, 0, .{ 0, 0 }));
     const nominal = &r.outputs.parasitics.?;
     const hot = &r.outputs.corners.items[0].network;
     const wide = &r.outputs.corners.items[1].network;
@@ -268,7 +276,7 @@ test "a wire and a plate move by their closed forms" {
         const L = 10000 + case[1];
         const W = 200 + case[1];
         try expectClose(0.1 * case[2] * L / W, between(&r, case[0], .resistance, "A", null), 1e-12);
-        try expectClose((30.0 * L * W / 1e6 + 40.0 * 2.0 * (L + W) / 1e3) * case[3] / 1e3, between(&r, case[0], .ground_cap, "A", null), 1e-12);
+        try expectClose(30.0 * L * W / 1e6 * case[3] / 1e3, between(&r, case[0], .ground_cap, "A", null), 1e-12);
         try expectClose(e0 * 3.9 * case[3] * (2000.0 * W / 1e6) / 0.9 / 1e3, between(&r, case[0], .coupling_cap, "A", "C"), 1e-12);
     }
     try expectClose(e0 * 3.9 * (1950.0 * 200.0 / 1e6) / 0.9 / 1e3, between(&r, moved, .coupling_cap, "A", "C"), 1e-12);
@@ -315,9 +323,9 @@ test "a corner's temperature notes each layer whose capacitance it leaves" {
 test "sensitivities match their closed-form derivatives and a smaller step" {
     // Oracle: closed forms. Wire A's R = 0.1·(L + Δ)/(W + Δ) has derivative
     // −0.1·(L − W)/W² at Δ = 0, and its central difference with step h is
-    // −0.1·(L − W)/(W² − h²): second order in h/W. Its ground C is
-    // quadratic in Δ, so the difference is exact: (30·(L + W)/1e6 +
-    // 4·40/1e3)/1e3 fF per nm. The plate's ε0·k·A/g is linear in k
+    // −0.1·(L − W)/(W² − h²): second order in h/W. Its ground C, on rows
+    // without fringe, is quadratic in Δ, so the difference is exact:
+    // 30·(L + W)/1e6/1e3 fF per nm. The plate's ε0·k·A/g is linear in k
     // (ε0·A/g per unit k) and has derivative −ε0·k·A/g² in met2's height
     // (difference −ε0·k·A/(g² − h²)). A 10 nm width step lands nearer
     // the derivative than a 20 nm one, by the ratio (10/20)² to within
@@ -332,13 +340,13 @@ test "sensitivities match their closed-form derivatives and a smaller step" {
     var exact_error: [2]f64 = undefined;
     for ([_]f64{ 20, 10 }, &exact_error) |h, *err| {
         const extra = try std.fmt.allocPrint(a, "sensitivity met1 width step {d}nm\nsensitivity met1 dielectric step 0.1\nsensitivity met2 height step 20nm\n", .{h});
-        const r = try runOf(a, "corners/sensitivity", try deckText(a, &.{}, 25, extra), try layout(a, 0, .{ 0, 0 }));
+        const r = try runOf(a, "corners/sensitivity", try platesText(a, 25, extra), try layout(a, 0, .{ 0, 0 }));
         const d = try derivatives(a, &r);
         const width_fd = between(&r, &d[1], .resistance, "A", null);
         try expectClose(-0.1 * (L - W) / (W * W - h * h), width_fd, 1e-9);
         err.* = @abs(width_fd - (-0.1 * (L - W) / (W * W)));
         try testing.expect(err.* <= 0.1 * (L - W) / (W * W) * (h / W) * (h / W) * 1.02);
-        try expectClose((30.0 * (L + W) / 1e6 + 4.0 * 40.0 / 1e3) / 1e3, between(&r, &d[1], .ground_cap, "A", null), 1e-9);
+        try expectClose(30.0 * (L + W) / 1e6 / 1e3, between(&r, &d[1], .ground_cap, "A", null), 1e-9);
         try expectClose(e0 * plate / 0.9 / 1e3, between(&r, &d[2], .coupling_cap, "A", "C"), 1e-9);
         try expectClose(-e0 * 3.9 * plate / ((900.0 * 900.0 - 400.0) / 1e6) / 1e3 / 1e3, between(&r, &d[3], .coupling_cap, "A", "C"), 1e-9);
     }
@@ -350,14 +358,14 @@ test "the linear model reproduces a corner within its second-order bound" {
     // bias, met1's dielectric 4.0 and met2 at 2010 nm is, to first order,
     // the nominal plus each derivative times its move. Wire A's R misses
     // by 0.1·(L − W)·(Δ²/W³ + h·|Δ|·h/(W²·(W² − h²))) at most and its
-    // ground C (quadratic, a dielectric and height that do not touch it)
+    // ground C (without fringe, quadratic, a dielectric and height that do not touch it)
     // by exactly 30·Δ²/1e6/1e3 fF.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
     const extra = "sensitivity met1 width step 20nm\nsensitivity met1 dielectric step 0.1\nsensitivity met2 height step 20nm\n" ++
         "corner lin bias met1 40nm\ncorner lin met1 dielectric 4.0\ncorner lin met2 height 2010nm\n";
-    const r = try runOf(a, "corners/linear", try deckText(a, &.{}, 25, extra), try layout(a, 0, .{ 0, 0 }));
+    const r = try runOf(a, "corners/linear", try platesText(a, 25, extra), try layout(a, 0, .{ 0, 0 }));
     const d = try derivatives(a, &r);
     const corner = &r.outputs.corners.items[0].network;
     const moves = [_]f64{ 40, 0.1, 10 };

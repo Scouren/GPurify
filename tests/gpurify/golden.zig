@@ -9,6 +9,8 @@
 //! - Golden: Rust's reviewed snapshots. A difference is investigated, not
 //!   regenerated; `-Dupdate-goldens=true` writes missing or changed files
 //!   and fails the run, so every regeneration is reviewed in the diff.
+//!   tools/pex_golden_walk.py checks the SPEFs' capacitances by another
+//!   walk over the drawing.
 //! - Determinism: every run is made twice and must be byte-identical; a
 //!   field-solved run's second is on one thread (Rust's
 //!   `RAYON_NUM_THREADS=1`). The eight `PEX_NEG_*` field solves are the

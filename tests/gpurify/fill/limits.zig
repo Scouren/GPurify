@@ -197,16 +197,17 @@ test "every distance fill keeps holds at its limit and not one unit inside it" {
 
 test "a critical net's keep, reach and crossing hold at their limits" {
     // Oracle: hand-derived on one site 1 um wide. The clock keeps 700 nm
-    // where other metal keeps 300. It couples across ten thicknesses, 1 um,
-    // and not across one unit more. Under a bound a square may touch the
-    // clock on another metal in the view from above, and not overlap it.
+    // where other metal keeps 300. It couples across less than ten
+    // thicknesses, 1 um, and has faded to nothing there. Under a bound a
+    // square may touch the clock on another metal in the view from above,
+    // and not overlap it.
     const line = plain ++ " critical \"CLK\" critical_keep 700nm";
     const clock: Label = .{ "m1lbl", "CLK", 2_100, 500 };
     for ([_]i64{ 1_700, 1_699 }, [_]usize{ 1, 0 }) |x, want| {
         const n, _ = try run(.{ .name = "", .line = line, .die = site, .shapes = &.{.{ "met1", x, 0, 2_500, 1_000 }}, .want = want }, &.{clock});
         try testing.expectEqual(want, n);
     }
-    for ([_]i64{ 2_000, 2_001 }, [_]bool{ true, false }) |x, couples| {
+    for ([_]i64{ 1_999, 2_000 }, [_]bool{ true, false }) |x, couples| {
         const n, const added = try run(.{ .name = "", .line = line, .die = site, .shapes = &.{.{ "met1", x, 0, 2_500, 1_000 }}, .want = 1 }, &.{clock});
         try testing.expectEqual(1, n);
         try testing.expectEqual(couples, added > 0);

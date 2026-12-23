@@ -50,7 +50,7 @@ A layer's `pex` row may also state `side_dielectric <k>`: the permittivity besid
 from its height to its top, when it differs from the `dielectric` above (see
 [the deck reference](../deck/extraction.md)).
 
-![Met1 wires a and b in cross-section and their network: 0.859 fF closed form or 0.542 fF field-solved to ground, 1.025 fF or 1.543 fF between them](../../diagrams/pex-005.svg)
+![Met1 wires a and b in cross-section and their network: 0.582 fF closed form or 0.542 fF field-solved to ground, 1.375 fF or 1.543 fF between them](../../diagrams/pex-005.svg)
 
 **In the deck.** Nothing to write beyond the parasitic stack: every layer a solved net uses above
 the substrate needs a positive `thickness` and a `dielectric`. Run with `--quasistatic <net>` once
@@ -80,10 +80,10 @@ gpurify pex cross.gds --deck wires.deck --format spice > closed.sp
 
 ```text
 .subckt cross a b c
-C1 a 0 0.858852f
+C1 a 0 0.582333f
 R1 a a#1 8.928571
-C2 a b 1.024556f
-C3 a c 0.006198f
+C2 a b 1.374687f
+C3 a c 0.037421f
 ...
 ```
 
@@ -99,14 +99,14 @@ C1 a 0 0.542137f
 ...
 C2 a b 1.543033f
 ...
-C3 a c 0.006198f
+C3 a c 0.037421f
 ...
 ```
 
-The field moves a third of `a`'s ground capacitance to `b`: 0.542 fF to ground and 1.543 fF to `b`,
-against 0.859 fF and 1.025 fF in closed form. The total grows from 1.890 fF to 2.091 fF, because
-the parallel plate leaves out the fringe between the two sidewalls. The coupling to `c` stays the
-closed form's 6.2 aF, since `c` was not solved. To compare two such files net by net, see
+The field gives 0.542 fF to ground and 1.543 fF to `b`, against 0.582 fF and 1.375 fF in closed form.
+The total grows from 1.994 fF to 2.123 fF: the closed forms are fitted to a wire between two
+neighbours, and have no term for a line's ends. The coupling to `c` stays
+the closed form's 37 aF, since `c` was not solved. To compare two such files net by net, see
 [PEX-009](output.md#pex-009-pex-netlist-diff-and-qualification).
 
 A name that labels no net, or a layer the field cannot mesh, is refused before any solve:
@@ -260,7 +260,7 @@ A statistical corner is then the linear combination
 \\( v \approx v_0 + \sum_k (\partial v/\partial p_k)\,\Delta p_k \\), good to second order in the
 moves; GPurify runs no Monte Carlo.
 
-![A 10 µm met1 wire a and its network, each value a min:typ:max triplet: 7.857:8.929:10.000 Ω along it, 0.859:0.859:0.944 fF to ground](../../diagrams/pex-006.svg)
+![A 10 µm met1 wire a and its network, each value a min:typ:max triplet: 7.857:8.929:10.000 Ω along it, 0.581:0.582:0.628 fF to ground beside its neighbours](../../diagrams/pex-006.svg)
 
 **In the deck.**
 
@@ -333,13 +333,13 @@ gpurify pex cross.gds --deck corners.deck --format spef > cross.spef
 ```
 
 ```text
-*D_NET a 1.786421:1.889606:2.078411
+*D_NET a 1.889271:1.994441:2.144389
 *CONN
 *P a B
 *CAP
-1 a 0.858852:0.858852:0.944248
-2 a b 0.922100:1.024556:1.127012
-3 a c 0.005469:0.006198:0.007151
+1 a 0.580983:0.582333:0.628084
+2 a b 1.273155:1.374687:1.476152
+3 a c 0.035132:0.037421:0.040154
 *RES
 1 a a:1 7.857143:8.928571:10.000000
 *END
@@ -347,16 +347,16 @@ gpurify pex cross.gds --deck corners.deck --format spef > cross.spef
 ```
 
 The wire's resistance runs from 7.857 Ω at `cmax`, where met1 is 0.11 Ω per square, to 10.000 Ω at
-`cmin`, at 0.14 Ω. Its ground capacitance is lowest at nominal, since `cmin` leaves `area_cap` and
-`fringe_cap` at their nominal values. The coupling to `b` scales with met1's thickness, from
-324 nm to 396 nm.
+`cmin`, at 0.14 Ω. Its ground capacitance is highest at `cmax`, which states a larger `area_cap` and
+`fringe_cap`; `cmin` leaves both at their nominal values. The coupling to `b` grows with met1's
+thickness, from 324 nm to 396 nm.
 
 ```sh
 gpurify pex cross.gds --deck corners.deck --format spice -o cross.sp > cross.nominal.sp
 ```
 
 This writes `cross.sp.cmax` and `cross.sp.cmin` beside the nominal netlist. `cross.sp.cmin` holds
-`R1 a a#1 10.000000` and `C2 a b 0.922100f`. With the five-corner deck above,
+`R1 a a#1 10.000000` and `C2 a b 1.273155f`. With the five-corner deck above,
 
 ```sh
 gpurify pex chip.gds --deck corners.deck --format spef -o chip.spef > chip.envelope.spef
@@ -453,9 +453,9 @@ gpurify pex cross.gds --deck temp.deck --format spice > cross.sp
 
 ```text
 .subckt cross a b c
-C1 a 0 0.858852f
+C1 a 0 0.582333f
 R1 a a#1 10.498044
-C2 a b 1.024556f
+C2 a b 1.374687f
 ...
 R3 c c#1 1.469726
 .ends cross
@@ -549,7 +549,7 @@ gpurify pex diffpair.gds --deck sky130_dev.deck --reference diffpair.spice --for
 ```text
 .subckt diffpair inp inn outp outn tail vss
 ...
-C2 inp inn 0.007172f
+C2 inp inn 0.017049f
 C3 inp outp 0.001000f
 C4 inp tail 0.001000f
 ...
@@ -611,7 +611,7 @@ layout: the deck's `fill` line for that layer places its squares as `gpurify fil
 each square is a fill net of its own with the row's treatment, and no shape is written. Extracting
 the unfilled layout with `virtual` gives what extracting the layout `gpurify fill` writes gives.
 
-![Bars a and b on met1 with three met1_fill squares between them; one square couples 28.7 aF to each bar and 188 aF to ground, reduced to 0.0818 fF a to b](../../diagrams/pex-012.svg)
+![Bars a and b on met1 with three met1_fill squares between them; one square couples 63.4 aF to each bar and 131 aF to ground, reduced to 0.161 fF a to b](../../diagrams/pex-012.svg)
 
 **In the deck.**
 
@@ -641,18 +641,20 @@ gpurify pex fillpex.gds --deck fillpex.deck --format spice > fillpex.sp
 
 ```text
 .subckt fillpex a b
-C1 a 0 1.046814f
+C1 a 0 0.928347f
 R1 a a#1 2.500000
-C2 a b 0.081778f
-C3 b 0 1.046814f
+C2 a b 0.160941f
+C3 b 0 0.928347f
 R2 b b#1 2.500000
 .ends fillpex
 ```
 
-Each square faces each bar over 1 µm across 0.5 µm, which is 28.7 aF, and has 188 aF of its own to
-ground. Floating, the three squares add 10.06 aF to the bars' direct 71.7 aF coupling, and 65.9 aF to
-each bar's 980.9 aF to ground. With `grounded`, each bar's ground capacitance is instead
-0.980870 fF + 3 × 28.7 aF = 1.066933 fF, and the coupling stays 0.071719 fF.
+Each square faces each bar over 1 µm across 0.5 µm, which is 63.35 aF, and has 131 aF (the middle
+one 120 aF) of its own to ground; neighbouring squares couple by 19.2 aF. They hide 3 of the bars'
+10 µm from each other, which leaves 113.5 aF of direct coupling. Floating, the three squares add
+47.5 aF to it, and 95.1 aF to each bar's 833.2 aF to ground. With `grounded`, each bar's ground
+capacitance is instead 0.833219 fF + 3 × 63.35 aF = 1.023269 fF, and the coupling is the direct
+0.113480 fF.
 
 **Options.**
 
@@ -671,9 +673,9 @@ coupling of coplanar fill. Left is accuracy beside closed-form nets, which is th
 states one, and which a foundry signs off with is its own. Virtual fill is the deck's own `fill` line, not a foundry fill
 tool's pattern. A fill cluster that couples to a closed-form net is priced by
 the closed forms even beside a field-solved net. A coplanar fill piece's sideways coupling to a
-metal is the closed form's facing-sidewall term, with no fringe; field-solved, it is the field's.
-The fringe is most of a small square's coupling: a 1 µm square 0.5 µm from a 0.36 µm thick bar
-couples by 0.029 fF in the closed form and 0.108 fF in the field solver, so put the nets fill
+metal is the closed form of two long facing walls and their fringe; field-solved, it is the
+field's. The ends of a small square have no term: a 1 µm square 0.5 µm from a 0.36 µm thick bar
+couples by 0.063 fF in the closed form and 0.108 fF in the field solver, so put the nets fill
 matters to on a `pex_field` line.
 A fill piece's resistance plays no part.
 

@@ -17,6 +17,11 @@ layer can carry more capacitance than the gates it drives.
 `area_cap × A + fringe_cap × P`. Here `A` is the region's area in µm² and `P` its perimeter in µm.
 The capacitance sits on the region's node. The substrate is ground.
 
+Metal nearby takes part of that. Area over another conductor is not over the substrate, so it leaves
+`A`; the overlap couples instead ([PEX-003](#pex-003-coupling-capacitance)). Each side of the region
+gives up fringe to the metal beside, under and over it, within `coupling_halo` thicknesses, and never
+gains any: a wire alone over bare substrate keeps exactly `area_cap × A + fringe_cap × P`.
+
 With pattern tables in the deck (the `pex_pattern` lines `gpurify characterise` writes, see
 [Pattern capacitance](../deck/extraction.md#pattern-capacitance)), every region on a table layer
 takes its capacitance from the tables instead, looked up with its neighbourhood. Its area splits by
@@ -61,18 +66,20 @@ gpurify pex cross.gds --deck wires.deck --format spef > cross.spef
 ```
 
 ```text
-*D_NET a 1.889606
+*D_NET a 1.994441
 *CONN
 *P a B
 *CAP
-1 a 0.858852
-2 a b 1.024556
-3 a c 0.006198
+1 a 0.582333
+2 a b 1.374687
+3 a c 0.037421
 ...
 ```
 
-The first `*CAP` line is the ground capacitance: 25.78 aF/µm² × 1.4 µm² plus 40.57 aF/µm × 20.28 µm,
-or 0.858852 fF. The `*D_NET` line's total, 1.889606 fF, adds the coupling to `b` and `c`.
+The first `*CAP` line is the ground capacitance. Wire `a` alone has 25.78 aF/µm² × 1.4 µm² plus
+40.57 aF/µm × 20.28 µm, or 0.858852 fF. Here its neighbour `b` and the wire `c` over it take part of
+the fringe ([PEX-003](#pex-003-coupling-capacitance)), and 0.582333 fF is left. The `*D_NET` line's
+total, 1.994441 fF, adds the coupling to `b` and `c`.
 
 **Options.**
 
@@ -81,10 +88,9 @@ or 0.858852 fF. The `*D_NET` line's total, 1.889606 fF, adds the coupling to `b`
 | `area_cap` | capacitance per area (`aF/um2`) | Plate capacitance to the substrate per µm² of the layer. Zero or more. |
 | `fringe_cap` | capacitance per length (`aF/um`) | Fringe capacitance to the substrate per µm of the region's perimeter. Zero or more. |
 
-**Status and limits.** Implemented. The coefficients are the deck's, one pair per layer. A wire
-keeps its full area and fringe capacitance to the substrate even where another wire lies between
-it and the substrate, so the closed forms count no shielding. That errs towards more capacitance
-to ground. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
+**Status and limits.** Implemented. The coefficients are the deck's, one pair per layer. A layer
+whose `fringe_cap` is 0 has no fringe to share: its sidewalls couple as plates (PEX-003). The shipped
+IHP deck states 0 on every metal. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
 `fringe_cap` are its junction capacitance. For the field-solved value, see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets).
 
@@ -134,13 +140,44 @@ other on two layers. Coupling slows or speeds a switching net, depending on what
 and injects noise (crosstalk) into a quiet one. A timing tool reads it to find signal-integrity
 failures.
 
-**How GPurify measures it.** In closed form, two rectangles of different nets on one layer couple
-by `ε₀ εr t L / S`. Here `t` is the layer's thickness, `L` the length they face each other, `S` the
-gap and `εr` the layer's `dielectric`. Two rectangles couple only when they face each other within
-`coupling_halo` thicknesses. Two overlapping rectangles on two layers couple by `ε₀ εr A / d`. Here
-`A` is the overlap area, `d` the gap from the top of the lower layer to the bottom of the upper one,
-and `εr` the lower layer's `dielectric`. Both are parallel-plate forms, so lateral coupling reads
-low.
+**How GPurify measures it.** In closed form, from the sides of each wire and its overlaps.
+
+*Side by side.* A sidewall faces the first shape along each line across the gap, of any net, its own
+included, within `coupling_halo` thicknesses. So a neighbour covering part of the length couples over
+that part, and the rest looks through to the next one. Two facing walls couple, per µm of the length
+they face each other, by `ε₀ εr` times
+
+- over one plane: `t/S·exp(-0.0546 S/h) + 1.3 w/(w + 5.33 S) + 0.868 (w/(w + S))^0.235·exp(-0.644 S/h)`
+- between two planes: `t/S·exp(-(1.02 S/(t + 2h))²) + 1.54 (w/(w + S))^0.364·exp(-1.38 S/h)`
+
+Here `t` is the layer's thickness, `S` the gap, `w` the width of the wire (the mean of both wires'
+values counts), `h` the distance to the plane below or above and `εr` the layer's `dielectric`. The
+plane is the nearest metal under or over the gap, else the substrate; between planes at unequal
+distances the two values are averaged. The first term is the two walls as plates, the others their
+fringe. The fringe each side keeps to a plane is `ε₀ εr` times
+
+- over one plane: `0.593 exp(-2.45 h/S) + 1.29 (S/(S + 27.6 h))^0.219·(t/h)^0.0927`
+- between two planes, to each: `1.04 (S/(S + 2.1 h))^0.694·(t/h)^0.153`
+
+and never more than the deck's own `fringe_cap`.
+
+*On two layers.* Two overlapping rectangles couple by `ε₀ εr A / d`. Here `A` is the overlap area,
+`d` the gap from the top of the lower layer to the bottom of the upper one, and `εr` the lower layer's
+`dielectric`. Where a third conductor of any net has part of its thickness in that gap, it takes the
+field: `A` counts only the area with nothing between, so a plate covered whole by the layers between
+couples nothing past them. The fringe of a side that would land on metal within the gap beside it, on
+the layer below or above, couples to that metal instead of the substrate: `(2/π) atan(x/h)` of it lands
+within `x` of the side. A side with no neighbour starts from the deck's `fringe_cap`, scaled to a plane
+at another height by `(t/h)^0.222`.
+
+*The edge of the reach.* A neighbour counts whole up to half the reach (`coupling_halo` × `t`), and
+from there less in a straight line to nothing at the reach, so no value jumps as a wire crosses it.
+That moves a wire's total by up to 5 % on sky130's metals. It moves it by as much as the deck's
+`fringe_cap` is off the field of a lone wire: 18 % on sky130's li1, whose row states a third more than
+the field, and half for a row that states a third of it.
+
+Shapes couple and hide sideways only on one plane: a layer, or a layer and a fill layer (`pex_fill`)
+of the same height and thickness. The couplings of two regions are one element.
 
 A conductor with 45-degree edges is measured on its true outline: its ground capacitance takes its
 true area and perimeter, two of its edges couple when they are parallel and face each other, with
@@ -153,7 +190,7 @@ With `--quasistatic <net>`, GPurify solves the named nets' capacitance from the 
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets)). Their coupling to every
 net that was not field-solved stays in closed form.
 
-![Wires a and b on met1, 0.14 µm apart, with c on met2 crossing over them, extracted as a 1.025 fF coupling capacitor between a and b and 6.2 aF capacitors from c to each](../../diagrams/pex-003.svg)
+![Wires a and b on met1, 0.14 µm apart, with c on met2 crossing over them, extracted as a 1.375 fF coupling capacitor between a and b and 37 aF capacitors from c to each](../../diagrams/pex-003.svg)
 
 **In the deck.**
 
@@ -184,19 +221,20 @@ gpurify pex cross.gds --deck wires.deck --format spef > cross.spef
 ```
 
 ```text
-*D_NET c 0.277362
+*D_NET c 0.324035
 *CONN
 *P c B
 *CAP
-1 c 0.264966
-2 c a 0.006198
-3 c b 0.006198
+1 c 0.249194
+2 c a 0.037421
+3 c b 0.037421
 ...
 ```
 
 `a` and `b` face each other over 10 µm across a 0.14 µm gap. In ε = 4.5 with met1 0.36 µm thick,
-that is 1.024556 fF, listed under both nets. Net `c` overlaps each of them by 0.3 µm × 0.14 µm,
-0.27 µm above met1, which is 6.198 aF each.
+the two walls alone are 1.024556 fF, and with their fringe 1.374687 fF, listed under both nets. Net
+`c` overlaps each of them by 0.3 µm × 0.14 µm, 0.27 µm above met1, which is 6.198 aF. The fringe of
+the sides that land on each other makes it 37.421 aF.
 
 **Options.**
 
@@ -207,8 +245,48 @@ that is 1.024556 fF, listed under both nets. Net `c` overlaps each of them by 0.
 | `coupling_halo` | number | How far lateral coupling is looked for, in thicknesses of each layer. Required for every extraction type but `r`. |
 | `coupling_threshold` | capacitance | A coupling below this is grounded on both nets. See [PEX-008](output.md#pex-008-reduction-modes). |
 
-**Status and limits.** Partial. The closed forms see one permittivity per layer and count no
-fringing between sidewalls and no shielding by a wire in between. Two conductor layers drawn at the
+**Status and limits.** Partial. The closed forms see one permittivity per layer. The table compares
+them with FastCap for the middle wire of a row of sky130 met1 wires 0.14 µm wide
+(`tests/extract/facing/fastcap.zig`, `-Dcomparison-tests`):
+
+| Gap | Wires | Total C, FastCap | Total C, here | Nearest coupling, FastCap | Nearest coupling, here |
+|---|---|---|---|---|---|
+| 0.14 µm | 3 | 305 aF/µm | 305 aF/µm (+0.2 %) | 142 aF/µm | 138 aF/µm (-3.1 %) |
+| 0.14 µm | 5 | 306 aF/µm | 305 aF/µm (-0.2 %) | 135 aF/µm | 138 aF/µm (+1.9 %) |
+| 0.14 µm | 10 | 307 aF/µm | 305 aF/µm (-0.5 %) | 135 aF/µm | 138 aF/µm (+1.9 %) |
+| 0.28 µm | 3 | 189 aF/µm | 192 aF/µm (+1.4 %) | 82 aF/µm | 79 aF/µm (-4.2 %) |
+| 0.28 µm | 5 | 190 aF/µm | 192 aF/µm (+0.9 %) | 77 aF/µm | 79 aF/µm (+2.0 %) |
+| 0.28 µm | 10 | 191 aF/µm | 192 aF/µm (+0.4 %) | 77 aF/µm | 79 aF/µm (+2.0 %) |
+| 0.56 µm | 3 | 129 aF/µm | 131 aF/µm (+1.5 %) | 48 aF/µm | 46 aF/µm (-5.0 %) |
+| 0.56 µm | 5 | 130 aF/µm | 131 aF/µm (+0.8 %) | 45 aF/µm | 46 aF/µm (+1.3 %) |
+| 0.56 µm | 10 | 130 aF/µm | 131 aF/µm (+0.8 %) | 44 aF/µm | 46 aF/µm (+3.6 %) |
+
+The constants of the four forms are GPurify's own. They are fitted to the two-dimensional field of
+five equal long wires (`tools/wire_fringe_fit.py` solves it and fits them again), over `t/h` from 0.09
+to 2.5, `S/h` from 0.05 to 25 with `S` up to `10 t`, and `w/h` from 0.06 to 25. There the largest error
+is 12 % of a coupling over one plane and 17 % between two, and 11 % and 6 % of a side's total for a
+ground fringe. Outside it the forms are evaluated as they stand.
+
+What they leave out:
+
+- What a wire couples past its nearest neighbour goes to ground. The total is right, and the coupling
+  to a second neighbour reads 0. FastCap gives it 5 to 12 % of the nearest one's in a row of ten.
+- Two wires on different layers that do not overlap couple by fringe alone. Beside each other, they
+  read 50 to 83 % low.
+- Line ends, corners and crossings have no term of their own. They carry most of a short wire's fringe:
+  a 0.2 µm by 0.2 µm crossing 0.3 µm apart reads 30 aF where FastCap gives 91.
+- For the same reason a net beside small floating pieces can read a little less than with nothing there,
+  which no real conductor can do: 946 aF for a 10 µm wire of 952 aF with twelve floating 0.5 µm squares
+  0.5 µm off (`tests/gpurify/fill/bound.zig` holds the value as a known error).
+
+On routed wires of a placed block, each total therefore reads about 6 % low on average and each
+coupling that is over a tenth of its net's total about 20 % low: 6.2 % and 23.6 % mean size of error on
+one 25 µm window, 6.0 % and 19.0 % on another, against FastCap. The forms were chosen on those two
+windows (`tests/extract/facing/window.zig`). For a net that matters, use the pattern tables or solve the net.
+A 45-degree shape neither hides a neighbour nor is hidden.
+Metal between two layers hides by its drawn shape alone. Two 4 µm plates on met1 and met3 couple by
+0.76 fF in FastCap and 0.61 fF here; a met2 plate that just covers them leaves 0.09 fF and here
+nothing; 0.14 µm met2 stripes over half of them leave 0.11 fF and here 0.30. Two conductor layers drawn at the
 same height, such as a metal and its fill on another datatype, couple sideways as if they were one
 layer. The field solve (`--quasistatic`) meshes each interface where the dielectric changes with
 height, over a window around the solved nets. A row's `side_dielectric` fills the layer's own band,
@@ -225,7 +303,11 @@ is measured in [PEX-002](#pex-002-area-and-fringe-capacitance-to-substrate): wit
 two lines side by side, and worse at crossings. Open issue: [PEX-003: Coupling
 C (same-layer and cross-layer)](https://github.com/OpenFAT/GPurify/issues/11).
 
-**Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. Nabors and
+**Sources.** Weste and Harris, *CMOS VLSI Design*, 4th edition (2011), chapter 6. For the kind of form,
+not its constants: Wong, Lee and Ma, "Modeling of interconnect capacitance, delay, and crosstalk in
+VLSI", IEEE Transactions on Semiconductor Manufacturing 13(1), 2000. For a side alone: Sakurai and
+Tamaru, "Simple formulas for two- and three-dimensional capacitances", IEEE Transactions on Electron
+Devices 30(2), 1983. For where fringe lands: Magic's `fringeshieldhalo` (`extract/ExtCouple.c`). Nabors and
 White, "FastCap: a multipole accelerated 3-D capacitance extraction program", IEEE Transactions on
 CAD 10(11), 1991, for the multi-dielectric field solve.
 

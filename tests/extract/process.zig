@@ -2,7 +2,7 @@
 //! P12): each effect against a hand-worked closed form, and every effect
 //! at zero magnitude against the run without it, byte for byte.
 //!
-//! Contents: helpers `run`, `sumOf`, `bytesOf`, `bars`; then the tests.
+//! Contents: helpers `run`, `runOn`, `sumOf`, `bytesOf`, `bars`; then the tests.
 
 const std = @import("std");
 const testing = std.testing;
@@ -18,6 +18,12 @@ const ParasiticNetwork = network.ParasiticNetwork;
 const gpa = testing.allocator;
 /// Layer 0: 500 nm thick, 0.1 Ω/□, k 3.9, 25 aF/µm², 40 aF/µm.
 const rows = fixture.coarse;
+/// `rows` with no fringe stated, so sidewalls couple as plates alone.
+const plates: fixture.Rows = blk: {
+    var r = rows;
+    r.fringe = @splat(0.0);
+    break :blk r;
+};
 
 const l0: geom.LayerId = @fromBackingInt(0);
 const conductors = [_]geom.LayerId{ l0, @fromBackingInt(2) };
@@ -28,7 +34,11 @@ const vias: extract.Vias = .{ .cut = &.{@fromBackingInt(1)}, .connects = &.{.{ l
 // ---- private ----
 
 fn run(c: *const Case, effects: process.Effects, clamps: ?*process.Clamps, out: *ParasiticNetwork, refusal: *analytical.Refusal) analytical.Error!void {
-    const problem: analytical.Problem = .{ .store = &c.store, .nets = &c.nets, .conductors = &conductors, .global = &masks, .vias = vias, .stack = rows.stack(), .halo = 10, .grid = fixture.grid, .effects = effects, .clamps = clamps };
+    return runOn(&rows, c, effects, clamps, out, refusal);
+}
+
+fn runOn(on: *const fixture.Rows, c: *const Case, effects: process.Effects, clamps: ?*process.Clamps, out: *ParasiticNetwork, refusal: *analytical.Refusal) analytical.Error!void {
+    const problem: analytical.Problem = .{ .store = &c.store, .nets = &c.nets, .conductors = &conductors, .global = &masks, .vias = vias, .stack = on.stack(), .halo = 10, .grid = fixture.grid, .effects = effects, .clamps = clamps };
     return analytical.extractInto(gpa, problem, out, refusal);
 }
 
@@ -141,7 +151,7 @@ test "etch bias, sheet and density tables give the hand-worked resistance" {
 }
 
 test "mask colours give each mask's sheet; a shift moves mask 2 off its gap" {
-    // Oracle: closed form. Mask sheets 0.1 and 0.3: bar 0 reads 1 Ω,
+    // Oracle: closed form, sidewalls as plates. Mask sheets 0.1 and 0.3: bar 0 reads 1 Ω,
     // bar 1 3 Ω. Shifting mask 2 by +50 nm in y widens the 100 nm gap to
     // 150 nm: the lateral coupling scales by 100/150. A −100 nm shift
     // closes it: refused, the layer named.
@@ -150,11 +160,11 @@ test "mask colours give each mask's sheet; a shift moves mask 2 off its gap" {
     var refusal: analytical.Refusal = .{};
     var plain: ParasiticNetwork = .empty;
     defer plain.deinit(gpa);
-    try run(&c, .{}, null, &plain, &refusal);
+    try runOn(&plates, &c, .{}, null, &plain, &refusal);
     var n: ParasiticNetwork = .empty;
     defer n.deinit(gpa);
     const colour: process.Colour = .{ .masks = masks, .sheet_ohm_sq = .{ 0.1, 0.3 }, .shift_nm = .{ 0, 50 } };
-    try run(&c, .{ .layers = &.{.{ .layer = l0, .colour = colour }} }, null, &n, &refusal);
+    try runOn(&plates, &c, .{ .layers = &.{.{ .layer = l0, .colour = colour }} }, null, &n, &refusal);
     try expectHas(&n, .resistance, 1.0);
     try expectHas(&n, .resistance, 0.3 * 10.0);
     var cc: [2]f64 = undefined;
@@ -166,12 +176,12 @@ test "mask colours give each mask's sheet; a shift moves mask 2 off its gap" {
     closed.shift_nm = .{ 0, -100 };
     var m: ParasiticNetwork = .empty;
     defer m.deinit(gpa);
-    try testing.expectError(error.Shorted, run(&c, .{ .layers = &.{.{ .layer = l0, .colour = closed }} }, null, &m, &refusal));
+    try testing.expectError(error.Shorted, runOn(&plates, &c, .{ .layers = &.{.{ .layer = l0, .colour = closed }} }, null, &m, &refusal));
     try testing.expectEqual(l0, refusal.layer);
 }
 
 test "an air gap couples through air; a bias that eats the line is refused" {
-    // Oracle: closed form. Under an air gap of 150 nm the 100 nm gap is
+    // Oracle: closed form, sidewalls as plates. Under an air gap of 150 nm the 100 nm gap is
     // air: the coupling is the plain one over k = 3.9. A −300 nm bias on a
     // 200 nm line leaves no width.
     var c = try bars();
@@ -179,10 +189,10 @@ test "an air gap couples through air; a bias that eats the line is refused" {
     var refusal: analytical.Refusal = .{};
     var plain: ParasiticNetwork = .empty;
     defer plain.deinit(gpa);
-    try run(&c, .{}, null, &plain, &refusal);
+    try runOn(&plates, &c, .{}, null, &plain, &refusal);
     var n: ParasiticNetwork = .empty;
     defer n.deinit(gpa);
-    try run(&c, .{ .layers = &.{.{ .layer = l0, .profile = .{ .air_gap_nm = 150 } }} }, null, &n, &refusal);
+    try runOn(&plates, &c, .{ .layers = &.{.{ .layer = l0, .profile = .{ .air_gap_nm = 150 } }} }, null, &n, &refusal);
     var cc: [2]f64 = undefined;
     var cc0: [2]f64 = undefined;
     _ = valuesOf(&n, .coupling_cap, &cc);
@@ -191,7 +201,7 @@ test "an air gap couples through air; a bias that eats the line is refused" {
     var m: ParasiticNetwork = .empty;
     defer m.deinit(gpa);
     const eat: process.Layer = .{ .layer = l0, .bias = .{ .widths = &.{0.2}, .spacings = &.{0.1}, .values = &.{-300} } };
-    try testing.expectError(error.NoWidth, run(&c, .{ .layers = &.{eat} }, null, &m, &refusal));
+    try testing.expectError(error.NoWidth, runOn(&plates, &c, .{ .layers = &.{eat} }, null, &m, &refusal));
 }
 
 test "a via area table sets each cut; a current table without current is refused" {
@@ -220,4 +230,25 @@ test "a via area table sets each cut; a current table without current is refused
     defer m.deinit(gpa);
     try testing.expectError(error.NoCurrent, run(&c, .{ .vias = &.{.{ .layer = cut, .current = .{ .xs = &.{0}, .ys = &.{1} } }} }, null, &m, &refusal));
     try testing.expectEqual(cut, refusal.layer);
+}
+
+test "a layer's cross-section moves the plates of a coupling and not its fringe" {
+    // Oracle: metamorphic. With a fringe stated the two bars couple by the
+    // plate between their walls and the fringe; an air gap takes the plate,
+    // `ε₀·3.9·0.5 µm·2 µm / 0.1 µm`, to 1/3.9 of itself and leaves the rest.
+    var c = try bars();
+    defer c.deinit();
+    var refusal: analytical.Refusal = .{};
+    var sums: [2]f64 = @splat(0.0);
+    for (&sums, [_]process.Effects{ .{}, .{ .layers = &.{.{ .layer = l0, .profile = .{ .air_gap_nm = 150 } }} } }) |*sum, effects| {
+        var n: ParasiticNetwork = .empty;
+        defer n.deinit(gpa);
+        try run(&c, effects, null, &n, &refusal);
+        for (n.kind.items, n.value.items) |kind, v| if (kind == .coupling_cap) {
+            sum.* += v;
+        };
+    }
+    const plate = 8.8541878128 * 3.9 * 0.5 * 2.0 / 0.1 / 1e3;
+    try testing.expectApproxEqRel(plate * (1.0 - 1.0 / 3.9), sums[0] - sums[1], 1e-9);
+    try testing.expect(sums[0] > 1.1 * plate);
 }

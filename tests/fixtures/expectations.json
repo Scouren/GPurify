@@ -5036,7 +5036,7 @@
      },
      "tol": 1e-06
     },
-    "note": "Two met1 2000x200 bars, gap 200. The parallel-plate lower bound eps*t*L/S is 138.1 aF. The manifest's 200 implies a lateral coefficient of 20 aF/um, and `StackJson` has no `coupling_cap_af_um` column, so the absolute value cannot be derived from the deck at all. What IS derivable and exact is the 1/S law against PEX_SPACING_100 and PEX_SPACING_400, and equality with PEX_VERT_COUPLING. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
+    "note": "Two met1 2000x200 bars, gap 200. The parallel-plate lower bound eps*t*L/S is 138.1 aF. The manifest's 200 implies a lateral coefficient of 20 aF/um, and `StackJson` has no `coupling_cap_af_um` column, so the absolute value cannot be derived from the deck at all. What the corpus holds is that it falls by less than half when the gap doubles (PEX_SPACING_100, PEX_SPACING_400), and that it equals PEX_VERT_COUPLING, which states the value: the walls and their fringe, 197.3 aF. FastCap of the cell gives 224.0 aF. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
    },
    {
     "id": "PEX_LONG_WIRE_R",
@@ -5108,15 +5108,15 @@
      },
      "tol": 1e-06
     },
-    "note": "Two met1 2000x200 bars, gap 200. Per net: 10 squares x 0.1 = 1.0 ohm (agrees), and ground capacitance 25 x 0.4 + 40 x 4.4 = 10 + 176 = 186 aF (derived). The manifest's 386 = 186 + 200, so its lateral term is the same non-deck-expressible 200 as PEX_COUPLING_C. The ground half is corroborated; the lateral half is not derivable. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements.",
+    "note": "Two met1 2000x200 bars, gap 200. Per net: 10 squares x 0.1 = 1.0 ohm (agrees), and ground capacitance 25 x 0.4 + 40 x 4.4 = 10 + 176 = 186 aF (derived) for a bar alone. Its long side facing the other bar keeps to ground, per um, eps0*k*(0.593 exp(-2.45 h/s) + 1.29 (s/(s + 27.6 h))^0.219 (t/h)^0.0927) with h = 1.3, s = 0.2, t = 0.4 um, 12.80 aF, for the deck's 40: 186 - 2 x 27.199 = 131.60 aF. FastCap of the cell gives 157.3 with both ends, which no term here prices. The manifest's 386 = 186 + 200, so its lateral term is the same non-deck-expressible 200 as PEX_COUPLING_C. The ground half is corroborated; the lateral half is not derivable. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements.",
     "expect_per_net": {
      "0": {
       "r_ohm": 1.0,
-      "ground_cap_af": 186.0
+      "ground_cap_af": 131.60151929437632
      },
      "1": {
       "r_ohm": 1.0,
-      "ground_cap_af": 186.0
+      "ground_cap_af": 131.60151929437632
      }
     }
    },
@@ -5150,7 +5150,7 @@
      },
      "tol": 1e-06
     },
-    "note": "Gap 100, L 2000: plate bound 276.3 aF; the manifest's 400 needs k=20 aF/um. Absolute underivable, 1/S ratio against PEX_COUPLING_C and PEX_SPACING_400 exact. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 100 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
+    "note": "Gap 100, L 2000: plate bound 276.3 aF; the manifest's 400 needs k=20 aF/um. Absolute underivable, 1.78 times PEX_COUPLING_C, for the fringe falls off slower than 1/S. The closed form gives 351.5 aF, FastCap 388.6. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 100 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
    },
    {
     "id": "PEX_SPACING_400",
@@ -5182,7 +5182,7 @@
      },
      "tol": 1e-06
     },
-    "note": "Gap 400, L 2000: plate bound 69.1 aF; manifest 100 at k=20. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 400 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
+    "note": "Gap 400, L 2000: plate bound 69.1 aF; manifest 100 at k=20. The closed form with its fringe gives 113.6 aF, FastCap 128.0. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 400 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
    },
    {
     "id": "PEX_WIDTH_100",
@@ -5253,7 +5253,7 @@
     "cell": "PEX_VERT",
     "domain": "pex",
     "kind": "coupling_cap",
-    "expect_value": 138.12532987967998,
+    "expect_value": 197.28437749548885,
     "unit": "aF",
     "tol": 1e-06,
     "expect_mismatch": false,
@@ -5278,7 +5278,7 @@
      },
      "tol": 1e-06
     },
-    "note": "PEX_CC rotated 90 degrees. LAW: rotation invariance, so this must equal PEX_COUPLING_C exactly whatever the coefficient. The manifest agrees (200 == 200), which is what makes this the strongest coupling case in the corpus. The value is the parallel-plate lateral limit eps0 * k * t * L / S with eps0 = 8.8541878128 aF/um (CODATA 2018), k = 3.9, t = 0.4 um, L = 2 um and S = 0.2 um, which is 138.12532987967998 aF. The 138.1 that stood here was that same number rounded to four significant figures against an absolute tolerance of 1e-6, so the case could only ever fail once anything was extracted at all. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
+    "note": "PEX_CC rotated 90 degrees. LAW: rotation invariance, so this must equal PEX_COUPLING_C exactly whatever the coefficient. The manifest agrees (200 == 200), which is what makes this the strongest coupling case in the corpus. The value is The closed form of two facing walls (PEX-003): eps0*k*L*(t/s*exp(-0.0546 s/h) + 1.3 w/(w + 5.33 s) + 0.868 (w/(w + s))^0.235 exp(-0.644 s/h)) with eps0 = 8.8541878128 aF/um (CODATA 2018), k = 3.9, L = 2, t = 0.4, w = 0.2, s = 0.2 um and h = 1.3 um: 197.28437749548885 aF. FastCap of the cell gives 224.0 aF; the walls alone, eps0*k*t*L/s, 138.1. EXAMINED (B32): two met1 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
    },
    {
     "id": "PEX_VIA_R",
@@ -5314,10 +5314,10 @@
     "expect_per_net": {
      "0": {
       "r_ohm": 5.18,
-      "ground_cap_af": 118.4
+      "ground_cap_af": 116.0
      }
     },
-    "note": "The cell gained its landing plates: met1 (0,0)-(400,400) and met2 (0,0)-(400,400), both covering the via1 cut at (0,0)-(100,100), so the cut joins two conductors and carries current. One net, two polygons. The closed form is the whole series chain, every term from `params.json`: via_resistance(5.0, 1) = 5.0 ohm, plus met1 400x400 = 1 square x 0.1 ohm/sq = 0.1, plus met2 400x400 = 1 square x 0.08 ohm/sq = 0.08. Total 5.18. The equivalent-rectangle recovery is exact for a square: A = 160000, P = 1600, t^2 - 800t + 160000 has the double root 400. The manifest's 5.0 is the via term alone and is the corroboration for it; the two plate terms are new geometry the manifest predates. Why the total and not the via term alone: `extract_net_into` allocates node 0 = met1, node 1 = met2 and emits met1's segment as 0 -> 1, and `vias_into` emits the cut as node_of[lower] -> node_of[upper] = 0 -> 1 as well, so a via element and a wire element are the same `Parasitic::Resistance` between the same node pair and no fold over the public columns can separate them (finding F13). A dead via still moves this number by 5.0 out of 5.18, and PEX_VIA_R2 is the same two plates with a second cut, so the difference between the two cases is exactly the via term. Asserted per net rather than as a cell total, for two reasons a total cannot carry. First, resistance alone does not pin the plates: squares is length over width, so an 800x800 plate is also one square and also 0.1 ohm, and only the capacitance sees the size. Ground capacitance closes that - met1 0.4x0.4 um is A = 0.16 um^2 and P = 1.6 um, 25 aF/um^2 x 0.16 + 40 aF/um x 1.6 = 4.0 + 64.0 = 68.0 aF; met2 the same shape at its own coefficients is 15 x 0.16 + 30 x 1.6 = 2.4 + 48.0 = 50.4 aF; total 118.4 aF. Second, keying on net 0 is what asserts the cut MERGED the two plates into one net rather than leaving two - a two-net partition would put met2's 0.08 ohm and 50.4 aF on net 1 and this case would go red. Both halves were seen red: perturbed to 5.19 / 118.5 the case reports `extracts 5.18 ohm` and `extracts 118.4 aF`. EXAMINED (B32): met1 and met2 plates joined by one via1 cut: one net of two regions, so 2 R and 2 ground C, plus one via-array resistor: 1 net, 5 elements. The plates are one net, so they do not couple."
+    "note": "The cell gained its landing plates: met1 (0,0)-(400,400) and met2 (0,0)-(400,400), both covering the via1 cut at (0,0)-(100,100), so the cut joins two conductors and carries current. One net, two polygons. The closed form is the whole series chain, every term from `params.json`: via_resistance(5.0, 1) = 5.0 ohm, plus met1 400x400 = 1 square x 0.1 ohm/sq = 0.1, plus met2 400x400 = 1 square x 0.08 ohm/sq = 0.08. Total 5.18. The equivalent-rectangle recovery is exact for a square: A = 160000, P = 1600, t^2 - 800t + 160000 has the double root 400. The manifest's 5.0 is the via term alone and is the corroboration for it; the two plate terms are new geometry the manifest predates. Why the total and not the via term alone: `extract_net_into` allocates node 0 = met1, node 1 = met2 and emits met1's segment as 0 -> 1, and `vias_into` emits the cut as node_of[lower] -> node_of[upper] = 0 -> 1 as well, so a via element and a wire element are the same `Parasitic::Resistance` between the same node pair and no fold over the public columns can separate them (finding F13). A dead via still moves this number by 5.0 out of 5.18, and PEX_VIA_R2 is the same two plates with a second cut, so the difference between the two cases is exactly the via term. Asserted per net rather than as a cell total, for two reasons a total cannot carry. First, resistance alone does not pin the plates: squares is length over width, so an 800x800 plate is also one square and also 0.1 ohm, and only the capacitance sees the size. Ground capacitance closes that - met1 0.4x0.4 um is A = 0.16 um^2 and P = 1.6 um, 25 aF/um^2 x 0.16 + 40 aF/um x 1.6 = 4.0 + 64.0 = 68.0 aF; met2 the same shape at its own coefficients is 30 x 1.6 = 48.0 aF, for its area stands wholly over met1, which is its own net; total 116.0 aF. Second, keying on net 0 is what asserts the cut MERGED the two plates into one net rather than leaving two - a two-net partition would put met2's 0.08 ohm and 48.0 aF on net 1 and this case would go red. Both halves were seen red: perturbed to 5.19 / 118.5 the case reported `extracts 5.18 ohm` and, before the plate's 2.4 aF was taken off, `extracts 118.4 aF`. EXAMINED (B32): met1 and met2 plates joined by one via1 cut: one net of two regions, so 2 R and 2 ground C, plus one via-array resistor: 1 net, 5 elements. The plates are one net, so they do not couple."
    },
    {
     "id": "PEX_VIA_R2",
@@ -5353,17 +5353,17 @@
     "expect_per_net": {
      "0": {
       "r_ohm": 2.68,
-      "ground_cap_af": 118.4
+      "ground_cap_af": 116.0
      }
     },
-    "note": "PEX_VIA1's two plates, unchanged, plus the second cut this cell already drew: met1 (0,0)-(400,400) and met2 (0,0)-(400,400) over via1 cuts at (0,0)-(100,100) and (200,0)-(300,100). Both cuts join the SAME conductor pair, so `vias_into` groups them into one array and `via_resistance`'s frozen doc divides: 5.0 / 2 = 2.5 ohm, vias in parallel, which is why a redundant via lowers resistance. Plus the same two plate terms as PEX_VIA_R - met1 1 square x 0.1 and met2 1 square x 0.08. Total 2.68. The plates are identical to PEX_VIA_R's, so 5.18 - 2.68 = 2.5 is exactly the via term and the pair of cases isolates it by subtraction even though no fold over the public element columns can (see PEX_VIA_R's note and finding F13). The manifest's 10.0 is 5.0 x 2, the old tree summing independent cuts in series; it disagrees with the derivation in the direction the frozen doc comment forbids, and that is the finding this case carries. The ground capacitance is PEX_VIA_R's 118.4 aF unchanged, because the plates are the same two rectangles and a cut is not a conductor - which is the second thing this pair asserts: adding a redundant via must move the resistance and must NOT move the capacitance. EXAMINED (B32): PEX_VIA1's plates with two cuts on the same plate pair, which are one array and one resistor: 1 net, 5 elements."
+    "note": "PEX_VIA1's two plates, unchanged, plus the second cut this cell already drew: met1 (0,0)-(400,400) and met2 (0,0)-(400,400) over via1 cuts at (0,0)-(100,100) and (200,0)-(300,100). Both cuts join the SAME conductor pair, so `vias_into` groups them into one array and `via_resistance`'s frozen doc divides: 5.0 / 2 = 2.5 ohm, vias in parallel, which is why a redundant via lowers resistance. Plus the same two plate terms as PEX_VIA_R - met1 1 square x 0.1 and met2 1 square x 0.08. Total 2.68. The plates are identical to PEX_VIA_R's, so 5.18 - 2.68 = 2.5 is exactly the via term and the pair of cases isolates it by subtraction even though no fold over the public element columns can (see PEX_VIA_R's note and finding F13). The manifest's 10.0 is 5.0 x 2, the old tree summing independent cuts in series; it disagrees with the derivation in the direction the frozen doc comment forbids, and that is the finding this case carries. The ground capacitance is PEX_VIA_R's 116.0 aF unchanged, because the plates are the same two rectangles and a cut is not a conductor - which is the second thing this pair asserts: adding a redundant via must move the resistance and must NOT move the capacitance. EXAMINED (B32): PEX_VIA1's plates with two cuts on the same plate pair, which are one array and one resistor: 1 net, 5 elements."
    },
    {
     "id": "PEX_CROSSOVER",
     "cell": "PEX_XOVER",
     "domain": "pex",
     "kind": "interlayer_cap",
-    "expect_value": 4.604,
+    "expect_value": 30.072,
     "unit": "aF",
     "tol": 0.1,
     "expect_mismatch": false,
@@ -5388,7 +5388,7 @@
      },
      "tol": 0.1
     },
-    "note": "met1 AND met2 = 200x200 = 0.04 um^2; d = met2 bottom 2000 - met1 top 1700 = 300 nm; eps*A/d with k=3.9 gives 4.604 aF. The manifest's 0.4 aF implies a plate coefficient of 10 aF/um^2, which back-solves to a 3.45 um dielectric gap - 11.5x what the stack states and physically absurd for met1-to-met2. Fringe pushes the true value above 4.6, not below. 300 nm is also the correct sky130 met1-met2 separation, so the stack is not the suspect side. EXAMINED (B32): a met1 bar and a met2 bar on two nets, crossing over 200 x 200 nm: 4 elements of R and ground C plus one interlayer coupling: 2 nets, 5 elements."
+    "note": "met1 AND met2 = 200x200 = 0.04 um^2; d = met2 bottom 2000 - met1 top 1700 = 300 nm; eps*A/d with k=3.9 gives 4.604 aF. The fringe is the rest: each of the four sides, over the 0.2 um it crosses, sends the other bar eps0*k*min(r*1.4*(t/d)^0.222, c)*(2/pi)*atan(x/d) aF/um, t = 0.4 and d = 0.3 um, x how far the other bar runs on past the side (0.9 and 0.9 um for met2's, 0.4 and 1.4 for met1's). r is the deck's fringe over eps0*k*1.4*(t/h)^0.222, and c = 1.04*(t/d)^0.153 holds for met1, which has a plane on its other side too. That is 14.54 and 10.93 aF, 30.07 in all. FastCap of the cell gives 90.6 aF: the corners a closed form has no term for. The manifest's 0.4 aF implies a plate coefficient of 10 aF/um^2, which back-solves to a 3.45 um dielectric gap - 11.5x what the stack states and physically absurd for met1-to-met2. Fringe pushes the true value above 4.6, not below. 300 nm is also the correct sky130 met1-met2 separation, so the stack is not the suspect side. EXAMINED (B32): a met1 bar and a met2 bar on two nets, crossing over 200 x 200 nm: 4 elements of R and ground C plus one interlayer coupling: 2 nets, 5 elements."
    },
    {
     "id": "PEX_FILL",
@@ -5555,7 +5555,7 @@
     "cell": "PEX_M2CC",
     "domain": "pex",
     "kind": "coupling_cap_met2",
-    "expect_value": 138.12532987967998,
+    "expect_value": 199.31540061410337,
     "unit": "aF",
     "tol": 1e-06,
     "expect_mismatch": false,
@@ -5580,7 +5580,7 @@
      },
      "tol": 1e-06
     },
-    "note": "LAW VIOLATED BY THE MANIFEST. PEX_M2CC is PEX_CC with layer 7 swapped for layer 9: same 2000x200 bars, same 200 nm gap. The deck gives met1 and met2 the same thickness (400 nm) and the same dielectric_k (3.9), so lateral coupling eps*t*L/S is identical - this must equal PEX_COUPLING_C. The manifest asserts 200 there and 160 here. No physics with this stack produces a 0.8 ratio; the only 0.8 in the deck is the sheet-resistance ratio 0.08/0.1, which has nothing to do with capacitance. The manifest is new-deck-inconsistent and 160 is the number to distrust. Cleanest cross-check in the pex corpus, worth keeping precisely because it fails. The value is the parallel-plate lateral limit eps0 * k * t * L / S with eps0 = 8.8541878128 aF/um (CODATA 2018), k = 3.9, t = 0.4 um, L = 2 um and S = 0.2 um, which is 138.12532987967998 aF. The 138.1 that stood here was that same number rounded to four significant figures against an absolute tolerance of 1e-6, so the case could only ever fail once anything was extracted at all. EXAMINED (B32): two met2 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
+    "note": "LAW VIOLATED BY THE MANIFEST. PEX_M2CC is PEX_CC with layer 7 swapped for layer 9: same 2000x200 bars, same 200 nm gap. The deck gives met1 and met2 the same thickness (400 nm) and the same dielectric_k (3.9), so the walls couple alike, and the fringe differs by the height alone: 1.01 times PEX_COUPLING_C. The manifest asserts 200 there and 160 here. No physics with this stack produces a 0.8 ratio; the only 0.8 in the deck is the sheet-resistance ratio 0.08/0.1, which has nothing to do with capacitance. The manifest is new-deck-inconsistent and 160 is the number to distrust. Cleanest cross-check in the pex corpus, worth keeping precisely because it fails. The value is The closed form of two facing walls (PEX-003): eps0*k*L*(t/s*exp(-0.0546 s/h) + 1.3 w/(w + 5.33 s) + 0.868 (w/(w + s))^0.235 exp(-0.644 s/h)) with eps0 = 8.8541878128 aF/um (CODATA 2018), k = 3.9, L = 2, t = 0.4, w = 0.2, s = 0.2 um and h = 2.0 um: 199.31540061410337 aF. FastCap of the cell gives 228.2 aF; the walls alone, eps0*k*t*L/s, 138.1. EXAMINED (B32): two met2 bars on two nets, one region each: 4 elements of R and ground C, plus the lateral coupling across their 200 nm gap, inside the ten-thickness (4000 nm) halo: 2 nets, 5 elements."
    },
    {
     "id": "PEX_NEG_R",

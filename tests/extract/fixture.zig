@@ -257,5 +257,7 @@ pub fn placed(polys: []const Poly, s: Symmetry, d: [2]i64) !Case {
         }
         shape.* = .{ .layer = poly.layer, .net = poly.net, .xs = xs, .ys = ys };
     }
-    return Case.init(&.{}, shapes, 3);
+    var layers: u16 = 3;
+    for (polys) |p| layers = @max(layers, p.layer + 1);
+    return Case.init(&.{}, shapes, layers);
 }

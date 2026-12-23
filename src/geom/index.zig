@@ -11,6 +11,8 @@
 //!   `isEmpty(ix: *const SpatialIndex) bool`
 //! - `pub fn candidatePairsInto(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void`
 //! - `pub fn crossLayerPairsInto(gpa: Allocator, store: *const GeometryStore, a_layer: LayerId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void`
+//! - `pub fn pairsOfAppend(gpa: Allocator, store: *const GeometryStore, a: PolyId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void`
+//! - `pub fn rowsInAppend(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, box: Bbox, out: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -198,6 +200,41 @@ pub fn crossLayerPairsInto(gpa: Allocator, store: *const GeometryStore, a_layer:
     _ = try prunePairs(gpa, store, b_index, a_layer, distance, .cross, out);
 }
 
+/// Every polygon on the index's layer whose box is within `distance` of row
+/// `a`'s, `a` itself among them when it is on that layer, as pairs appended
+/// to `out`, ascending and without repeats: `crossLayerPairsInto` one row
+/// at a time, for a caller that keeps no list of a whole layer's pairs.
+/// Asserts `b_index` was built.
+pub fn pairsOfAppend(gpa: Allocator, store: *const GeometryStore, a: PolyId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void {
+    assert(b_index.layer != null and distance >= 0);
+    _ = try gatherRow(gpa, store, b_index, distance, a, .cross, out);
+}
+
+/// Every row of the index's layer whose box shares a point with `box`,
+/// appended to `out`, ascending and without repeats. Asserts `ix` was built.
+pub fn rowsInAppend(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, box: Bbox, out: *std.ArrayList(u32)) Allocator.Error!void {
+    assert(ix.layer != null and box.xlo <= box.xhi and box.ylo <= box.yhi);
+    const from = out.items.len;
+    for (ix.levels.items) |*level| {
+        const f = level.cells(ix.extent, box, 0);
+        for (f[2]..f[3] + 1) |row| for (f[0]..f[1] + 1) |col| {
+            const k = level.bucket(row, col);
+            for (ix.rows.items[ix.bucket_start.items[k]..ix.bucket_start.items[k + 1]]) |r| {
+                if (box.within(store.polyBbox(@fromBackingInt(r)), 0)) try out.append(gpa, r);
+            }
+        };
+    }
+    const found = out.items[from..];
+    std.mem.sortUnstable(u32, found, {}, std.sort.asc(u32));
+    var kept: usize = 0;
+    for (found) |r| {
+        if (kept > 0 and found[kept - 1] == r) continue;
+        found[kept] = r;
+        kept += 1;
+    }
+    out.shrinkRetainingCapacity(from + kept);
+}
+
 // ---- private ----
 
 /// The size class of a box: the least powers of eight no less than its
@@ -243,20 +280,28 @@ fn prunePairs(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialInd
     var compared: u64 = 0;
     for (rows.start..rows.end) |row| {
         const a: PolyId = @fromBackingInt(@intCast(row));
-        const from = out.items.len;
-        for (ix.levels.items) |*l| compared += try gatherLevel(gpa, store, ix, l, distance, a, mode, out);
-        // A box filed under several cells is gathered from each.
-        const found = out.items[from..];
-        std.mem.sortUnstable(Pair, found, {}, pairLess);
-        var kept: usize = 0;
-        for (found) |p| {
-            if (kept > 0 and found[kept - 1].key() == p.key()) continue;
-            found[kept] = p;
-            kept += 1;
-        }
-        out.shrinkRetainingCapacity(from + kept);
+        compared += try gatherRow(gpa, store, ix, distance, a, mode, out);
     }
     if (builtin.mode == .debug) assertComplete(store, ix.layer.?, layer, distance, mode, out.items);
+    return compared;
+}
+
+/// Appends row `a`'s pairs, ascending and without repeats; returns how many
+/// filed rows it compared.
+fn gatherRow(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, distance: Dbu, a: PolyId, comptime mode: Same, out: *std.ArrayList(Pair)) Allocator.Error!u64 {
+    const from = out.items.len;
+    var compared: u64 = 0;
+    for (ix.levels.items) |*l| compared += try gatherLevel(gpa, store, ix, l, distance, a, mode, out);
+    // A box filed under several cells is gathered from each.
+    const found = out.items[from..];
+    std.mem.sortUnstable(Pair, found, {}, pairLess);
+    var kept: usize = 0;
+    for (found) |p| {
+        if (kept > 0 and found[kept - 1].key() == p.key()) continue;
+        found[kept] = p;
+        kept += 1;
+    }
+    out.shrinkRetainingCapacity(from + kept);
     return compared;
 }
 

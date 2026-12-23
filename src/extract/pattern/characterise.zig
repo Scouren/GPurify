@@ -285,7 +285,11 @@ const Solver = struct {
     /// The boxes' Maxwell matrix: net 0's ground and its coupling to net 1
     /// (0 alone), aF.
     fn solve(s: *Solver, boxes: []const Box, diag: *Diagnostic) Error!PerUm {
-        const gpa = s.gpa;
+        // Its own memory, given back whole: a stack takes hundreds of
+        // solves, and a command's arena would hold every one of them.
+        var scratch: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer scratch.deinit();
+        const gpa = scratch.allocator();
         var builder: geom.GeometryStoreBuilder = .empty;
         defer builder.deinit(gpa);
         for (boxes) |b| _ = try builder.push(gpa, b.layer, &.{ b.r.xlo, b.r.xhi, b.r.xhi, b.r.xlo }, &.{ b.r.ylo, b.r.ylo, b.r.yhi, b.r.yhi });
