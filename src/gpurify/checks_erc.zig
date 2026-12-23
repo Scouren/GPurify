@@ -48,6 +48,7 @@ const report = check.report;
 const MacroPinAntenna = erc.antenna.tables.MacroPinAntenna;
 const PinValue = erc.antenna.tables.PinValue;
 const Loaded = @import("load.zig").Loaded;
+const erc_lost = @import("erc_lost.zig");
 const Extracted = @import("extracted.zig").Extracted;
 const CompareOptions = check.lvs.CompareOptions;
 const placeCurrents = @import("currents.zig").placeCurrents;
@@ -157,6 +158,7 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
         const cause = try pex_unstated.netRefusal(run_arena, loaded, extracted, row);
         try out.refusals.append(run_arena, .{ .rule = u.rule, .why = if (u.certain) cause else try std.fmt.allocPrint(run_arena, "a net it follows may be the cause: {s}", .{cause}) });
     }
+    try erc_lost.withholdInto(scratch, run_arena, loaded, inputs, &violations, runs.items, &out.refusals);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);

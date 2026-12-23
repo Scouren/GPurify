@@ -117,26 +117,54 @@ fn klayoutBoxes(arena: Allocator, text: []const u8, name: []const u8) ![]Rect {
     return out.items;
 }
 
+/// Adds up to six texts, each spelling a name of `l`'s labels, on no met1
+/// shape (between them, or past them all); how many.
+fn straysInto(arena: Allocator, r: std.Random, l: *Layout) !u32 {
+    const placed = l.labels.items.len;
+    var added: u32 = 0;
+    for (0..if (placed == 0) 0 else 6) |_| {
+        const x = r.intRangeLessThan(i64, 0, 60) * 100 + 50;
+        const y = r.intRangeLessThan(i64, 0, 60) * 100 + 50;
+        const over = for (l.shapes.items) |s| {
+            const b = ns.rectOf(s);
+            if (std.mem.eql(u8, s.layer, "met1") and x >= b[0] and x <= b[2] and y >= b[1] and y <= b[3]) break true;
+        } else false;
+        if (over) continue;
+        try l.label(arena, "lbl", x, y, l.labels.items[r.uintLessThan(usize, placed)].text);
+        added += 1;
+    }
+    return added;
+}
+
 // ---- tests ----
 
 test "selection by net name equals KLayout's nets in deep mode, box for box" {
     // Oracle: KLayout 0.30's `nets` on a deep netter with the same
     // connectivity (a second implementation, run as a separate process):
     // the shapes of each net whose name matches, as drawn. Layouts keep the
-    // two tools' touch and naming rules from differing (`layoutOf`).
+    // two tools' touch and naming rules from differing (`layoutOf`). The
+    // same file holds texts on no met1, which name no net in KLayout; here
+    // each is one warning and changes no selection (catalog LVS-001).
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
     const deck = try c.newDeck(a, &.{ "met1", "via", "met2", "lbl" }, deck_body);
     var prng: std.Random.DefaultPrng = .init(0x6b1a7);
     var compared: [selections.len]usize = @splat(0);
+    var lost: u32 = 0;
     for (0..24) |seed| {
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        const l = try layoutOf(a, prng.random());
+        var l = try layoutOf(a, prng.random());
+        const strays = try straysInto(a, prng.random(), &l);
+        lost += strays;
         var f: Fixture = .init("net_select/klayout", &.{"DRC-121"}, deck, harness.drc);
         f.layout = l;
         const ran = try harness.run(a, &f);
+        const rows = for (ran.outputs.runs.items) |run| {
+            if (std.mem.eql(u8, ran.loaded.strings.resolve(run.rule), "lvs.unplaced_label")) break run.violations;
+        } else 0;
+        try testing.expectEqual(strays, rows);
         try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = try harness.written(a, deck, &l) });
         try tmp.dir.writeFile(io, .{ .sub_path = "k.lvs", .data = script });
         var diag: testgen.oracle.Diagnostic = .{};
@@ -156,4 +184,5 @@ test "selection by net name equals KLayout's nets in deep mode, box for box" {
         }
     }
     for (compared) |n| try testing.expect(n > 0);
+    try testing.expect(lost > 24);
 }

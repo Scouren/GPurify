@@ -166,7 +166,9 @@ fn pinsInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     var no_net: Fixture = .init("pins/label_on_no_net", &.{"DRC-007"}, deck, harness.drc);
     no_net.layout = try drawn(arena, .{ 400, 400, 600, 600 });
     try no_net.layout.label(arena, "met1_label", 5000, 5000, "A");
-    try no_net.claim(arena, .{ .passes = false });
+    // A label on no shape is a warning at its point, and the run goes on.
+    try no_net.claim(arena, .rule("lvs.unplaced_label", &.{Finding.any().pinned(5000, 5000)}));
+    try no_net.claim(arena, .{ .passes = true });
     try out.append(arena, no_net);
 }
 

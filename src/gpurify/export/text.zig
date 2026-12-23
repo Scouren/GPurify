@@ -18,7 +18,7 @@
 //! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) std.Io.Writer.Error!void`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
-//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) std.Io.Writer.Error!void`
+//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, lost: []const Lost, early: bool) std.Io.Writer.Error!void`
 //! - `pub fn writeSummary(w: *std.Io.Writer, summary: Summary) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -43,6 +43,7 @@ const Discrepancy = lvs.verdict.Discrepancy;
 const float = geom.float;
 const assert = std.debug.assert;
 const lvs_result = @import("../lvs_result/root.zig");
+const Lost = @import("../unplaced.zig").Lost;
 
 /// Whether a stage ran; a skip or refusal carries its reason.
 pub const StageStatus = union(enum) {
@@ -174,8 +175,9 @@ pub fn writeMerges(w: *Writer, strings: *const StrTable, placements: []const Pla
 /// netlist's indices; every name prints bare as `strings` resolves it, and
 /// a net with no name as `unnamed`. An `early` comparison (catalog
 /// LVS-082) says so on the verdict line, `lvs (early): `, and after it
-/// names every check it left out.
-pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, early: bool) Writer.Error!void {
+/// names every check it left out. Whatever the verdict, the names `lost` to
+/// labels on no shape follow it, each with its label.
+pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, lost: []const Lost, early: bool) Writer.Error!void {
     const v = verdict orelse return;
     try w.writeAll(if (early) "lvs (early): " else "lvs: ");
     switch (v) {
@@ -190,6 +192,10 @@ pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, fou
             try w.print("mismatch, {d} discrepancies:\n", .{found.len});
             for (found) |d| try writeDiscrepancy(w, strings, d);
         },
+    }
+    if (lost.len > 0) {
+        try w.writeAll("lvs names no net carries:\n");
+        for (lost) |l| try w.print("  {s}, {s}\n", .{ strings.resolve(l.name), l.why });
     }
     if (!early) return;
     try w.writeAll("lvs (early) left out:\n");
@@ -259,7 +265,11 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         if (r.shape_b != report.no_shape) try w.print(" and shape {d}", .{@backingInt(r.shape_b)});
         if (v.labelsOf(row)) |names| try w.print(" labels {s} and {s}", .{ strings.resolve(names[0]), strings.resolve(names[1]) });
         if (v.loadOf(row)) |load| try w.print(" loaded most by {s} {s}", .{ strings.resolve(load.instance), strings.resolve(load.terminal) });
-        if (v.subjectOf(row)) |x| try w.print(" {t} {s}", .{ x.what, strings.resolve(x.name) });
+        if (v.subjectOf(row)) |x| {
+            try w.print(" {t} {s}", .{ x.what, strings.resolve(x.name) });
+            if (x.layer) |layer| try w.print(" on {s}", .{strings.resolve(layer)});
+            if (x.cell) |cell| try w.print(" in cell {s}", .{strings.resolve(cell)});
+        }
         if (v.fixOf(row)) |fix| {
             try w.writeAll(" fix ");
             try writeMeasurement(w, grid, fix);
@@ -381,7 +391,7 @@ test "a run renders to this exact text" {
     try writeRuns(&out.writer, &strings, &runs, &refusals);
     try writeViolations(&out.writer, &strings, &layers, grid, &violations, &waived);
     try writeMerges(&out.writer, &strings, &.{}, &.{}, &no_merges, &no_merges);
-    try writeVerdict(&out.writer, &strings, null, &.{}, false);
+    try writeVerdict(&out.writer, &strings, null, &.{}, &.{}, false);
     try writeSummary(&out.writer, summary);
     try std.testing.expectEqualStrings(
         \\rules:
@@ -450,9 +460,9 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
     var out: Writer.Allocating = .init(gpa);
     defer out.deinit();
     try writeMerges(&out.writer, &strings, &placements, &unpaired, &layout_merges, &reference_merges);
-    try writeVerdict(&out.writer, &strings, .mismatch, &found, false);
-    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{}, false);
-    try writeVerdict(&out.writer, &strings, .match, &.{}, false);
+    try writeVerdict(&out.writer, &strings, .mismatch, &found, &.{}, false);
+    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{}, &.{}, false);
+    try writeVerdict(&out.writer, &strings, .match, &.{}, &.{.{ .name = vdd, .why = "a port of the reference: its label at (1, 2) um on met1_label in cell TOP lies on no shape" }}, false);
     try std.testing.expectEqualStrings(
         \\lvs unpaired instances:
         \\  X1.X2 (inv): none of its 2 devices has a partner in the layout
@@ -472,6 +482,8 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
         \\  a class holds 2 layout nodes against 3 reference nodes
         \\lvs: inconclusive, refinement kept splitting a class past its round limit
         \\lvs: match
+        \\lvs names no net carries:
+        \\  VDD, a port of the reference: its label at (1, 2) um on met1_label in cell TOP lies on no shape
         \\
     , out.written());
 }

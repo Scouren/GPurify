@@ -16,6 +16,7 @@ const ParasiticNetwork = extract.network.ParasiticNetwork;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const Outputs = @import("run.zig").Outputs;
+const unplaced = @import("unplaced.zig");
 
 /// Scales `out`'s networks by the deck's `pex_scale` lines; null when
 /// done, else why the stage is refused.
@@ -28,7 +29,7 @@ pub fn scaleOutputs(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
         for (row.nets) |name| {
             // `get`, never `intern`: a name the run never saw is no net.
             const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
-            if (pieces.len == 0) return try std.fmt.allocPrint(run_arena, "pex_scale: no extracted net is named {s}", .{name});
+            if (pieces.len == 0) return try std.fmt.allocPrint(run_arena, "pex_scale: no extracted net is named {s}{s}", .{ name, try unplaced.clause(run_arena, loaded, name) });
             for (pieces) |n| flags[@backingInt(n)] = true;
         }
         const f: extract.scale.Factors = .{ .resistance = row.factors[0], .capacitance = row.factors[1], .coupling = row.factors[2], .inductance = row.factors[3] };

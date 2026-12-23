@@ -46,6 +46,7 @@ const rects = @import("rects.zig");
 const couple = @import("couple.zig");
 const devices = @import("devices.zig");
 const finish = @import("finish.zig");
+const unplaced = @import("../../unplaced.zig");
 
 /// Where wire parasitics come from.
 pub const Wires = union(enum) {
@@ -147,7 +148,7 @@ pub fn pinNetsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Ex
         nets.shrinkRetainingCapacity(from + run);
         if (run == 0) {
             const hint = if (is_substrate) ", and the deck declares no substrate geometry" else "";
-            diag.message = try arena.print("pin {s} names no net in the layout: no label carries it{s}", .{ pin.name, hint });
+            diag.message = try arena.print("pin {s} names no net in the layout: no label carries it{s}{s}", .{ pin.name, hint, try unplaced.clause(arena, loaded, pin.name) });
             return error.MissingPin;
         }
         try start.append(arena, @intCast(nets.items.len));

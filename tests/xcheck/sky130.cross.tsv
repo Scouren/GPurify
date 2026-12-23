@@ -13,126 +13,22 @@
 #   labels   the rule ids the structure tests, / separated (- for several)
 #   box      x1 y1 x2 y2, in the layout's database units (- for several)
 #   cause    why; `untraced` where nobody has looked yet
-cap2m.3	gpurify	sky130_rules	fail	cap2m.5	1498000 1498000 1504995 1504000	untraced
-cap2m.3	gpurify	sky130_rules	pass	cap2m.5	-2000 1598000 4000 1604000	untraced
-cap2m.3	gpurify	sky130_rules	pass	cap2m.5	1398000 1498000 1405000 1504000	untraced
-capm.3	gpurify	sky130_rules	fail	capm.5	1198000 1498000 1204335 1504000	untraced
-capm.3	gpurify	sky130_rules	pass	capm.5	1098000 1498000 1104340 1504000	untraced
-capm.3	gpurify	sky130_rules	pass	capm.5	1298000 1498000 1304000 1504000	untraced
-hvtr.2	gpurify	sky130_rules	fail	hvtr.4	898000 -2000 903000 2500	untraced
-li.1.core	foundry	sky130_rules	pass	li.3.cross	798000 998000 807785 1007000	untraced
-li.3	foundry	sky130_rules	fail	li.3.cross	698000 998000 709500 1007000	untraced
-li.5	gpurify	sky130_rules	fail	licon.1	597700 1997700 603300 2009000	untraced
-li.5	gpurify	sky130_rules	fail	licon.11	397500 1997500 403200 2003000	untraced
-li.5	gpurify	sky130_rules	fail	licon.15	697800 797800 702370 802370	untraced
-li.5	gpurify	sky130_rules	fail	licon.5b	798000 1998000 804000 2003000	untraced
-li.5	gpurify	sky130_rules	fail	licon.5b	898000 1998000 904000 2003000	untraced
-li.5	gpurify	sky130_rules	fail	licon.5b	998000 1998000 1004000 2003000	untraced
-li.5	gpurify	sky130_rules	fail	licon.6(core)	397000 797000 408000 808000	untraced
-li.5	gpurify	sky130_rules	fail	licon.6(core)	497000 797000 508000 808000	untraced
-li.5	gpurify	sky130_rules	fail	licon.9	1197700 1997700 1203500 2003300	untraced
-li.5	gpurify	sky130_rules	fail	licon.ANG.1	198000 1498000 202170 1502170	untraced
-li.5	gpurify	sky130_rules	fail	licon.CON.13	497800 1397800 506200 1405050	untraced
-li.5	gpurify	sky130_rules	fail	licon.CON.xx	697800 1397800 706200 1405050	untraced
-li.5	gpurify	sky130_rules	fail	licon.CON.xx	797800 1397800 806200 1405050	untraced
-li.5	gpurify	sky130_rules	fail	licon.SP.15	1198000 1398000 1202850 1406470	untraced
-li.5	gpurify	sky130_rules	fail	licon.SP.15	1298000 1398000 1302835 1406455	untraced
-li.5	gpurify	sky130_rules	fail	licon.SP.16	998000 1398000 1002885 1404000	untraced
-li.5	gpurify	sky130_rules	pass	licon.1	497700 1997700 503300 2009000	untraced
-li.5	gpurify	sky130_rules	pass	licon.11	297500 1997500 303200 2003000	untraced
-li.5	gpurify	sky130_rules	pass	licon.15	597800 797800 602370 802370	untraced
-li.5	gpurify	sky130_rules	pass	licon.15	797000 797000 808000 808000	untraced
-li.5	gpurify	sky130_rules	pass	licon.5b	698000 1998000 704000 2003000	untraced
-li.5	gpurify	sky130_rules	pass	licon.6(core)	297000 797000 308000 808000	untraced
-li.5	gpurify	sky130_rules	pass	licon.9	1097700 1997700 1103500 2003300	untraced
-li.5	gpurify	sky130_rules	pass	licon.ANG.1	297500 1497500 311000 1511000	untraced
-li.5	gpurify	sky130_rules	pass	licon.ANG.1	98000 1498000 102170 1502170	untraced
-li.5	gpurify	sky130_rules	pass	licon.CON.13	397800 1397800 406200 1405050	untraced
-li.5	gpurify	sky130_rules	pass	licon.CON.xx	597800 1397800 606200 1405050	untraced
-li.5	gpurify	sky130_rules	pass	licon.SP.15	-2800 1498000 2850 1506470	untraced
-li.5	gpurify	sky130_rules	pass	licon.SP.15	1098000 1398000 1102855 1406475	untraced
-li.5	gpurify	sky130_rules	pass	licon.SP.15	1398000 1398000 1402830 1406450	untraced
-li.5	gpurify	sky130_rules	pass	licon.SP.15	1498000 1398000 1503020 1404000	untraced
-li.5	gpurify	sky130_rules	pass	licon.SP.16	898000 1398000 902890 1404000	untraced
-licon.1b	gpurify	sky130_rules	fail	licon.CON.xx	697800 1397800 706200 1405050	untraced
-licon.1b	gpurify	sky130_rules	fail	licon.CON.xx	797800 1397800 806200 1405050	untraced
-licon.9	gpurify	sky130_rules	fail	licon.CON.13	497800 1397800 506200 1405050	untraced
-licon.9	gpurify	sky130_rules	pass	licon.CON.xx	597800 1397800 606200 1405050	untraced
-m2.5	gpurify	sky130_rules	fail	via.1a	1298000 1598000 1302150 1602155	untraced
-m2.5	gpurify	sky130_rules	fail	via.1a	1398000 1598000 1402145 1602150	untraced
-m2.5	gpurify	sky130_rules	fail	via.1a	1498000 1598000 1502150 1602150	untraced
-m2.5	gpurify	sky130_rules	fail	via.ring.max	397500 1697500 411000 1711000	untraced
-m2.5	gpurify	sky130_rules	fail	via.ring.min	197500 1697500 211000 1711000	untraced
-m2.5	gpurify	sky130_rules	fail	via.ring.seal	598000 1697500 611000 1711000	untraced
-m2.5	gpurify	sky130_rules	pass	via.1a	-2500 1697500 11000 1711000	untraced
-m2.5	gpurify	sky130_rules	pass	via.1a	1198000 1598000 1202150 1602150	untraced
-m2.5	gpurify	sky130_rules	pass	via.ring.max	297500 1697500 311000 1711000	untraced
-m2.5	gpurify	sky130_rules	pass	via.ring.min	97500 1697500 111000 1711000	untraced
-m2.5	gpurify	sky130_rules	pass	via.ring.seal	497500 1697500 511000 1711000	untraced
-nsd.8	gpurify	sky130_rules	pass	hv.*	897500 1497500 906000 1503500	untraced
-nwell.9	foundry	sky130_rules	fail	vhvi.8	1098000 97700 1117500 105000	untraced
-nwell.9	foundry	sky130_rules	fail	vhvi.8	1298000 98000 1319235 105000	untraced
-nwell.9	foundry	sky130_rules	fail	vhvi.8	698000 98000 719235 105000	untraced
-nwell.9	foundry	sky130_rules	pass	vhvi.8	1198000 98000 1219240 105000	untraced
-nwell.9	foundry	sky130_rules	pass	vhvi.8	598000 98000 619240 105000	untraced
-nwell.9	foundry	sky130_rules	pass	vhvi.8	898000 98000 919235 105000	untraced
-nwell.9	foundry	sky130_rules	pass	vhvi.8	998000 97700 1017500 105000	untraced
-via.4a	gpurify	sky130_rules	fail	via.1a	1298000 1598000 1302150 1602155	untraced
-via.4a	gpurify	sky130_rules	fail	via.1a	1398000 1598000 1402145 1602150	untraced
-via.4a	gpurify	sky130_rules	fail	via.1a	1498000 1598000 1502150 1602150	untraced
-via.4a	gpurify	sky130_rules	fail	via.ring.max	397500 1697500 411000 1711000	untraced
-via.4a	gpurify	sky130_rules	fail	via.ring.min	197500 1697500 211000 1711000	untraced
-via.4a	gpurify	sky130_rules	fail	via.ring.seal	598000 1697500 611000 1711000	untraced
-via.4a	gpurify	sky130_rules	pass	via.1a	-2500 1697500 11000 1711000	untraced
-via.4a	gpurify	sky130_rules	pass	via.ring.max	297500 1697500 311000 1711000	untraced
-via.4a	gpurify	sky130_rules	pass	via.ring.min	97500 1697500 111000 1711000	untraced
-via.4a	gpurify	sky130_rules	pass	via.ring.seal	497500 1697500 511000 1711000	untraced
-via.5a	gpurify	sky130_rules	fail	m2.4	1297950 997945 1302205 1002205	untraced
-via.5a	gpurify	sky130_rules	fail	m2.4(core)	997000 997000 1008000 1008000	untraced
-via.5a	gpurify	sky130_rules	fail	m2.5	-2080 1097945 2235 1102205	untraced
-via.5a	gpurify	sky130_rules	fail	via.1a	1298000 1598000 1302150 1602155	untraced
-via.5a	gpurify	sky130_rules	fail	via.1a	1398000 1598000 1402145 1602150	untraced
-via.5a	gpurify	sky130_rules	fail	via.1a	1498000 1598000 1502150 1602150	untraced
-via.5a	gpurify	sky130_rules	fail	via.ring.max	397500 1697500 411000 1711000	untraced
-via.5a	gpurify	sky130_rules	fail	via.ring.min	197500 1697500 211000 1711000	untraced
-via.5a	gpurify	sky130_rules	fail	via.ring.seal	598000 1697500 611000 1711000	untraced
-via.5a	gpurify	sky130_rules	pass	m2.4	1197945 997945 1202205 1002205	untraced
-via.5a	gpurify	sky130_rules	pass	m2.4	1397000 997000 1408000 1008000	untraced
-via.5a	gpurify	sky130_rules	pass	m2.4(core)	1097960 997955 1102195 1002195	untraced
-via.5a	gpurify	sky130_rules	pass	m2.4(core)	897000 997000 908000 1008000	untraced
-via.5a	gpurify	sky130_rules	pass	m2.5	1497915 997945 1502235 1002205	untraced
-via.5a	gpurify	sky130_rules	pass	m2.5	97000 1097000 108000 1108000	untraced
-via.5a	gpurify	sky130_rules	pass	via.1a	-2500 1697500 11000 1711000	untraced
-via.5a	gpurify	sky130_rules	pass	via.1a	1198000 1598000 1202150 1602150	untraced
-via.5a	gpurify	sky130_rules	pass	via.ring.max	297500 1697500 311000 1711000	untraced
-via.5a	gpurify	sky130_rules	pass	via.ring.min	97500 1697500 111000 1711000	untraced
-via.5a	gpurify	sky130_rules	pass	via.ring.seal	497500 1697500 511000 1711000	untraced
-via2.5	gpurify	sky130_rules	fail	via2.1a	798000 1698000 802200 1702205	untraced
-via2.5	gpurify	sky130_rules	fail	via2.1a	898000 1698000 902195 1702200	untraced
-via2.5	gpurify	sky130_rules	fail	via2.1a	998000 1698000 1002200 1702200	untraced
-via2.5	gpurify	sky130_rules	fail	via2.ring.max	1497500 1697500 1511000 1711000	untraced
-via2.5	gpurify	sky130_rules	fail	via2.ring.min	1297500 1697500 1311000 1711000	untraced
-via2.5	gpurify	sky130_rules	fail	via2.ring.seal	98000 1797500 111000 1811000	untraced
-via2.5	gpurify	sky130_rules	pass	via2.1a	1097500 1697500 1111000 1711000	untraced
-via2.5	gpurify	sky130_rules	pass	via2.1a	698000 1698000 702200 1702200	untraced
-via2.5	gpurify	sky130_rules	pass	via2.ring.max	1397500 1697500 1411000 1711000	untraced
-via2.5	gpurify	sky130_rules	pass	via2.ring.min	1197500 1697500 1211000 1711000	untraced
-via2.5	gpurify	sky130_rules	pass	via2.ring.seal	-2500 1797500 11000 1811000	untraced
-via3.4	gpurify	sky130_rules	pass	via3.1	597500 1797500 611000 1811000	untraced
-via3.5	gpurify	sky130_rules	fail	capm.5	1198000 1498000 1204335 1504000	untraced
-via3.5	gpurify	sky130_rules	fail	via3.1	298000 1798000 302200 1802205	untraced
-via3.5	gpurify	sky130_rules	fail	via3.1	398000 1798000 402195 1802200	untraced
-via3.5	gpurify	sky130_rules	fail	via3.1	498000 1798000 502200 1802200	untraced
-via3.5	gpurify	sky130_rules	pass	capm.5	1098000 1498000 1104340 1504000	untraced
-via3.5	gpurify	sky130_rules	pass	capm.5	1298000 1498000 1304000 1504000	untraced
-via3.5	gpurify	sky130_rules	pass	via3.1	198000 1798000 202200 1802200	untraced
-via3.5	gpurify	sky130_rules	pass	via3.1	597500 1797500 611000 1811000	untraced
-via4.4	gpurify	sky130_rules	fail	via4.ring.max	1497500 1797500 1511000 1811000	untraced
-via4.4	gpurify	sky130_rules	fail	via4.ring.min	1297500 1797500 1311000 1811000	untraced
-via4.4	gpurify	sky130_rules	fail	via4.ring.seal	98000 1897500 111000 1911000	untraced
-via4.4	gpurify	sky130_rules	pass	via4.1	1097500 1797500 1111000 1811000	untraced
-via4.4	gpurify	sky130_rules	pass	via4.ring.max	1397500 1797500 1411000 1811000	untraced
-via4.4	gpurify	sky130_rules	pass	via4.ring.min	1197500 1797500 1211000 1811000	untraced
-via4.4	gpurify	sky130_rules	pass	via4.ring.seal	-2500 1897500 11000 1911000	untraced
-x.3a	foundry	sky130_rules	fail	licon.ANG.1	198000 1498000 202170 1502170	untraced
-x.3a	foundry	sky130_rules	pass	licon.ANG.1	297500 1497500 311000 1511000	untraced
+cap2m.3	gpurify	sky130_rules	pass	cap2m.5	298000 1698000 304000 1704000	no met4 under the plate; the foundry measures from met4 edges and finds none; "Minimum enclosure of capm (top_plate) by met2" [S1] backs ours
+capm.3	gpurify	sky130_rules	pass	capm.5	-2000 1698000 4000 1704000	no met3 under the plate; the foundry measures from met3 edges and finds none; "Minimum enclosure of capm (top_plate) by met2" [S1] backs ours
+hvtr.2	gpurify	sky130_rules	fail	hvtr.4	898000 -2000 903000 2500	a tie: hvtr laps over hvtp; the foundry reports it as MR_hvtr.CON.1 alone, ours as hvtr.4 and as a space of 0; "Min spacing between hvtp to hvtr" [S1] backs both
+li.1.core	foundry	sky130_rules	pass	li.3.cross	1098000 1098000 1107785 1107000	li across the core's edge; the foundry cuts it there and measures the sliver left inside, 0.015 wide, of a wire 0.8 wide; [S1] has no core width, and a drawn width backs ours
+li.3	foundry	sky130_rules	fail	li.3.cross	998000 1098000 1009500 1107000	a tie: ours reports the gap as li.3.cross
+li.5	gpurify	sky130_rules	fail	licon.4	797800 197800 803200 203200	no li over the licon; the foundry has no rule for one and measures from li edges; "Enclosure of licon by one of two adjacent LI sides" [S1] backs ours
+licon.1b	gpurify	sky130_rules	fail	licon.CON.xx	1097800 1497800 1106200 1505050	a tie: a square licon in a precision resistor; the foundry reports MR_licon.CON.xx alone; "Min and max width of licon inside prec_resistor" 0.19 [S1] backs ours too
+licon.1b	gpurify	sky130_rules	fail	licon.CON.xx	997800 1497800 1006200 1505050	a tie: a square licon in a precision resistor; the foundry reports MR_licon.CON.xx alone; "Min and max width of licon inside prec_resistor" 0.19 [S1] backs ours too
+licon.9	gpurify	sky130_rules	fail	licon.CON.13	797800 1497800 806200 1505050	the licon lies in psdm, outside rpm; the foundry measures a space and passes an overlap; "Spacing, no overlap, between poly_licon and psdm" [S1] backs ours
+licon.9	gpurify	sky130_rules	pass	licon.CON.xx	897800 1497800 906200 1505050	the licon lies in psdm, outside rpm; the foundry measures a space and passes an overlap; "Spacing, no overlap, between poly_licon and psdm" [S1] backs ours
+nsd.8	gpurify	sky130_rules	pass	hv.*	1197500 1597500 1206000 1603500	nsdm laps over a p-tap; the foundry looks at diff alone; "Nsdm and psdm cannot overlap diff/tap regions of opposite doping" [S1] backs ours
+via3.4	gpurify	sky130_rules	pass	via3.1	897500 1897500 911000 1911000	a seal ring's via3 with no met3; the foundry asks for met3 under a box alone (via3.4_a); "Via3 must be enclosed by Met3" [S1] has no exemption and backs ours
+via3.5	gpurify	sky130_rules	pass	via3.1	897500 1897500 911000 1911000	a seal ring's via3 with no met3; the foundry asks for met3 under a box alone (via3.4_a); "Via3 must be enclosed by Met3 on one of two adjacent sides" [S1] has no exemption and backs ours
+via4.4	gpurify	sky130_rules	pass	via4.ring.seal	297500 1997500 311000 2011000	a seal ring's via4 with no met4; the foundry asks for met4 under a box alone, though its text says "m4 must enclose all via4" [S14]; [S1] backs ours
+x.2	foundry	sky130_rules	fail	licon.ANG.1	497900 1597900 502270 1602270	a tie: ours reports the licon as MR_licon.ANG.1
+x.2	foundry	sky130_rules	pass	licon.ANG.1	597500 1597500 611000 1611000	inside the seal ring, where [S1] x.3 permits every angle "for all the layers"; backs ours
+x.2	foundry	sky130_rules	pass	x.2.capm	197500 297500 211000 311000	inside the 20V marker; "45 degree angles allowed on diff, tap inside UHVI" [S1] x.2c backs ours
+x.2	foundry	sky130_rules	pass	x.2.capm	297500 297500 311000 311000	in the ESD marker; [S1] x.2 exempts poly of "ESD flare gates"; backs ours
+x.2	foundry	sky130_rules	pass	x.2.capm	97500 297500 111000 311000	inside the seal ring, where [S1] x.3 permits every angle "for all the layers"; backs ours

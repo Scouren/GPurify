@@ -292,7 +292,7 @@ test "early: blocks by name and pins, top-level parameters left out, swapped por
         try testing.expect(std.mem.find(u8, text.written(), "(early: blocks and top-level connectivity only)") != null);
         for (lvs_result.early_left_out) |what| try testing.expect(std.mem.find(u8, text.written(), what) != null);
         var stdout: std.Io.Writer.Allocating = .init(arena);
-        try gpurify.@"export".text.writeVerdict(&stdout.writer, &early.loaded.strings, early.outputs.lvs.?.verdict, early.outputs.lvs.?.found.items, true);
+        try gpurify.@"export".text.writeVerdict(&stdout.writer, &early.loaded.strings, early.outputs.lvs.?.verdict, early.outputs.lvs.?.found.items, &.{}, true);
         try testing.expect(std.mem.startsWith(u8, stdout.written(), "lvs (early): "));
         try testing.expect(std.mem.find(u8, stdout.written(), "device parameters") != null);
     }

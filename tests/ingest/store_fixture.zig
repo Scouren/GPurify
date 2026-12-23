@@ -35,7 +35,6 @@ pub const Read = struct {
     store: GeometryStore = .empty,
     provenance: ingest.Provenance = .{},
     tags: std.ArrayList(u64) = .empty,
-    unplaced: ingest.provenance.PlacedLabel = undefined,
 
     pub fn deinit(r: *Read) void {
         r.strings.deinit(gpa);
@@ -55,9 +54,9 @@ pub const Read = struct {
         try layout.deriveLayersInto(gpa, &r.store, layers, &r.provenance, &r.strings, r.tags.items);
     }
 
-    /// Binds the labels; `unplaced` names a refused one.
-    pub fn bind(r: *Read, connectivity: *const ingest.deck.Connectivity) ingest.LabelError!void {
-        return ingest.resolveLabels(gpa, &r.provenance, &r.store, connectivity, &r.unplaced);
+    /// Binds the labels; `provenance.unplaced` holds those on no shape.
+    pub fn bind(r: *Read, connectivity: *const ingest.deck.Connectivity) std.mem.Allocator.Error!void {
+        return ingest.resolveLabels(gpa, &r.provenance, &r.store, connectivity);
     }
 
     /// Every bound label as `row name`, in `labels` order, in `arena`.

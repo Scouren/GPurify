@@ -47,6 +47,19 @@ fn runNames(arena: Allocator, r: *const gpurify.Run) ![]const []const u8 {
     return out.items;
 }
 
+/// `r`'s `lvs.unplaced_label` rows, each as text.
+fn strays(arena: Allocator, r: *const gpurify.Run) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    const v = &r.outputs.violations;
+    for (0..v.len()) |row| {
+        const x = v.get(@intCast(row));
+        if (!std.mem.eql(u8, r.loaded.strings.resolve(x.rule), "lvs.unplaced_label")) continue;
+        const subject = v.subjectOf(@intCast(row)).?;
+        try out.append(arena, try std.fmt.allocPrint(arena, "{s} {s} {d} {d} {f}", .{ r.loaded.strings.resolve(subject.name), r.loaded.strings.resolve(subject.cell.?), x.at.x, x.at.y, x.measured }));
+    }
+    return out.items;
+}
+
 // ---- tests ----
 
 test "read by cell, a random hierarchy gets the verdict and the pair table of the run that flattens" {
@@ -151,4 +164,45 @@ test "asked by cell, a deck the comparison cannot honour cell by cell loads flat
         try testing.expect(r.loaded.store.polyCount() > 0);
         try testing.expectEqual(.match, verdictOf(&r));
     }
+}
+
+test "read by cell, a label on no shape gives the rows and the lost name of the flat run" {
+    // Oracle: the flat run of the same layout, reference and deck, which
+    // binds the root's texts on its flat shapes: the same warnings and the
+    // same names no net carries. The verdict, each way, is that of the
+    // layout without those texts. One stray text repeats a placed name, one
+    // is a port's only text, moved off its net.
+    var lost: usize = 0;
+    var compared: u32 = 0;
+    for (0..12) |seed| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        const d = try gen.generate(arena, .{ .seed = seed, .overlaps = false });
+        const spice = try gen.spice(arena, &d);
+        const texts = &d.cells[d.cells.len - 1].texts;
+        if (texts.items.len < 2) continue;
+        compared += 1;
+        const first = texts.items[0];
+        if (seed % 2 == 0) _ = texts.orderedRemove(0);
+        const without = try gen.layout(arena, &d);
+        try texts.append(arena, .{ first[0], first[1], -900_000, -900_000, texts.items[texts.items.len - 1][4] });
+        if (seed % 2 == 0) try texts.append(arena, .{ first[0], first[1], -800_000, -900_000, first[4] });
+        const bytes = try gen.layout(arena, &d);
+        const by = try runLvs(arena, bytes, spice, "lvs hierarchical\n", true);
+        const flat = try runLvs(arena, bytes, spice, "", false);
+        try testing.expect(by.loaded.hierarchy != null);
+        try testing.expectEqual(verdictOf(&try runLvs(arena, without, spice, "lvs hierarchical\n", true)), verdictOf(&by));
+        try testing.expectEqual(verdictOf(&try runLvs(arena, without, spice, "", false)), verdictOf(&flat));
+        const want = try strays(arena, &flat);
+        try testing.expectEqual(@as(usize, if (seed % 2 == 0) 2 else 1), want.len);
+        try testing.expectEqualDeep(want, try strays(arena, &by));
+        try testing.expectEqual(flat.outputs.lost.len, by.outputs.lost.len);
+        for (flat.outputs.lost, by.outputs.lost) |w, g| {
+            try testing.expectEqualStrings(flat.loaded.strings.resolve(w.name), by.loaded.strings.resolve(g.name));
+            try testing.expectEqualStrings(w.why, g.why);
+        }
+        lost += flat.outputs.lost.len;
+    }
+    try testing.expect(compared >= 4 and lost >= 2);
 }

@@ -170,6 +170,15 @@ lvs merges:
 The fields are the side, the kind of merge (`parallel` or `series`), the count, the model and the
 device numbers on that side, counted from 0.
 
+`lvs names no net carries:` follows the verdict when a label's text lies on no shape and names no
+net elsewhere either: the name, what the reference calls it, and where the label is. A mismatch over
+that name is the label's place, not the wiring:
+
+```text
+lvs names no net carries:
+  VDD, a port of the reference: its label at (5, 5) um on met1_label in cell TOP lies on no shape
+```
+
 `lvs: ` gives the verdict: `Match`; `Mismatch([...])` with every discrepancy; or
 `Inconclusive(<reason>)` when the comparison could not decide. Each discrepancy of a mismatch is
 also a violation row, under the rule named for its kind. [LVS checks](lvs/README.md) lists the
@@ -279,6 +288,7 @@ A violation object:
 | `measured`, `limit` | `{"kind": ..., "unit": ..., "value": ...}`. `kind` is `length`, `area`, `count`, `ratio`, `voltage`, `current` or `resistance`; `unit` is `nm`, `nm^2`, `mV`, `uA`, `ohm`, or `""` for a count or ratio. |
 | `shapes` | `[a, b]`, the two shape numbers; `b` is `null` for a rule that measures one shape. |
 | `net`, `device`, `die` | The net, device or die a row with no shape is about, by name: a netlist-only ERC row's net or device; on a [system run](../how-to/check-a-system.md), an LVS row's device or net, which begins with its die's name, and a `system.die_mismatch` row's die. Present only on such a row; the text report prints it after the shapes, as `net <name>`, `device <name>` or `die <name>`. |
+| `label`, `label_layer`, `cell` | On an `lvs.unplaced_label` row, the text that lies on no shape and the cell that draws it (absent for a DEF's or a LEF's label); the text report prints them as `label <text> in cell <cell>`. On a [system run](../how-to/check-a-system.md) the text begins with its die's name and `label_layer` names the layer in that die's deck. |
 | `labels` | `[a, b]`, the two labels a short joins. Present only on a row about such a short (`lvs.net_seed_conflict`, `lvs.short_path`). |
 | `fix` | The fix hint, in the form of `measured`. Present only when the rule gives one. |
 | `load` | `{"instance": ..., "terminal": ...}`, the terminal that loads the place most. Present only with `--currents`. |

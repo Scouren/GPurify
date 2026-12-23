@@ -82,8 +82,8 @@ const canonical = @import("canonical.zig");
 /// How bad a finding is. Ordered, `warning < error`, so the max over a run
 /// is its worst.
 pub const Severity = enum(u8) {
-    /// Does not fail the run: a DRC or ERC row the deck marks `warning`.
-    /// LVS never reports one.
+    /// Does not fail the run: a DRC or ERC row the deck marks `warning`,
+    /// or a label that lies on no shape.
     warning,
     /// Fails the run.
     @"error",
@@ -254,14 +254,20 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
-/// The net, device or die a finding with no shape is about, by its name:
-/// a netlist-only ERC run's findings (report E02), a system run's per die
-/// (report L10).
+/// The net, device, die or label a finding with no shape is about, by its
+/// name: a netlist-only ERC run's findings (report E02), a system run's per
+/// die (report L10), a label on no shape (catalog LVS-001).
 pub const Subject = struct {
     what: What,
     name: StrId,
+    /// A label's layer, for a row the run has no one deck to name by
+    /// `Violation.layer` (a system run); null for the rest.
+    layer: ?StrId = null,
+    /// The cell that draws a label; null for the rest, and for a label no
+    /// cell draws.
+    cell: ?StrId = null,
 
-    pub const What = enum(u8) { net, device, die };
+    pub const What = enum(u8) { net, device, die, label };
 };
 
 /// A named value a `measure` rule attaches to its finding (catalog
@@ -296,7 +302,9 @@ pub const Violations = struct {
     load_row: std.ArrayList(u32) = .empty,
     load: std.ArrayList(Load) = .empty,
     /// Sparse names: row `subject_row[i]` has no shape and is about
-    /// `subject[i]` (a netlist-only ERC run).
+    /// `subject[i]` (a netlist-only ERC run, a label on no shape).
+    /// ponytail: found by a scan; order them by row, as `label_row` is, if
+    /// a report ever names tens of thousands.
     subject_row: std.ArrayList(u32) = .empty,
     subject: std.ArrayList(Subject) = .empty,
     /// Label pairs: row `label_row[i]`, strictly ascending, is about a

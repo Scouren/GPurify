@@ -76,11 +76,8 @@ fn probe(arena: Allocator, loaded: *const Loaded) Allocator.Error!?Probed {
     }
     // Each conductor is its own label layer, as for temporary labels.
     const own: Connectivity = .{ .conductors = conductors, .label_layer = conductors, .label_names = conductors };
-    var unplaced: ingest.provenance.PlacedLabel = undefined;
-    ingest.resolveLabels(arena, &p, &loaded.store, &own, &unplaced) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.Unplaced => return null,
-    };
+    try ingest.resolveLabels(arena, &p, &loaded.store, &own);
+    if (p.unplaced.items.len > 0) return null;
     const polys = try arena.alloc(PolyId, ports.len);
     const labels = p.labels();
     assert(labels.len == ports.len);

@@ -10,11 +10,12 @@
 //! the end of its line; blank lines are skipped. A line of any other
 //! shape, an unknown or non-conductor layer, or a coordinate that is no
 //! finite number within the layout's range is `BadShortLabel` (`line` its
-//! number); a point on no shape of its layer is `Unplaced`.
+//! number); a point on no shape of its layer is `Unplaced`, never dropped as
+//! a layout's text is (unplaced.zig): the user typed that point.
 //!
 //! Contents:
-//! - `pub const Error = error{BadShortLabel} || ingest.LabelError`
-//! - `pub fn bindInto(arena: Allocator, text: []const u8, grid: Grid, layers: *const LayerTable, connectivity: *const Connectivity, store: *const GeometryStore, strings: *StrTable, line: *u32, unplaced: *PlacedLabel) Error![]const Label`
+//! - `pub const Error = error{ BadShortLabel, Unplaced } || Allocator.Error`
+//! - `pub fn bindInto(arena: Allocator, text: []const u8, grid: Grid, layers: *const LayerTable, connectivity: *const Connectivity, store: *const GeometryStore, strings: *StrTable, line: *u32) Error![]const Label`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,21 +30,22 @@ const ingest = @import("ingest");
 const LayerTable = ingest.deck.LayerTable;
 const Connectivity = ingest.deck.Connectivity;
 const Provenance = ingest.Provenance;
-const PlacedLabel = ingest.provenance.PlacedLabel;
 const Label = ingest.provenance.Label;
 
 /// A malformed line, or a point on no shape (`Unplaced`).
-pub const Error = error{BadShortLabel} || ingest.LabelError;
+pub const Error = error{ BadShortLabel, Unplaced } || Allocator.Error;
 
 /// Parses `text` (module doc) and binds each label, names interned into
 /// `strings`, returning the labels ascending by shape, in `arena`. On
-/// `BadShortLabel` `line` is the line at fault (from 1); on `Unplaced`,
-/// `unplaced` is the label.
-pub fn bindInto(arena: Allocator, text: []const u8, grid: Grid, layers: *const LayerTable, connectivity: *const Connectivity, store: *const GeometryStore, strings: *StrTable, line: *u32, unplaced: *PlacedLabel) Error![]const Label {
+/// `BadShortLabel` `line` is the line at fault (from 1), on `Unplaced` the
+/// label's.
+pub fn bindInto(arena: Allocator, text: []const u8, grid: Grid, layers: *const LayerTable, connectivity: *const Connectivity, store: *const GeometryStore, strings: *StrTable, line: *u32) Error![]const Label {
     assert(grid.dbu_per_um > 0);
     var p: Provenance = .{};
     var lines = std.mem.splitScalar(u8, text, '\n');
     line.* = 0;
+    // Each label's line.
+    var drawn: std.ArrayList(u32) = .empty;
     while (lines.next()) |raw| {
         line.* += 1;
         const body = raw[0 .. std.mem.indexOfScalar(u8, raw, '#') orelse raw.len];
@@ -58,6 +60,7 @@ pub fn bindInto(arena: Allocator, text: []const u8, grid: Grid, layers: *const L
         if (n != field.len) return error.BadShortLabel;
         const layer = layers.id(strings, field[1]) orelse return error.BadShortLabel;
         if (std.mem.indexOfScalar(LayerId, connectivity.conductors, layer) == null) return error.BadShortLabel;
+        try drawn.append(arena, line.*);
         try p.placeLabel(arena, .{
             .x = try coordinate(grid, field[2]),
             .y = try coordinate(grid, field[3]),
@@ -68,7 +71,15 @@ pub fn bindInto(arena: Allocator, text: []const u8, grid: Grid, layers: *const L
     // Each conductor is its own label layer: a label binds to a shape of
     // the layer it names, holes and boundaries as the layout's labels.
     const own: Connectivity = .{ .conductors = connectivity.conductors, .label_layer = connectivity.conductors, .label_names = connectivity.conductors };
-    try ingest.resolveLabels(arena, &p, store, &own, unplaced);
+    try ingest.resolveLabels(arena, &p, store, &own);
+    if (p.unplaced.items.len > 0) {
+        const first = p.unplaced.items[0];
+        for (0..p.placed.len) |i| if (std.meta.eql(p.placed.get(i), first)) {
+            line.* = drawn.items[i];
+            break;
+        };
+        return error.Unplaced;
+    }
     assert(p.labels().len == p.placed.len);
     return p.labels();
 }

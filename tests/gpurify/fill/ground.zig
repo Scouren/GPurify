@@ -138,3 +138,21 @@ test "every square of random grounded fill is on the ground net and shorts nothi
     }
     try testing.expect(tied > 50 and linked > 100);
 }
+
+test "a ground net whose only label lies on no shape is refused, naming the label" {
+    // Oracle: docs/src/reference/deck/fill-and-enhance.md (Grounded fill):
+    // the strap may be VSS, and no label says so. With the same text on the
+    // strap too, the fill is that of the layout without the stray one.
+    const stray: Label = .{ "m2lbl", "VSS", 50_000, 50_000 };
+    var lost: Work = try .init(try deck(testing.allocator, "0.05", line ++ tie), &.{ die, strap }, &.{stray});
+    defer lost.deinit();
+    try testing.expectError(error.UnplacedNet, lost.fill(.{}));
+    var squares: [2]usize = undefined;
+    for ([_][]const Label{ &.{vss}, &.{ stray, vss } }, &squares) |labels, *n| {
+        var w: Work = try .init(try deck(testing.allocator, "0.05", line ++ tie), &.{ die, strap }, labels);
+        defer w.deinit();
+        n.* = (try w.fill(.{}))[0][0].squares.len;
+    }
+    try testing.expect(squares[0] > 0);
+    try testing.expectEqual(squares[0], squares[1]);
+}
