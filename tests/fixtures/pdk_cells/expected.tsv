@@ -15,14 +15,12 @@
 # Not built, the deck's `unwritten` lines:
 #   sky130 metal_short.unrecognised: probe cells join their output to met5 through a
 #     `short` marker on met5.
-#   ihp_sg13g2 diode.unrecognised: the antenna cell's diodes.
-# LVS, what stands between a cell and its netlist:
+# LVS, what stands between a cell and its netlist (tests/xcheck/cells.tsv has the PDK's own
+# LVS decks' verdicts):
 #   gf180mcu antenna: its P+ diode lies in an n-well without a tap, where neither the deck
 #     here (diode.unrecognised names it) nor the PDK's KLayout deck takes a diode, so the
 #     layout has one of the netlist's two.
-#   ihp_sg13g2: antennanp's diodes have no recogniser; a fill cell's gates and
-#     diffusions are nets of the layout the netlist lacks; a diffusion joined to its
-#     well by an abutted tie alone extracts open (the dfrbp, sdfrbp and slgcp cells).
+#   ihp_sg13g2 fill_1: the gates and diffusions it draws are nets the netlist lacks.
 #   sky130 diode_2: calls sky130_fd_pr__diode_pw2nd, defined nowhere.
 gf180mcu	cells	files 4, cells 4, compared 4	gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__nand2_1 gf180mcu_fd_sc_mcu7t5v0__antenna gf180mcu_fd_sc_mcu7t5v0__filltie
 gf180mcu	drc	flags DF.13_3.3V	* but gf180mcu_fd_sc_mcu7t5v0__filltie
@@ -80,10 +78,9 @@ ihp_sg13g2	drc	skips TM1.d	*
 ihp_sg13g2	drc	skips TM2.c	*
 ihp_sg13g2	drc	skips TM2.d	*
 ihp_sg13g2	erc	flags floating_gate	* but sg13g2_antennanp sg13g2_fill_1
-ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_antennanp sg13g2_fill_1
-ihp_sg13g2	erc	refuses diode.unrecognised	sg13g2_antennanp
+ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_fill_1
 ihp_sg13g2	lvs	flags lvs.floating_net	sg13g2_fill_1
-ihp_sg13g2	lvs	verdict mismatch	sg13g2_antennanp sg13g2_fill_1
+ihp_sg13g2	lvs	verdict mismatch	sg13g2_fill_1
 sky130	cells	files 8, cells 8, compared 7	sky130_fd_sc_hd__inv_1 sky130_fd_sc_hd__nand2_1 sky130_fd_sc_hd__conb_1 sky130_fd_sc_hd__dfxtp_1 sky130_fd_sc_hd__diode_2 sky130_fd_sc_hd__probe_p_8 sky130_fd_sc_hd__tapvpwrvgnd_1 sky130_fd_sc_hd__a21bo_2
 sky130	drc	flags nsd.10a	sky130_fd_sc_hd__tapvpwrvgnd_1
 sky130	drc	flags psd.10b	sky130_fd_sc_hd__tapvpwrvgnd_1

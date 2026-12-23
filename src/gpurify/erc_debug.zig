@@ -108,7 +108,7 @@ const State = struct {
 
     fn process(s: *const State) erc.power_grid.Process {
         const deck = &s.loaded.deck.deck;
-        return .{ .grid = s.loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity };
+        return .{ .grid = s.loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity, .bridged = s.extracted.bridged.items };
     }
 
     /// One finding: its row of the networks, its pair, its entry.

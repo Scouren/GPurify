@@ -7,6 +7,7 @@ inside a transistor. What each extraction computes is on the [PEX checks](../pex
 
 ```text
 pex <layer> thickness <len> height <len> sheet <res> [dielectric <k>] [side_dielectric <k>] area_cap <c/area> fringe_cap <c/len> [tc1 </K> tc2 </K2>] [dielectric_tc </K>]
+pex <layer> sheet unstated
 temperature <T> nominal <T0>
 corner <name> <layer> <key> <value> ...
 corner <name> temperature <T>
@@ -74,6 +75,44 @@ height is that top takes precedence there. The side dielectric is a band of the 
 beside a shape as over the space between shapes, so it models the dielectric between the wires of
 one layer that differs from the one over them; a film that follows each conductor's top and sides
 (a conformal dielectric) is not modelled. A `corner` line may vary it like any other key.
+
+## A layer with no stated resistance
+
+```text
+pex nwell sheet unstated
+```
+
+Some processes state no sheet resistance for a layer that still joins nets, a well most often. This
+line says so, alone, in place of the layer's row. The layer stays a conductor: LVS, net spacing,
+antenna sums and the electrical rules follow nets through it. PEX leaves out its resistance, its
+capacitance and the vias into it, and never puts a number in their place:
+
+- A net its other layers hold together is extracted from them as if the well were not drawn.
+- A net only this layer joins has no known resistance between its pieces, however many there are: a
+  wire, or a pad whose only via is into the well. It is written as one node with its other layers'
+  capacitance and no resistance.
+- A net drawn on such layers alone is one node with no element, so a device's bulk on it stays on
+  the netlist.
+- A device terminal or port on the layer itself sits on its net's first node through no
+  resistance: a bulk that had to be refused would take the whole transistor with it, and a stated
+  ideal contact misses less than a missing device.
+
+Every parasitic output says what is missing, one line per layer and one per such net: the SPEF,
+DSPF and SPICE headers, the corner files, the GPDB notes, and the text and JSON reports (`pex note`,
+`pex_notes`). A net on the layer has more capacitance than its total in the file.
+
+What needs the resistance of a net only this layer joins refuses it by name, and runs on the rest:
+the supply-grid rules (`ir_drop`, `dynamic_ir_drop`, the electromigration and thermal rules,
+`reliability`), `p2p_resistance`, the ESD rules that follow a path through it, `report p2p`, a field
+solve of it, and Liberty timing. A rule refused so keeps its findings on the other nets.
+`--hierarchy hierarchical` runs flat when the layout has a net only this layer joins, or one drawn on
+it alone, and says so.
+
+The line is refused beside anything that states or needs a value of the layer: another `pex` line,
+a `corner`, `sensitivity` or process effect on it, `pex_fill`, `pex_junction`, `pex_contact`,
+`pex_doping`, `pex_trench`, `pex_field layers`, a pattern table row, a `pex_substrate` port, a resistor whose body it is, and an
+electromigration, thermal-map or `latchup_margin` rule naming it. Say in a comment where the value
+was looked for.
 
 ## Temperature
 

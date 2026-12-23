@@ -100,7 +100,7 @@ which says what a `partial` or `missing` row lacks.
 | DRC | 61 | 4 | 41 | 0 |
 | LVS | 36 | 1 | 24 | 0 |
 | ERC | 71 | 3 | 18 | 0 |
-| PEX | 8 | 0 | 11 | 0 |
+| PEX | 9 | 0 | 11 | 0 |
 | Flow | 3 | 0 | 13 | 0 |
 
 `Expressible` means the check has no rule kind of its own but can be written
@@ -119,7 +119,7 @@ Four decks ship in `pdks/`:
 
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
-| `ihp_sg13g2` | 268 | 618 | 12 |
+| `ihp_sg13g2` | 268 | 618 | 17 |
 | `gf180mcu` | 105 | 343 | 50 |
 | `sky130` | 390 | 376 | 32 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |

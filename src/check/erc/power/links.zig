@@ -72,19 +72,21 @@ pub const Connections = struct {
     }
 };
 
-/// Which layers carry current, indexed by layer, sized to cover every
-/// conductor and at least `layers`.
+/// Which layers a network has nodes on, indexed by layer, sized to cover
+/// every conductor and at least `layers`: the conductors, less those with
+/// no stated sheet resistance (`Connectivity.unstated`).
 pub fn conductorMaskInto(gpa: Allocator, connectivity: *const Connectivity, layers: u32, out: *std.ArrayList(bool)) Allocator.Error!void {
     var bound: usize = layers;
     for (connectivity.conductors) |l| bound = @max(bound, @as(usize, @backingInt(l)) + 1);
     out.clearRetainingCapacity();
     try out.appendNTimes(gpa, false, bound);
     for (connectivity.conductors) |l| out.items[@backingInt(l)] = true;
+    for (connectivity.unstated) |l| out.items[@backingInt(l)] = false;
 }
 
-/// Sheet resistance of every current-carrying layer (each conductor, and
-/// each cut between two non-global conductors), indexed by layer, 0 for the
-/// rest. A missing, non-positive or non-finite value refuses
+/// Sheet resistance of every current-carrying layer (each conductor whose
+/// resistance is stated, and each cut between two of them, neither global),
+/// indexed by layer, 0 for the rest. A missing, non-positive or non-finite value refuses
 /// (`NoSheetResistance`, the layer in `diag`): zero would short a rail.
 pub fn sheetResistancesInto(gpa: Allocator, process: Process, layers: u32, out: *std.ArrayList(f64), diag: *PowerDiag) (PowerError || Allocator.Error)!void {
     const c = process.connectivity;
@@ -95,7 +97,7 @@ pub fn sheetResistancesInto(gpa: Allocator, process: Process, layers: u32, out: 
     };
     out.clearRetainingCapacity();
     try out.appendNTimes(gpa, 0.0, bound);
-    for (c.conductors) |l| try readSheet(process, l, out.items, diag);
+    for (c.conductors) |l| if (std.mem.findScalar(LayerId, c.unstated, l) == null) try readSheet(process, l, out.items, diag);
     for (c.via_cut, c.via_connects) |cut, ends| if (carries(c, ends)) try readSheet(process, cut, out.items, diag);
 }
 
@@ -211,9 +213,10 @@ pub fn edgesInto(gpa: Allocator, store: *const GeometryStore, process: Process, 
 
 // ---- private ----
 
-/// A cut between two conductors neither of which is global carries current.
+/// A cut between two conductors, neither global nor of an unstated
+/// resistance, carries current.
 fn carries(c: *const Connectivity, ends: [2]LayerId) bool {
-    for (ends) |e| if (std.mem.indexOfScalar(LayerId, c.global, e) != null) return false;
+    for (ends) |e| if (std.mem.findScalar(LayerId, c.global, e) != null or std.mem.findScalar(LayerId, c.unstated, e) != null) return false;
     return true;
 }
 
@@ -274,6 +277,17 @@ test "sheet resistances refuse a carrying layer without one" {
         try testing.expectError(error.NoSheetResistance, Read.run(&connectivity, &sheet, 5, &out, &diag));
         try testing.expectEqual(case[0], diag.at);
     }
+    // Conductor 2 with its resistance unstated needs no row, nor do cuts 1
+    // and 3 into it, and it holds no node.
+    var bare = connectivity;
+    bare.unstated = &.{l(2)};
+    var unknown = [_]f64{ 0.1, 0.0, 0.0, 0.0, 0.3 };
+    try Read.run(&bare, &unknown, 5, &out, &diag);
+    try testing.expectEqualSlices(f64, &.{ 0.1, 0.0, 0.0, 0.0, 0.3 }, out.items);
+    var mask: std.ArrayList(bool) = .empty;
+    defer mask.deinit(gpa);
+    try conductorMaskInto(gpa, &bare, 5, &mask);
+    try testing.expectEqualSlices(bool, &.{ true, false, false, false, true }, mask.items);
     var short = [_]f64{ 0.1, 5.0 };
     try testing.expectError(error.NoSheetResistance, Read.run(&connectivity, &short, 5, &out, &diag));
     try testing.expectEqual(@as(u32, 2), diag.at);

@@ -4,7 +4,7 @@
 //! call them so (`subckt`). The models and the cells' schematics are the
 //! checkouts `<pdk>_fd_pr` and `<pdk>_fd_sc_*` pinned in
 //! tests/foundry/pdks.tsv, under `-Dfoundry-root`; a missing one fails.
-//! gf180mcu: shipped_cells.zig.
+//! gf180mcu and IHP: shipped_cells.zig.
 //!
 //! Contents:
 //! - `pub fn measured(stdout: []const u8, key: []const u8) ?f64`: shared with shipped_cells.zig

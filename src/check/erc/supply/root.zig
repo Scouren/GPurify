@@ -31,6 +31,7 @@ const Connectivity = @import("ingest").deck.Connectivity;
 const report = @import("../../report.zig");
 const proximity = @import("../../proximity/root.zig");
 const proximity_inside = @import("../../proximity/root.zig").inside;
+const bridge = @import("../../topology/bridge.zig");
 const net_ = @import("../../topology/net.zig");
 const NetId = net_.NetId;
 const PortTable = @import("../../topology/port.zig").PortTable;
@@ -107,18 +108,7 @@ pub fn checkSoftConnection(r: Record, design: Design, t: *const SoftConnectionTa
         // What is left without the resistive bodies, joined only as declared:
         // a global layer (the substrate) is one of them, listed or not.
         for (connectivity.global) |layer| is_soft[@backingInt(layer)] = true;
-        var hard = connectivity.*;
-        hard.conductors = try keepHard(arena, is_soft, connectivity.conductors);
-        hard.global = try keepHard(arena, is_soft, connectivity.global);
-        var cuts: std.ArrayList(LayerId) = .empty;
-        var joins: std.ArrayList([2]LayerId) = .empty;
-        for (connectivity.via_cut, connectivity.via_connects) |cut, ends| {
-            if (soft(is_soft, cut) or soft(is_soft, ends[0]) or soft(is_soft, ends[1])) continue;
-            try cuts.append(arena, cut);
-            try joins.append(arena, ends);
-        }
-        hard.via_cut = cuts.items;
-        hard.via_connects = joins.items;
+        var hard = try bridge.without(arena, connectivity, is_soft);
         // A soft via is resistive by its statement.
         hard.soft_cut = &.{};
         hard.soft_connects = &.{};
@@ -417,12 +407,6 @@ fn netsMarkedInto(gpa: Allocator, marks: []const u32, want: u32, out: *std.Array
 
 fn soft(is_soft: []const bool, layer: LayerId) bool {
     return @backingInt(layer) < is_soft.len and is_soft[@backingInt(layer)];
-}
-
-fn keepHard(arena: Allocator, is_soft: []const bool, layers: []const LayerId) Allocator.Error![]const LayerId {
-    var out: std.ArrayList(LayerId) = .empty;
-    for (layers) |l| if (!soft(is_soft, l)) try out.append(arena, l);
-    return out.items;
 }
 
 /// A figure's resistor-joined net group; null on no net.

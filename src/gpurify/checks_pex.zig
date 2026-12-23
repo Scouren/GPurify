@@ -65,6 +65,7 @@ const pex_inner = @import("pex_inner.zig");
 const pex_effects = @import("pex_effects.zig");
 const pex_patterns = @import("pex_patterns.zig");
 const pex_fill = @import("pex_fill.zig");
+const pex_unstated = @import("pex_unstated.zig");
 const substrate = @import("substrate/root.zig");
 
 /// The refusal when the deck states no lateral coupling reach.
@@ -139,10 +140,14 @@ const Pex = struct {
         try extract.tsv.cutLawsInto(scratch, tsvs.items, &cut_laws);
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.global, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded) }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.bare, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded) }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
+        if (try pex_unstated.settle(scratch, p.run_arena, loaded, p.extracted, try p.unstatedNets(), p.selected, &net)) |refused| {
+            why.* = refused;
+            return null;
+        }
         if (p.selected.len != 0 and !p.effects.isEmpty()) {
             why.* = "the field solve reads the drawn rectangle in the nominal stack, and the deck states process effects (pex_etch, pex_sheet, pex_density, pex_colour, pex_profile, pex_via)";
             return null;
@@ -199,6 +204,11 @@ const Pex = struct {
         return try clone(p.run_arena, &net);
     }
 
+    /// The nets a layer of no stated resistance leaves unresolved.
+    fn unstatedNets(p: Pex) Allocator.Error!pex_unstated.Unstated {
+        return pex_unstated.inShapes(p.scratch, p.loaded, p.store, p.poly_net, @intCast(p.nets.start.items.len - 1));
+    }
+
     /// `p` over the shapes `edits` make of the drawn ones, kept in
     /// `shapes`; `p` itself with no edits; null with `why` set.
     fn over(p: Pex, edits: []const ingest.deck.CornerEdit, shapes: *pex_corners.Shapes, why: *[]const u8) Allocator.Error!?Pex {
@@ -230,7 +240,7 @@ const Pex = struct {
     /// `why` set.
     fn loops(p: Pex, stack: *const ProcessStack, o: run_.LoopOptions, out: *?run_.Loops, why: *[]const u8) Allocator.Error!bool {
         const conn = &p.loaded.deck.deck.connectivity;
-        const problem: extract.henry.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(stack), .grid = p.loaded.grid };
+        const problem: extract.henry.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.bare, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(stack), .grid = p.loaded.grid };
         return checks_loops.solveInto(p.scratch, p.run_arena, p.device.threads, problem, p.loaded, p.extracted, o, out, why);
     }
 
@@ -243,7 +253,7 @@ const Pex = struct {
         var matrix: extract.capacitance.CapMatrix = .{};
         var solved: ParasiticNetwork = .empty;
         var diag: extract.capacitance.Diagnostic = .{};
-        const problem: extract.capacitance.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.global, .stack = stack, .grid = loaded.grid };
+        const problem: extract.capacitance.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.bare, .stack = stack, .grid = loaded.grid };
         // The fill clusters every neighbour of which is solved join the
         // field as conductors, then leave the matrix by their treatment.
         var in_field: std.ArrayList(extract.fill.Fill) = .empty;
@@ -271,7 +281,7 @@ const Pex = struct {
         try extract.quasistatic.readInto(scratch, problem, &matrix, &solved);
         var inductance: extract.henry.InductMatrix = .{};
         var refusal: extract.henry.Refusal = .{};
-        const henry: extract.henry.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.global, .vias = vias, .stack = stack, .grid = loaded.grid };
+        const henry: extract.henry.Problem = .{ .store = p.store, .nets = p.nets, .global = conn.bare, .vias = vias, .stack = stack, .grid = loaded.grid };
         extract.quasistatic.extractInductanceInto(scratch, p.device.threads, henry, p.selected, &inductance, &solved, &refusal) catch |err| {
             why.* = switch (err) {
                 error.NoSheetResistance => try std.fmt.allocPrint(p.run_arena, "layer {d} has no positive sheet resistance in the process stack, so its conductivity is undefined and net inductance cannot be solved", .{refusal.layer}),
@@ -418,11 +428,11 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         .tables => |t| pex.patterns = t,
     }
     var engine: pex_patterns.Engine = .{};
-    const problem: extract.analytical.Problem = .{ .store = pex.store, .nets = pex.nets, .conductors = conn.conductors, .global = conn.global, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(&deck.stack), .halo = 0, .grid = loaded.grid, .patterns = if (pex.patterns) |t| t.table else null };
+    const problem: extract.analytical.Problem = .{ .store = pex.store, .nets = pex.nets, .conductors = conn.conductors, .global = conn.bare, .vias = .{ .cut = conn.via_cut, .connects = conn.via_connects }, .stack = stackOf(&deck.stack), .halo = 0, .grid = loaded.grid, .patterns = if (pex.patterns) |t| t.table else null };
     if (!try pex_patterns.engineInto(scratch, run_arena, loaded, extracted, problem, unique, &engine, &why)) return .{ .refused = why };
     pex.selected = engine.nets;
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
-    const finned = try pex_inner.finNotes(run_arena, loaded, &extracted.devices);
+    const left_out = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, try pex.unstatedNets()), try pex_inner.finNotes(run_arena, loaded, &extracted.devices) });
     var solved_loops: ?run_.Loops = null;
     if (loops.signals.len > 0) if (!try pex.loops(&deck.stack, loops, &solved_loops, &why)) return .{ .refused = why };
     var corners: std.ArrayList(run_.Corner) = .empty;
@@ -434,7 +444,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         var corner_loops: ?run_.Loops = null;
         if (loops.signals.len > 0) if (!try at.loops(&corner.stack, loops, &corner_loops, &why)) return .{ .refused = try cornerRefusal(run_arena, loaded, corner.name, why) };
         const operating: ?f64 = if (deck.temperature) |t| t.raw else null;
-        try corners.append(run_arena, .{ .name = corner.name, .network = network, .temperature_k = corner.temperature_k orelse operating, .notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_corners.notesOf(run_arena, loaded, corner), finned }), .loops = corner_loops });
+        try corners.append(run_arena, .{ .name = corner.name, .network = network, .temperature_k = corner.temperature_k orelse operating, .notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_corners.notesOf(run_arena, loaded, corner), left_out }), .loops = corner_loops });
     }
     var variations: std.ArrayList(run_.Variation) = .empty;
     for (deck.sensitivities) |s| {
@@ -452,7 +462,8 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
         try variations.append(run_arena, .{ .sensitivity = s, .plus = two[0], .minus = two[1] });
     }
     out.parasitics = nominal;
-    out.pex_notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_effects.clampNotes(run_arena, loaded, &clamps), finned });
+    out.pex_notes = try pex_effects.clampNotes(run_arena, loaded, &clamps);
+    out.left_out = left_out;
     out.loops = solved_loops;
     out.corners = corners;
     out.variations = variations;

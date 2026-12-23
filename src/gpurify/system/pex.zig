@@ -29,7 +29,7 @@
 //! refused).
 //!
 //! Contents:
-//! - `pub const Assembly = struct { network, ports, pin_node }`
+//! - `pub const Assembly = struct { network, ports, pin_node, notes }`
 //! - `pub const Inputs = struct { ... }`
 //! - `pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly, why: *[]const u8) Allocator.Error!bool`
 
@@ -68,6 +68,9 @@ pub const Assembly = struct {
     network: ParasiticNetwork = .empty,
     ports: PortTable = .{},
     pin_node: []const NodeId = &.{},
+    /// What each die's network leaves out (`Outputs.left_out`), its die
+    /// named.
+    notes: std.ArrayList([]const u8) = .empty,
 };
 
 /// What a system run assembled: the description, every die as read, the
@@ -124,6 +127,7 @@ pub fn extractInto(arena: Allocator, device: Device, in: Inputs, out: *Assembly,
             return false;
         };
         field.* = outputs.field_solved;
+        for (outputs.left_out) |note| try out.notes.append(arena, try std.fmt.allocPrint(arena, "die {s}: {s}", .{ spec.name, note }));
         if (network.inner_node.items.len != 0) {
             why.* = try std.fmt.allocPrint(arena, "die {s}: its network has nodes inside devices (pex_device gate_sheet or trench_contact), which the assembly does not join", .{spec.name});
             return false;
@@ -355,7 +359,7 @@ fn jointDie(arena: Allocator, in: Inputs, face: ingest.system.Face, selected: []
         return null;
     }
     const rows = @max(die.store.layerCount(), stack.height_nm.len, stack.thickness_nm.len, stack.dielectric_k.len);
-    return .{ .store = &die.store, .poly_net = extracted.nets.netColumn(), .net_count = extracted.nets.netCount(), .stack = stack, .rows = @intCast(rows), .global = deck.connectivity.global, .grid = die.grid, .placement = in.placement[face.die], .selected = selected, .face_nm = top };
+    return .{ .store = &die.store, .poly_net = extracted.nets.netColumn(), .net_count = extracted.nets.netCount(), .stack = stack, .rows = @intCast(rows), .global = deck.connectivity.bare, .grid = die.grid, .placement = in.placement[face.die], .selected = selected, .face_nm = top };
 }
 
 /// A two-node element, its lower node first as every extraction writes

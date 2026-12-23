@@ -179,6 +179,7 @@ test {
     _ = @import("pattern.zig");
     _ = @import("props.zig");
     _ = @import("reduce.zig");
+    _ = @import("unstated.zig");
     _ = @import("cap_patterns.zig");
     _ = @import("voltage_values.zig");
     _ = @import("nets.zig");
