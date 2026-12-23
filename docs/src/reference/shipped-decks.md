@@ -107,8 +107,8 @@ sheet resistance; the open_pdks Magic technology file.
 **Does not cover.**
 
 - Another metal stack: the deck describes option 16 only.
-- The 30 kÅ top metal (`MT30.*`), and the MIM-area antenna rules, which need a conductor for the MiM
-  top plate that no public source gives a sheet resistance.
+- The 30 kÅ top metal (`MT30.*`), and the MIM-area antenna rules, which need the MiM top plate to be a
+  conductor of the deck.
 - The fuse-window, MTP and EEPROM rules.
 - The vertical bipolar and asymmetric LDMOS transistors, the eFuse, the inductors, the Schottky and
   Zener diodes and the RF transistors. The MiM capacitor models, since the layout does not show the

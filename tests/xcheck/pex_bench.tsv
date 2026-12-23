@@ -59,8 +59,8 @@ gf180mcuD	A	m3_plate	agrees	-
 gf180mcuD	A	m3_wire	agrees	-	
 gf180mcuD	A	m4_plate	agrees	-	
 gf180mcuD	A	m4_wire	agrees	-	
-gf180mcuD	A	m5_plate	agrees	-	
-gf180mcuD	A	m5_wire	agrees	-	
+gf180mcuD	A	m5_plate	differs	20.3475	JKU's bench is the 5-metal stack, whose metal5 is the 1.0025 um top metal (its own sheet is 40 mOhm, row D m5; Magic's 5.798 aF/um2 is a plate at 6.11 um, and FastCap gives that wire 30.6 aF/um a side, Magic 30.386); the shipped deck is the six-metal stack, whose Metal5 is 0.55 um thick at 5.83 um
+gf180mcuD	A	m5_wire	differs	2.75768	JKU's bench is the 5-metal stack, whose metal5 is the 1.0025 um top metal (its own sheet is 40 mOhm, row D m5; Magic's 5.798 aF/um2 is a plate at 6.11 um, and FastCap gives that wire 30.6 aF/um a side, Magic 30.386); the shipped deck is the six-metal stack, whose Metal5 is 0.55 um thick at 5.83 um
 gf180mcuD	B	m2_over_m1	differs	5.90279	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
 gf180mcuD	B	m3_over_m1	differs	2.02381	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap
 gf180mcuD	B	m3_over_m2	differs	5.90279	closed form eps0*k*A/d, no fringe (src/extract/closed_form.zig); the bench's Magic defaultoverlap A*ov + P*sideoverlap

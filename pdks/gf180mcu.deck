@@ -18,7 +18,7 @@
 #         fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv @ b390a163ab86205006038a4a7eff73b17d54b814
 #         klayout/drc (rule_decks/*.rb, generic_layers.rb; testing/unit/*.gds, whose pass and
 #         fail boxes on 2/222 and 3/222 say what each rule must flag; ledger tests/xcheck/gf180mcu.tsv).
-#   [SPEC] GF180MCU analog specs, google/gf180mcu-pdk @ df0f549, docs/analog/layout/inter_specs
+#   [SPEC] GF180MCU analog specs, google/gf180mcu-pdk @ de3240d, docs/analog/layout/inter_specs
 #         tables 3 (conductor thickness), 4 (dielectric k), 5 (sheet resistance);
 #         docs/analog/model_parameters/LV tables 03, 06, 07 (model names).
 #   [MAG] open_pdks Magic tech file gf180mcu.tech,
@@ -768,8 +768,25 @@ device resistor tm9k_r model "tm9k" terminals [metaltop_con, metaltop_con]
 #   and cuts [MAG] typical `resist` / `contact` (n+ 6.3, p+ 7.0, poly 7.3,
 #   poly contact 8.0, diffusion contact 6.3/5.2, via 4.5 ohm; the larger kept).
 # dielectric: [SPEC 4] IMD, ILD and STI are all k = 4.
-# area/fringe cap to substrate: [MAG] typical `defaultareacap` / `defaultperimeter`;
-#   diffusion caps are left to the device models, as Magic does.
+# area/fringe cap to substrate: [MAG] typical `defaultareacap` / `defaultperimeter`,
+#   for Metal1 to Metal4 within 2 % of the field round a lone wire of the least
+#   width; diffusion caps are left to the device models, as Magic does.
+#   Metal5 and MetalTop take the field's value (FastCap,
+#   tests/gpurify/gf180_lone_wire.zig), as [MAG]'s are another wire's and [SPEC]
+#   states no capacitance (the text of inter_specs_1 to inter_specs_4.rst and
+#   tables 1 to 5, whose thicknesses are the ones it simulates with):
+#   - MetalTop: 25.8 aF/um a side under [SPEC 4]'s passivation, flat as its drawing
+#     of this stack shows it (2_cross_section_22.png: 1 um of oxide on the metal,
+#     0.3 um of nitride at k = 7, then air), and 29.7 with k = 4 everywhere, near
+#     a die under mould compound. [MAG] line 4594 says 9.5950,
+#     in a block that still holds `XX.XX` placeholders. Its area, 4.8793, is
+#     0.3 % over a plate's e0 k / h, 4.865.
+#   - Metal5: 25.8 aF/um likewise, 27.5 with k = 4 everywhere, and e0 k / h =
+#     6.075 aF/um2. [MAG] lines 4554 and 4553 say 30.386 and 5.798 for the 5- and
+#     the 6-metal stack alike; the first's metal5 is the 1.0025 um top metal, for
+#     which the field gives 30.6, and 5.798 is a plate at 6.11 um, not 5.83.
+#   One number a side is the narrowest wire's: at four times the width the field
+#   gives Metal1 to Metal5 10 to 12 % more and MetalTop 8 %.
 pex sd thickness 300nm height 14.5nm sheet 7ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ntap thickness 300nm height 14.5nm sheet 6.3ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex ptap thickness 300nm height 14.5nm sheet 7ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
@@ -796,9 +813,9 @@ pex metal3_con thickness 550nm height 3530nm sheet 0.09ohm dielectric 4 area_cap
 pex via3 thickness 600nm height 4080nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
 pex metal4 thickness 550nm height 4680nm sheet 0.09ohm dielectric 4 area_cap 7.602aF/um2 fringe_cap 28.153aF/um
 pex via4 thickness 600nm height 5230nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metal5 thickness 550nm height 5830nm sheet 0.09ohm dielectric 4 area_cap 5.798aF/um2 fringe_cap 30.386aF/um
+pex metal5 thickness 550nm height 5830nm sheet 0.09ohm dielectric 4 area_cap 6.075aF/um2 fringe_cap 25.8aF/um
 pex via5_nomim thickness 900nm height 6380nm sheet 4.5ohm dielectric 4 area_cap 0aF/um2 fringe_cap 0aF/um
-pex metaltop_con thickness 1002.5nm height 7280nm sheet 0.04ohm dielectric 4 area_cap 4.8793aF/um2 fringe_cap 9.595aF/um
+pex metaltop_con thickness 1002.5nm height 7280nm sheet 0.04ohm dielectric 4 area_cap 4.8793aF/um2 fringe_cap 25.8aF/um
 # Not a foundry number: lateral coupling is looked for within ten times each
 # conductor's thickness, the reach GPurify used before decks stated one.
 extraction rcc coupling_halo 10
@@ -1870,9 +1887,9 @@ layer gate_cap_other = gate_mos_other not cap_nmos_03v3_b_g not cap_pmos_03v3_b_
 layer gate_other = gate_cap_other not cap_nmos_03v3_g not cap_pmos_03v3_g not cap_nmos_06v0_g not cap_pmos_06v0_g
 
 # --- Rules not written yet ---
-# ANT.14, the MetalTop ratio to the MIM area: the victim is FuseTop, a conductor
-#   no pinned source gives a sheet resistance or a thickness, and a conductor
-#   without them has the current and voltage-drop rules refused. ANT.15 at Via5
+# ANT.14, the MetalTop ratio to the MIM area: the victim is FuseTop, which this
+#   deck does not make a conductor yet; [SPEC 5] and [SPEC 3] state what one
+#   needs, 0.18 ohm/sq and 0.295 um. ANT.15 at Via5
 #   never exceeds 1 (the cuts on a plate lie inside it), and in this stack no
 #   lower metal or via touches the plate.
 # MSLOT6.7 has no via above MetalTop to measure.

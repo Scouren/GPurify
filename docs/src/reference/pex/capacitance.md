@@ -84,7 +84,9 @@ or 0.858852 fF. The `*D_NET` line's total, 1.889606 fF, adds the coupling to `b`
 **Status and limits.** Implemented. The coefficients are the deck's, one pair per layer. A wire
 keeps its full area and fringe capacitance to the substrate even where another wire lies between
 it and the substrate, so the closed forms count no shielding. That errs towards more capacitance
-to ground. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
+to ground. `fringe_cap` is one number for every width, though a wider wire has more: by FastCap a
+lone gf180mcu wire of four times the least width has 8 % (MetalTop) to 12 % more fringe a side than
+one of the least. A layer at height 0 (a well or a diffusion) is a junction: its `area_cap` and
 `fringe_cap` are its junction capacitance. For the field-solved value, see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets).
 

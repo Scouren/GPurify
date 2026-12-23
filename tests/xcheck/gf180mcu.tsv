@@ -277,7 +277,7 @@ V1.3a	V1.3a	V1.3a	agrees
 DF.11	DF.11	DF.11	agrees	
 -	ANT.16_iii_ANT.14_M4_MIMB	ANT.16_iii_ANT.14_M4_MIMB	ours_missing	no such place in the stack: the deck is the 6-metal stack, whose MIM plate sits on Metal5 under Via5; Metal4 touches no plate (the foundry row is for the stack whose top metal it is)
 -	ANT.16_iii_ANT.14_M5_MIMB	ANT.16_iii_ANT.14_M5_MIMB	ours_missing	no such place in the stack: the MIM plate is above Metal5 and no cut joins the two (the foundry row is for the 5-metal stack, whose top metal Metal5 is)
--	ANT.16_iii_ANT.14_MT_MIMB	ANT.16_iii_ANT.14_MT_MIMB	ours_missing	antenna_electrical measures it; FuseTop is no conductor yet: no pinned source states its sheet resistance or thickness, and a conductor without them has EM.14.* and ir_drop refused
+-	ANT.16_iii_ANT.14_MT_MIMB	ANT.16_iii_ANT.14_MT_MIMB	ours_missing	antenna_electrical measures it; FuseTop is no conductor of the deck yet. The sources state what one needs: 0.18 ohm/sq and 0.295 um (inter_specs tables 5 and 3)
 -	ANT.16_iii_ANT.15_V3_MIMB	ANT.16_iii_ANT.15_V3_MIMB	ours_missing	no such place in the stack: the deck is the 6-metal stack, whose MIM plate sits on Metal5 under Via5; Via3 touches no plate (the foundry row is for the stack whose top metal it is)
 -	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	no such place in the stack: Via4 is under Metal5, the MIM plate above it (the foundry row is for the 5-metal stack)
 -	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	cannot exceed its limit in this stack: before MetalTop is etched the Via5 cuts joined to a plate are those on it, at most its own area against a limit of 20 times (the foundry deck joins the plate to Metal5 through the same cut and counts the cuts beside it)

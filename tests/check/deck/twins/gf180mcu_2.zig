@@ -107,9 +107,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "via3", .row = .{ .thickness_nm = 600.0, .height_nm = 4080.0, .sheet_res_ohm_sq = 4.5, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "metal4", .row = .{ .thickness_nm = 550.0, .height_nm = 4680.0, .sheet_res_ohm_sq = 0.09, .area_cap_af_um2 = 7.602, .fringe_cap_af_um = 28.153, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "via4", .row = .{ .thickness_nm = 600.0, .height_nm = 5230.0, .sheet_res_ohm_sq = 4.5, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
-    try b.doc.pex.append(a, .{ .layer = "metal5", .row = .{ .thickness_nm = 550.0, .height_nm = 5830.0, .sheet_res_ohm_sq = 0.09, .area_cap_af_um2 = 5.798, .fringe_cap_af_um = 30.386, .dielectric_k = 4.0 } });
+    try b.doc.pex.append(a, .{ .layer = "metal5", .row = .{ .thickness_nm = 550.0, .height_nm = 5830.0, .sheet_res_ohm_sq = 0.09, .area_cap_af_um2 = 6.075, .fringe_cap_af_um = 25.8, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "via5_nomim", .row = .{ .thickness_nm = 900.0, .height_nm = 6380.0, .sheet_res_ohm_sq = 4.5, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
-    try b.doc.pex.append(a, .{ .layer = "metaltop_con", .row = .{ .thickness_nm = 1002.5, .height_nm = 7280.0, .sheet_res_ohm_sq = 0.04, .area_cap_af_um2 = 4.8793, .fringe_cap_af_um = 9.595, .dielectric_k = 4.0 } });
+    try b.doc.pex.append(a, .{ .layer = "metaltop_con", .row = .{ .thickness_nm = 1002.5, .height_nm = 7280.0, .sheet_res_ohm_sq = 0.04, .area_cap_af_um2 = 4.8793, .fringe_cap_af_um = 25.8, .dielectric_k = 4.0 } });
     try b.rule("LPW.12", row(.forbidden, .{ .layer = l("lvpwell").@"and"(l("nwell")) }, .{}));
     try b.rule("NW.4", row(.forbidden, .{ .layer = l("nwell").@"and"(l("lvpwell")) }, .{}));
     try b.rule("NW.6", row(.forbidden, .{ .layer = l("nwell").inside(l("res_mk")).@"and"(l("dnwell")) }, .{}));

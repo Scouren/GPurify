@@ -30,6 +30,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/rail_ngspice.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/pex_magic.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/fastcap_3d.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/gf180_lone_wire.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
     _ = @import("gpurify/mos_bent.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/passive_measure.zig");
