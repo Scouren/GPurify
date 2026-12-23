@@ -88,6 +88,12 @@ to ground. A layer at height 0 (a well or a diffusion) is a junction: its `area_
 `fringe_cap` are its junction capacitance. For the field-solved value, see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets).
 
+One `fringe_cap` per layer cannot follow the width: a wide wire's sides carry more than a narrow
+one's. The `ihp_sg13g2` deck's numbers fit the least width, where a lone wire is within 1 % of
+FastCap 2.0 on Metal1 to Metal5. At four times that width the deck's total is 7 to 10 % under the
+field's on those metals (Metal1 102.9 against 110.8 aF/µm, Metal4 65.3 against 72.2). See
+[PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets) for the other layers.
+
 The pattern tables are partial. They were checked against the boundary-element solve on each
 shipped stack. Each stack's `metal1`, `via1` and `metal2` rows were characterised with
 `gpurify characterise` at the deck's line width and first spacing; the table names each stack's
