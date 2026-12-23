@@ -196,6 +196,7 @@ fn haloOf(t: *const LayerTable) Dbu {
     var halo: Dbu = 0;
     for (t.derived_ops.items) |op| halo += switch (op) {
         .sized => |s| @max(s.dx, s.dy, 0),
+        .gaps => |below| below,
         .extended => |e| @max(e.begin, e.end, e.outside, e.inside, 0),
         .decompose => |m| m.reach(),
         else => 0,
@@ -254,4 +255,25 @@ test "a metal over a child's contact connects, a contact over its diffusion expa
     // A contact's lower end is derived: it cannot come in without it.
     try std.testing.expect(r.cut_open[@backingInt(cont)]);
     try std.testing.expect(!r.cut_open[@backingInt(id.of(&deck, &strings, "via1"))]);
+}
+
+test "the halo adds the growth of every derived layer, a gap's distance too" {
+    // Oracle: by hand: a layer grown by 10, the gaps under 50 of it and,
+    // from a second layer, those under 7 reach at most 67 past a drawn box.
+    const gpa = std.testing.allocator;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: geom.StrTable = .empty;
+    const text =
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\layer b = gds(2, 0)
+        \\layer between = a.sized(10nm).gaps(< 50nm)
+        \\layer beside = a.gaps(b, < 7nm)
+        \\
+    ;
+    var diag: ingest.deck.Diag = .{};
+    const deck = try ingest.deck.parseDeck(arena, arena, text, try .init(1000), &strings, &diag);
+    try std.testing.expectEqual(@as(Dbu, 67), haloOf(&deck.layers));
 }

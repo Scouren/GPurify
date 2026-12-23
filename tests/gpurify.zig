@@ -69,6 +69,7 @@ test {
     _ = @import("gpurify/hier_lvs_load.zig");
     _ = @import("gpurify/hier_numbering.zig");
     _ = @import("gpurify/hier_sized.zig");
+    _ = @import("gpurify/hier_gaps.zig");
     _ = @import("gpurify/hier_wide.zig");
     _ = @import("gpurify/hier_select.zig");
     _ = @import("gpurify/hier_text.zig");
@@ -140,6 +141,7 @@ test {
     _ = @import("gpurify/esd_netlist.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/called_models.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/hier_pex.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/shipped_cells.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");
     _ = @import("gpurify/erc_simulated.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/erc_simulated.zig");

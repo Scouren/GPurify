@@ -21,6 +21,7 @@ test {
     _ = @import("check/drc/width_rules.zig");
     _ = @import("check/drc/spacing_rules.zig");
     _ = @import("check/drc/spacing_deck.zig");
+    _ = @import("check/drc/gaps.zig");
     _ = @import("check/drc/density_kernel.zig");
     _ = @import("check/drc/area_rules.zig");
     _ = @import("check/drc/area_except.zig");
@@ -121,6 +122,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_any.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_pad.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_holes.zig");
+    if (@import("paths").comparison_tests) _ = @import("check/drc/klayout_gaps.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/tritonroute.zig");
     if (@import("paths").comparison_tests) _ = @import("check/drc/lvtn_magic.zig");
     _ = @import("check/drc/drc_kinds/root.zig");

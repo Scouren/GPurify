@@ -730,30 +730,38 @@ lvs tolerance default relative 2%
 # An NMOS's bulk is the substrate, or the LVPWELL inside DNWELL; a PMOS's is
 # its Nwell, or the DNWELL. Two rows per model, and the one whose bulk the gate
 # sits on binds.
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub]
-device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell]
+# `subckt`: a simulator calls the model by an X card. A row says it when the
+# PDK's library has the model as a subcircuit that takes the sizes our card
+# writes: a size a subcircuit does not declare is dropped without a word and
+# its default is simulated, so a row that would lose one is left a plain card,
+# which no simulator resolves.
+# [gf180mcu_fd_pr models/ngspice/sm141064.spice]: all but the capacitors, which
+# take `c_width` and `c_length`; the resistors, `r_width` and `r_length`; and the
+# COMP diodes, which are `.model`s.
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_03v3_g model "nfet_03v3" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_03v3_g model "pfet_03v3" terminals [poly2_con, sd, sd, dnwell] subckt
 # The 5 V devices (V5_XTOR) are simulated with the 6 V models [DRM 69] and
 # named by their own.
-device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, psub]
-device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, dnwell]
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub]
-device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell]
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub]
-device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub]
-device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell]
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub]
-device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con]
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con]
-device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell]
+device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_05v0_g model "nfet_05v0" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_05v0_g model "pfet_05v0" terminals [poly2_con, sd, sd, dnwell] subckt
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_06v0_g model "nfet_06v0" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_06v0_g model "pfet_06v0" terminals [poly2_con, sd, sd, dnwell] subckt
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_06v0_nvt_g model "nfet_06v0_nvt" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_03v3_dss_g model "nfet_03v3_dss" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_03v3_dss_g model "pfet_03v3_dss" terminals [poly2_con, sd, sd, dnwell] subckt
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, psub] subckt
+device mos nfet_06v0_dss_g model "nfet_06v0_dss" terminals [poly2_con, sd, sd, lvpwell_con] subckt
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, nwell_con] subckt
+device mos pfet_06v0_dss_g model "pfet_06v0_dss" terminals [poly2_con, sd, sd, dnwell] subckt
 device capacitor cap_nmos_03v3_b_g model "cap_nmos_03v3_b" terminals [poly2_con, ntap]
 device capacitor cap_pmos_03v3_b_g model "cap_pmos_03v3_b" terminals [poly2_con, ptap]
 device capacitor cap_nmos_06v0_b_g model "cap_nmos_06v0_b" terminals [poly2_con, ntap]
@@ -999,6 +1007,27 @@ rule LVESD.4c forbidden(lvesd_gate.with_bbox_max(> 60um))
 rule LVESD.8b space(lvesd_dcont, lvesd_gate) >= 1um
 rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 
+# The COMP diodes under the diode marker: N+ COMP over the p-type body, P+ COMP
+# in an Nwell with a tap [KL rule_decks/diode_extraction.lvs:26-133]; one in
+# an Nwell without is no diode there either, and is named as unrecognised.
+# 5 V and 6 V ones share a model. Declared after the last rule: a derived layer above a
+# rule's would cost its cell-by-cell run the flat layout's shape numbers.
+layer no_diode = poly2 or resistor or esd or sab or fusewindow_d or polyfuse or res_mk or drc_bjt or nat or mos_cap_mk or efuse_mk or plfuse or mvsd or mvpsd or ldmos_xtor
+layer nd2ps = ncomp and diode_mk not nwell not no_diode
+layer pd2nw = (pcomp and diode_mk not lvpwell not no_diode).inside(nwell.interacting(ncomp))
+layer diode_nd2ps_03v3_d = nd2ps not v5_xtor not dualgate
+layer diode_nd2ps_06v0_d = nd2ps and dualgate
+layer diode_pd2nw_03v3_d = pd2nw not v5_xtor not dualgate
+layer diode_pd2nw_06v0_d = pd2nw and dualgate
+layer diode_other = diode_mk.not_interacting(diode_nd2ps_03v3_d or diode_nd2ps_06v0_d or diode_pd2nw_03v3_d or diode_pd2nw_06v0_d)
+layer diode_untapped = diode_mk and pcomp not lvpwell not no_diode not pd2nw
+device diode diode_nd2ps_03v3_d model "diode_nd2ps_03v3" terminals [psub, sd]
+device diode diode_nd2ps_03v3_d model "diode_nd2ps_03v3" terminals [lvpwell_con, sd]
+device diode diode_nd2ps_06v0_d model "diode_nd2ps_06v0" terminals [psub, sd]
+device diode diode_nd2ps_06v0_d model "diode_nd2ps_06v0" terminals [lvpwell_con, sd]
+device diode diode_pd2nw_03v3_d model "diode_pd2nw_03v3" terminals [sd, nwell_con]
+device diode diode_pd2nw_06v0_d model "diode_pd2nw_06v0" terminals [sd, nwell_con]
+
 # --- Rules not written yet ---
 # DF.12 (COMP not under Nplus or Pplus, but under the schottky marker), not measured
 # against [PV]'s structures yet:
@@ -1028,7 +1057,7 @@ rule LVESD.8c forbidden(lvesd_gate.not_interacting(lvesd_dcont.sized(4um)))
 #   MT30.* (30 kA top metal only), ANT.14/ANT.15 (MIM-area antenna: the victim
 #   is FuseTop, which no connect row joins to the MetalTop above it), DE.*, the LDMOS (MDN/MDP) but MDN.17, MDP.17a and MDP.17c, OTP, eFuse,
 #   SRAM and scribe-line sections.
-# Devices not recognised: every diode (np/pn/nwp/dnwpw/dnwps/sc_diode), the
+# Devices not recognised: the well and Schottky diodes (nwp/dnwpw/dnwps/sc_diode), the
 #   nwell and pwell resistors and the vertical BJTs have no recogniser yet
 #   (the inversion-mode MOS capacitors do: [KL] moscap_extraction.lvs joins
 #   them on Poly2 and the S/D COMP); MIM (cap_mim_1p0fF/1p5fF/2p0fF) is a process option the layout
@@ -1099,9 +1128,9 @@ unwritten memory.unwritten [mtpmark, neo_ee_mk] rules ["the MTP and EEPROM rules
 unwritten memory.unrecognised [
     efuse_mk, otp_mk, mtpmark, ymtp_mk, neo_ee_mk, mcell_feol_mk, polyfuse] devices [
     "efuse", "the OTP, MTP, EEPROM and memory cells", "the poly fuse"]
-unwritten diode.unrecognised [diode_mk, well_diode_mk, mdiode, schottky_diode, zener] devices [
-    "diode_nd2ps_*", "diode_pd2nw_*", "diode_nw2ps_*", "diode_pw2dw_*", "diode_dw2ps_*",
-    "sc_diode", "the Zener diode"]
+unwritten diode.unrecognised [
+    diode_other, diode_untapped, well_diode_mk, mdiode, schottky_diode, zener] devices [
+    "a P+ diode in an untapped Nwell", "diode_nw2ps_*", "diode_pw2dw_*", "diode_dw2ps_*", "sc_diode", "the Zener diode"]
 unwritten bjt.unrecognised [drc_bjt, lvs_bjt] devices ["npn_*", "pnp_*"]
 unwritten ldmos.unrecognised [ldmos_xtor, mvsd, mvpsd, lvs_drain] devices ["nfet_10v0_asym", "pfet_10v0_asym"]
 unwritten passive.unrecognised [

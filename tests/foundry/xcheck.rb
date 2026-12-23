@@ -3,10 +3,11 @@
 # `klayout -b -r xcheck.rb -rd mode=<mode> -rd out=<file> ...`. Every mode
 # writes tab-separated lines to $out, in database units of the layout.
 #
-# mode=prepare $gds $style [$cells] $manhattan
+# mode=prepare $gds $style [$cells] [$sheet] $manhattan
 #   With $cells (a file naming one GDS per line), first writes $gds: every
 #   top cell of those files on a grid 40 um apart, each a region
-#   `cell <name>` that every rule must leave clean.
+#   `cell <name>` that every rule must leave clean, or with $style
+#   `devices` a region `foundry <name>`, its verdict the foundry deck's.
 #   Without, reads $gds and finds its test structures by $style:
 #     gf    pass boxes on 2/222 and fail boxes on 3/222 (or the 6/222 box
 #           inside one), each named by the 11/222 text it holds, as the
@@ -18,7 +19,10 @@
 #           it (antenna.gds) is that many column groups side by side;
 #     pass, fail
 #           the whole layout is one structure of rule $label;
-#     whole the whole layout, its verdict the foundry deck's (`foundry`).
+#     whole the whole layout, its verdict the foundry deck's (`foundry`);
+#     drawn first draws $gds from sheet $sheet of the Ruby file $label
+#           (tests/foundry/ihp_shapes.rb says how one is written): per rule
+#           a structure that just passes and one that just fails.
 #   Writes `layer L D` per layer pair the layout holds, `region <kind>
 #   <label> x1 y1 x2 y2` per structure, `odd x1 y1 x2 y2` per polygon
 #   GPurify refuses (an edge off the axes, no area, or a boundary whose
@@ -111,7 +115,7 @@ def sheet
     src = RBA::Layout.new
     src.read(f)
     raise "#{f}: database unit #{src.dbu}" unless (src.dbu - 0.001).abs < 1e-9
-    src.top_cells.each do |c|
+    src.top_cells.reject { |c| c.bbox.empty? }.each do |c|
       copy = layout.create_cell(c.name)
       copy.copy_tree(c)
       cells << copy
@@ -123,16 +127,92 @@ def sheet
   found = cells.each_with_index.map do |c, i|
     at = RBA::Trans.new(RBA::Point.new((i % per_row) * pitch, (i / per_row) * pitch))
     top.insert(RBA::CellInstArray.new(c.cell_index, at))
-    ["cell", c.name, c.bbox.transformed(at)]
+    [$style == "devices" ? "foundry" : "cell", c.name, c.bbox.transformed(at)]
   end
   layout.write($gds)
   [layout, top, found]
+end
+
+# What one structure draws, in nm: a sheet's blocks run on it.
+class Pen
+  def initialize(layout, cell, layers) = (@layout, @cell, @layers = layout, cell, layers)
+
+  def rect(name, x1, y1, x2, y2) = shapes(name).insert(RBA::Box.new(x1, y1, x2, y2))
+  def poly(name, *points) = shapes(name).insert(RBA::Polygon.new(points.map { |x, y| RBA::Point.new(x, y) }))
+  def text(name, x, y, string) = shapes(name).insert(RBA::Text.new(string, x, y))
+
+  # A frame `w` wide round the box, drawn outside it.
+  def ring(name, x1, y1, x2, y2, w)
+    whole = RBA::Region.new(RBA::Box.new(x1 - w, y1 - w, x2 + w, y2 + w))
+    shapes(name).insert(whole - RBA::Region.new(RBA::Box.new(x1, y1, x2, y2)))
+  end
+
+  # A regular polygon of `n` corners in the circle of diameter `d` round (x, y), a corner half a side from the x axis.
+  def round(name, x, y, d, n)
+    r = d / 2.0 / Math.cos(Math::PI / n)
+    poly(name, *(0...n).map { |i| a = (2 * i + 1) * Math::PI / n; [x + 5 * (r * Math.cos(a) / 5).round, y + 5 * (r * Math.sin(a) / 5).round] })
+  end
+
+  private
+
+  def shapes(name) = @cell.shapes(@layout.layer(*@layers.fetch(name)))
+end
+
+# Reads a file of sheets and draws the one named $sheet.
+class Sheets
+  attr_reader :found
+
+  def initialize(layout, top) = (@layout, @top, @found, @x, @y, @row = layout, top, [], 0, 0, 0)
+
+  def layers(names) = @layers = names
+
+  # Structures `gap` apart, in rows up to `width` wide.
+  def sheet(name, gap:, width:)
+    return unless name == $sheet
+    @gap, @width = gap, width
+    yield
+  end
+
+  # The block's drawing at `pass`, clean of every rule of `ids`, and at `fail`, which each flags.
+  def pair(ids, pass, fail, &draw)
+    { "pass" => pass, "fail" => fail }.each { |kind, value| place(ids, kind) { |pen| pen.instance_exec(value, &draw) } }
+  end
+
+  # One structure, a verdict for each rule of `ids` on the whole layout.
+  def chip(ids, kind, &draw) = place(ids, kind) { |pen| pen.instance_exec(&draw) }
+
+  private
+
+  def place(ids, kind)
+    cell = @layout.create_cell("S#{@layout.cells}")
+    yield Pen.new(@layout, cell, @layers)
+    b = cell.bbox
+    @x, @y, @row = 0, @y + @row + @gap, 0 if @x + b.width > @width
+    @top.insert(RBA::CellInstArray.new(cell.cell_index, RBA::Trans.new(@x - b.left, @y - b.bottom)))
+    at = b.moved(@x - b.left, @y - b.bottom).enlarged(@gap / 2 - 1)
+    ids.split.each { |id| @found << [kind, id, at] }
+    @x += b.width + @gap
+    @row = [@row, b.height].max
+  end
+end
+
+def drawn
+  layout = RBA::Layout.new
+  layout.dbu = 0.001
+  top = layout.create_cell("DRAWN")
+  sheets = Sheets.new(layout, top)
+  sheets.instance_eval(File.read($label), $label)
+  raise "#{$label}: no sheet #{$sheet}" if sheets.found.empty?
+  layout.write($gds)
+  [layout, top, sheets.found]
 end
 
 case $mode
 when "prepare"
   if $cells
     layout, top, found = sheet
+  elsif $style == "drawn"
+    layout, top, found = drawn
   else
     layout = RBA::Layout.new
     layout.read($gds)

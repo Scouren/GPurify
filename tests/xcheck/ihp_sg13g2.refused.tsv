@@ -18,3 +18,18 @@
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2 of the structure, in the layout's database units
 #            (- for *)
+Pad.a1	sg13g2_pr	foundry	bondpad	710000 -40005 790000 40005
+Pad.a1	sg13g2_pr	foundry	chipText	1000000 0 1132500 50000
+Pad.a1	sg13g2_pr	foundry	inductor2	205320 500000 294680 589360
+Pad.a1	sg13g2_pr	foundry	inductor3	450970 500000 549030 598060
+Pad.a1	sg13g2_pr	foundry	npn13G2	746650 746670 753350 753780
+Slt.c.TM2	sg13g2_pr	foundry	bondpad	710000 -40005 790000 40005
+Slt.c.TM2	sg13g2_pr	foundry	chipText	1000000 0 1132500 50000
+Slt.c.TM2	sg13g2_pr	foundry	inductor2	205320 500000 294680 589360
+Slt.c.TM2	sg13g2_pr	foundry	inductor3	450970 500000 549030 598060
+Slt.c.TM2	sg13g2_pr	foundry	npn13G2	746650 746670 753350 753780
+TM2.bR	sg13g2_pr	foundry	bondpad	710000 -40005 790000 40005
+TM2.bR	sg13g2_pr	foundry	chipText	1000000 0 1132500 50000
+TM2.bR	sg13g2_pr	foundry	inductor2	205320 500000 294680 589360
+TM2.bR	sg13g2_pr	foundry	inductor3	450970 500000 549030 598060
+TM2.bR	sg13g2_pr	foundry	npn13G2	746650 746670 753350 753780

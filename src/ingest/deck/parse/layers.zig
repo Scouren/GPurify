@@ -256,6 +256,21 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
             takes = false;
         }
         argument = other;
+    } else if (eql(op, "gaps")) {
+        _ = try p.expect("(");
+        const at = p.peek();
+        if (!p.is("<")) {
+            const other = try layerExpr(p);
+            if (edgesOf(p, other)) return p.failTok(at, "`.gaps` takes a polygon layer", .{});
+            argument = other;
+            _ = try p.expect(",");
+        }
+        _ = try p.expect("<");
+        const v = try p.value();
+        const d = try convert.length(p, v, op);
+        if (d <= 0) return p.fail(v.span(), "`.gaps` takes a length above 0", .{});
+        _ = try p.expect(")");
+        derived = .{ .gaps = d };
     } else if (eql(op, "extended")) {
         derived = try extended(p);
         takes = true;

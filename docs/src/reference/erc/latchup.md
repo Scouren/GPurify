@@ -1097,7 +1097,7 @@ shipped decks, name by name.
 | gf180mcu | IO.4 | — | IO.4 | `guard_ring` | The ring's width. |
 | ihp_sg13g2 | LU.a | LU.a | LU.a | `missing_tie` | Tap distance in an n-well. |
 | ihp_sg13g2 | LU.b | LU.b | LU.b | `missing_tie` | Tap distance in the substrate. |
-| ihp_sg13g2 | LU.c | LU.c | refused | — | Refused: the abutted tie's reach is measured through the diffusion it abuts, from that diffusion's contacts; no kind measures one shape's reach from another's cuts. |
-| ihp_sg13g2 | LU.c1 | LU.c1 | refused | — | Refused: as LU.c, for a substrate tie. |
+| ihp_sg13g2 | LU.c | LU.c | LU.c | `forbidden` | The Cont of the diffusion and its abutted tie, grown 6 µm within the two (steps of 210 nm, each cut back to them), must cover the tie; IHP's deck grows 29 steps, to 6.09 µm. |
+| ihp_sg13g2 | LU.c1 | LU.c1 | LU.c1 | `forbidden` | As LU.c, for a substrate tie. |
 | ihp_sg13g2 | LU.d | LU.d | LU.d | `enclosure` | Contact enclosure by a lone n-well tie. |
 | ihp_sg13g2 | LU.d1 | LU.d1 | LU.d1 | `enclosure` | Contact enclosure by a lone substrate tie. |

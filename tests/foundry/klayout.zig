@@ -9,7 +9,7 @@
 //! absolute, since KLayout resolves a relative one against the layout.
 //!
 //! Contents:
-//! - `pub const Style = enum`, `pub const Run = struct`, `pub const Layout = struct`: what to check, how.
+//! - `pub const Style = enum` (`Style.written`), `pub const Run = struct`, `pub const Layout = struct`: what to check, how.
 //! - `pub const Rect`, `touches(a: Rect, b: Rect) bool`, `holds(r: Rect, p: [2]i64) bool`.
 //! - `pub const Kind = enum`, `pub const Region = struct`, `pub const Prepared = struct`: the structures.
 //! - `pub const Foundry = struct`: every category the foundry deck ran, the boxes it marked under each.
@@ -26,7 +26,24 @@ const oracle = @import("testgen").oracle;
 const io = testing.io;
 
 /// How `xcheck.rb` finds a layout's structures (its header says each).
-pub const Style = enum { gf, ihp, pass, fail, whole, cells };
+pub const Style = enum {
+    gf,
+    ihp,
+    pass,
+    fail,
+    whole,
+    cells,
+    devices,
+    drawn,
+
+    /// Whether `prepare` writes the layout (`Layout.gds`) first.
+    pub fn written(s: Style) bool {
+        return switch (s) {
+            .cells, .devices, .drawn => true,
+            .gf, .ihp, .pass, .fail, .whole => false,
+        };
+    }
+};
 
 /// One foundry KLayout deck run: the script and its `-rd` switches; the
 /// harness adds `input` (the layout) and `report`, which every deck reads.
@@ -36,12 +53,14 @@ pub const Run = struct { script: []const u8, switches: []const [2][]const u8 };
 pub const Layout = struct {
     /// For messages: the file the structures came from, or the library.
     name: []const u8,
-    /// The layout, or (`cells`) the sheet `prepare` writes there.
+    /// The layout, or the sheet `prepare` writes there (`Style.written`).
     gds: []const u8,
     style: Style,
-    /// The structure's rule, for the `pass` and `fail` styles.
+    /// The structure's rule, for the `pass` and `fail` styles; the Ruby
+    /// file of sheets for `drawn`, and which of them.
     label: []const u8 = "",
-    /// The standard-cell GDS files a `cells` sheet places.
+    sheet: []const u8 = "",
+    /// The GDS files whose top cells a `cells` or `devices` sheet places.
     cells: []const []const u8 = &.{},
     runs: []const Run,
 };
@@ -82,10 +101,12 @@ pub fn holds(r: Rect, p: [2]i64) bool {
     return r[0] <= p[0] and p[0] <= r[2] and r[1] <= p[1] and p[1] <= r[3];
 }
 
-/// Finds the structures of `layout` (writing the sheet first for `cells`),
+/// Finds the structures of `layout` (writing the sheet first, `Style.written`),
 /// its stream pairs, and `<dir>/manhattan.gds`. No structure is an error.
 pub fn prepare(arena: Allocator, layout: *const Layout, dir: []const u8) !Prepared {
-    assert(layout.style != .cells or layout.cells.len != 0);
+    const placed = layout.style == .cells or layout.style == .devices;
+    assert(placed == (layout.cells.len != 0));
+    assert((layout.style == .drawn) == (layout.sheet.len != 0));
     var args: std.ArrayList([]const u8) = .empty;
     const out = try std.fmt.allocPrint(arena, "{s}/prepared.tsv", .{dir});
     try rd(arena, &args, "mode", "prepare");
@@ -94,7 +115,8 @@ pub fn prepare(arena: Allocator, layout: *const Layout, dir: []const u8) !Prepar
     try rd(arena, &args, "style", @tagName(layout.style));
     try rd(arena, &args, "label", layout.label);
     try rd(arena, &args, "manhattan", try std.fmt.allocPrint(arena, "{s}/manhattan.gds", .{dir}));
-    if (layout.style == .cells) {
+    if (layout.style == .drawn) try rd(arena, &args, "sheet", layout.sheet);
+    if (placed) {
         const list = try std.fmt.allocPrint(arena, "{s}/cells.txt", .{dir});
         try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = list, .data = try std.mem.join(arena, "\n", layout.cells) });
         try rd(arena, &args, "cells", list);
