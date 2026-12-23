@@ -44,6 +44,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
     try c.conductors.appendSlice(arena, try names(arena, layers, connectivity.conductors, strings));
     c.intra_layer_touch = connectivity.intra_layer_touch;
     try c.global.appendSlice(arena, try names(arena, layers, connectivity.global, strings));
+    try c.unstated.appendSlice(arena, try names(arena, layers, connectivity.unstated, strings));
     // A stack's rows after its head are lower layers of the head's line.
     const head_at = try arena.alloc(u32, connectivity.via_cut.len);
     for (connectivity.via_cut, connectivity.via_connects, 0..) |cut, joins, row| {

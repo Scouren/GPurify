@@ -242,6 +242,24 @@ test "a deck with a soft via survives printing" {
     try expectContains(try printOf(&c), &.{"connect soft_via licon [li, diff]\nconnect soft_via licon [li, sub]"});
 }
 
+test "a deck with a layer of unstated sheet resistance survives printing" {
+    // Oracle: round trip.
+    const text =
+        \\grid 1nm
+        \\layer li = gds(1, 0)
+        \\layer well = gds(2, 0)
+        \\layer tap = gds(3, 0)
+        \\connect conductors [li, well]
+        \\connect via tap [li, well]
+        \\pex well sheet unstated
+        \\
+    ;
+    var c = try roundTripText("unstated", text);
+    defer c.deinit();
+    try testing.expectEqual(1, c.cd.deck.connectivity.unstated.len);
+    try expectContains(try printOf(&c), &.{"pex well sheet unstated\n"});
+}
+
 test "a deck with a via stack survives printing" {
     // Oracle: round trip. The stack's hidden cuts are made again from its
     // one line, not printed as layers of their own (catalog LVS-007).

@@ -43,6 +43,7 @@ const Microamps = report.Microamps;
 const Ohms = report.Ohms;
 const StrId = geom.StrId;
 const NetId = @import("../../topology/net.zig").NetId;
+const Bridged = @import("../../topology/bridge.zig").Bridged;
 const DeviceId = @import("../../topology/device.zig").DeviceId;
 const Load = report.Load;
 
@@ -68,6 +69,9 @@ pub const PowerError = error{
     /// Layer `at` carries current but the deck's `pex` rows give it no
     /// positive finite sheet resistance: unknown, never zero.
     NoSheetResistance,
+    /// Net `at` is joined only through a layer whose sheet resistance the
+    /// deck states as unknown (`Process.bridged`).
+    UnknownResistance,
     /// CG did not reach `1e-10` of its starting residual in `at` iterations.
     NotConverged,
     /// Node `at` carries a NaN or infinite value.
@@ -92,6 +96,10 @@ pub const Process = struct {
     stack: *const ProcessStack,
     /// Which layers conduct, which cuts join them, which are global.
     connectivity: *const Connectivity,
+    /// The nets that a layer of no stated resistance alone holds together
+    /// (`topology.bridge.bridgedInto`), ascending: no network takes one,
+    /// and what a rule cannot say for it is refused.
+    bridged: []const Bridged = &.{},
 };
 
 /// What an edge models: metal (limited per width), one via cut (per cut),
@@ -156,6 +164,9 @@ pub const PowerGrid = struct {
     floating_poly: std.ArrayList(PolyId) = .empty,
     floating_at: std.ArrayList(Point) = .empty,
     floating_layer: std.ArrayList(LayerId) = .empty,
+    /// The nets left out because their resistance is unknown
+    /// (`Process.bridged`).
+    bridged_net: std.ArrayList(NetId) = .empty,
 
     /// One node's row.
     pub const Node = struct { net: NetId, at: Point, poly: PolyId, layer: LayerId, nominal: Millivolts, load: Microamps };
@@ -218,6 +229,9 @@ pub const NetNetworks = struct {
     node_at: std.ArrayList(Point) = .empty,
     node_poly: std.ArrayList(PolyId) = .empty,
     terminal_start: std.ArrayList(u32) = .empty,
+    /// The nets of two attach points or more left out because their
+    /// resistance is unknown (`Process.bridged`), ascending.
+    bridged_net: std.ArrayList(NetId) = .empty,
     /// Attach-point nodes, row-local, ascending, at least two per row.
     terminal: std.ArrayList(u32) = .empty,
     edge_start: std.ArrayList(u32) = .empty,

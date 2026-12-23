@@ -33,148 +33,149 @@ pub const Pair = extern struct {
     }
 };
 
-/// A two-level uniform grid over one layer's boxes. A box is filed under
-/// every cell it overlaps, and each level's cell is at least as wide as its
-/// widest box, so a box spans at most 2 x 2 cells (`<= 4n` filings) however
-/// the scales mix. Answers for the store it was built from only.
+/// Uniform grids over one layer's boxes, one per size class a box falls in:
+/// its width and its height, each rounded up to a power of eight. A class's
+/// cell is as wide and as high as its largest box may be, so a box is filed
+/// under at most 2 x 2 cells (`<= 4n` filings) and neither one box as wide as
+/// the die nor a layer of long thin wires puts other boxes in larger cells.
+/// Answers for the store it was built from only.
 pub const SpatialIndex = struct {
     /// The layer built, or null for an index never built: an empty pair
     /// list must always mean "no pairs", never "never asked".
     layer: ?LayerId = null,
-    /// Boxes no wider than the fine cell; non-empty whenever the layer is.
-    fine: Level = .{},
-    /// Boxes wider than the fine cell; empty when there are none.
-    coarse: Level = .{},
+    /// The union of the layer's boxes, the grids' common origin.
+    extent: Bbox = Bbox.empty,
+    /// The classes the layer has boxes of, in class order.
+    levels: std.ArrayList(Level) = .empty,
+    /// CSR over every level's buckets: bucket `k` of a level holds
+    /// `rows[bucket_start[first + k]..bucket_start[first + k + 1]]`, store
+    /// rows ascending.
+    bucket_start: std.ArrayList(u32) = .empty,
+    rows: std.ArrayList(u32) = .empty,
 
     pub const empty: SpatialIndex = .{};
 
     pub fn deinit(ix: *SpatialIndex, gpa: Allocator) void {
-        ix.fine.deinit(gpa);
-        ix.coarse.deinit(gpa);
+        ix.levels.deinit(gpa);
+        ix.bucket_start.deinit(gpa);
+        ix.rows.deinit(gpa);
     }
 
-    /// Rebuilds over one layer of `store`, in `O(n)` space and expected time
-    /// for `n` polygons, reusing the allocations.
+    /// Rebuilds over one layer of `store`, in `O(n)` space and time for `n`
+    /// polygons, reusing the allocations.
     pub fn build(ix: *SpatialIndex, gpa: Allocator, store: *const GeometryStore, layer: LayerId) Allocator.Error!void {
         const bboxes = store.layerBboxes(layer);
-        const first = store.polysOnLayer(layer).start;
+        const first_row = store.polysOnLayer(layer).start;
         ix.layer = layer;
-        ix.fine.clear();
-        ix.coarse.clear();
-        const n = bboxes.len;
-        if (n == 0) return;
+        ix.levels.clearRetainingCapacity();
+        ix.bucket_start.clearRetainingCapacity();
+        ix.rows.clearRetainingCapacity();
+        if (bboxes.len == 0) return;
 
-        var extent = Bbox.empty;
-        for (bboxes) |b| extent = extent.merge(b);
-        const span_x = extent.xhi - extent.xlo + 1;
-        const span_y = extent.yhi - extent.ylo + 1;
-
-        // The median extent, widened until the bucket table is O(rows)
-        // whatever the aspect ratio.
-        const extents = try gpa.alloc(i64, n);
-        defer gpa.free(extents);
-        for (extents, bboxes) |*e, b| e.* = boxExtent(b);
-        const widest = std.mem.max(i64, extents);
-        // ponytail: a full sort for the median, O(n log n); a select if a
-        // profile shows index builds.
-        std.mem.sortUnstable(i64, extents, {}, std.sort.asc(i64));
-        const side: i64 = @max(std.math.sqrt(@as(u64, 4 * n + 64)), 1);
-        const fine_cell = @max(extents[n / 2], 1, divCeil(span_x, side), divCeil(span_y, side));
-
-        try ix.fine.build(gpa, bboxes, first, extent, fine_cell, 0);
-        if (widest > fine_cell) try ix.coarse.build(gpa, bboxes, first, extent, widest, fine_cell + 1);
-    }
-
-    /// No rows: the layer has no polygons, or the index was never built.
-    pub fn isEmpty(ix: *const SpatialIndex) bool {
-        return ix.fine.rows.items.len == 0 and ix.coarse.rows.items.len == 0;
-    }
-};
-
-/// One level: a CSR bucket table over the boxes whose extent lies in
-/// `min_ext..=cell`. Bucket `k` holds `rows[bucket_start[k]..bucket_start[k + 1]]`,
-/// store rows ascending.
-const Level = struct {
-    cell: i64 = 1,
-    /// The union of the layer's boxes, so both levels share one origin.
-    extent: Bbox = Bbox.empty,
-    min_ext: i64 = 0,
-    nx: u32 = 0,
-    ny: u32 = 0,
-    bucket_start: std.ArrayList(u32) = .empty,
-    rows: std.ArrayList(u32) = .empty,
-
-    fn deinit(l: *Level, gpa: Allocator) void {
-        l.bucket_start.deinit(gpa);
-        l.rows.deinit(gpa);
-    }
-
-    fn clear(l: *Level) void {
-        l.cell = 1;
-        l.extent = Bbox.empty;
-        l.nx = 0;
-        l.ny = 0;
-        l.bucket_start.clearRetainingCapacity();
-        l.rows.clearRetainingCapacity();
-    }
-
-    /// The inclusive cell rectangle `b` occupies, or null when its extent is
-    /// outside this level's `min_ext..=cell`.
-    fn footprint(l: *const Level, b: Bbox) ?[4]u32 {
-        const ext = boxExtent(b);
-        if (ext < l.min_ext or ext > l.cell) return null;
-        const c = cellSpan(b.xlo, b.xhi, l.extent.xlo, l.cell, l.nx);
-        const r = cellSpan(b.ylo, b.yhi, l.extent.ylo, l.cell, l.ny);
-        return .{ c[0], c[1], r[0], r[1] };
-    }
-
-    /// Files every member box under every cell it overlaps.
-    fn build(l: *Level, gpa: Allocator, bboxes: []const Bbox, first_row: u32, extent: Bbox, cell: i64, min_ext: i64) Allocator.Error!void {
-        l.clear();
-        l.cell = cell;
-        l.extent = extent;
-        l.min_ext = min_ext;
-        l.nx = axisCells(extent.xhi - extent.xlo + 1, cell);
-        l.ny = axisCells(extent.yhi - extent.ylo + 1, cell);
-        const nx: usize = l.nx;
-        const buckets = nx * l.ny;
-        try l.bucket_start.appendNTimes(gpa, 0, buckets + 1);
-        const starts = l.bucket_start.items;
-
-        var members: usize = 0;
+        ix.extent = Bbox.empty;
+        var members: [class_count]u32 = @splat(0);
         for (bboxes) |b| {
-            const f = l.footprint(b) orelse continue;
-            members += 1;
+            ix.extent = ix.extent.merge(b);
+            members[classOf(b)] += 1;
+        }
+        var level_of: [class_count]u16 = undefined;
+        var buckets: usize = 0;
+        for (members, 0..) |n, class| if (n > 0) {
+            level_of[class] = @intCast(ix.levels.items.len);
+            const level: Level = .of(@intCast(class), ix.extent, n, buckets);
+            buckets += @as(usize, level.nx) * level.ny;
+            try ix.levels.append(gpa, level);
+        };
+        // At most four buckets a member, and 64 more a level.
+        assert(buckets < std.math.maxInt(u32));
+
+        try ix.bucket_start.appendNTimes(gpa, 0, buckets + 1);
+        const starts = ix.bucket_start.items;
+        for (bboxes) |b| {
+            const l = &ix.levels.items[level_of[classOf(b)]];
+            const f = l.cells(ix.extent, b, 0);
             for (f[2]..f[3] + 1) |r| for (f[0]..f[1] + 1) |c| {
-                starts[r * nx + c + 1] += 1;
+                starts[l.bucket(r, c) + 1] += 1;
             };
         }
-        // No members: an absence, not an empty grid.
-        if (members == 0) return l.clear();
-
         for (1..buckets + 1) |k| starts[k] += starts[k - 1];
-        try l.rows.resize(gpa, starts[buckets]);
+        try ix.rows.resize(gpa, starts[buckets]);
         // `starts[k]` doubles as bucket `k`'s write cursor. Rows are filed
         // ascending, which the `b > a` binary search relies on.
-        for (bboxes, first_row..) |b, poly| {
-            const f = l.footprint(b) orelse continue;
+        for (bboxes, first_row..) |b, row| {
+            const l = &ix.levels.items[level_of[classOf(b)]];
+            const f = l.cells(ix.extent, b, 0);
             for (f[2]..f[3] + 1) |r| for (f[0]..f[1] + 1) |c| {
-                const k = r * nx + c;
-                l.rows.items[starts[k]] = @intCast(poly);
+                const k = l.bucket(r, c);
+                ix.rows.items[starts[k]] = @intCast(row);
                 starts[k] += 1;
             };
         }
         // Each cursor holds its bucket's end: shift right to restore offsets.
         std.mem.copyBackwards(u32, starts[1..], starts[0..buckets]);
         starts[0] = 0;
-        assert(starts[buckets] == l.rows.items.len);
+        assert(starts[buckets] == ix.rows.items.len);
+        assert(ix.rows.items.len <= 4 * bboxes.len);
     }
 
-    /// The region one bucket covers, clipped to the extent.
-    fn cellBbox(l: *const Level, col: u32, row: u32) Bbox {
-        const x = l.extent.xlo + @as(i64, col) * l.cell;
-        const y = l.extent.ylo + @as(i64, row) * l.cell;
-        return .{ .xlo = x, .ylo = y, .xhi = @min(x + l.cell - 1, l.extent.xhi), .yhi = @min(y + l.cell - 1, l.extent.yhi) };
+    /// No rows: the layer has no polygons, or the index was never built.
+    pub fn isEmpty(ix: *const SpatialIndex) bool {
+        return ix.rows.items.len == 0;
+    }
+};
+
+/// Size classes along one axis: `8^k` for `k < 15`; an extent is at most
+/// 2^41.
+const axis_classes = 15;
+const class_count = axis_classes * axis_classes;
+
+/// One size class's grid.
+const Level = struct {
+    cell_x: i64,
+    cell_y: i64,
+    nx: u32,
+    ny: u32,
+    /// Its bucket 0 in the index's table.
+    first: u32,
+
+    /// The grid of class `class` over `extent` for `members` boxes: cells
+    /// doubled past the class's size until the table is in proportion to them.
+    fn of(class: u16, extent: Bbox, members: u32, first: usize) Level {
+        var l: Level = .{
+            .cell_x = @as(i64, 1) << @intCast(3 * (class / axis_classes)),
+            .cell_y = @as(i64, 1) << @intCast(3 * (class % axis_classes)),
+            .nx = 0,
+            .ny = 0,
+            .first = @intCast(first),
+        };
+        const span_x = extent.xhi - extent.xlo + 1;
+        const span_y = extent.yhi - extent.ylo + 1;
+        const most: u64 = 4 * @as(u64, members) + 64;
+        while (true) {
+            const nx: u64 = @intCast(divCeil(span_x, l.cell_x));
+            const ny: u64 = @intCast(divCeil(span_y, l.cell_y));
+            if (@as(u128, nx) * ny <= most) {
+                l.nx = @intCast(nx);
+                l.ny = @intCast(ny);
+                assert(l.nx > 0 and l.ny > 0);
+                return l;
+            }
+            // The axis with more cells: at most 82 doublings in all.
+            if (nx >= ny) l.cell_x *= 2 else l.cell_y *= 2;
+        }
+    }
+
+    /// The inclusive cells `{ x from, to, y from, to }` that `b` grown by
+    /// `distance` touches.
+    fn cells(l: *const Level, extent: Bbox, b: Bbox, distance: Dbu) [4]u32 {
+        const x = cellSpan(b.xlo - distance, b.xhi + distance, extent.xlo, l.cell_x, l.nx);
+        const y = cellSpan(b.ylo - distance, b.yhi + distance, extent.ylo, l.cell_y, l.ny);
+        return .{ x[0], x[1], y[0], y[1] };
+    }
+
+    fn bucket(l: *const Level, row: usize, col: usize) usize {
+        assert(row < l.ny and col < l.nx);
+        return l.first + row * l.nx + col;
     }
 };
 
@@ -185,7 +186,7 @@ const Same = enum { same, cross };
 /// refilled), `a < b`, ascending and deduplicated. `store` must be the one
 /// `ix` was built from. Asserts `ix` was built.
 pub fn candidatePairsInto(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void {
-    try prunePairs(gpa, store, ix, ix.layer.?, distance, .same, out);
+    _ = try prunePairs(gpa, store, ix, ix.layer.?, distance, .same, out);
 }
 
 /// Every pair between two different layers whose boxes are within
@@ -194,26 +195,28 @@ pub fn candidatePairsInto(gpa: Allocator, store: *const GeometryStore, ix: *cons
 /// contract. Only the `b` side needs an index. Asserts `b_index` was built.
 pub fn crossLayerPairsInto(gpa: Allocator, store: *const GeometryStore, a_layer: LayerId, b_index: *const SpatialIndex, distance: Dbu, out: *std.ArrayList(Pair)) Allocator.Error!void {
     assert(b_index.layer != null);
-    try prunePairs(gpa, store, b_index, a_layer, distance, .cross, out);
+    _ = try prunePairs(gpa, store, b_index, a_layer, distance, .cross, out);
 }
 
 // ---- private ----
 
-/// The longer side of a box; decides which level holds it.
-fn boxExtent(b: Bbox) i64 {
-    return @max(b.xhi - b.xlo, b.yhi - b.ylo);
+/// The size class of a box: the least powers of eight no less than its
+/// width and its height.
+fn classOf(b: Bbox) u16 {
+    return axisClass(b.xhi - b.xlo) * axis_classes + axisClass(b.yhi - b.ylo);
+}
+
+fn axisClass(extent: i64) u16 {
+    assert(extent >= 0);
+    if (extent <= 1) return 0;
+    const bits: u16 = 64 - @as(u16, @clz(@as(u64, @intCast(extent - 1))));
+    const class = (bits + 2) / 3;
+    assert(class < axis_classes);
+    return class;
 }
 
 fn divCeil(a: i64, b: i64) i64 {
     return @divFloor(a + b - 1, b);
-}
-
-/// Cells along one axis for its inclusive unit count. A wrap would misfile
-/// rows, so the count is asserted.
-fn axisCells(span: i64, cell: i64) u32 {
-    const cells = divCeil(span, cell);
-    assert(cells > 0 and cells <= std.math.maxInt(u32));
-    return @intCast(cells);
 }
 
 /// The cells a coordinate range touches, clamped to the grid (cells past the
@@ -229,37 +232,32 @@ fn pairLess(_: void, p: Pair, q: Pair) bool {
     return p.key() < q.key();
 }
 
-/// Gathers every row `ix` can reach from each row of `layer`, keeps the
-/// pairs whose boxes are within `distance`, then sorts and dedups, into
-/// `out`. With `.same`, `ix` holds `layer` itself and only `a < b` is
-/// emitted. Filtering before the sort is the fast order: the gathered
-/// superset is ~100x what survives.
-fn prunePairs(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, layer: LayerId, distance: Dbu, comptime mode: Same, out: *std.ArrayList(Pair)) Allocator.Error!void {
+/// The rows `ix` holds within `distance` of each row of `layer`, as pairs
+/// ascending without repeats, into `out`. With `.same`, `ix` holds `layer`
+/// itself and only `a < b` is emitted. Returns how many filed rows it
+/// compared.
+fn prunePairs(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, layer: LayerId, distance: Dbu, comptime mode: Same, out: *std.ArrayList(Pair)) Allocator.Error!u64 {
     assert(distance >= 0);
     out.clearRetainingCapacity();
     const rows = store.polysOnLayer(layer);
+    var compared: u64 = 0;
     for (rows.start..rows.end) |row| {
         const a: PolyId = @fromBackingInt(@intCast(row));
-        // A row lives in exactly one level, so the two gathers never overlap.
-        try gatherLevel(gpa, &ix.fine, distance, a, store.polyBbox(a), mode, out);
-        try gatherLevel(gpa, &ix.coarse, distance, a, store.polyBbox(a), mode, out);
+        const from = out.items.len;
+        for (ix.levels.items) |*l| compared += try gatherLevel(gpa, store, ix, l, distance, a, mode, out);
+        // A box filed under several cells is gathered from each.
+        const found = out.items[from..];
+        std.mem.sortUnstable(Pair, found, {}, pairLess);
+        var kept: usize = 0;
+        for (found) |p| {
+            if (kept > 0 and found[kept - 1].key() == p.key()) continue;
+            found[kept] = p;
+            kept += 1;
+        }
+        out.shrinkRetainingCapacity(from + kept);
     }
-    var kept: usize = 0;
-    for (out.items) |p| {
-        out.items[kept] = p;
-        kept += @intFromBool(store.polyBbox(p.a).within(store.polyBbox(p.b), distance));
-    }
-    out.shrinkRetainingCapacity(kept);
-    // A box filed under several cells is gathered several times.
-    std.mem.sortUnstable(Pair, out.items, {}, pairLess);
-    kept = 0;
-    for (out.items) |p| {
-        if (kept > 0 and out.items[kept - 1].key() == p.key()) continue;
-        out.items[kept] = p;
-        kept += 1;
-    }
-    out.shrinkRetainingCapacity(kept);
     if (builtin.mode == .debug) assertComplete(store, ix.layer.?, layer, distance, mode, out.items);
+    return compared;
 }
 
 /// On up to 4096 row pairs, the brute-force scan the index exists to avoid:
@@ -280,19 +278,17 @@ fn assertComplete(store: *const GeometryStore, b_layer: LayerId, a_layer: LayerI
     };
 }
 
-/// Every row of one level that `a_box` grown by `distance` can reach,
-/// appended paired with `a`.
-fn gatherLevel(gpa: Allocator, grid: *const Level, distance: Dbu, a: PolyId, a_box: Bbox, comptime mode: Same, out: *std.ArrayList(Pair)) Allocator.Error!void {
-    if (grid.rows.items.len == 0) return;
-    // Whole cells with `pad > distance`: rounds up (fail closed); the bucket
-    // test below takes the slop back out.
-    const pad = (@divFloor(distance, grid.cell) + 1) * grid.cell;
-    const c = cellSpan(a_box.xlo - pad, a_box.xhi + pad, grid.extent.xlo, grid.cell, grid.nx);
-    const r = cellSpan(a_box.ylo - pad, a_box.yhi + pad, grid.extent.ylo, grid.cell, grid.ny);
-    for (r[0]..r[1] + 1) |row| for (c[0]..c[1] + 1) |col| {
-        if (!grid.cellBbox(@intCast(col), @intCast(row)).within(a_box, distance)) continue;
-        const k = row * grid.nx + col;
-        const seg = grid.rows.items[grid.bucket_start.items[k]..grid.bucket_start.items[k + 1]];
+/// Appends every row of one level within `distance` of `a`, paired with
+/// `a`; returns how many it compared.
+fn gatherLevel(gpa: Allocator, store: *const GeometryStore, ix: *const SpatialIndex, level: *const Level, distance: Dbu, a: PolyId, comptime mode: Same, out: *std.ArrayList(Pair)) Allocator.Error!u64 {
+    const a_box = store.polyBbox(a);
+    // Two boxes within the distance share a grid point once one is grown by
+    // it, so they share a cell; past the extent there is no box.
+    const f = level.cells(ix.extent, a_box, distance);
+    var compared: u64 = 0;
+    for (f[2]..f[3] + 1) |row| for (f[0]..f[1] + 1) |col| {
+        const k = level.bucket(row, col);
+        const seg = ix.rows.items[ix.bucket_start.items[k]..ix.bucket_start.items[k + 1]];
         // Ascending rows: `b > a` is a suffix, which also drops the self-pair.
         const from = switch (mode) {
             .same => std.sort.partitionPoint(u32, seg, @backingInt(a), struct {
@@ -302,9 +298,13 @@ fn gatherLevel(gpa: Allocator, grid: *const Level, distance: Dbu, a: PolyId, a_b
             }.atOrBefore),
             .cross => 0,
         };
-        try out.ensureUnusedCapacity(gpa, seg.len - from);
-        for (seg[from..]) |b| out.appendAssumeCapacity(.{ .a = a, .b = @fromBackingInt(b) });
+        compared += seg.len - from;
+        for (seg[from..]) |r| {
+            const b: PolyId = @fromBackingInt(r);
+            if (a_box.within(store.polyBbox(b), distance)) try out.append(gpa, .{ .a = a, .b = b });
+        }
     };
+    return compared;
 }
 
 // ---- tests ----
@@ -386,6 +386,46 @@ test "cross layer pairs equal the all pairs scan" {
         var want = try allPairs(gpa, &store, @fromBackingInt(0), @fromBackingInt(1), d, .cross);
         defer want.deinit(gpa);
         try std.testing.expect(want.items.len > 0);
+        try std.testing.expectEqualSlices(Pair, want.items, out.items);
+    }
+}
+
+test "wide and long boxes leave the other pairs' cost alone" {
+    // Oracle: a count, and the O(n^2) scan of the exact box predicate for the
+    // pairs. `side x side` cells of a pad and a wire four cells long, with a
+    // rail across the die in every row, 16 to 64 cells a side: the rows
+    // compared per box stay under one bound as the layout grows. Filed by
+    // the widest box of the layer, half the boxes share a few cells.
+    const gpa = std.testing.allocator;
+    var out: std.ArrayList(Pair) = .empty;
+    defer out.deinit(gpa);
+    for ([_]usize{ 16, 64 }) |side| {
+        var builder: @import("store.zig").GeometryStoreBuilder = .empty;
+        defer builder.deinit(gpa);
+        const layer: LayerId = @fromBackingInt(0);
+        for (0..side) |r| {
+            const y: i64 = @intCast(r * 1000);
+            const end: i64 = @intCast(side * 500);
+            _ = try builder.push(gpa, layer, &.{ 0, end, end, 0 }, &.{ y, y, y + 200, y + 200 });
+            for (0..side) |c| {
+                const x: i64 = @intCast(c * 500);
+                _ = try builder.push(gpa, layer, &.{ x, x + 100, x + 100, x }, &.{ y + 300, y + 300, y + 400, y + 400 });
+                _ = try builder.push(gpa, layer, &.{ x + 200, x + 250, x + 250, x + 200 }, &.{ y, y, y + 4000, y + 4000 });
+            }
+        }
+        var store: GeometryStore = .empty;
+        defer store.deinit(gpa);
+        var perm: std.ArrayList(u32) = .empty;
+        defer perm.deinit(gpa);
+        try builder.finish(gpa, 1, &store, &perm);
+        var ix: SpatialIndex = .empty;
+        defer ix.deinit(gpa);
+        try ix.build(gpa, &store, layer);
+        const compared = try prunePairs(gpa, &store, &ix, layer, 100, .same, &out);
+        try std.testing.expect(compared <= 100 * store.layerBboxes(layer).len);
+        if (side > 16) continue;
+        var want = try allPairs(gpa, &store, layer, layer, 100, .same);
+        defer want.deinit(gpa);
         try std.testing.expectEqualSlices(Pair, want.items, out.items);
     }
 }

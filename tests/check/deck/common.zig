@@ -98,6 +98,8 @@ pub fn assertRoundTrip(what: []const u8, c: *Compiled) !void {
     };
     defer again.deinit(gpa);
     try assertSame(&c.cd, &again);
+    // A statement both prints lose shows only against the first typed deck.
+    try same(c.cd.deck.connectivity, again.deck.connectivity);
     // The typed decks hold a derived layer by index: its operation and bounds.
     const want = try deck.source.sourceOf(arena, &c.cd, &c.strings);
     const have = try deck.source.sourceOf(arena, &again, &c.strings);

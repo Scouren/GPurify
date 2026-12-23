@@ -81,6 +81,7 @@ pub fn print(arena: Allocator, doc: *const DeckSource, grid: Grid, why: *[]const
         if (r.side_k != 0.0) try out.print(arena, " side_dielectric {s}", .{try p.number(r.side_k)});
         try out.append(arena, '\n');
     }
+    for (doc.connectivity.unstated.items) |layer| try out.print(arena, "pex {s} sheet unstated\n", .{layer});
     try cornerLines(&p, &out);
     for (doc.sensitivities.items) |line| try out.print(arena, "sensitivity {s} {t} step {s}{s}\n", .{ line.layer, line.parameter, try p.number(line.step), if (line.parameter == .dielectric) "" else "nm" });
     for (doc.waivers.items) |w| try out.print(arena, "waive {s} {s}\n", .{ w.rule, w.layer });

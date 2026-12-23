@@ -110,6 +110,9 @@
             tools.netgen-vlsi
             tools.magic-vlsi
             tools.ngspice
+            # IHP's transistor models are Verilog-A, which ngspice loads
+            # compiled (tests/gpurify/ngspice/shipped_cells.zig).
+            tools.openvaf
             tools.fastcap
             tools.fasthenry
             tools.yosys

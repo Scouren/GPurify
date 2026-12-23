@@ -91,6 +91,46 @@ test "chamfered wells are held to the net rules at their 45-degree distance" {
     }
 }
 
+test "a derived shape over two nets is on neither, chamfered or not" {
+    // Oracle: definition, a shape's net is the one net under it: a bar joins
+    // two wells into one figure of `wide`, which has a net when m1 joins the
+    // wells and none when it does not, and a rule with a shape on no net is
+    // refused. The square wells are the octagons' bounding boxes and take
+    // the rectangle path, so they answer the same. The rule on the wells
+    // themselves runs each time.
+    const two = head ++
+        \\layer bar = gds(5, 0)
+        \\layer wide = well or bar
+        \\rule wide_diff space(wide; nets: different) >= 40nm
+        \\rule wide_same space(wide; nets: same) >= 40nm
+        \\
+    ;
+    for ([_]bool{ false, true }) |chamfered| for ([_]bool{ false, true }) |joined| {
+        var layout: common.Layout = .{};
+        defer layout.deinit();
+        for ([_]i64{ 0, 150 }) |x| {
+            if (chamfered) {
+                try layout.polygon("well", &octagon(x, 0));
+            } else try layout.polygon("well", &.{ .{ x, 0 }, .{ x + 100, 0 }, .{ x + 100, 100 }, .{ x, 100 } });
+            try layout.polygon("cont", &.{ .{ x + 40, 40 }, .{ x + 60, 40 }, .{ x + 60, 60 }, .{ x + 40, 60 } });
+        }
+        try layout.polygon("bar", &.{ .{ 50, 40 }, .{ 200, 40 }, .{ 200, 60 }, .{ 50, 60 } });
+        if (joined) try layout.polygon("m1", &.{ .{ 40, 40 }, .{ 210, 40 }, .{ 210, 60 }, .{ 40, 60 } });
+        var r = try common.run(two, &layout);
+        defer r.deinit();
+        try testing.expectEqual(.ran, r.row("diff").outcome);
+        for ([_][]const u8{ "wide_diff", "wide_same" }) |id| {
+            const row = r.row(id);
+            const want: @TypeOf(row.outcome) = if (joined) .ran else .refused;
+            testing.expectEqual(want, row.outcome) catch |e| {
+                std.debug.print("{s}: chamfered {}, joined {}\n", .{ id, chamfered, joined });
+                return e;
+            };
+            try testing.expectEqual(0, row.findings.len);
+        }
+    };
+}
+
 test "a far octagon changes no net finding on a layout of rectangles" {
     // Oracle: metamorphic. A layer of rectangles alone takes the rectangle
     // path to a derived shape's net; one octagon out of every rule's reach

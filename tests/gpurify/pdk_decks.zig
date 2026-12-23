@@ -113,16 +113,22 @@ test "every current-carrying layer has a sheet resistance" {
     // finite sheet resistance refuses the whole IR-drop family; and a deck
     // with no conductor extracts every polygon as its own net. The one
     // exception is asap7's middle of line, which no public source gives a
-    // resistance: those layers, and no others, carry current unsourced.
+    // resistance: those layers, and no others, carry current unsourced. A
+    // layer a deck states `unstated`, and a cut into one, is no part of any
+    // resistance: ihp_sg13g2's n-well alone.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
     for (gpurify.pdks.all) |shipped| {
         const d = try parse(a, shipped.text);
         const conn = d.deck.connectivity;
+        var unstated: std.ArrayList([]const u8) = .empty;
+        for (conn.unstated) |layer| try unstated.append(a, d.name(layer));
+        const no_value: []const []const u8 = if (std.mem.eql(u8, shipped.name, "ihp_sg13g2")) &.{"nwell"} else &.{};
+        try testing.expectEqualDeep(no_value, @as([]const []const u8, unstated.items));
         var carrying: std.ArrayList(LayerId) = .empty;
-        try carrying.appendSlice(a, conn.conductors);
-        for (conn.via_cut, conn.via_connects) |cut, pair| if (!isIn(conn.global, pair[0]) and !isIn(conn.global, pair[1])) try carrying.append(a, cut);
+        for (conn.conductors) |layer| if (!isIn(conn.unstated, layer)) try carrying.append(a, layer);
+        for (conn.via_cut, conn.via_connects) |cut, pair| if (!isIn(conn.bare, pair[0]) and !isIn(conn.bare, pair[1])) try carrying.append(a, cut);
         var unsourced: std.ArrayList([]const u8) = .empty;
         for (carrying.items) |layer| {
             const ohms = if (@backingInt(layer) < d.deck.stack.sheet_res_ohm_sq.len) d.deck.stack.sheet_res_ohm_sq[@backingInt(layer)] else std.math.nan(f64);

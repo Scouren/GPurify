@@ -191,6 +191,8 @@ pub const ConnectivitySource = struct {
     /// `connect soft_via <cut> [<upper>, <lower>]`, `below` empty.
     soft_vias: std.ArrayList(ViaSource) = .empty,
     labels: std.ArrayList(LabelSource) = .empty,
+    /// The `pex <layer> sheet unstated` lines (lower/unstated.zig).
+    unstated: std.ArrayList([]const u8) = .empty,
 };
 
 /// `connect via <layer> [<a>, <b>, <below>...]`: the cut joins `a` to `b`,
