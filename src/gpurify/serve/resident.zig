@@ -153,7 +153,7 @@ pub const Resident = struct {
         var out: Checked = .{ .run = undefined, .reused = 0, .rechecked = 0 };
         const run = &out.run;
         run.loaded = try load_.loadPrepared(gpa, arena, io, dir, inputs, layout.bytes.items, &layout.prepared, &diag.load);
-        run.extracted = if (run.loaded.hierarchy != null) .{} else try extracted_.extract(arena, &run.loaded, &diag.extract);
+        run.extracted = if (run.loaded.hierarchy != null) .{} else try extracted_.extract(gpa, arena, &run.loaded, &diag.extract);
         try extracted_.deriveByNet(arena, &run.loaded, &run.extracted);
         // DRC answers from the state the last check of this marker choice left.
         const slot = @intFromBool(options.markers);
@@ -205,7 +205,7 @@ pub const Resident = struct {
         } orelse return error.UnknownLayer;
         const inputs: load_.Inputs = .{ .layout = layout.path, .deck = r.source.path };
         var loaded_ = try load_.loadPrepared(gpa, arena, io, dir, inputs, layout.bytes.items, &layout.prepared, &diag.load);
-        var traced = try extracted_.extract(arena, &loaded_, &diag.extract);
+        var traced = try extracted_.extract(gpa, arena, &loaded_, &diag.extract);
         try extracted_.deriveByNet(arena, &loaded_, &traced);
         const store = &loaded_.store;
         assert(traced.nets.poly_net.items.len == store.polyCount());

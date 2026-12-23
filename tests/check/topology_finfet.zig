@@ -122,8 +122,8 @@ const Run = struct {
             _ = try lb.push(gpa, @backingInt(dk.layers.id(&r.strings, @tagName(s.layer)).?), xs, ys);
         }
         try lb.finish(gpa, &r.store, &r.ids);
-        try topology.extractNetsInto(gpa, &r.store, &dk.connectivity, &r.nets);
-        try topology.recogniseInto(gpa, &r.store, &r.nets, &dk.devices, &r.devices);
+        try topology.extractNetsInto(gpa, gpa, &r.store, &dk.connectivity, &r.nets);
+        try topology.recogniseInto(gpa, gpa, &r.store, &r.nets, &dk.devices, &r.devices);
     }
 
     fn got(r: *const Run, d: u32) Got {

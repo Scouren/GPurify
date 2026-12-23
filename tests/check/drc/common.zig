@@ -279,7 +279,7 @@ pub fn run(text: []const u8, layout: *const Layout) !Run {
     try ingest.layout.deriveLayersInto(gpa, &store, &parsed.layers, &provenance, &strings, &.{});
     var nets: check.topology.NetTable = .{};
     defer nets.deinit(gpa);
-    try check.topology.extractNetsInto(gpa, &store, &parsed.connectivity, &nets);
+    try check.topology.extractNetsInto(gpa, gpa, &store, &parsed.connectivity, &nets);
     var compiled = check.deck.compile.fromDeck(gpa, parsed, grid, &strings, &diag) catch |e| {
         std.debug.print("compile: {t} rule {s} param {s}\n", .{ e, if (@backingInt(diag.rule.rule) != std.math.maxInt(u32)) strings.resolve(diag.rule.rule) else "?", diag.rule.param });
         return e;

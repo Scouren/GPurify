@@ -273,7 +273,7 @@ fn extracted(a: Allocator, dir: std.Io.Dir, cell: Cell, corner: []const u8) !str
     var ldiag: gpurify.LoadDiagnostic = .{};
     const die = try gpurify.loadDie(gpa, a, io, dir, try a.print("{s}.gds", .{cell.name}), "measure.deck", &strings, &ldiag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const out = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &ediag);
+    const out = try gpurify.extractLayout(gpa, a, &die.store, &die.deck.deck, &die.provenance, &ediag);
     return .{ out.devices, die.grid.dbu_per_um };
 }
 

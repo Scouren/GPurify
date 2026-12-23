@@ -10,8 +10,8 @@
 //! Contents:
 //! - `pub const Extracted = struct { nets, devices, ports }`
 //! - `pub const Error`, `pub const Diagnostic`
-//! - `pub fn extract(extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted`
-//! - `pub fn extractLayout(extract_arena: Allocator, store: *const GeometryStore, deck: *const Deck, provenance: *const Provenance, diag: *Diagnostic) Error!Extracted`
+//! - `pub fn extract(scratch: Allocator, extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted`
+//! - `pub fn extractLayout(scratch: Allocator, extract_arena: Allocator, store: *const GeometryStore, deck: *const Deck, provenance: *const Provenance, diag: *Diagnostic) Error!Extracted`
 //! - `pub fn deriveByNet(arena: Allocator, loaded: *Loaded, extracted: *Extracted) Allocator.Error!void`
 
 const std = @import("std");
@@ -49,9 +49,9 @@ pub const Error = topology.channel.ChannelError || topology.port.PortError || Al
 pub const Diagnostic = topology.channel.ChannelDiagnostic;
 
 /// `extractLayout` over a `Loaded`, with its `bridged` nets.
-pub fn extract(extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted {
-    var out = try extractLayout(extract_arena, &loaded.store, &loaded.deck.deck, &loaded.provenance, diag);
-    try topology.bridge.bridgedInto(extract_arena, &loaded.store, &loaded.deck.deck.connectivity, out.nets.netColumn(), out.nets.netCount(), &out.bridged);
+pub fn extract(scratch: Allocator, extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted {
+    var out = try extractLayout(scratch, extract_arena, &loaded.store, &loaded.deck.deck, &loaded.provenance, diag);
+    try topology.bridge.bridgedInto(scratch, extract_arena, &loaded.store, &loaded.deck.deck.connectivity, out.nets.netColumn(), out.nets.netCount(), &out.bridged);
     return out;
 }
 
@@ -74,13 +74,15 @@ pub fn deriveByNet(arena: Allocator, loaded: *Loaded, extracted: *Extracted) All
     assert(extracted.nets.poly_net.items.len == loaded.store.polyCount());
 }
 
-/// Channels refused, nets, devices, ports, in that order.
-pub fn extractLayout(extract_arena: Allocator, store: *const GeometryStore, deck: *const Deck, provenance: *const Provenance, diag: *Diagnostic) Error!Extracted {
+/// Channels refused, nets, devices, ports, in that order. `extract_arena`
+/// gets the finished tables, `scratch` what each step works in: an arena
+/// there would hold it all to the end of the run.
+pub fn extractLayout(scratch: Allocator, extract_arena: Allocator, store: *const GeometryStore, deck: *const Deck, provenance: *const Provenance, diag: *Diagnostic) Error!Extracted {
     var out: Extracted = .{};
     diag.* = .none;
-    try topology.refuseConductingChannels(extract_arena, store, &deck.connectivity, &deck.devices, diag);
-    try topology.extractNetsInto(extract_arena, store, &deck.connectivity, &out.nets);
-    try topology.recogniseInto(extract_arena, store, &out.nets, &deck.devices, &out.devices);
+    try topology.refuseConductingChannels(scratch, store, &deck.connectivity, &deck.devices, diag);
+    try topology.extractNetsInto(scratch, extract_arena, store, &deck.connectivity, &out.nets);
+    try topology.recogniseInto(scratch, extract_arena, store, &out.nets, &deck.devices, &out.devices);
     try topology.bindPortsInto(extract_arena, &out.nets, provenance.labels(), &out.ports);
     return out;
 }

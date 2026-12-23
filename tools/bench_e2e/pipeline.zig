@@ -92,7 +92,7 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
     out.store_bytes = storeBytes(&loaded.store);
 
     var extract_diag: gpurify.ExtractDiagnostic = .none;
-    const extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(arena, &loaded, &extract_diag);
+    const extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(gpa, arena, &loaded, &extract_diag);
     out.ms[@backingInt(Phase.nets)] = lap(io, &clock);
     out.rss[@backingInt(Phase.nets)] = rssNow(io);
 

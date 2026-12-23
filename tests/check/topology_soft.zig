@@ -94,8 +94,8 @@ test "a piece one net reaches joins it, as a two-way via joins it" {
     defer hard.deinit(gpa);
     const one_way = joined(well, false);
     const two_way = joined(well, true);
-    try topology.extractNetsInto(gpa, &d.store, &one_way, &soft);
-    try topology.extractNetsInto(gpa, &d.store, &two_way, &hard);
+    try topology.extractNetsInto(gpa, gpa, &d.store, &one_way, &soft);
+    try topology.extractNetsInto(gpa, gpa, &d.store, &two_way, &hard);
     try testing.expect(soft.sameNet(d.well, d.straps[0]) and hard.sameNet(d.well, d.straps[0]));
     try testing.expect(!soft.sameNet(d.well, d.straps[1]) and !hard.sameNet(d.well, d.straps[1]));
     try testing.expectEqual(hard.netCount(), soft.netCount());
@@ -125,7 +125,7 @@ test "two nets reaching one well stay apart; the leftmost cut wins, whatever the
         var nets: NetTable = .{};
         defer nets.deinit(gpa);
         const one_way = joined(well, false);
-        try topology.extractNetsInto(gpa, &d.store, &one_way, &nets);
+        try topology.extractNetsInto(gpa, gpa, &d.store, &one_way, &nets);
         try testing.expect(nets.sameNet(d.well, win));
         try testing.expect(!nets.sameNet(d.well, lose) and !nets.sameNet(win, lose));
         try testing.expectEqual(@as(u32, 1), nets.soft_pieces);
@@ -133,7 +133,7 @@ test "two nets reaching one well stay apart; the leftmost cut wins, whatever the
         const c = nets.soft_conflicts.items[0];
         try testing.expectEqual(topology.soft.SoftConflict{ .piece = d.well, .winner = win, .loser = lose, .nets = 2 }, c);
         const two_way = joined(well, true);
-        try topology.extractNetsInto(gpa, &d.store, &two_way, &nets);
+        try topology.extractNetsInto(gpa, gpa, &d.store, &two_way, &nets);
         try testing.expect(nets.sameNet(win, lose) and nets.sameNet(d.well, lose));
         try testing.expectEqual(@as(usize, 0), nets.soft_conflicts.items.len);
     }
@@ -167,7 +167,7 @@ test "of two cuts equally far left, the lower wins the well, whatever the drawin
         var nets: NetTable = .{};
         defer nets.deinit(gpa);
         const one_way = joined(well, false);
-        try topology.extractNetsInto(gpa, &store, &one_way, &nets);
+        try topology.extractNetsInto(gpa, gpa, &store, &one_way, &nets);
         try testing.expect(nets.sameNet(ids.of(w), ids.of(low)));
         try testing.expect(!nets.sameNet(ids.of(w), ids.of(high)));
         try testing.expectEqual(@as(usize, 1), nets.soft_conflicts.items.len);
@@ -194,7 +194,7 @@ test "a soft substrate takes one tie's net and joins no two ties" {
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
     const one_way = joined(sub, false);
-    try topology.extractNetsInto(gpa, &store, &one_way, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &one_way, &nets);
     try testing.expect(nets.sameNet(ids.of(left), ids.of(right)));
     try testing.expect(nets.sameNet(ids.of(right), ids.of(a)));
     try testing.expect(!nets.sameNet(ids.of(a), ids.of(b)));
@@ -202,6 +202,6 @@ test "a soft substrate takes one tie's net and joins no two ties" {
     try testing.expectEqual(ids.of(b), nets.soft_conflicts.items[0].loser);
     try testing.expectEqual(ids.of(left), nets.soft_conflicts.items[0].piece);
     const two_way = joined(sub, true);
-    try topology.extractNetsInto(gpa, &store, &two_way, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &two_way, &nets);
     try testing.expect(nets.sameNet(ids.of(a), ids.of(b)));
 }

@@ -258,7 +258,7 @@ pub fn stageNetsInto(gpa: Allocator, design: Design, stack: Stack, stage: ?usize
     const nets: *const NetTable = if (stage) |top| blk: {
         try st.fill(gpa, stack, top);
         const c = st.connectivity();
-        try net_.extractNetsInto(gpa, store, &c, staged);
+        try net_.extractNetsInto(gpa, gpa, store, &c, staged);
         break :blk staged;
     } else design.nets;
     if (nets.netCount() == 0) {

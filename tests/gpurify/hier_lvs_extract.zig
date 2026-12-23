@@ -54,7 +54,7 @@ pub fn loadParts(arena: Allocator, bytes: []const u8, spice: []const u8, extra: 
     var diag: gpurify.LoadDiagnostic = .{};
     b.loaded = try gpurify.loadBytes(gpa, arena, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck", .reference = &.{"t.spice"} }, bytes, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    b.flat = try gpurify.extract(arena, &b.loaded, &ediag);
+    b.flat = try gpurify.extract(gpa, arena, &b.loaded, &ediag);
     b.hs = .empty;
     var gdiag: ingest.gds.Diagnostic = .{};
     try ingest.layout.hierarchyInto(arena, &b.loaded.library.?, &b.loaded.deck.deck.layers, .reject, &b.hs, &gdiag);

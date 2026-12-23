@@ -332,7 +332,7 @@ fn flatGraph(a: Allocator, layout: *const Layout, strings: *geom.StrTable) !*lvs
     var diag: gpurify.LoadDiagnostic = .{};
     const die = try gpurify.readDie(a, try harness.written(a, sys.deck, layout), sys.deck, "system.deck", strings, &diag);
     var extract_diag: gpurify.ExtractDiagnostic = .none;
-    const ex = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &extract_diag);
+    const ex = try gpurify.extractLayout(gpa, a, &die.store, &die.deck.deck, &die.provenance, &extract_diag);
     const out = try a.create(lvs.Graph);
     out.* = .{};
     try lvs.fromLayoutInto(a, &ex.nets, &ex.devices, &ex.ports, strings, die.grid, out);

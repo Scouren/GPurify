@@ -12,7 +12,8 @@
 //! in (source and drain trading places), and a diffusion cut into abutting
 //! or overlapping pieces leave every measure unchanged; and the
 //! fail-closed rule, a side sharing no edge measuring no w or l, end to
-//! end through LVS.
+//! end through LVS. Also the memory a run of recognition leaves in an arena,
+//! and what it does when memory runs out.
 
 const std = @import("std");
 const testing = std.testing;
@@ -28,6 +29,7 @@ const DeviceMeasure = topology.device.DeviceMeasure;
 const DeviceParam = topology.device.DeviceParam;
 const LayoutBuilder = @import("testgen").shapes.LayoutBuilder;
 const Ids = @import("testgen").shapes.Ids;
+const Counting = @import("testgen").Counting;
 const gpa = testing.allocator;
 
 const deck_text =
@@ -40,6 +42,9 @@ const deck_text =
     \\device mos gate model "nmos" terminals [poly, sd, sd] measure edges
     \\
 ;
+
+/// `deck_text` measuring by the gate's box.
+const plain = deck_text[0..std.mem.indexOf(u8, deck_text, " measure edges").?] ++ "\n";
 
 /// The layers of `deck_text`, by name.
 const Layer = enum { gate, poly, sd };
@@ -54,6 +59,27 @@ const Got = struct {
     w: ?[2]i128 = null,
     l: ?[2]i128 = null,
     sides: [2]?[2][2]i128 = .{ null, null },
+};
+
+/// Far-apart copies of one transistor and the deck that reads them.
+const Row = struct {
+    deck: deck.Deck,
+    store: GeometryStore = .empty,
+
+    fn init(a: std.mem.Allocator, text: []const u8, shapes: []const Shape, count: usize) !Row {
+        var strings: StrTable = .empty;
+        var diag: deck.Diag = .{};
+        var r: Row = .{ .deck = try deck.parseDeck(a, a, text, try Grid.init(1000), &strings, &diag) };
+        var lb = LayoutBuilder.init(@intCast(r.deck.layers.len()));
+        for (0..count) |k| for (shapes) |s| {
+            const xs = try a.dupe(i64, s.xs);
+            for (xs) |*x| x.* += 10_000 * @as(i64, @intCast(k));
+            _ = try lb.push(a, @backingInt(r.deck.layers.id(&strings, @tagName(s.layer)).?), xs, s.ys);
+        };
+        var ids: Ids = .{};
+        try lb.finish(a, &r.store, &ids);
+        return r;
+    }
 };
 
 /// A grid symmetry: `x' = a x + b y`, `y' = c x + d y`.
@@ -223,8 +249,8 @@ const Run = struct {
             _ = try lb.push(gpa, @backingInt(dk.layers.id(&r.strings, @tagName(s.layer)).?), xs, ys);
         }
         try lb.finish(gpa, &r.store, &r.ids);
-        try topology.extractNetsInto(gpa, &r.store, &dk.connectivity, &r.nets);
-        try topology.recogniseInto(gpa, &r.store, &r.nets, &dk.devices, &r.devices);
+        try topology.extractNetsInto(gpa, gpa, &r.store, &dk.connectivity, &r.nets);
+        try topology.recogniseInto(gpa, gpa, &r.store, &r.nets, &dk.devices, &r.devices);
     }
 
     /// Device `d`'s measures.
@@ -386,6 +412,52 @@ fn bitmap(shapes: []const Shape, source: []const usize, drain: []const usize) !G
         .l = .{ 2 * count[1] * p2, total },
         .sides = .{ .{ .{ count[2] * p2, 1 }, .{ border[2] * pixel, 1 } }, .{ .{ count[3] * p2, 1 }, .{ border[3] * pixel, 1 } } },
     };
+}
+
+/// `straight` with its source drawn as six pieces, each touching the next
+/// and the gate, with `teeth` teeth on the side away from it.
+fn toothed(a: std.mem.Allocator, teeth: usize) ![9]Shape {
+    var out: [9]Shape = undefined;
+    out[0..3].* = .{ straight[0], straight[1], straight[3] };
+    for (out[3..], 0..) |*piece, k| {
+        const y = 160 * @as(i64, @intCast(k));
+        var xs: std.ArrayList(i64) = .empty;
+        var ys: std.ArrayList(i64) = .empty;
+        try xs.appendSlice(a, &.{ -500, 0, 0, -500 });
+        try ys.appendSlice(a, &.{ y, y, y + 160, y + 160 });
+        for (0..teeth) |t| {
+            const top = y + 156 - 8 * @as(i64, @intCast(t));
+            try xs.appendSlice(a, &.{ -500, -520, -520, -500 });
+            try ys.appendSlice(a, &.{ top, top, top - 4, top - 4 });
+        }
+        piece.* = .{ .layer = .sd, .xs = xs.items, .ys = ys.items };
+    }
+    return out;
+}
+
+/// The bytes of a table's rows, its lists' and its inner tables'.
+fn rowBytes(table: anytype) usize {
+    var sum: usize = 0;
+    inline for (@typeInfo(@TypeOf(table)).@"struct".field_names) |name| {
+        const f = @field(table, name);
+        if (@typeInfo(@TypeOf(f)) != .@"struct") continue;
+        sum += if (@hasField(@TypeOf(f), "items")) f.items.len * @sizeOf(std.meta.Elem(@TypeOf(f.items))) else rowBytes(f);
+    }
+    return sum;
+}
+
+/// Extraction's steps on `r` in the order `gpurify.extractLayout` takes
+/// them, working in `scratch` and with an arena on it for the rows.
+fn extractIn(scratch: std.mem.Allocator, r: *const Row) !void {
+    var arena: std.heap.ArenaAllocator = .init(scratch);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var diag: topology.channel.ChannelDiagnostic = .none;
+    try topology.refuseConductingChannels(scratch, &r.store, &r.deck.connectivity, &r.deck.devices, &diag);
+    var nets: topology.NetTable = .{};
+    try topology.extractNetsInto(scratch, a, &r.store, &r.deck.connectivity, &nets);
+    var devices: topology.DeviceTable = .{};
+    try topology.recogniseInto(scratch, a, &r.store, &nets, &r.deck.devices, &devices);
 }
 
 test "a straight gate: w and l are the drawn rectangle's, each diffusion its own rectangle" {
@@ -582,4 +654,37 @@ test "a resistor's length runs between its ends, however they lie against its bo
             try testing.expect(same(g.l, .{ 1000, 1 }));
         }
     }
+}
+
+test "extraction leaves its rows in the arena and nothing it worked in" {
+    // Oracle: the rows' own bytes, counted from the tables. An arena grows by
+    // chunks half as large again as what it holds, so it may hold twice its
+    // rows. Teeth and a measure by the edges change the work, not the rows.
+    var drawing: std.heap.ArenaAllocator = .init(gpa);
+    defer drawing.deinit();
+    const a = drawing.allocator();
+    const many = try toothed(a, 18);
+    for ([_]struct { []const u8, []const Shape }{ .{ plain, &straight }, .{ deck_text, &straight }, .{ plain, &many } }) |case| {
+        const r = try Row.init(a, case[0], case[1], 500);
+        var counting: Counting = .{ .child = gpa };
+        var held: std.heap.ArenaAllocator = .init(counting.allocator());
+        defer held.deinit();
+        var nets: topology.NetTable = .{};
+        try topology.extractNetsInto(gpa, held.allocator(), &r.store, &r.deck.connectivity, &nets);
+        try testing.expect(counting.live <= 2 * rowBytes(nets) + 4096);
+        var devices: topology.DeviceTable = .{};
+        try topology.recogniseInto(gpa, held.allocator(), &r.store, &nets, &r.deck.devices, &devices);
+        try testing.expectEqual(500, devices.len());
+        try testing.expect(counting.live <= 2 * (rowBytes(nets) + rowBytes(devices)) + 4096);
+    }
+}
+
+test "extraction frees everything when memory runs out" {
+    // Oracle: std's allocator that fails each request in turn, and the
+    // testing allocator's leak check, for the scratch and for the arena.
+    var drawing: std.heap.ArenaAllocator = .init(gpa);
+    defer drawing.deinit();
+    const a = drawing.allocator();
+    const r = try Row.init(a, deck_text, &try toothed(a, 1), 2);
+    try testing.checkAllAllocationFailures(gpa, extractIn, .{&r});
 }

@@ -101,7 +101,7 @@ fn face(a: Allocator, extra: ?struct { []const i64, []const i64 }, connected: bo
     try lb.finish(a, &store, &ids);
     const metal: geom.LayerId = @fromBackingInt(0);
     var nets: check.topology.NetTable = .{};
-    try check.topology.extractNetsInto(a, &store, &.{ .conductors = if (connected) &.{metal} else &.{}, .intra_layer_touch = true }, &nets);
+    try check.topology.extractNetsInto(a, a, &store, &.{ .conductors = if (connected) &.{metal} else &.{}, .intra_layer_touch = true }, &nets);
     const devices: check.topology.DeviceTable = .{};
     const design: check.lvs.Design = .{ .store = &store, .nets = &nets, .devices = &devices };
     const placement: bonds_.Placement = .{ .dx = 100, .dy = 200 };

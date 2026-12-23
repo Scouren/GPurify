@@ -92,7 +92,7 @@ pub fn built(nets: u32, devices: []const DeviceSpec, supplies: []const SupplySpe
     var c: Circuit = .{ .case = try nl.layoutFromNetlist(gpa, .{ .nets = nets, .devices = devices }, .{}, strings) };
     errdefer c.deinit();
     try c.supplies.appendSlice(gpa, supplies);
-    try topology.extractNetsInto(gpa, &c.case.store, &c.case.connectivity, &c.nets);
+    try topology.extractNetsInto(gpa, gpa, &c.case.store, &c.case.connectivity, &c.nets);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -116,7 +116,7 @@ pub fn built(nets: u32, devices: []const DeviceSpec, supplies: []const SupplySpe
         try start.append(a, @intCast(terminal.items.len));
     }
     const recognition: ingest.deck.DeviceRecognition = .{ .kind = kind.items, .marker = marker.items, .terminal_start = start.items, .terminal = terminal.items, .model = model.items };
-    try topology.recogniseInto(gpa, &c.case.store, &c.nets, &recognition, &c.devices);
+    try topology.recogniseInto(gpa, gpa, &c.case.store, &c.nets, &recognition, &c.devices);
     try testing.expectEqual(@as(u32, @intCast(c.case.expected_devices.len)), c.devices.len());
     for (c.case.expected_devices, 0..) |want, i| {
         try testing.expectEqual(want.marker, c.devices.marker.items[i]);

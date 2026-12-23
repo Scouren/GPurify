@@ -73,7 +73,7 @@ const Lay = struct {
         for (rects) |r| try handles.append(gpa, try lb.rect(gpa, @intCast(r[0]), r[1], r[2], r[3], r[4]));
         try lb.finish(gpa, &l.store, &l.ids);
         for (handles.items) |h| try l.polys.append(gpa, l.ids.of(h));
-        try topology.extractNetsInto(gpa, &l.store, &connectivity, &l.nets);
+        try topology.extractNetsInto(gpa, gpa, &l.store, &connectivity, &l.nets);
         try lvs.internRuleIds(gpa, &l.strings);
     }
 

@@ -90,7 +90,7 @@ pub fn fieldSolve(arena: Allocator, loaded: *const Loaded, extracted: *const Ext
     var wires: GeometryStore = .empty;
     const wire_origin = try mergeOverlaps(arena, &drawn, drawn_origin, &deck.connectivity, &wires);
     var nets: topology.NetTable = .{};
-    try topology.extractNetsInto(arena, &wires, &deck.connectivity, &nets);
+    try topology.extractNetsInto(arena, arena, &wires, &deck.connectivity, &nets);
     // Conductors, ascending, with their layout net and footprint.
     var conductors: std.ArrayList(u32) = .empty;
     var owner: std.ArrayList(u32) = .empty;
@@ -218,7 +218,7 @@ fn sortByKey(comptime K: type, map: *std.AutoArrayHashMapUnmanaged(K, f64)) void
 /// take is meshed as drawn.
 fn mergeOverlaps(arena: Allocator, drawn: *const GeometryStore, origin: []const u32, connectivity: *const ingest.deck.Connectivity, out: *GeometryStore) Allocator.Error![]u32 {
     var nets: topology.NetTable = .{};
-    try topology.extractNetsInto(arena, drawn, connectivity, &nets);
+    try topology.extractNetsInto(arena, arena, drawn, connectivity, &nets);
     // Shapes by (layer, conductor), in row order.
     const Key = struct { layer: u16, net: u32, row: u32 };
     const keys = try arena.alloc(Key, drawn.polyCount());

@@ -115,7 +115,7 @@ pub fn build(nets: u32, devices: []const DeviceSpec) !Circuit {
     var c: Circuit = .{ .case = undefined };
     c.case = try nl.layoutFromNetlist(gpa, .{ .nets = nets, .devices = devices }, .{}, &c.strings);
     errdefer c.deinit();
-    try topology.extractNetsInto(gpa, &c.case.store, &c.case.connectivity, &c.nets);
+    try topology.extractNetsInto(gpa, gpa, &c.case.store, &c.case.connectivity, &c.nets);
     const full = c.case.recognition;
     const arena = c.case.arena.allocator();
     var kind: std.ArrayList(DeviceKind) = .empty;
@@ -137,7 +137,7 @@ pub fn build(nets: u32, devices: []const DeviceSpec) !Circuit {
         try start.append(arena, @intCast(terminal.items.len));
     }
     const recognition: ingest.deck.DeviceRecognition = .{ .kind = kind.items, .marker = marker.items, .terminal_start = start.items, .terminal = terminal.items, .model = model.items };
-    try topology.recogniseInto(gpa, &c.case.store, &c.nets, &recognition, &c.devices);
+    try topology.recogniseInto(gpa, gpa, &c.case.store, &c.nets, &recognition, &c.devices);
     try testing.expectEqual(c.case.expected_devices.len, c.devices.len());
     for (c.case.expected_devices, 0..) |e, i| {
         // Device order is spec order.

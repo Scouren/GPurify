@@ -370,7 +370,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
     select.checkRecipe(arena, &out.loaded, run_options.recipe, cli_.selection.rules, &why) catch |e| return selectRefusal(e, why, err);
     // Without a flat store there is nothing to extract, and nothing reads it.
-    out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(arena, &out.loaded, &diag.extract) catch |e| {
+    out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(env.gpa, arena, &out.loaded, &diag.extract) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
@@ -528,7 +528,7 @@ fn liberty(env: Env, arena: Allocator, inputs: gpurify.Inputs, lib: args.Lib, ou
         return 1;
     };
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = gpurify.extract(arena, &loaded, &ediag) catch |e| {
+    const extracted = gpurify.extract(env.gpa, arena, &loaded, &ediag) catch |e| {
         try errors.writeExtract(err, e, &ediag);
         return 1;
     };

@@ -76,11 +76,11 @@ test "a layout emitted from a netlist extracts back to that netlist" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     try assertExtractsToItsNetlist(&case, &nets);
     var table: DeviceTable = .{};
     defer table.deinit(gpa);
-    try topology.recogniseInto(gpa, &case.store, &nets, &case.recognition, &table);
+    try topology.recogniseInto(gpa, gpa, &case.store, &nets, &case.recognition, &table);
     const expected = try gpa.dupe(nl.ExpectedDevice, case.expected_devices);
     defer gpa.free(expected);
     std.mem.sortUnstable(nl.ExpectedDevice, expected, {}, struct {
@@ -113,7 +113,7 @@ test "extraction does not depend on the order the devices were emitted in" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     try assertExtractsToItsNetlist(&case, &nets);
 }
 
@@ -148,14 +148,14 @@ test "a net only an unstated layer joins is bridged wherever its last shape lies
         try lb.finish(gpa, &store, &ids);
         var nets: NetTable = .{};
         defer nets.deinit(gpa);
-        try topology.extractNetsInto(gpa, &store, &connectivity, &nets);
+        try topology.extractNetsInto(gpa, gpa, &store, &connectivity, &nets);
         try testing.expectEqual(1, nets.netCount());
         const poly_net = try gpa.alloc(u32, store.polyCount());
         defer gpa.free(poly_net);
         for (poly_net, 0..) |*net, row| net.* = @backingInt(nets.netOf(@fromBackingInt(@intCast(row))));
         var bridged: std.ArrayList(topology.bridge.Bridged) = .empty;
         defer bridged.deinit(gpa);
-        try topology.bridge.bridgedInto(gpa, &store, &connectivity, poly_net, nets.netCount(), &bridged);
+        try topology.bridge.bridgedInto(gpa, gpa, &store, &connectivity, poly_net, nets.netCount(), &bridged);
         const want = [_]topology.bridge.Bridged{.{ .net = @fromBackingInt(0), .layer = lid(well) }};
         try testing.expectEqualSlices(topology.bridge.Bridged, want[0..@intFromBool(!(strapped[0] and strapped[1]))], bridged.items);
     }
@@ -170,7 +170,7 @@ test "net ids ascend with the smallest polygon on each net" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     try testing.expect(nets.netCount() > 0);
     var previous: ?u32 = null;
     for (0..nets.netCount()) |n| {
@@ -191,25 +191,25 @@ test "extraction is identical across runs, reused tables and threads" {
     defer case.deinit(gpa);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     var first: std.ArrayList(u32) = .empty;
     defer first.deinit(gpa);
     try snapshot(&nets, &first);
     var again: std.ArrayList(u32) = .empty;
     defer again.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &nets);
     try snapshot(&nets, &again);
     try testing.expectEqualSlices(u32, first.items, again.items);
     var fresh: NetTable = .{};
     defer fresh.deinit(gpa);
-    try topology.extractNetsInto(gpa, &case.store, &case.connectivity, &fresh);
+    try topology.extractNetsInto(gpa, gpa, &case.store, &case.connectivity, &fresh);
     try snapshot(&fresh, &again);
     try testing.expectEqualSlices(u32, first.items, again.items);
     const Worker = struct {
         fn run(c: *const nl.NetlistCase, out: *std.ArrayList(u32), err: *?anyerror) void {
             var t: NetTable = .{};
             defer t.deinit(std.heap.page_allocator);
-            topology.extractNetsInto(std.heap.page_allocator, &c.store, &c.connectivity, &t) catch |e| {
+            topology.extractNetsInto(std.heap.page_allocator, std.heap.page_allocator, &c.store, &c.connectivity, &t) catch |e| {
                 err.* = e;
                 return;
             };
@@ -252,11 +252,11 @@ test "intra-layer touch decides whether two abutting shapes are one net" {
     const right = ids.of(rh);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = true }, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = true }, &nets);
     try testing.expectEqual(@as(u32, 1), nets.netCount());
     try testing.expectEqualSlices(PolyId, &.{ left, right }, nets.polysOf(nets.netOf(left)));
     try testing.expect(nets.sameNet(left, right));
-    try topology.extractNetsInto(gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = false }, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = false }, &nets);
     try testing.expectEqual(@as(u32, 2), nets.netCount());
     try testing.expect(!nets.sameNet(left, right));
     try testing.expectEqualSlices(PolyId, &.{left}, nets.polysOf(nets.netOf(left)));
@@ -279,7 +279,7 @@ test "shapes that touch nothing each form their own net" {
     try lb.finish(gpa, &store, &ids);
     var nets: NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = true }, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = true }, &nets);
     try testing.expectEqual(placed.shapes, nets.netCount());
     const seen = try gpa.alloc(bool, store.polyCount());
     defer gpa.free(seen);
@@ -331,7 +331,7 @@ test "a path is the fewest polygons between two on one net" {
     var path: std.ArrayList(PolyId) = .empty;
     defer path.deinit(gpa);
     try testing.expect(!try nets.pathInto(gpa, a, c, &path));
-    try topology.extractNetsInto(gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = true }, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &.{ .conductors = &.{lid(0)}, .intra_layer_touch = true }, &nets);
     try testing.expect(try nets.pathInto(gpa, a, c, &path));
     try testing.expectEqualSlices(PolyId, &.{ a, b, c }, path.items);
     try testing.expect(try nets.pathInto(gpa, c, a, &path));

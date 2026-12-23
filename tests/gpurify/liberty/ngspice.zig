@@ -121,7 +121,7 @@ test "ngspice differential: the inverter's spice-level delay, transition and lea
     macro.corners = try a.dupe(liberty.spec.CornerSpec, &.{corner});
     const loaded = try corpus.loadInverter(a, false);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(a, &loaded, &ediag);
+    const extracted = try gpurify.extract(testing.allocator, a, &loaded, &ediag);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var diag: liberty.Diagnostic = .{};

@@ -171,10 +171,10 @@ fn ldeOf(shapes: []const Shape, place: Place, max: i64, with_well: bool, out: *s
     try lb.finish(gpa, &store, &ids);
     var nets: topology.NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &store, &dk.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &dk.connectivity, &nets);
     var devices: topology.DeviceTable = .{};
     defer devices.deinit(gpa);
-    try topology.recogniseInto(gpa, &store, &nets, &dk.devices, &devices);
+    try topology.recogniseInto(gpa, gpa, &store, &nets, &dk.devices, &devices);
     const ports: topology.PortTable = .{};
     var g: Graph = .{};
     defer g.deinit(gpa);
