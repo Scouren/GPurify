@@ -297,12 +297,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.labels.append(a, .{ .layer = "metal5_label", .names = "metal5" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "topmetal1_label", .names = "topmetal1" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "topmetal2_label", .names = "topmetal2" });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_lv", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_lv", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_hv", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "ngate_hv", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pgate_lv", .model = "sg13_lv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pgate_hv", .model = "sg13_hv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rsil_body", .model = "rsil", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rppd_body", .model = "rppd", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rhigh_body", .model = "rhigh", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
@@ -367,5 +361,17 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "w" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "l" });
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try b.derived("mos_off", l("activ_mask").@"or"(l("nsd")).group().@"or"(l("nsd_block")).group().@"or"(l("substrate")));
+    try b.derived("nmos_lv_g", l("ngate_lv").not(l("mos_off")).group().not(l("nwell")));
+    try b.derived("nmos_hv_g", l("ngate_hv").not(l("mos_off")).group().not(l("nwell")));
+    try b.derived("pmos_lv_g", l("pgate_lv").not(l("mos_off")));
+    try b.derived("pmos_hv_g", l("pgate_hv").not(l("mos_off")));
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_lv_g", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_lv_g", .model = "sg13_lv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_hv_g", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "psub" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "nmos_hv_g", .model = "sg13_hv_nmos", .terminals = &.{ "gatpoly_c", "nsd_c", "nsd_c", "pwell_own" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pmos_lv_g", .model = "sg13_lv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .mos, .marker = "pmos_hv_g", .model = "sg13_hv_pmos", .terminals = &.{ "gatpoly_c", "psd_c", "psd_c", "nwell" }, .measure = .edges, .subckt = true });
+    try b.derived("gate_other", l("gate").not(l("nmos_lv_g")).not(l("nmos_hv_g")).not(l("pmos_lv_g")).not(l("pmos_hv_g")).not(l("nmoscl_2")).not(l("nmoscl_4")));
     try @import("ihp_sg13g2_unwritten.zig").build(b);
 }

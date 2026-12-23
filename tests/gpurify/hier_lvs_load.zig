@@ -143,6 +143,7 @@ test "asked by cell, a deck the comparison cannot honour cell by cell loads flat
     for ([_]struct { []const u8, []const u8 }{
         .{ "", "the deck does not state `lvs hierarchical`" },
         .{ "lvs hierarchical\nlvs ports_by_name\n", "lvs ports_by_name" },
+        .{ "lvs hierarchical\nlayer bare = diff not (nsdm or psdm)\nunwritten d.unread bare devices [\"d\"]\n", "names a derived layer, which only the flat layout holds" },
     }) |c| {
         const r = try runLvs(arena, bytes, spice, c[0], true);
         try testing.expectEqual(null, r.loaded.hierarchy);
