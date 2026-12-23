@@ -37,6 +37,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/hier_spef_sta.zig");
     _ = @import("gpurify/celledge_cases.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/celledge_openroad.zig");
     _ = @import("gpurify/engine.zig");
@@ -101,6 +102,7 @@ test {
     _ = @import("foundry/root.zig");
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
+    _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gf180_hv_esd.zig");
     _ = @import("gpurify/gf180_bent.zig");
     _ = @import("gpurify/gf180_dies.zig");
@@ -142,6 +144,7 @@ test {
     _ = @import("gpurify/erc_dynamic.zig");
     _ = @import("gpurify/esd_netlist.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/called_models.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/hier_pex.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/shipped_cells.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/ngspice/esd_netlist.zig");
     _ = @import("gpurify/erc_simulated.zig");

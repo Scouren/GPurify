@@ -27,6 +27,7 @@ const Problems = @import("ledger.zig").Problems;
 const cells = @import("cells.zig");
 const library = @import("library.zig");
 const Library = library.Library;
+const wrong = @import("wrong.zig");
 const record = @import("record.zig");
 const sky130_rules = @import("sky130_rules.zig");
 const pins = @import("pins.zig");
@@ -264,4 +265,20 @@ test "every PDK standard cell runs with the decks as shipped, and what is not cl
     try record.heldInto(a, "tests/xcheck/cells.tsv", "finding", lines.items, &problems);
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);
+}
+
+test "20 standard cells of each PDK stop matching when one transistor of their netlist is changed" {
+    // Oracle: construct-from-answer: the layout matches the PDK's own
+    // netlist, so it cannot match one with a transistor half as wide again,
+    // its drain and gate traded, gone, or of another model (wrong.zig).
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const lib = try standardCells(a);
+    var missed: std.ArrayList([]const u8) = .empty;
+    var clean: [3]usize = undefined;
+    inline for (.{ "sky130", "gf180mcu", "ihp_sg13g2" }, &clean) |pdk, *n| n.* = try wrong.missedInto(gpa, a, pdk, @field(lib, pdk).cells, 20, &missed);
+    for (missed.items) |line| std.debug.print("{s}\n", .{line});
+    try testing.expectEqualDeep(@as([]const []const u8, &.{}), missed.items);
+    try testing.expectEqual([3]usize{ 20, 20, 20 }, clean);
 }

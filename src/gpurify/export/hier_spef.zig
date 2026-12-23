@@ -1,20 +1,31 @@
-//! Hierarchical SPEF (report P35): one document per cell master, then the
-//! top's, in one stream, each opening with `*SPEF`. In: a hierarchical
-//! run's netlist (hier_pex/root.zig `HierPex`), the ports that name the
+//! Hierarchical SPEF (report P35): one document per cell master and one
+//! for the top. In: a hierarchical run's netlist (hier_pex/root.zig
+//! `HierPex`), its devices (hier_pex/cards.zig), the ports that name the
 //! top's nets, the header. Out: the SPEF text. New.
 //!
-//! A master's document is its `*DESIGN`, a `*PORTS` line per port, and a
-//! `*D_NET` per net it extracts: an internal net `n<class>`, every node
-//! `n<class>:<index>`; a port `p<class>`, one node, its `*CONN` a `*P`:
-//! one per place on a boundary net the master's elements reach.
+//! A SPEF file holds one document, so a reader takes each master's apart
+//! (`writeMasterSpef`) and then annotates each instance with it, after the
+//! top's; `writeHierSpef` is all of them in one stream.
+//!
+//! A master's document is its `*DESIGN`, a `*PORTS` line per port and a
+//! `*D_NET` per net it extracts, `n<class>`, every node `n<class>:<index>`.
+//! A port `p<class>` is a place on a boundary net the master's elements
+//! reach: a node its couplings end on and no net of the document, since a
+//! boundary net is whole in the top's.
 //! The top's document `*DEFINE`s each instance `X<i>` as its master, and
-//! writes each net extracted in context as the flat writer does (spef.zig:
-//! the label, the port node bare, every other node `net:index`), its
-//! `*CONN` the label's `*P` and an `*I X<i>:p<class>` per instance port on
-//! it, a zero ohm `*RES` line tying it to the node it meets. A coupling is in both its
-//! nets' `*CAP`; a total counts a document's own elements. With corners
-//! every value is the `min:typ:max` envelope (envelope.zig) of each
-//! document's own networks.
+//! writes each net extracted in context as the flat file of the run does,
+//! value for value (spef.zig: the label, the port node bare, every other
+//! node `net:index`), from the run's flat network. A coupling to a net
+//! inside an instance ends on `X<i>/n<class>:<index>`, and a device inside
+//! one is `X<i>/M0:g`. A reader does not carry a net's delay from the
+//! top's document into a cell's (OpenSTA leaves such a pin at zero wire
+//! delay), so no net is in two documents.
+//! Every device terminal on a net (hier_pins.zig) is an `*I` in its
+//! `*CONN`, a zero ohm `*RES` line tying it to the node it meets. A
+//! section with no line is left out: SPEF has no empty one. A coupling is
+//! in both its nets' `*CAP`.
+//! With corners every value is the `min:typ:max` envelope (envelope.zig)
+//! of each document's own networks.
 //!
 //! Internal nets have no label to name them (a cell's label is on every
 //! instance's net, an open in the flat file), so their names are the
@@ -24,7 +35,9 @@
 //!
 //! Contents:
 //! - `pub const Plan = struct`, `pub fn planInto(arena: Allocator, hp: *const HierPex, top: net.Given, top_pin: []const NodeId, top_name: []const u8, out: *Plan) Allocator.Error!void`
-//! - `pub fn writeHierSpef(w: *std.Io.Writer, gpa: Allocator, hp: *const HierPex, plan: *const Plan, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeMasterSpef(w: *std.Io.Writer, gpa: Allocator, hp: *const HierPex, plan: *const Plan, cards: *const Cards, m: usize, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeTopSpef(w: *std.Io.Writer, gpa: Allocator, hp: *const HierPex, flat: []const ParasiticNetwork, plan: *const Plan, cards: *const Cards, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void`
+//! - `pub fn writeHierSpef(w: *std.Io.Writer, gpa: Allocator, hp: *const HierPex, flat: []const ParasiticNetwork, plan: *const Plan, cards: *const Cards, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -43,7 +56,11 @@ const Diagnostic = header.Diagnostic;
 const net = @import("network.zig");
 const Names = net.Names;
 const envelope = @import("envelope.zig");
+const pins_ = @import("hier_pins.zig");
+const Pin = pins_.Pin;
 const HierPex = @import("../hier_pex/root.zig").HierPex;
+const cards_ = @import("../hier_pex/cards.zig");
+const Cards = cards_.Cards;
 
 /// The names every hierarchical writer gives (module doc), in an arena.
 pub const Plan = struct {
@@ -56,17 +73,7 @@ pub const Plan = struct {
     top: Names = .{ .net_name = &.{}, .spelling = .dspf },
     top_generated: []const bool = &.{},
     top_name: []const u8 = "",
-    /// Per flat net, the instance ports on it: `(instance, class)`, and the
-    /// index of the node met among the net's, at
-    /// `conn_first[n]..conn_first[n + 1]`.
-    conn_first: []u32 = &.{},
-    conn_inst: []u32 = &.{},
-    conn_class: []u32 = &.{},
-    conn_at: []u32 = &.{},
 };
-
-/// The numbered sections of a net's block, in the grammar's order.
-const Section = enum { cap, res, induc };
 
 /// One document: a design name, its nets' names, and (the top's) the
 /// instances it places.
@@ -74,8 +81,14 @@ const Doc = struct {
     w: *Writer,
     names: Names,
     design: []const u8,
-    plan: *const Plan,
+    pins: []const Pin,
+    /// Per net, whether another document holds it.
+    elsewhere: []const bool,
+    /// The top's: the instances it places and its devices' (`net_owner`).
     hp: ?*const HierPex = null,
+    cards: ?*const Cards = null,
+    /// Which of the top's net names are GPurify's own.
+    generated: []const bool = &.{},
 
     fn write(d: *Doc, gpa: Allocator, stacks: []const ParasiticNetwork, h: *const Header, diag: *Diagnostic) Error!void {
         const nominal = &stacks[0];
@@ -108,11 +121,11 @@ const Doc = struct {
         try w.print("*SPEF \"IEEE 1481-1999\"\n*DESIGN \"{s}\"\n*DATE \"{s}\"\n", .{ d.design, h.timestamp orelse "" });
         try w.print("*VENDOR \"gpurify\"\n*PROGRAM \"gpurify\"\n*VERSION \"{s}\"\n// deck {s}\n// layout {s}\n", .{ h.tool_version, h.deck_path, h.layout_path });
         try header.writeState(w, "//", h);
-        if (d.hp != null) try net.writeGenerated(w, "//", nominal.node_net.items, d.plan.top_generated);
+        if (d.hp != null) try net.writeGenerated(w, "//", nominal.node_net.items, d.generated);
         try w.writeAll("*DESIGN_FLOW \"EXTRACTED\"\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n" ++
             "*T_UNIT 1 NS\n*C_UNIT 1 FF\n*R_UNIT 1 OHM\n*L_UNIT 0.000001 UH\n\n");
-        // The grammar has no empty section.
-        var ports: u32 = 0;
+        // A section holds one line at least: a reader refuses an empty one.
+        var ports: usize = 0;
         for (d.names.pin_node, 0..) |pin, id| if (pin != .ground) {
             if (ports == 0) try w.writeAll("*PORTS\n");
             ports += 1;
@@ -153,6 +166,12 @@ const Doc = struct {
             while (element_end < network.elementCount() and @backingInt(network.from.items[element_end]) < node_end) element_end += 1;
             var mirror_end = mirror;
             while (mirror_end < incoming.items.len and incoming.items[mirror_end] >> 32 <= id) mirror_end += 1;
+            defer {
+                node = node_end;
+                element = element_end;
+                mirror = mirror_end;
+            }
+            if (d.elsewhere[id]) continue;
             try w.writeAll("*D_NET ");
             try net.writeNameAs(w, id, d.names, diag);
             try w.writeByte(' ');
@@ -162,14 +181,10 @@ const Doc = struct {
             }
             try w.writeByte('\n');
             try d.conn(id, diag);
-            _ = try d.section(values, element, element_end, incoming.items[mirror..mirror_end], .cap, diag);
-            var resistors = try d.section(values, element, element_end, &.{}, .res, diag);
-            if (d.hp != null) try d.ties(values, @intCast(node), id, &resistors, diag);
-            _ = try d.section(values, element, element_end, &.{}, .induc, diag);
+            try d.section(values, element, element_end, incoming.items[mirror..mirror_end], .cap, id, diag);
+            try d.section(values, element, element_end, &.{}, .res, id, diag);
+            try d.section(values, element, element_end, &.{}, .induc, id, diag);
             try w.writeAll("*END\n\n");
-            node = node_end;
-            element = element_end;
-            mirror = mirror_end;
         }
         if (element != network.elementCount()) {
             diag.what = "a parasitic element on a node outside the network";
@@ -177,51 +192,35 @@ const Doc = struct {
         }
     }
 
-    /// The net's `*P` (a master's port, a top net's label) and, at the
-    /// top, each instance port on it.
+    /// The net's `*P` (the top's nets with a label) and an `*I` per
+    /// pin on it; nothing for a net with neither.
     fn conn(d: *Doc, id: u32, diag: *Diagnostic) Error!void {
         const w = d.w;
-        const pin = id < d.names.pin_node.len and d.names.pin_node[id] != .ground;
-        const at = d.hp != null and d.plan.conn_first[id + 1] > d.plan.conn_first[id];
-        if (pin or at) try w.writeAll("*CONN\n");
-        if (pin) {
+        const port = id < d.names.pin_node.len and d.names.pin_node[id] != .ground;
+        const pins = pins_.of(d.pins, id);
+        if (!port and pins.len == 0) return;
+        try w.writeAll("*CONN\n");
+        if (port) {
             try w.writeAll("*P ");
             try net.writeNameAs(w, id, d.names, diag);
             try w.writeAll(" B\n");
         }
-        if (d.hp == null) return;
-        const p = d.plan;
-        for (p.conn_first[id]..p.conn_first[id + 1]) |k| try w.print("*I X{d}:p{d} B\n", .{ p.conn_inst[k], p.conn_class[k] });
-    }
-
-    /// The `*RES` lines that tie each instance port on net `id`, whose
-    /// nodes start at `first`, to the node it meets, numbered from `index`.
-    fn ties(d: *Doc, values: []const *const ParasiticNetwork, first: u32, id: u32, index: *u32, diag: *Diagnostic) Error!void {
-        const p = d.plan;
-        for (p.conn_first[id]..p.conn_first[id + 1]) |k| {
-            try d.number(.res, index);
-            try d.w.print("X{d}:p{d} ", .{ p.conn_inst[k], p.conn_class[k] });
-            const met: NodeId = .at(first + p.conn_at[k]);
-            assert(values[0].node_net.items[@backingInt(met)] == id);
-            try net.writeNodeAs(d.w, values[0], met, d.names, diag);
-            try d.w.writeAll(if (values.len == 1) " 0\n" else " 0:0:0\n");
+        for (pins) |pin| {
+            try w.writeAll("*I ");
+            try pins_.writeName(w, pin);
+            try w.writeAll(" B\n");
         }
     }
 
-    /// The next line's number, after the section's heading for the first.
-    fn number(d: *Doc, which: Section, index: *u32) Error!void {
-        if (index.* == 0) try d.w.writeAll(switch (which) {
-            .cap => "*CAP\n",
-            .res => "*RES\n",
-            .induc => "*INDUC\n",
-        });
-        index.* += 1;
-        try d.w.print("{d} ", .{index.*});
-    }
-
-    /// One section's lines; how many.
-    fn section(d: *Doc, values: []const *const ParasiticNetwork, lo: usize, hi: usize, mirrored: []const u64, which: Section, diag: *Diagnostic) Error!u32 {
+    /// One section's lines under its heading, a net's ties after its
+    /// resistances; nothing when it has none.
+    fn section(d: *Doc, values: []const *const ParasiticNetwork, lo: usize, hi: usize, mirrored: []const u64, which: enum { cap, res, induc }, id: u32, diag: *Diagnostic) Error!void {
         const network = values[0];
+        const heading = switch (which) {
+            .cap => "*CAP",
+            .res => "*RES",
+            .induc => "*INDUC",
+        };
         var index: u32 = 0;
         for (lo..hi) |row| {
             const in = switch (network.kind.items[row]) {
@@ -231,14 +230,29 @@ const Doc = struct {
                 .mutual_inductance, .substrate_resistance, .junction_cap => false,
             };
             if (!in) continue;
-            try d.number(which, &index);
+            try d.number(heading, &index);
             try d.line(values, row, false, diag);
         }
         for (mirrored) |entry| {
-            try d.number(which, &index);
+            try d.number(heading, &index);
             try d.line(values, @as(u32, @truncate(entry)), true, diag);
         }
-        return index;
+        if (which != .res) return;
+        for (pins_.of(d.pins, id)) |pin| {
+            assert(network.node_net.items[@backingInt(pin.node)] == id);
+            try d.number(heading, &index);
+            try pins_.writeName(d.w, pin);
+            try d.w.writeByte(' ');
+            try net.writeNodeAs(d.w, network, pin.node, d.names, diag);
+            try d.w.writeAll(if (values.len == 1) " 0\n" else " 0:0:0\n");
+        }
+    }
+
+    /// The next line's number, after the heading for the first.
+    fn number(d: *Doc, heading: []const u8, index: *u32) Error!void {
+        if (index.* == 0) try d.w.print("{s}\n", .{heading});
+        index.* += 1;
+        try d.w.print("{d} ", .{index.*});
     }
 
     fn line(d: *Doc, values: []const *const ParasiticNetwork, row: usize, far_first: bool, diag: *Diagnostic) Error!void {
@@ -247,10 +261,10 @@ const Doc = struct {
         const from = network.from.items[row];
         const to = network.to.items[row];
         const first, const second = if (far_first) .{ to, from } else .{ from, to };
-        try net.writeNodeAs(w, network, first, d.names, diag);
+        try d.place(network, first, diag);
         if (second != .ground) {
             try w.writeByte(' ');
-            try net.writeNodeAs(w, network, second, d.names, diag);
+            try d.place(network, second, diag);
         }
         try w.writeByte(' ');
         for (values, 0..) |v, k| {
@@ -258,6 +272,15 @@ const Doc = struct {
             try float.fixed6(w, v.value.items[row]);
         }
         try w.writeByte('\n');
+    }
+
+    /// `node`'s name; one inside an instance is `X<i>/n<class>:<index>`,
+    /// its `/` the document's `*DIVIDER`, no part of a name to escape.
+    fn place(d: *Doc, network: *const ParasiticNetwork, node: NodeId, diag: *Diagnostic) Error!void {
+        const at = try net.nodePlace(network, node, diag);
+        if (d.cards) |c| if (c.net_owner[at.net] != cards_.none)
+            return d.w.print("X{d}/n{d}:{d}", .{ c.net_owner[at.net], c.net_class[at.net], at.index });
+        try net.writeNodeAs(d.w, network, node, d.names, diag);
     }
 };
 
@@ -291,64 +314,55 @@ pub fn planInto(arena: Allocator, hp: *const HierPex, top: net.Given, top_pin: [
     };
     out.top = .{ .net_name = top.name, .spelling = .dspf, .pin_node = port };
     out.top_generated = top.generated;
-    // Instance ports by net: counted, then placed.
-    out.conn_first = try arena.alloc(u32, net_count + 1);
-    @memset(out.conn_first, 0);
-    const Count = struct {
-        fn f(first: []u32, n: u32, _: u32, _: u32) void {
-            first[n + 1] += 1;
-        }
-    };
-    for (0..hp.inst_master.len) |i| eachPort(hp, out.master, i, out.conn_first, Count.f);
-    for (1..net_count + 1) |n| out.conn_first[n] += out.conn_first[n - 1];
-    out.conn_inst = try arena.alloc(u32, out.conn_first[net_count]);
-    out.conn_class = try arena.alloc(u32, out.conn_first[net_count]);
-    out.conn_at = try arena.alloc(u32, out.conn_first[net_count]);
-    const Place = struct {
-        cursor: []u32,
-        plan: *Plan,
-        i: u32,
-        fn f(c: *@This(), n: u32, class: u32, at: u32) void {
-            c.plan.conn_inst[c.cursor[n]] = c.i;
-            c.plan.conn_class[c.cursor[n]] = class;
-            c.plan.conn_at[c.cursor[n]] = at;
-            c.cursor[n] += 1;
-        }
-    };
-    var place: Place = .{ .cursor = try arena.dupe(u32, out.conn_first[0..net_count]), .plan = out, .i = 0 };
-    for (0..hp.inst_master.len) |i| {
-        place.i = @intCast(i);
-        eachPort(hp, out.master, i, &place, Place.f);
-    }
-    assert(out.conn_first[net_count] == out.conn_inst.len);
 }
 
-/// Writes every master's document, then the top's (module doc). Refuses
-/// as the flat writer does: a network out of canonical order, corners
-/// whose nodes differ, a non-finite value; a split or shorted label.
-pub fn writeHierSpef(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *const Plan, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void {
-    assert(plan.master.len == hp.masters.len);
-    for (hp.top) |*t| try net.checkCanonical(t, diag);
+/// Master `m`'s document (module doc). Refuses a network out of canonical
+/// order, corners whose nodes differ, a non-finite value.
+pub fn writeMasterSpef(w: *Writer, gpa: Allocator, hp: *const HierPex, plan: *const Plan, cards: *const Cards, m: usize, head: *const Header, diag: *Diagnostic) Error!void {
+    assert(plan.master.len == hp.masters.len and m < hp.masters.len);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const master = &hp.masters[m];
+    const elsewhere = try arena.alloc(bool, master.role.len);
+    for (elsewhere, master.role) |*e, r| e.* = r != .keep;
+    var doc: Doc = .{ .w = w, .names = plan.master[m], .design = master.name, .elsewhere = elsewhere, .pins = try pins_.ofMaster(arena, cards, m) };
+    try doc.write(gpa, master.networks, head, diag);
+}
+
+/// The top's document, its nets read from `flat`, the run's flat network
+/// at each of `hp.top`'s stacks. Refuses as `writeMasterSpef` does, and as
+/// the flat writer does a split or shorted label.
+pub fn writeTopSpef(w: *Writer, gpa: Allocator, hp: *const HierPex, flat: []const ParasiticNetwork, plan: *const Plan, cards: *const Cards, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void {
+    assert(flat.len == hp.top.len);
     const top = &hp.top[0];
     var start: usize = 0;
     while (start < top.nodeCount()) : (start = net.netRunEnd(top.node_net.items, start)) try net.checkLabels(ports, @fromBackingInt(top.node_net.items[start]), diag);
-    for (hp.masters, plan.master) |*m, names| {
-        var doc: Doc = .{ .w = w, .names = names, .design = m.name, .plan = plan };
-        try doc.write(gpa, m.networks, head, diag);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const count = cards.net_owner.len;
+    const elsewhere = try arena.alloc(bool, count);
+    const generated = try arena.alloc(bool, count);
+    const port = try arena.alloc(NodeId, count);
+    for (elsewhere, generated, port, cards.net_owner, plan.top_generated, plan.top.pin_node, 0..) |*e, *g, *p, owner, ours, pin, n| {
+        e.* = owner != cards_.none;
+        g.* = ours and !e.*;
+        p.* = .ground;
+        if (pin == .ground) continue;
+        // The same place of the net, whose nodes the flat network numbers
+        // among every net's.
+        const place = @backingInt(pin) - @backingInt(top.firstNode(@intCast(n)).?);
+        p.* = .at(@backingInt(flat[0].firstNode(@intCast(n)).?) + place);
     }
-    var doc: Doc = .{ .w = w, .names = plan.top, .design = plan.top_name, .plan = plan, .hp = hp };
-    try doc.write(gpa, hp.top, head, diag);
+    var names = plan.top;
+    names.pin_node = port;
+    var doc: Doc = .{ .w = w, .names = names, .design = plan.top_name, .elsewhere = elsewhere, .pins = try pins_.ofTop(arena, cards), .hp = hp, .cards = cards, .generated = generated };
+    try doc.write(gpa, flat, head, diag);
 }
 
-// ---- private ----
-
-/// Calls `f(ctx, net, class, at)` for each live port of instance `i`: a
-/// port class its master's nominal network still holds.
-fn eachPort(hp: *const HierPex, masters: []const Names, i: usize, ctx: anytype, comptime f: anytype) void {
-    const m = hp.inst_master[i];
-    const nets = hp.class_net[hp.inst_first[i]..hp.inst_first[i + 1]];
-    const ats = hp.class_at[hp.inst_first[i]..hp.inst_first[i + 1]];
-    for (hp.masters[m].role, masters[m].pin_node, nets, ats, 0..) |r, pin, n, at, c| {
-        if (r == .port and pin != .ground) f(ctx, n, @intCast(c), at);
-    }
+/// Every master's document, then the top's, in one stream.
+pub fn writeHierSpef(w: *Writer, gpa: Allocator, hp: *const HierPex, flat: []const ParasiticNetwork, plan: *const Plan, cards: *const Cards, ports: *const PortTable, head: *const Header, diag: *Diagnostic) Error!void {
+    for (0..hp.masters.len) |m| try writeMasterSpef(w, gpa, hp, plan, cards, m, head, diag);
+    try writeTopSpef(w, gpa, hp, flat, plan, cards, ports, head, diag);
 }

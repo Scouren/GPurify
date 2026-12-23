@@ -17,7 +17,7 @@
 //! in a cell is on a net per placement and names none of them.
 //!
 //! Contents:
-//! - `pub const Terminal = union(enum) { inner, pin }`, `pub const Cards = struct`
+//! - `pub const Terminal = union(enum) { inner, pin }`, `pub const Cards = struct`, `pub const none: u32`
 //! - `pub fn cardsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, outputs: *const Outputs, out: *Cards, why: *[]const u8) Error!void`
 //! - `pub fn topNames(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!Given`
 
@@ -56,9 +56,16 @@ pub const Cards = struct {
     /// Per instance its devices, in the order every instance of its
     /// master has them.
     inst: []const std.ArrayList(u32) = &.{},
+    /// Per master its devices: its first instance's.
+    master: []const []const u32 = &.{},
+    /// Per flat net, the instance whose master extracts it (`none`: the
+    /// top) and its class there.
+    net_owner: []const u32 = &.{},
+    net_class: []const u32 = &.{},
 };
 
-const none: u32 = std.math.maxInt(u32);
+/// `Cards.net_owner` of a net the top extracts.
+pub const none: u32 = std.math.maxInt(u32);
 
 /// The cards of `outputs.pex_hier` (module doc). Refused, with `why`: a
 /// device on two instances' nets, one that differs between two placements
@@ -74,6 +81,9 @@ pub fn cardsInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     const net_owner = try arena.alloc(u32, net_count);
     const net_class = try arena.alloc(u32, net_count);
     @memset(net_owner, none);
+    @memset(net_class, 0);
+    out.net_owner = net_owner;
+    out.net_class = net_class;
     for (hp.inst_master, 0..) |m, i| {
         const nets = hp.class_net[hp.inst_first[i]..hp.inst_first[i + 1]];
         for (hp.masters[m].role, nets, 0..) |r, n, c| if (r == .keep) {
@@ -161,6 +171,9 @@ fn placeInto(arena: Allocator, hp: *const HierPex, net_owner: []const u32, out: 
             return error.Refused;
         }
     }
+    const master = try arena.alloc([]const u32, hp.masters.len);
+    for (master, first) |*m, i| m.* = if (i == none) &.{} else inst[i].items;
+    out.master = master;
     out.inst = inst;
     out.top = top.items;
 }

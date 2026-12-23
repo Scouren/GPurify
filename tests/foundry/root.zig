@@ -30,7 +30,8 @@
 //! the default suite holds every such ledger to its contract.
 //!
 //! The PDKs' standard cells run through the decks as shipped (cells.zig):
-//! a pinned sample here, every cell in decks.zig.
+//! a pinned sample here, every cell in decks.zig; and each one's netlist
+//! with a transistor changed must not match (wrong.zig).
 //!
 //! Contents: tests only.
 
@@ -43,6 +44,7 @@ const ledger = @import("ledger.zig");
 const klayout = @import("klayout.zig");
 const values = @import("values.zig");
 const cells = @import("cells.zig");
+const wrong = @import("wrong.zig");
 const record = @import("record.zig");
 const gpa = testing.allocator;
 const io = testing.io;
@@ -97,6 +99,7 @@ test {
     _ = @import("library.zig");
     _ = @import("cross.zig");
     _ = cells;
+    _ = wrong;
     if (paths.comparison_tests) {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
@@ -313,6 +316,8 @@ test "pinned PDK cells: the decks as shipped run every sample, and what is not c
     var problems: ledger.Problems = .empty;
     var lines: std.ArrayList([]const u8) = .empty;
     var listed: usize = 0;
+    var clean: usize = 0;
+    var missed: std.ArrayList([]const u8) = .empty;
     for (decks) |deck| {
         var sample: std.ArrayList(cells.Cell) = .empty;
         var rows = std.mem.tokenizeScalar(u8, sources, '\n');
@@ -328,8 +333,16 @@ test "pinned PDK cells: the decks as shipped run every sample, and what is not c
             try sample.append(a, .{ .name = std.fs.path.basename(stem), .layout = try std.fmt.allocPrint(a, "{s}.gds", .{stem}), .netlist = netlist });
         }
         try cells.linesInto(gpa, a, deck, sample.items.len, sample.items, &lines);
+        // Oracle: construct-from-answer: a cell that matches its netlist
+        // cannot match it with a transistor changed (wrong.zig).
+        clean += try wrong.missedInto(gpa, a, deck, sample.items, sample.items.len, &missed);
     }
     try testing.expectEqual(34, listed);
+    // sky130 inv_1, nand2_1, a21bo_2, dfxtp_1 and probe_p_8, IHP inv_1,
+    // nand2_1 and dlhq_1, gf180mcu's two.
+    try testing.expectEqual(10, clean);
+    for (missed.items) |line| std.debug.print("{s}\n", .{line});
+    try testing.expectEqual(0, missed.items.len);
     try record.heldInto(a, "tests/fixtures/pdk_cells/expected.tsv", "finding", lines.items, &problems);
     for (problems.items) |p| std.debug.print("{s}\n", .{p});
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), problems.items);

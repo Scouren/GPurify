@@ -231,7 +231,7 @@ supply_short - absent supply_short { 0, 1 } more=false limit=-
 supply_short - absent supply_short { 0, 1, 2 } more=false limit=-
 tie_area - absent tie_area { 0, 1, 2 } more=false limit=- min_ratio:min_ratio
 tie_high_low - absent tie_high_low {  } more=false limit=-
-unconnected_pin - absent unconnected_pin { 0 } more=true limit=-
+unconnected_pin - absent unconnected_pin { 0 } more=true limit=- exempt:exempt
 gate_oxide - absent gate_oxide {  } more=false limit=- models:model max:max_voltage
 drain_source - absent drain_source {  } more=false limit=- models:model max:max_voltage
 hot_carrier - absent hot_carrier {  } more=false limit=- models:model max_length:max_length
