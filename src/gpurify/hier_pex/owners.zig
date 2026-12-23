@@ -1,17 +1,23 @@
-//! The top's placements as instances, the masters they share, and the
+//! The layout's placements as instances, the masters they share, and the
 //! instance each flat polygon comes from. In: the layout's hierarchy (one
 //! root), the flat store, the layers PEX reads. Out: `Owners`.
 //!
-//! An instance is one element of one of the top's placements (an `SREF`
-//! is one element, an `AREF` row by row), in file order. Its subtree is
-//! drawn into the flat store as one run of rows per layer: the flat store
-//! numbers a layer's rings frame by frame, a frame's own rings first,
-//! then each placement's elements row by row (`HierStore.firstId`,
-//! tile/walk.zig), so instance `i`'s rings on a layer are rows
-//! `start .. start + each`, found by arithmetic. A master is a cell under
-//! one orientation (magnification, reflection, quarter turn): two
-//! instances of one master are the same shapes moved, so a net extracted
-//! in one is extracted in every other.
+//! An instance is one element of a placement (an `SREF` is one element,
+//! an `AREF` row by row), in file order, of the top's placements and of
+//! those in every cell the run looks through. It looks through a cell the
+//! layout places once when something below it is placed again: a master
+//! of one instance saves nothing, and what repeats is inside. Such a
+//! cell's own shapes are the top's.
+//!
+//! An instance's subtree is drawn into the flat store as one stretch of
+//! rows per layer: the flat store numbers a layer's rings frame by frame,
+//! a frame's own rings first, then each placement's elements row by row
+//! (`HierStore.firstId`, tile/walk.zig). So the store is a sequence of
+//! runs, a frame's own rings or a placement's elements, and instance `i`'s
+//! rings on a layer are rows `start .. start + each`, found by arithmetic.
+//! A master is a cell under one orientation (magnification, reflection,
+//! quarter turn): two instances of one master are the same shapes moved,
+//! so a net extracted in one is extracted in every other.
 //!
 //! Nothing is trusted: a layer whose rows are not the hierarchy's count
 //! (a derived layer) has its owners found by shape (derived.zig), and on
@@ -20,15 +26,16 @@
 //! `Mismatch`, and the run goes flat.
 //!
 //! Six questions:
-//! 1. In/out: hierarchy, flat store, read layers → per placement and layer
-//!    its first row and rows per element; per instance its master and
+//! 1. In/out: hierarchy, flat store, read layers → per run and layer its
+//!    first row and rows per element; per instance its master and
 //!    translation; per master its cell, orientation, representative.
-//! 2. How many: instances as many as the top's placements' elements
-//!    (10^6 in an array), masters as many as placed (cell, orientation)
-//!    pairs, rows per (placement, read layer).
+//! 2. How many: instances as many as the placements' elements (10^6 in an
+//!    array), masters as many as placed (cell, orientation) pairs, runs at
+//!    most the cells and placements of the file, rows per (run, read
+//!    layer).
 //! 3. How wide: rows and instances `u32` (the flat store's ids), a
 //!    translation two `i64`, a master `u32`.
-//! 4. Access: `ownerOf` a binary search over one layer's placements; an
+//! 4. Access: `ownerOf` a binary search over one layer's runs; an
 //!    instance's rows by arithmetic.
 //! 5. Lifetime: one PEX stage, its scratch arena.
 //! 6. Parallel: none; read-only once built.
@@ -53,7 +60,8 @@ const CellId = hier.CellId;
 const Place = hier.Place;
 const derived = @import("derived.zig");
 
-/// The owner of a polygon the top cell draws itself.
+/// The owner of a polygon the top cell, or a cell looked through, draws
+/// itself.
 pub const top: u32 = std.math.maxInt(u32);
 
 /// `Overflow`: a placement leaves the coordinate domain, or the instances
@@ -83,14 +91,14 @@ pub const Owners = struct {
     /// Per read layer, its owners found by shape; null: by arithmetic from
     /// the columns below. Empty: every layer by arithmetic.
     found: []?derived.Found = &.{},
-    /// Per read layer, the first row past the top's own rings.
-    own_end: []u32 = &.{},
-    /// Per placement row `r` and read layer `k`, at `r * layers.len + k`:
-    /// the flat row of element 0's first ring, and rings per element.
-    ref_start: []u32 = &.{},
-    ref_each: []u32 = &.{},
-    /// Per placement row, its first instance; one more entry at the end.
-    ref_first: []u32 = &.{},
+    /// Per run `r` and read layer `k`, at `r * layers.len + k`: the flat
+    /// row of its first ring, and rings per element (all of them, for a
+    /// frame's own).
+    run_start: []u32 = &.{},
+    run_each: []u32 = &.{},
+    /// Per run, its first instance; one more entry at the end. A frame's
+    /// own rings are a run of no instance.
+    run_first: []u32 = &.{},
     /// Per instance: its master and its translation.
     inst_master: []u32 = &.{},
     inst_dx: []i64 = &.{},
@@ -116,23 +124,26 @@ pub const Owners = struct {
         const n = o.layers.len;
         assert(k < n);
         if (o.foundOn(k)) |f| return f.owner[poly - f.base];
-        if (poly < o.own_end[k]) return top;
-        const refs = o.ref_first.len - 1;
-        // The last placement starting at or before `poly`: later ones with
-        // no ring on the layer start where the next one does.
+        const runs = o.run_first.len - 1;
+        // The last run starting at or before `poly`: later ones with no
+        // ring on the layer start where the next one does.
         var lo: usize = 0;
-        var hi: usize = refs;
+        var hi: usize = runs;
         while (lo < hi) {
             const mid = (lo + hi) / 2;
-            if (o.ref_start[mid * n + k] <= poly) lo = mid + 1 else hi = mid;
+            if (o.run_start[mid * n + k] <= poly) lo = mid + 1 else hi = mid;
         }
         assert(lo > 0);
         const r = lo - 1;
-        const each = o.ref_each[r * n + k];
+        const each = o.run_each[r * n + k];
         assert(each > 0);
-        const element = (poly - o.ref_start[r * n + k]) / each;
-        assert(o.ref_first[r] + element < o.ref_first[r + 1]);
-        return o.ref_first[r] + element;
+        const element = (poly - o.run_start[r * n + k]) / each;
+        if (o.run_first[r] == o.run_first[r + 1]) {
+            assert(element == 0);
+            return top;
+        }
+        assert(o.run_first[r] + element < o.run_first[r + 1]);
+        return o.run_first[r] + element;
     }
 
     /// Instance `instance`'s rows on read layer `k`.
@@ -143,9 +154,9 @@ pub const Owners = struct {
             const rows = f.rows[f.at[instance]..f.at[instance + 1]];
             return .{ .start = 0, .len = @intCast(rows.len), .list = rows };
         }
-        const r = refOf(o, instance);
-        const each = o.ref_each[r * n + k];
-        const start = o.ref_start[r * n + k] + (instance - o.ref_first[r]) * each;
+        const r = runOf(o, instance);
+        const each = o.run_each[r * n + k];
+        const start = o.run_start[r * n + k] + (instance - o.run_first[r]) * each;
         return .{ .start = start, .len = each };
     }
 
@@ -157,9 +168,9 @@ pub const Owners = struct {
         return if (o.found[k]) |*f| f else null;
     }
 
-    fn refOf(o: *const Owners, instance: u32) usize {
-        const at = std.sort.upperBound(u32, o.ref_first, instance, orderU32);
-        assert(at > 0 and at < o.ref_first.len);
+    fn runOf(o: *const Owners, instance: u32) usize {
+        const at = std.sort.upperBound(u32, o.run_first, instance, orderU32);
+        assert(at > 0 and at < o.run_first.len);
         return at - 1;
     }
 };
@@ -167,7 +178,12 @@ pub const Owners = struct {
 /// What makes two placements one master.
 const Key = struct { cell: CellId, mag: i64, flip: bool, quadrant: u2 };
 
-/// The instances of `hs`'s one root, their masters and the rows they own
+/// One run of the flat store: placement `ref`'s elements, or, for `own`,
+/// the rings `cell` draws itself. `frame` places the cell holding it.
+const Run = struct { cell: CellId, ref: u32, frame: Place };
+const own: u32 = std.math.maxInt(u32);
+
+/// The instances under `hs`'s one root, their masters and the rows they own
 /// on `layers` (ascending) into `out`, then every
 /// instance checked against its representative (module doc). Asserts
 /// `hs` has one root.
@@ -175,16 +191,13 @@ pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const Geometry
     assert(hs.roots.items.len == 1);
     for (layers[1..], layers[0..layers.len -| 1]) |b, a| assert(@backingInt(a) < @backingInt(b));
     const root = hs.roots.items[0];
-    const refs = hs.refs(root);
-    const ref_count = refs.end - refs.start;
     const n = layers.len;
     out.* = .{ .layers = layers };
-    out.own_end = try arena.alloc(u32, n);
-    out.ref_start = try arena.alloc(u32, ref_count * n);
-    out.ref_each = try arena.alloc(u32, ref_count * n);
-    // Each layer's rows: the top's own rings, then each placement's
-    // elements, as the flat store numbers them.
-    try instancesInto(arena, hs, refs, out);
+    var runs: std.ArrayList(Run) = .empty;
+    try runsInto(arena, hs, root, &runs);
+    out.run_start = try arena.alloc(u32, runs.items.len * n);
+    out.run_each = try arena.alloc(u32, runs.items.len * n);
+    try instancesInto(arena, hs, runs.items, out);
     out.found = try arena.alloc(?derived.Found, n);
     @memset(out.found, null);
     var placed: derived.Placed = .{ .master = out.inst_master, .dx = out.inst_dx, .dy = out.inst_dy, .rep = out.master_rep, .rep_box = &.{} };
@@ -198,14 +211,13 @@ pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const Geometry
             try derived.foundInto(arena, store, layer, placed, &out.found[k].?);
             continue;
         }
-        var next = rows.start + if (row) |r| (hs.layer_own.items[r].end - hs.layer_own.items[r].start) else 0;
-        out.own_end[k] = next;
-        for (0..ref_count) |r| {
-            const ref: u32 = @intCast(refs.start + r);
-            const each: u32 = if (hs.layerRow(hs.ref_child.items[ref], layer)) |c| hs.layer_flat.items[c] else 0;
-            out.ref_start[r * n + k] = next;
-            out.ref_each[r * n + k] = each;
-            next += hs.ref_rows.items[ref] * hs.ref_cols.items[ref] * each;
+        var next = rows.start;
+        for (runs.items, 0..) |run, r| {
+            const at = hs.layerRow(run.cell, layer);
+            const each: u32 = if (at) |c| (if (run.ref == own) hs.layer_own.items[c].end - hs.layer_own.items[c].start else hs.layer_flat.items[c]) else 0;
+            out.run_start[r * n + k] = next;
+            out.run_each[r * n + k] = each;
+            next += each * if (run.ref == own) 1 else hs.ref_rows.items[run.ref] * hs.ref_cols.items[run.ref];
         }
         if (next != rows.end) return error.Mismatch;
     }
@@ -214,13 +226,54 @@ pub fn ownersInto(arena: Allocator, hs: *const HierStore, store: *const Geometry
 
 // ---- private ----
 
-/// Every element of the root's placements `refs`, its master found or
+/// The flat store's runs in its order (module doc): a frame's own rings,
+/// then its placements, each a run or, looked through, a frame.
+fn runsInto(arena: Allocator, hs: *const HierStore, root: CellId, out: *std.ArrayList(Run)) Error!void {
+    // Whether a cell's subtree places some cell the layout places again;
+    // `topo` lists a cell after every cell it places.
+    const repeats = try arena.alloc(bool, hs.cellCount());
+    for (hs.topo.items) |cell| {
+        const refs = hs.refs(cell);
+        repeats[@backingInt(cell)] = for (hs.ref_child.items[refs.start..refs.end]) |child| {
+            if (hs.instances.items[@backingInt(child)] > 1 or repeats[@backingInt(child)]) break true;
+        } else false;
+    }
+    const Frame = struct { place: Place, next: u32, end: u32 };
+    var open: std.ArrayList(Frame) = .empty;
+    try out.append(arena, .{ .cell = root, .ref = own, .frame = .identity });
+    try open.append(arena, .{ .place = .identity, .next = hs.refs(root).start, .end = hs.refs(root).end });
+    while (open.items.len > 0) {
+        const f = &open.items[open.items.len - 1];
+        if (f.next == f.end) {
+            _ = open.pop();
+            continue;
+        }
+        const ref = f.next;
+        const place = f.place;
+        f.next += 1;
+        const child = hs.ref_child.items[ref];
+        if (hs.instances.items[@backingInt(child)] > 1 or !repeats[@backingInt(child)]) {
+            try out.append(arena, .{ .cell = child, .ref = ref, .frame = place });
+            continue;
+        }
+        const inner = place.compose(hs.elementPlace(ref, 0, 0)) orelse return error.Overflow;
+        try out.append(arena, .{ .cell = child, .ref = own, .frame = inner });
+        try open.append(arena, .{ .place = inner, .next = hs.refs(child).start, .end = hs.refs(child).end });
+        // Placed once, so on the stack once.
+        assert(open.items.len <= hs.cellCount());
+    }
+    assert(out.items.len <= hs.cellCount() + hs.ref_child.items.len);
+}
+
+/// Every element of the runs that are placements, its master found or
 /// added in order of first placement.
-fn instancesInto(arena: Allocator, hs: *const HierStore, refs: geom.hier.Rows, out: *Owners) Error!void {
+fn instancesInto(arena: Allocator, hs: *const HierStore, runs: []const Run, out: *Owners) Error!void {
     var count: u64 = 0;
-    for (refs.start..refs.end) |ref| count += @as(u64, hs.ref_rows.items[ref]) * hs.ref_cols.items[ref];
+    for (runs) |run| if (run.ref != own) {
+        count += @as(u64, hs.ref_rows.items[run.ref]) * hs.ref_cols.items[run.ref];
+    };
     if (count >= std.math.maxInt(u32)) return error.Overflow;
-    out.ref_first = try arena.alloc(u32, refs.end - refs.start + 1);
+    out.run_first = try arena.alloc(u32, runs.len + 1);
     out.inst_master = try arena.alloc(u32, @intCast(count));
     out.inst_dx = try arena.alloc(i64, @intCast(count));
     out.inst_dy = try arena.alloc(i64, @intCast(count));
@@ -230,13 +283,14 @@ fn instancesInto(arena: Allocator, hs: *const HierStore, refs: geom.hier.Rows, o
     var rep: std.ArrayList(u32) = .empty;
     var per: std.ArrayList(u32) = .empty;
     var i: u32 = 0;
-    for (refs.start..refs.end, 0..) |ref_, r| {
-        const ref: u32 = @intCast(ref_);
-        out.ref_first[r] = i;
+    for (runs, 0..) |run, r| {
+        const ref = run.ref;
+        out.run_first[r] = i;
+        if (ref == own) continue;
         const rows = hs.ref_rows.items[ref];
         const cols = hs.ref_cols.items[ref];
         for (0..rows) |row| for (0..cols) |col| {
-            const p = hs.elementPlace(ref, @intCast(row), @intCast(col));
+            const p = run.frame.compose(hs.elementPlace(ref, @intCast(row), @intCast(col))) orelse return error.Overflow;
             // A placed corner past the domain: the flattener refused it.
             if (p.applyBox(.{ .xlo = 0, .ylo = 0, .xhi = 1, .yhi = 1 }) == null) return error.Overflow;
             const key: Key = .{ .cell = hs.ref_child.items[ref], .mag = p.mag, .flip = p.flip, .quadrant = p.quadrant };
@@ -255,7 +309,7 @@ fn instancesInto(arena: Allocator, hs: *const HierStore, refs: geom.hier.Rows, o
             i += 1;
         };
     }
-    out.ref_first[refs.end - refs.start] = i;
+    out.run_first[runs.len] = i;
     assert(i == count);
     out.master_cell = cells.items;
     out.master_orient = orient.items;

@@ -44,6 +44,12 @@ fn pair(a: Allocator, cell: gds.Structure, pitch: i32, rects: anytype) ![]const 
     return out.items;
 }
 
+fn libraryOf(a: Allocator, cells: []const gds.Structure) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(a, cells, &out);
+    return out.items;
+}
+
 // ---- tests ----
 
 test "a derived ring of the same box and corner count but another notch is another shape" {
@@ -73,6 +79,49 @@ test "a derived ring of the same box and corner count but another notch is anoth
         try hier_pex.expectFlatEqual(a, &flat, &hier);
         try testing.expectEqual(c[2], hier.outputs.pex_trace.internal_nets);
     }
+}
+
+test "a block placed once is looked through: the cells it repeats are the masters" {
+    // Oracle: the flat run, and the same cells placed by the top itself,
+    // which hold the same nets once per orientation. The block turns,
+    // mirrors or moves whole, and sits in a second block placed once; it
+    // draws a wire of its own beside its cells, the top's as before. A
+    // block placed twice is a master: its nets are its own.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const array: gds.Placement = .{ .cell = "wires", .array = .{ .cols = 3, .rows = 2, .col_step = .{ 5000, 0 }, .row_step = .{ 0, 9000 } } };
+    const turned: gds.Placement = .{ .cell = "wires", .at = .{ -9000, 0 }, .quarter_turns = 1 };
+    const own: @FieldType(gds.Structure, "rects") = &.{.{ 1, 0, .{ 0, -5000, 14000, -4800 } }};
+    const direct = [_]gds.Structure{ wires, .{ .name = "top", .rects = own, .refs = &.{ array, turned } } };
+    const plain = try hier_pex.runPex(a, try libraryOf(a, &direct), hier_pex.deck, true, 1);
+    try testing.expectEqual(2, plain.outputs.pex_trace.masters);
+    try testing.expectEqual(7 * 3, plain.outputs.pex_trace.internal_nets);
+    const block: gds.Structure = .{ .name = "block", .rects = own, .refs = &.{ array, turned } };
+    const places = [_]gds.Placement{
+        .{ .cell = "block", .at = .{ 700, -300 } },
+        .{ .cell = "block", .at = .{ 700, -300 }, .quarter_turns = 3 },
+        .{ .cell = "block", .at = .{ 700, -300 }, .quarter_turns = 1, .reflect = true },
+    };
+    for (places) |place| {
+        errdefer std.debug.print("{any}\n", .{place});
+        const core: gds.Structure = .{ .name = "core", .rects = &.{.{ 1, 0, .{ 40000, 0, 42000, 200 } }}, .refs = &.{ place, .{ .cell = "wires", .at = .{ 60000, 0 } } } };
+        const bytes = try libraryOf(a, &.{ wires, block, core, .{ .name = "top", .refs = &.{.{ .cell = "core" }} } });
+        const flat = try hier_pex.runPex(a, bytes, hier_pex.deck, false, 1);
+        const hier = try hier_pex.runPex(a, bytes, hier_pex.deck, true, 1);
+        try testing.expectEqual(null, hier.outputs.pex_flat_because);
+        try hier_pex.expectFlatEqual(a, &flat, &hier);
+        const hp = &hier.outputs.pex_hier.?;
+        try testing.expectEqual(8, hier.outputs.pex_trace.instances);
+        for (hp.masters) |m| try testing.expect(std.mem.startsWith(u8, m.name, "wires"));
+        try testing.expectEqual(8 * 3, hier.outputs.pex_trace.internal_nets);
+        try testing.expectEqual(2, hier.outputs.pex_trace.top_nets);
+    }
+    const twice = try libraryOf(a, &.{ wires, block, .{ .name = "top", .refs = &.{ .{ .cell = "block" }, .{ .cell = "block", .at = .{ 60000, 0 } } } } });
+    const hier = try hier_pex.runPex(a, twice, hier_pex.deck, true, 1);
+    try hier_pex.expectFlatEqual(a, &try hier_pex.runPex(a, twice, hier_pex.deck, false, 1), &hier);
+    try testing.expectEqual(1, hier.outputs.pex_trace.masters);
+    try testing.expectEqual(2 * (7 * 3 + 1), hier.outputs.pex_trace.internal_nets);
 }
 
 test "a device the parent changes at one placement refuses the hierarchical cards" {
