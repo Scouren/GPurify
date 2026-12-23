@@ -407,7 +407,8 @@ test "space table picks the cell of width and run" {
     // the first row; a ring's own hole is no pair; touching lines are one
     // figure; an L whose box would overstate the run keeps the first
     // column; a bar beside a stub keeps column 0 within the cell; a wire of
-    // four segments takes the column of its whole run.
+    // four segments takes the column of its whole run. A table of zeros but
+    // for its last cell holds that pair alone, at any gap under it.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const al = arena.allocator();
@@ -432,6 +433,17 @@ test "space table picks the cell of width and run" {
     try everywhere("segmented_run", d, try met1(&.{ .{ 0, 0, 400, 2000 }, .{ 600, 0, 700, 500 }, .{ 600, 500, 700, 1000 }, .{ 600, 1000, 700, 1500 }, .{ 600, 1500, 700, 2000 } }), "t", &[_]F{
         F.length(200).atPoint(500, 250), F.length(200).atPoint(500, 750), F.length(200).atPoint(500, 1250), F.length(200).atPoint(500, 1750),
     });
+    const adds = try deck(al,
+        \\rule t space_table(met1;
+        \\    prl:   [0nm, 1000nm],
+        \\    width: [0nm, 300nm],
+        \\    space: [[0nm, 0nm],
+        \\            [0nm, 220nm]])
+    );
+    for ([_]i64{ 1, 179, 219, 220 }) |g| for ([_]i64{ 300, 301 }) |wa| for ([_]i64{ 1000, 1001 }) |r| {
+        const adds_to = wa > 300 and r > 1000 and g < 220;
+        try everywhere("adds", adds, try met1(&.{ .{ 0, 0, wa, 2000 }, .{ wa + g, 2000 - r, wa + g + 100, 4000 - r } }), "t", opt(adds_to, F.length(g).atHalf(2 * wa + g, 4000 - r)));
+    };
 }
 
 test "two width table reads each shapes width and run" {

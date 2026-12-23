@@ -58,7 +58,7 @@ const ihp_other = [_][]const u8{ "npnsubstratetie", "copperpillar", "metalslits"
 
 /// The sheets of tests/foundry/ihp_shapes.rb.
 const ihp_sheets = [_][]const u8{
-    "small", "devices", "blocks", "resistors", "hbt", "angles", "angles_gatpoly", "pads", "bumps", "pillars", "seal", "lbe", "chip_pass", "chip_fail", "latchup", "slits", "slit_sizes", "wells", "reach",
+    "small", "devices", "blocks", "resistors", "hbt", "angles", "angles_gatpoly", "pads", "bumps", "pillars", "seal", "lbe", "chip_pass", "chip_fail", "latchup", "slits", "slit_sizes", "wells", "reach", "members", "seal_cuts",
 };
 
 /// The three PDKs' standard cells, each with its own netlist.

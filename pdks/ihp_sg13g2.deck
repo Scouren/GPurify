@@ -1002,9 +1002,9 @@ rule TM2.b.notch notch(topmetal2) >= 2um
 rule TM2.c global_density(topmetal2_den, chip) >= 25%
 rule TM2.d global_density(topmetal2_den, chip) <= 70%
 # TM2.bR: 5 um beside a line wider than 5 um over more than 50 um, not inside
-# IND ([LR] §6.12). Elsewhere it asks nothing (one grid step): TM2.b holds the 2 um.
+# IND ([LR] §6.12). Elsewhere it asks nothing: TM2.b holds the 2 um.
 layer topmetal2_noind = topmetal2 not ind
-rule TM2.bR warning space_table(topmetal2_noind; prl: [0um, 50um], width: [0um, 5um], space: [[5nm, 5nm], [5nm, 5um]])
+rule TM2.bR warning space_table(topmetal2_noind; prl: [0um, 50um], width: [0um, 5um], space: [[0nm, 0nm], [0nm, 5um]])
 
 # 5.23 / 5.26 TopMetal(1,2):filler
 let top_fillers = [(1, topmetal1, topmetal1_filler, 1.64um), (2, topmetal2, topmetal2_filler, 2um)]
@@ -1383,35 +1383,42 @@ rule Ant.f_TopVia2 antenna_electrical(gate, via1, via2, via3, via4, topvia1_m5, 
 rule LU.a missing_tie(pact_nw, ntap; max_distance: 20um)
 rule LU.b missing_tie(nact_pw, ptap; max_distance: 20um)
 # LU.d, LU.d1 ([LR] §7.2.2): a tie Activ (one that is no transistor's)
-# reaching more than 6 um beyond the Cont it holds. [DRC] grows each Cont
-# inside the Activ in 0.21 um steps; this grows it in a square, the same on a
-# straight tie and shorter round a bend.
+# reaching more than 6 um beyond the Cont it holds: the side of a square on a
+# straight tie, and the growth of LU.c below on one with a bend (`.bent`).
 layer ntap_lone = (ntap not scr1).not_interacting(activ.interacting(gatpoly))
 # The substrate tie round an HBT's TRANS is no lone tie ([DRC]: BJT_ring).
 layer ptap_lone = ptap.not_interacting(activ.interacting(gatpoly)).not_interacting(ptap.holes().covering(trans))
 rule LU.d  enclosure(cont, ntap_lone) <= 6um
 rule LU.d1 enclosure(cont, ptap_lone) <= 6um
+# A lone tie without a Cont ties nothing, but LU.a and LU.b count it; [DRC] is
+# silent there. LU.c and LU.c1 hold the abutted ones.
+rule LU.d.cont  forbidden(ntap_lone.rectangles().not_interacting(cont or psd_c))
+rule LU.d1.cont forbidden(ptap_lone.rectangles().not_interacting(cont or nsd_c))
 # LU.c, LU.c1: a tie abutting a diffusion, contacted on either side of the
 # abutment. The Cont of the Activ they share grows 6 um within it, in [DRC]'s
 # steps: 28 of 210 nm, the least Activ space, so that no step crosses to
 # another Activ, and one of 120 nm.
-layer ntap_piece = ntap_abutted or psd_c.interacting(ntap_abutted)
+layer ntap_bent = ntap_lone.non_rectangles()
+layer ntap_piece = (ntap_abutted or psd_c.interacting(ntap_abutted)) or ntap_bent
 layer ntap_reach0 = cont and ntap_piece
 layer ntap_reach1 = ((((((ntap_reach0.sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece
 layer ntap_reach2 = ((((((ntap_reach1.sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece
 layer ntap_reach3 = ((((((ntap_reach2.sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece
 layer ntap_reach4 = ((((((ntap_reach3.sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece).sized(210nm) and ntap_piece
 layer ntap_reach = ntap_reach4.sized(120nm) and ntap_piece
-# What the growth never touches is reported by neither deck: no Cont reaches it.
-rule LU.c forbidden((ntap_abutted not ntap_reach).interacting(ntap_reach))
-layer ptap_piece = ptap_abutted or nsd_c.interacting(ptap_abutted)
+# A tie no Cont reaches at all is flagged too; [DRC] is silent there.
+rule LU.c forbidden(ntap_abutted not ntap_reach)
+rule LU.d.bent forbidden(ntap_bent not ntap_reach)
+layer ptap_bent = ptap_lone.non_rectangles()
+layer ptap_piece = (ptap_abutted or nsd_c.interacting(ptap_abutted)) or ptap_bent
 layer ptap_reach0 = cont and ptap_piece
 layer ptap_reach1 = ((((((ptap_reach0.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
 layer ptap_reach2 = ((((((ptap_reach1.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
 layer ptap_reach3 = ((((((ptap_reach2.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
 layer ptap_reach4 = ((((((ptap_reach3.sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece).sized(210nm) and ptap_piece
 layer ptap_reach = ptap_reach4.sized(120nm) and ptap_piece
-rule LU.c1 forbidden((ptap_abutted not ptap_reach).interacting(ptap_reach))
+rule LU.c1 forbidden(ptap_abutted not ptap_reach)
+rule LU.d1.bent forbidden(ptap_bent not ptap_reach)
 rule floating_nwell floating_well(nwell, ntap)
 rule supply_short supply_short(ntap, ptap)
 
@@ -1595,13 +1602,12 @@ extraction rcc coupling_halo 10
 # ======================= Presence, tables and text =======================
 # Metal1 and Metal2-5 spacing by width and parallel run [LR]: M1.e 0.22 when a
 # line is wider than 0.3um and the run longer than 1um, M1.f 0.6 past 10um and
-# 10um. The first row and column ask nothing (one grid step): M1.b and M{n}.b
-# hold them.
-rule M1.e space_table(metal1; prl: [0um, 1um], width: [0um, 300nm], space: [[5nm, 5nm], [5nm, 220nm]])
-rule M1.f space_table(metal1; prl: [0um, 10um], width: [0um, 10um], space: [[5nm, 5nm], [5nm, 600nm]])
+# 10um. The first row and column ask nothing: M1.b and M{n}.b hold them.
+rule M1.e space_table(metal1; prl: [0um, 1um], width: [0um, 300nm], space: [[0nm, 0nm], [0nm, 220nm]])
+rule M1.f space_table(metal1; prl: [0um, 10um], width: [0um, 10um], space: [[0nm, 0nm], [0nm, 600nm]])
 for (n, m, below, den) in thin_metals {
-    rule M{n}.e space_table(m; prl: [0um, 1um], width: [0um, 390nm], space: [[5nm, 5nm], [5nm, 240nm]])
-    rule M{n}.f space_table(m; prl: [0um, 10um], width: [0um, 10um], space: [[5nm, 5nm], [5nm, 600nm]])
+    rule M{n}.e space_table(m; prl: [0um, 1um], width: [0um, 390nm], space: [[0nm, 0nm], [0nm, 240nm]])
+    rule M{n}.f space_table(m; prl: [0um, 10um], width: [0um, 10um], space: [[0nm, 0nm], [0nm, 600nm]])
 }
 
 # Forbidden layers [LR] §3.2: any shape on them is an error.

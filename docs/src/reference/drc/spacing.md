@@ -202,7 +202,7 @@ A 400 nm wire, wider than 0.3 µm, runs 2 µm beside another, more than 1 µm, s
 | `prl` (in `prl_space`) | length | Only pairs that run alongside each other for at least this are held. |
 | `prl` (in `space_table`) | list of lengths | The run lengths heading the columns: from 0, rising. |
 | `width` | list of lengths | The widths heading the rows: from 0, rising. A row's width is measured on the part of the shape that wide. |
-| `space` | rows of lengths | One row per width, one cell per run length; no cell is smaller than the one before it in its row or column. |
+| `space` | rows of lengths | One row per width, one cell per run length; no cell is smaller than the one before it in its row or column. A cell of `0nm` asks for no space: a 0 in the first row leaves the space to the layer's plain `space` rule, whose findings the table then does not repeat. |
 
 **Status and limits.** Implemented. No known limits.
 

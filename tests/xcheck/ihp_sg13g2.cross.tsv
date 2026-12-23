@@ -16,30 +16,63 @@
 Cnt.e	gpurify	cont	fail	Cnt.j	0 -123100 20325 -114640	the Cont lies on GatPoly over Activ (Cnt.j), 0 nm from the Activ; IHP measures no distance to what a Cont overlaps
 Cnt.f	gpurify	cont	fail	Cnt.j	0 -123100 20325 -114640	the Cont lies on Activ under GatPoly (Cnt.j), 0 nm from the GatPoly; IHP measures no distance to what a Cont overlaps
 Cnt.h	foundry	contbar	fail	CntB.h/CntB.h1	0 -89880 27455 -74863	a ContBar without Metal1: IHP's M1.c, of this row, reads bars too; ours names it CntB.h
-Cnt.h	foundry	small	fail	CntB.h	195386 -2999 201984 3899	a ContBar without Metal1: IHP's M1.c, of this row, reads bars too; ours names it CntB.h
+Cnt.h	foundry	small	fail	CntB.h	10501 15706 17099 22604	a ContBar without Metal1: IHP's M1.c, of this row, reads bars too; ours names it CntB.h
+Cnt.h	foundry	small	fail	CntB.h	17101 15706 23999 22304	a ContBar without Metal1: IHP's M1.c, of this row, reads bars too; ours names it CntB.h
 CntB.a	foundry	cont	fail	Cnt.a/Cnt.b	0 -14253 20325 5000	a square Cont of 0.17 or 0.15 um: IHP takes each Cont that is not 0.16 um square for a ContBar, ours holds a square by Cnt.a, as [LR] 5.15 (a ContBar is no square)
+CntB.a	foundry	members	fail	Cnt.a	416776 28001 429374 40599	a square Cont of 0.165 um: IHP takes each Cont that is not 0.16 um square for a ContBar, ours holds a square by Cnt.a, as [LR] 5.15 (a ContBar is no square)
+CntB.a1	foundry	members	fail	Cnt.a	416776 28001 429374 40599	a square Cont of 0.165 um: IHP takes each Cont that is not 0.16 um square for a ContBar, ours holds a square by Cnt.a, as [LR] 5.15 (a ContBar is no square)
 CntB.b	foundry	cont	fail	Cnt.a/Cnt.b	0 -14253 20325 5000	a 0.19 um ContBar 0.18 um from a square Cont of 0.15 um, which IHP takes for a ContBar too; [LR] 5.15 calls a square none, and ours flags the gap as CntB.b2
 CntB.e	gpurify	contbar	fail	CntB.j	0 -98340 27455 -89880	the ContBar lies on GatPoly over Activ (CntB.j), 0 nm from the Activ; IHP measures no distance to what a bar overlaps
-CntB.e	gpurify	small	fail	CntB.j	17401 8406 24599 15704	the ContBar lies on GatPoly over Activ (CntB.j), 0 nm from the Activ; IHP measures no distance to what a bar overlaps
+CntB.e	gpurify	small	fail	CntB.j	65501 15706 72699 23004	the ContBar lies on GatPoly over Activ (CntB.j), 0 nm from the Activ; IHP measures no distance to what a bar overlaps
+CntB.e	gpurify	small	fail	CntB.j	72701 15706 79999 22904	the ContBar lies on GatPoly over Activ (CntB.j), 0 nm from the Activ; IHP measures no distance to what a bar overlaps
 CntB.f	gpurify	contbar	fail	CntB.j	0 -98340 27455 -89880	the ContBar lies on Activ under GatPoly (CntB.j), 0 nm from the GatPoly; IHP measures no distance to what a bar overlaps
-CntB.f	gpurify	small	fail	CntB.j	17401 8406 24599 15704	the ContBar lies on Activ under GatPoly (CntB.j), 0 nm from the GatPoly; IHP measures no distance to what a bar overlaps
-CntB.h1	gpurify	small	fail	CntB.h	195386 -2999 201984 3899	the bar ends outside Metal1 (CntB.h): the enclosure there is 0 nm; IHP measures no enclosure where the edges cross
-LBE.b2	foundry	lbe	fail	LBE.d	650001 -99999 1399999 649999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
-LBE.b2	foundry	lbe	fail	LBE.h	2000001 -99999 2599999 499999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+CntB.f	gpurify	small	fail	CntB.j	65501 15706 72699 23004	the ContBar lies on Activ under GatPoly (CntB.j), 0 nm from the GatPoly; IHP measures no distance to what a bar overlaps
+CntB.f	gpurify	small	fail	CntB.j	72701 15706 79999 22904	the ContBar lies on Activ under GatPoly (CntB.j), 0 nm from the GatPoly; IHP measures no distance to what a bar overlaps
+CntB.h1	gpurify	small	fail	CntB.h	10501 15706 17099 22604	the bar ends outside Metal1 (CntB.h): the enclosure there is 0 nm; IHP measures no enclosure where the edges cross
+CntB.h1	gpurify	small	fail	CntB.h	17101 15706 23999 22304	the bar ends outside Metal1 (CntB.h): the enclosure there is 0 nm; IHP measures no enclosure where the edges cross
+LBE.b2	foundry	lbe	fail	LBE.c	1799996 -99999 2299989 299999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	fail	LBE.c	600001 -99999 1299994 299999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	fail	LBE.d	3049991 -99999 3799989 649999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
 LBE.b2	foundry	lbe	fail	LBE.h	2202 -3230765 1696585 -2777288	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	fail	LBE.h	4399991 -99999 4999989 499999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
 LBE.b2	foundry	lbe	pass	LBE.b1	-1550015 -666228 2202 -334288	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
 LBE.b2	foundry	lbe	pass	LBE.c	-1550015 -1730378 2202 -952255	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
-LBE.b2	foundry	lbe	pass	LBE.d	-99999 -99999 649999 649999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	pass	LBE.c	-99999 -99999 599999 299999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	pass	LBE.c	1299996 -99999 1799994 299999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	pass	LBE.d	2299991 -99999 3049989 649999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
 LBE.b2	foundry	lbe	pass	LBE.h	-1550015 -3230765 2202 -2777288	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
-LBE.b2	foundry	lbe	pass	LBE.h	1400001 -99999 1999999 499999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LBE.b2	foundry	lbe	pass	LBE.h	3799991 -99999 4399989 499999	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
 LBE.b2	foundry	lbe	several	-	-	every LBE under 250000 um2: IHP's deck reads LBE.b1's number; [LR] 9.1 backs ours (30000 um2)
+LU.c	gpurify	nwell	fail	NW.c/NW.c1	0 -79980 55200 -65110	a tie drawn with no Cont for another rule; the manual backs ours ([LR] 7.2.2)
+LU.c	gpurify	psd	fail	pSD.i/pSD.i1	0 -119953 22200 -104948	a tie drawn with no Cont for another rule; the manual backs ours ([LR] 7.2.2)
+LU.c	gpurify	psd	pass	pSD.i/pSD.i1	-19650 -119953 0 -104948	a tie drawn with no Cont for another rule; the manual backs ours ([LR] 7.2.2)
+LU.c1	gpurify	psd	fail	pSD.j/pSD.j1	0 -134953 22200 -119953	a tie drawn with no Cont for another rule; the manual backs ours ([LR] 7.2.2)
+LU.c1	gpurify	psd	pass	pSD.j/pSD.j1	-19650 -134953 0 -119953	a tie drawn with no Cont for another rule; the manual backs ours ([LR] 7.2.2)
+LU.d	gpurify	nwell	fail	NW.c/NW.c1	0 -79980 55200 -65110	a tie drawn with no Cont for another rule; the manual backs ours ([LR] 7.2.2)
+M1.c1	foundry	members	fail	CntB.b	442376 28001 455374 41399	IHP reports every Cont that is no rectangle here; it lies 0.2 um or more inside the Metal1
+M1.c1	foundry	members	fail	cont_drw_Angle90	58201 132001 73199 146999	IHP reports every Cont that is no rectangle here; it lies 0.2 um or more inside the Metal1
+M1.c1	foundry	members	fail	cont_drw_Angle90	88201 132001 103199 146999	IHP reports every Cont that is no rectangle here; it lies 0.2 um or more inside the Metal1
+M1.c1	foundry	members	pass	CntB.b	429376 28001 442374 41399	IHP reports every Cont that is no rectangle here; it lies 0.2 um or more inside the Metal1
 M2.c	gpurify	via1	fail	V1.b1	0 -24620 27298 -6690	vias with no Metal2 over them; IHP measures no enclosure where Metal2 does not reach the via; the manual backs ours
 M2.c	gpurify	via1	fail	V1.c/V1.c1	0 -37970 27298 -24620	vias with no Metal2 over them; IHP measures no enclosure where Metal2 does not reach the via; the manual backs ours
 M2.c	gpurify	via1	pass	V1.b1	-21564 -24620 0 -6690	vias with no Metal2 over them; IHP measures no enclosure where Metal2 does not reach the via; the manual backs ours
-M2.c1	foundry	slit_sizes	fail	via1_drw_Angle90	893336 75001 905634 87299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via1_drw_Angle90)
-M3.c1	foundry	slit_sizes	fail	via2_drw_Angle90	917936 75001 930234 87299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via2_drw_Angle90)
-M4.c1	foundry	slit_sizes	fail	via3_drw_Angle90	942536 75001 954834 87299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via3_drw_Angle90)
-M5.c1	foundry	slit_sizes	fail	via4_drw_Angle90	967136 75001 979434 87299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via4_drw_Angle90)
+M2.c1	foundry	members	fail	via1_drw_Angle90	118201 132001 133199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via1_drw_Angle90)
+M2.c1	foundry	members	fail	via1_drw_Angle90	148201 132001 163199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via1_drw_Angle90)
+M2.c1	foundry	slit_sizes	fail	via1_drw_Angle90	379601 179001 391899 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via1_drw_Angle90)
+M2.c1	foundry	slit_sizes	fail	via1_drw_Angle90	391901 179001 404199 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via1_drw_Angle90)
+M3.c1	foundry	members	fail	via2_drw_Angle90	178201 132001 193199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via2_drw_Angle90)
+M3.c1	foundry	members	fail	via2_drw_Angle90	208201 132001 223199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via2_drw_Angle90)
+M3.c1	foundry	slit_sizes	fail	via2_drw_Angle90	428801 179001 441099 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via2_drw_Angle90)
+M3.c1	foundry	slit_sizes	fail	via2_drw_Angle90	441101 179001 453399 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via2_drw_Angle90)
+M4.c1	foundry	members	fail	via3_drw_Angle90	238201 132001 253199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via3_drw_Angle90)
+M4.c1	foundry	members	fail	via3_drw_Angle90	268201 132001 283199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via3_drw_Angle90)
+M4.c1	foundry	slit_sizes	fail	via3_drw_Angle90	478001 179001 490299 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via3_drw_Angle90)
+M4.c1	foundry	slit_sizes	fail	via3_drw_Angle90	490301 179001 502599 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via3_drw_Angle90)
+M5.c1	foundry	members	fail	via4_drw_Angle90	298201 132001 313199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via4_drw_Angle90)
+M5.c1	foundry	members	fail	via4_drw_Angle90	328201 132001 343199 146999	IHP reports every via that is no rectangle here; this one lost a corner at 45 degrees (via4_drw_Angle90)
+M5.c1	foundry	slit_sizes	fail	via4_drw_Angle90	527201 179001 539499 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via4_drw_Angle90)
+M5.c1	foundry	slit_sizes	fail	via4_drw_Angle90	539501 179001 551799 191299	IHP reports every via that is no rectangle here; this one is turned 45 degrees (via4_drw_Angle90)
+MIM.d	gpurify	members	fail	MIM.h	43001 154801 61999 173799	the TopVia1 crosses the MIM's edge (MIM.h): the enclosure there is 0 nm; IHP measures no enclosure where the edges cross
 MIM.gR	foundry	mim	fail	Mim.a/Mim.d	0 -24065 104550 5000	one finding for the chip's total here, one on each MIM there
 MIM.gR	foundry	mim	fail	Mim.b	0 -52683 104550 -24065	one finding for the chip's total here, one on each MIM there
 MIM.gR	foundry	mim	fail	Mim.c	0 -82385 104550 -52683	one finding for the chip's total here, one on each MIM there
@@ -53,14 +86,29 @@ MIM.gR	foundry	mim	pass	Mim.e	-1254738 -109963 0 -82385	one finding for the chip
 MIM.gR	foundry	mim	pass	Mim.h	-1254738 -178602 0 -135362	one finding for the chip's total here, one on each MIM there
 MIM.gR	foundry	mim	several	-	-	one finding for the chip's total here, one on each MIM there
 NBL.a	gpurify	blocks	fail	NBLB.c	279181 -3999 293179 9999	0.995 um of nBuLay is left beside the nBuLay:block (NBLB.c); IHP's deck cuts the block out of generated nBuLay only
-NBL.a	gpurify	reach	fail	NBLB.c	75101 29001 93594 47999	0.995 um of nBuLay is left beside the nBuLay:block (NBLB.c); IHP's deck cuts the block out of generated nBuLay only
+NBL.a	gpurify	reach	fail	NBLB.c	177601 76211 196094 95209	0.995 um of nBuLay is left beside the nBuLay:block (NBLB.c); IHP's deck cuts the block out of generated nBuLay only
+NBL.a	gpurify	reach	fail	NBLB.c	196096 76211 215094 94704	0.995 um of nBuLay is left beside the nBuLay:block (NBLB.c); IHP's deck cuts the block out of generated nBuLay only
 Pad.d1R	gpurify	pads	fail	Pad.jR	461001 255006 532999 325504	the Activ of a device under the pad (Pad.jR), 0 nm from it; IHP measures no distance to what the Activ overlaps
 Pad.d1R	gpurify	pads	pass	Pad.jR	389001 255006 460999 325504	the Activ of a device under the pad (Pad.jR), 0 nm from it; IHP measures no distance to what the Activ overlaps
 Pad.gR	foundry	pads	fail	Pad.kR	606001 255006 678999 325004	the via abuts the edge of the dfpad: IHP cuts the metal there and finds 0 nm, ours measures the whole TopMetal1; IHP also reads Metal5 where [LR] 6.9 names TopMetal1
-Padb.a	foundry	bumps	fail	padb.f	329996 120001 489994 279999	a bump of 12 sides: two opposite sides are 57.96 um apart, the corners 60 um; ours measures the box and flags the shape (Padb.f)
+Padb.a	foundry	bumps	fail	padb.f	329996 120001 489994 279999	a bump of 12 sides: two opposite sides are 57.96 um apart, the corners 60 um; [LR] 6.9.1 says only "SBumpPad size 60.00", not across what; ours measures the box and flags the shape by Padb.f, "Octagon Circle"
+Rhi.b	gpurify	members	fail	Rhi.c	-5999 132001 7399 149399	the pSD past the nSD: IHP reports the nSD past the pSD only (the row's note)
+Rhi.b	gpurify	members	pass	Rhi.c	482831 80001 496229 97399	the pSD past the nSD: IHP reports the nSD past the pSD only (the row's note)
 Rhi.f	foundry	resistors	fail	Rhi.a	149846 -2999 156739 8399	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rhi.a flags; the block is 3 um long
 Rppd.b	foundry	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005	IHP takes PolyRes alone for resistor poly; here no GatPoly lies under it (the ledger's pSD.n)
 Rppd.e	foundry	resistors	fail	Rppd.a	62051 -2999 68944 8399	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rppd.a flags; the block is 3 um long
 Rsil.d	foundry	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005	IHP takes PolyRes alone for resistor poly; here no GatPoly lies under it (the ledger's pSD.m)
 Sdiod.a	gpurify	schottkydiode	fail	Sdiod.d	0 -77990 21840 -57780	the block is 0.255 um round one side of the ContBar: [LR] 6.7 has min. and max. 0.25 um, IHP's deck holds the minimum only
 Sdiod.a	gpurify	schottkydiode	fail	Sdiod.e	0 -90560 21840 -77990	the block is 0.255 um round one side of the ContBar: [LR] 6.7 has min. and max. 0.25 um, IHP's deck holds the minimum only
+TV1.a	gpurify	members	fail	topvia1_drw_Angle90	358201 132001 373199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+TV1.a	gpurify	members	fail	topvia1_drw_Angle90	388201 132001 403199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+TV2.a	gpurify	members	fail	topvia2_drw_Angle90	418201 132001 433199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+TV2.a	gpurify	members	fail	topvia2_drw_Angle90	448201 132001 463199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V1.a	gpurify	members	fail	via1_drw_Angle90	118201 132001 133199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V1.a	gpurify	members	fail	via1_drw_Angle90	148201 132001 163199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V2.a	gpurify	members	fail	via2_drw_Angle90	178201 132001 193199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V2.a	gpurify	members	fail	via2_drw_Angle90	208201 132001 223199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V3.a	gpurify	members	fail	via3_drw_Angle90	238201 132001 253199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V3.a	gpurify	members	fail	via3_drw_Angle90	268201 132001 283199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V4.a	gpurify	members	fail	via4_drw_Angle90	298201 132001 313199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds
+V4.a	gpurify	members	fail	via4_drw_Angle90	328201 132001 343199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds

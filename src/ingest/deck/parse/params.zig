@@ -190,7 +190,8 @@ pub fn param(p: *Parser, v: Val, prm: Param, out: *std.ArrayList(NamedSource)) P
 
 /// A spacing table is complete and monotone: `prl` and `width` start at
 /// zero and rise, `space` has one row per width and one cell per run
-/// length, and no cell is below the one before it in its row or column.
+/// length, and no cell is below the one before it in its row or column. A
+/// cell of 0 asks for no space; the last asks for some.
 pub fn spacingTable(p: *Parser, given: []const Named) PErr!void {
     var counts: [2]usize = undefined;
     for ([_][]const u8{ "prl", "width" }, &counts) |key, *count| {
@@ -209,13 +210,14 @@ pub fn spacingTable(p: *Parser, given: []const Named) PErr!void {
     for (space.list.items) |line| {
         const cells = try lengths(p, line, "space");
         if (cells.len != columns) return p.fail(line.span(), "a `space` row needs one cell per run length: {d}, got {d}", .{ columns, cells.len });
-        if (cells[0] <= 0) return p.fail(line.span(), "a spacing must be positive", .{});
+        if (cells[0] < 0) return p.fail(line.span(), "a spacing cannot be negative", .{});
         var falls = false;
         for (cells[0 .. cells.len - 1], cells[1..]) |a, b| falls = falls or b < a;
         for (above, cells[0..above.len]) |up, cell| falls = falls or cell < up;
         if (falls) return p.fail(line.span(), "`space` cannot fall along a row or down a column", .{});
         above = cells;
     }
+    if (above[columns - 1] == 0) return p.fail(space.list.span, "`space` asks for no space in any cell", .{});
 }
 
 /// `LEF58_EOLEXTENSIONSPACING`'s rows: at most three, `eol_width` rising
