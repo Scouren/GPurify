@@ -16,7 +16,6 @@
 //! - `pub fn coveringInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, keep: bool, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn holdingFigures(gpa: Allocator, figures: *const ValidatedLayer, parts: *const ValidatedLayer, home: []?u32) Allocator.Error!void`
 //! - `pub fn interiorPoint8(poly: Polygon) [2]i64`
-//! - `pub fn containsScaled(poly: Polygon, px: i64, py: i64, scale: i64) bool`
 //! - `pub fn insideAny(layer: *const ValidatedLayer, polys: []const u32, px: i64, py: i64, scale: i64) bool`
 //! - `pub fn boxPairs(gpa: Allocator, a: []const Bbox, b: []const Bbox, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 //! - `pub fn sharingAreaPairs(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *std.ArrayList([2]u32)) Allocator.Error!void`
@@ -35,6 +34,9 @@ const Polygon = view.Polygon;
 const index = @import("../index.zig");
 const boolean = @import("../boolean/root.zig");
 const width = @import("../width.zig");
+const poly_grid = @import("poly_grid.zig");
+const PolyGrids = poly_grid.PolyGrids;
+const containsScaled = poly_grid.containsScaled;
 
 /// Whether two polygons share area, and the layers its boolean reuses.
 const Sharing = struct {
@@ -78,16 +80,18 @@ pub fn interactingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const Valid
 /// shared corner counting. Asserts `1 <= lo <= hi`.
 pub fn touchingInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, lo: u32, hi: u32, keep: bool, out: *ValidatedLayer) Allocator.Error!void {
     assert(lo >= 1 and lo <= hi);
-    // ponytail: pairwise edge test, O(edges(p) * edges(q)) per candidate
-    // pair; a per-pair sweep if huge merged polygons make this slow.
     var pairs: std.ArrayList([2]u32) = .empty;
     defer pairs.deinit(gpa);
     try boxPairs(gpa, a.bboxes(), b.bboxes(), &pairs);
     const met = try gpa.alloc(u32, a.len());
     defer gpa.free(met);
     @memset(met, 0);
+    var in_a: PolyGrids = .init(a);
+    defer in_a.deinit(gpa);
+    var in_b: PolyGrids = .init(b);
+    defer in_b.deinit(gpa);
     for (pairs.items) |pq| {
-        if (polysMeet(a.get(pq[0]), b.get(pq[1]))) met[pq[0]] += 1;
+        if (try polysMeet(gpa, &in_a, pq[0], &in_b, pq[1])) met[pq[0]] += 1;
     }
     const hit = try gpa.alloc(bool, a.len());
     defer gpa.free(hit);
@@ -221,17 +225,11 @@ pub fn interiorPoint8(poly: Polygon) [2]i64 {
     return best.?;
 }
 
-/// Whether the point `(px / scale, py / scale)`, on none of its rings, is in
-/// a polygon's material: inside its outer and no hole. Exact at any angle.
-pub fn containsScaled(poly: Polygon, px: i64, py: i64, scale: i64) bool {
-    return crossesOdd(poly, px, py, scale);
-}
-
 /// Even-odd over several polygons of one layer: the point lies in an odd
 /// number of their rings.
 pub fn insideAny(layer: *const ValidatedLayer, polys: []const u32, px: i64, py: i64, scale: i64) bool {
     var inside = false;
-    for (polys) |p| inside = inside != crossesOdd(layer.get(p), px, py, scale);
+    for (polys) |p| inside = inside != containsScaled(layer.get(p), px, py, scale);
     return inside;
 }
 
@@ -281,41 +279,17 @@ fn toward(r: ops.Ring, from: usize, to: usize) [2]i64 {
     return .{ std.math.sign(r.xs[to] - r.xs[from]), std.math.sign(r.ys[to] - r.ys[from]) };
 }
 
-/// Even-odd for `(px / scale, py / scale)`, on no ring: the edges a `+x` ray
-/// crosses, half-open in y, exactly at any angle.
-fn crossesOdd(poly: Polygon, px0: i64, py0: i64, scale: i64) bool {
-    const k: i128 = scale;
-    const px: i128 = px0;
-    const py: i128 = py0;
-    var inside = false;
-    var it = width.polyEdges(poly);
-    while (it.next()) |s| {
-        const ax = @as(i128, s.a.x) * k;
-        const ay = @as(i128, s.a.y) * k;
-        const bx = @as(i128, s.b.x) * k;
-        const by = @as(i128, s.b.y) * k;
-        if ((ay > py) != (by > py)) {
-            // Left of an upward edge, or right of a downward one, is where
-            // the ray crosses it.
-            const side = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-            if ((side > 0) == (by > ay)) inside = !inside;
-        }
-    }
-    return inside;
-}
-
 /// Whether two closed polygons share a point: their boundaries meet, or one
-/// lies inside the other.
-fn polysMeet(p: Polygon, q: Polygon) bool {
-    var ip = width.polyEdges(p);
-    while (ip.next()) |s| {
-        var iq = width.polyEdges(q);
-        while (iq.next()) |t| if (ops.segmentsIntersect(s, t)) return true;
-    }
+/// lies inside the other. The polygon of more edges is asked about the other's.
+fn polysMeet(gpa: Allocator, p: *PolyGrids, i: u32, q: *PolyGrids, j: u32) Allocator.Error!bool {
+    const a = p.layer.get(i);
+    const b = q.layer.get(j);
+    const met = if (poly_grid.edgeCount(a) >= poly_grid.edgeCount(b)) try p.boundaryMeets(gpa, i, b) else try q.boundaryMeets(gpa, j, a);
+    if (met) return true;
     // No boundary contact: a vertex of either is off the other's rings.
-    const pv = p.outer();
-    const qv = q.outer();
-    return containsScaled(q, 2 * pv.xs[0], 2 * pv.ys[0], 2) or containsScaled(p, 2 * qv.xs[0], 2 * qv.ys[0], 2);
+    const pv = a.outer();
+    const qv = b.outer();
+    return try q.contains(gpa, j, pv.xs[0], pv.ys[0], 1) or try p.contains(gpa, i, qv.xs[0], qv.ys[0], 1);
 }
 
 /// Per polygon of `a`: false when it holds part of `parts` (a subset of `a`
@@ -338,9 +312,11 @@ fn freeOf(gpa: Allocator, a: *const ValidatedLayer, parts: *const ValidatedLayer
     defer gpa.free(probes);
     for (probes, 0..) |*p, i| p.* = interiorPoint8(parts.get(@intCast(i)));
     try boxPairs(gpa, parts.bboxes(), a.bboxes(), &pairs);
+    var in_a: PolyGrids = .init(a);
+    defer in_a.deinit(gpa);
     for (pairs.items) |rp| {
         const probe = probes[rp[0]];
-        if (containsScaled(a.get(rp[1]), probe[0], probe[1], 8)) free[rp[1]] = false;
+        if (free[rp[1]] and try in_a.contains(gpa, rp[1], probe[0], probe[1], 8)) free[rp[1]] = false;
     }
 }
 
@@ -352,7 +328,7 @@ fn strictlyIn(poly: Polygon, p: Point, scale: i64) bool {
         const edge: Seg = .{ .a = .{ .x = scale * s.a.x, .y = scale * s.a.y }, .b = .{ .x = scale * s.b.x, .y = scale * s.b.y } };
         if (ops.segmentsIntersect(edge, .{ .a = p, .b = p })) return false;
     }
-    return crossesOdd(poly, p.x, p.y, scale);
+    return containsScaled(poly, p.x, p.y, scale);
 }
 
 /// Whether the centroid of some corner of `p`'s outer ring and its two

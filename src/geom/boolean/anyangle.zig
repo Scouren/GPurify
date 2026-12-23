@@ -1,8 +1,7 @@
-//! The boolean sweep for operands with an edge at any angle, by snap
-//! rounding. In: flat rings on the grid. Out: the result's rings on the
-//! grid, outers counter-clockwise, holes clockwise, in the connected corner
-//! model (`boolean.unionInto`). Ported from
-//! crates/geom/src/boolean/anyangle.rs.
+//! The boolean of operands with an edge at any angle, by snap rounding. In:
+//! flat rings on the grid. Out: the result's rings on the grid, outers
+//! counter-clockwise, holes clockwise, in the connected corner model
+//! (`boolean.unionInto`). Ported from crates/geom/src/boolean/anyangle.rs.
 //!
 //! Two edges at arbitrary angles cross at a rational point the result cannot
 //! keep. `snapRound` rounds every crossing to its nearest grid point and
@@ -14,9 +13,8 @@
 //! edge no rounded crossing bends keeps its shape; a vertex near it becomes
 //! a point it passes only once the edge is bent anyway, as KLayout's edge
 //! processor makes such a vertex a weak attractor (`dbEdgeProcessor.cc`,
-//! `is_point_on_fuzzy`, `add_attractor`). A sweep reads each operand's
-//! winding on both sides of every rounded edge; the boundary is where the
-//! operation's answer changes. Every predicate is exact in `i128` over the
+//! `is_point_on_fuzzy`, `add_attractor`). The rounded arrangement is then
+//! swept (`arrangement.zig`). Every predicate is exact in `i128` over the
 //! whole domain.
 //!
 //! Contents:
@@ -28,20 +26,23 @@ const assert = std.debug.assert;
 const flat = @import("../flat_rings.zig");
 const Rings = flat.Rings;
 const Op = flat.Op;
-const octilinear = @import("octilinear.zig");
-const Piece = octilinear.Piece;
+const leaves_mod = @import("../leaves.zig");
+const Leaves = leaves_mod.Leaves;
+const P = leaves_mod.P;
+const arrangement = @import("arrangement.zig");
+const Frag = arrangement.Frag;
+const less = arrangement.less;
+const eql = arrangement.eql;
+const cross = arrangement.cross;
+const onSegment = arrangement.onSegment;
+const trace = @import("trace.zig");
 
-const P = [2]i64;
-
-/// One directed ring edge and the operand it came from.
-const Edge = struct { a: P, b: P, right: bool };
-
-/// One edge of the rounded arrangement, `p < q` (by x, then y), with each
-/// operand's winding: `+1` per ring edge running `p` to `q`, `-1` back.
-const Frag = struct { p: P, q: P, wind: [2]i32 };
-
-/// A fragment in a slab and the winding just above it.
-const Above = struct { frag: u32, w: [2]i32 };
+/// The directed ring edges of both operands: the left one's come first.
+const Edges = struct {
+    ends: std.ArrayList([2]P) = .empty,
+    /// The first of the right operand's edges.
+    right: usize = 0,
+};
 
 /// A bound on an edge's parameter `t`: `num / den` (`den > 0`), and whether
 /// `t` may equal it.
@@ -58,28 +59,25 @@ const Bound = struct {
 /// A point that may route edges: an edge end, a rounded crossing, or both.
 /// A hot point bends every edge whose pixel span holds it; otherwise only an
 /// edge it lies on exactly is cut there.
-const Hot = struct { at: P, hot: bool };
+const Hot = struct {
+    at: P,
+    hot: bool,
 
-/// Orders non-vertical fragments by height at `x2 / 2`.
-const OrderAt = struct {
-    frags: []const Frag,
-    x2: i64,
-
-    fn lessThan(c: OrderAt, i: u32, j: u32) bool {
-        return orderAt(c.frags[i], c.frags[j], c.x2) == .lt;
+    /// By point, hot first.
+    fn lessThan(_: void, a: Hot, b: Hot) bool {
+        if (!eql(a.at, b.at)) return less(a.at, b.at);
+        return a.hot and !b.hot;
     }
 };
 
-/// Whether a slab fragment lies below the middle `mid2 / 2` of a vertical
-/// fragment at `x2 / 2`.
-const Below = struct {
-    frags: []const Frag,
-    x2: i64,
-    mid2: i128,
+/// A point in whose pixel an edge lies, and whether the edge passes the
+/// point itself.
+const Near = struct {
+    edge: u32,
+    point: packed struct(u32) { row: u31, on: bool },
 
-    fn under(c: Below, g: Above) bool {
-        const nd = yAt(c.frags[g.frag], c.x2);
-        return 2 * nd[0] < c.mid2 * nd[1];
+    comptime {
+        assert(@sizeOf(Near) == 8);
     }
 };
 
@@ -98,157 +96,34 @@ const Stop = struct {
     }
 };
 
-/// The rings of `op(a, b)` into `out` (cleared and refilled).
+/// The rings of `op(a, b)` into `out` (cleared and refilled). Work:
+/// `O(n log n + k)` expected for `n` edges and `k` crossings.
 pub fn combineInto(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out: *Rings) Allocator.Error!void {
-    var edges: std.ArrayList(Edge) = .empty;
-    defer edges.deinit(gpa);
-    for ([2]*const Rings{ a, b }, [2]bool{ false, true }) |rings, right| {
-        for (0..rings.count()) |k| {
-            const lo, const hi = rings.range(k);
-            const n = hi - lo;
-            for (0..n) |i| {
-                const s = lo + i;
-                const t = lo + (i + 1) % n;
-                try edges.append(gpa, .{ .a = .{ rings.xs.items[s], rings.ys.items[s] }, .b = .{ rings.xs.items[t], rings.ys.items[t] }, .right = right });
-            }
-        }
-    }
     var frags: std.ArrayList(Frag) = .empty;
     defer frags.deinit(gpa);
-    try snapRound(gpa, edges.items, &frags);
-    const fr = frags.items;
-
-    var xs: std.ArrayList(i64) = .empty;
-    defer xs.deinit(gpa);
-    for (fr) |f| try xs.appendSlice(gpa, &.{ f.p[0], f.q[0] });
-    std.mem.sortUnstable(i64, xs.items, {}, std.sort.asc(i64));
-    xs.shrinkRetainingCapacity(dedup(i64, xs.items));
-    // Non-vertical fragments by left end; vertical ones by x.
-    var sloped: std.ArrayList(u32) = .empty;
-    defer sloped.deinit(gpa);
-    var upright: std.ArrayList(u32) = .empty;
-    defer upright.deinit(gpa);
-    for (fr, 0..) |f, i| try (if (f.p[0] != f.q[0]) &sloped else &upright).append(gpa, @intCast(i));
-    std.mem.sortUnstable(u32, sloped.items, fr, struct {
-        fn lessThan(c: []const Frag, i: u32, j: u32) bool {
-            return c[i].p[0] < c[j].p[0];
-        }
-    }.lessThan);
-    std.mem.sortUnstable(u32, upright.items, fr, struct {
-        fn lessThan(c: []const Frag, i: u32, j: u32) bool {
-            return lessP(c[i].p, c[j].p);
-        }
-    }.lessThan);
-
-    var pieces: std.ArrayList(Piece) = .empty;
-    defer pieces.deinit(gpa);
-    var active: std.ArrayList(u32) = .empty;
-    defer active.deinit(gpa);
-    // The slab ending at the current x: its fragments bottom to top, each
-    // with the winding just above it.
-    var before: std.ArrayList(Above) = .empty;
-    defer before.deinit(gpa);
-    var now: std.ArrayList(Above) = .empty;
-    defer now.deinit(gpa);
-    var next_sloped: usize = 0;
-    var next_upright: usize = 0;
-    for (xs.items, 0..) |x, k| {
-        if (k + 1 == xs.items.len) {
-            assert(next_sloped == sloped.items.len);
-            _ = try uprightPieces(gpa, fr, upright.items[next_upright..], x, before.items, op, &pieces);
-            break;
-        }
-        const next = xs.items[k + 1];
-        var kept: usize = 0;
-        for (active.items) |i| {
-            if (fr[i].q[0] <= x) continue;
-            active.items[kept] = i;
-            kept += 1;
-        }
-        active.shrinkRetainingCapacity(kept);
-        while (next_sloped < sloped.items.len and fr[sloped.items[next_sloped]].p[0] == x) : (next_sloped += 1) {
-            try active.append(gpa, sloped.items[next_sloped]);
-        }
-        std.mem.sort(u32, active.items, OrderAt{ .frags = fr, .x2 = x + next }, OrderAt.lessThan);
-        now.clearRetainingCapacity();
-        var w = [2]i32{ 0, 0 };
-        for (active.items, 0..) |i, n| {
-            if (n + 1 < active.items.len) {
-                // Snap rounding leaves no two fragments crossing.
-                const j = active.items[n + 1];
-                assert(orderAt(fr[i], fr[j], 2 * x) != .gt and orderAt(fr[i], fr[j], 2 * next) != .gt);
+    {
+        var edges: Edges = .{};
+        defer edges.ends.deinit(gpa);
+        for ([2]*const Rings{ a, b }) |rings| {
+            edges.right = edges.ends.items.len;
+            for (0..rings.count()) |k| {
+                const lo, const hi = rings.range(k);
+                for (lo..hi) |s| {
+                    const t = if (s + 1 == hi) lo else s + 1;
+                    try edges.ends.append(gpa, .{ .{ rings.xs.items[s], rings.ys.items[s] }, .{ rings.xs.items[t], rings.ys.items[t] } });
+                }
             }
-            const f = fr[i];
-            const above = add(w, f.wind, 1);
-            // Only a fragment's first slab emits it; running toward +x, a
-            // ring's material is above.
-            if (f.p[0] == x) {
-                const in_below = op.apply(w[0] != 0, w[1] != 0);
-                const in_above = op.apply(above[0] != 0, above[1] != 0);
-                if (!in_below and in_above) try pushPiece(gpa, &pieces, f.p, f.q);
-                if (in_below and !in_above) try pushPiece(gpa, &pieces, f.q, f.p);
-            }
-            w = above;
-            try now.append(gpa, .{ .frag = i, .w = w });
         }
-        // A dropped fragment would trace a ring of the wrong area.
-        assert(w[0] == 0 and w[1] == 0);
-        // After the sloped ones: a fragment that is not vertical leaves each
-        // figure's least vertex, so `link` meets the figures in that order.
-        next_upright += try uprightPieces(gpa, fr, upright.items[next_upright..], x, before.items, op, &pieces);
-        std.mem.swap(std.ArrayList(Above), &before, &now);
+        try snapRound(gpa, &edges, &frags);
     }
-    try octilinear.link(gpa, pieces.items, out);
+    var pieces: std.ArrayList(trace.Piece) = .empty;
+    defer pieces.deinit(gpa);
+    try arrangement.piecesInto(gpa, frags.items, op, &pieces);
+    frags.clearAndFree(gpa);
+    try trace.link(gpa, pieces.items, &.{}, out);
 }
 
 // ---- private ----
-
-/// The boundary pieces of the vertical fragments at `x`, the first of
-/// `upright`, and how many those are. The winding just left of each is the
-/// left slab's (`before`) below its middle; no fragment ends inside one.
-fn uprightPieces(gpa: Allocator, fr: []const Frag, upright: []const u32, x: i64, before: []const Above, op: Op, pieces: *std.ArrayList(Piece)) Allocator.Error!usize {
-    for (upright, 0..) |u, i| {
-        const f = fr[u];
-        assert(f.p[0] >= x);
-        if (f.p[0] != x) return i;
-        const mid2: i128 = @as(i128, f.p[1]) + f.q[1];
-        const below = std.sort.partitionPoint(Above, before, Below{ .frags = fr, .x2 = 2 * x, .mid2 = mid2 }, Below.under);
-        const left: [2]i32 = if (below == 0) .{ 0, 0 } else before[below - 1].w;
-        // Running up, `p` to `q`, a ring's material is on the left.
-        const right = add(left, f.wind, -1);
-        const in_left = op.apply(left[0] != 0, left[1] != 0);
-        const in_right = op.apply(right[0] != 0, right[1] != 0);
-        if (in_left and !in_right) try pushPiece(gpa, pieces, f.p, f.q);
-        if (!in_left and in_right) try pushPiece(gpa, pieces, f.q, f.p);
-    }
-    return upright.len;
-}
-
-fn lessP(a: P, b: P) bool {
-    return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]);
-}
-
-fn eqlP(a: P, b: P) bool {
-    return a[0] == b[0] and a[1] == b[1];
-}
-
-fn dedup(comptime T: type, items: []T) usize {
-    var kept: usize = 0;
-    for (items) |v| {
-        if (kept > 0 and std.meta.eql(items[kept - 1], v)) continue;
-        items[kept] = v;
-        kept += 1;
-    }
-    return kept;
-}
-
-fn cross(o: P, a: P, b: P) i128 {
-    const ax: i128 = a[0] - o[0];
-    const ay: i128 = a[1] - o[1];
-    const bx: i128 = b[0] - o[0];
-    const by: i128 = b[1] - o[1];
-    return ax * by - ay * bx;
-}
 
 /// `n / d` to the nearest integer, a half away from zero, as KLayout rounds
 /// a coordinate (`coord_traits::rounded`).
@@ -261,22 +136,22 @@ fn roundDiv(n0: i128, d0: i128) i64 {
 
 /// Where two edges cross at a point inside both, rounded to the grid; null
 /// when they do not, or only touch (an end on the other, a shared stretch).
-fn crossing(s: Edge, e: Edge) ?P {
-    const d1 = std.math.sign(cross(e.a, e.b, s.a));
-    const d2 = std.math.sign(cross(e.a, e.b, s.b));
-    const d3 = std.math.sign(cross(s.a, s.b, e.a));
-    const d4 = std.math.sign(cross(s.a, s.b, e.b));
+fn crossing(s: [2]P, e: [2]P) ?P {
+    const d1 = std.math.sign(cross(e[0], e[1], s[0]));
+    const d2 = std.math.sign(cross(e[0], e[1], s[1]));
+    const d3 = std.math.sign(cross(s[0], s[1], e[0]));
+    const d4 = std.math.sign(cross(s[0], s[1], e[1]));
     if (d1 * d2 >= 0 or d3 * d4 >= 0) return null;
-    const dx: i128 = s.b[0] - s.a[0];
-    const dy: i128 = s.b[1] - s.a[1];
-    const fx: i128 = e.b[0] - e.a[0];
-    const fy: i128 = e.b[1] - e.a[1];
-    const wx: i128 = e.a[0] - s.a[0];
-    const wy: i128 = e.a[1] - s.a[1];
-    // s.a + t·d on e: t = (w × f) / (d × f), both under 2^84 in magnitude.
+    const dx: i128 = s[1][0] - s[0][0];
+    const dy: i128 = s[1][1] - s[0][1];
+    const fx: i128 = e[1][0] - e[0][0];
+    const fy: i128 = e[1][1] - e[0][1];
+    const wx: i128 = e[0][0] - s[0][0];
+    const wy: i128 = e[0][1] - s[0][1];
+    // The start of `s` plus t·d, on `e`: t = (w × f) / (d × f), both under 2^84 in magnitude.
     const den = dx * fy - dy * fx;
     const num = wx * fy - wy * fx;
-    return .{ roundDiv(@as(i128, s.a[0]) * den + dx * num, den), roundDiv(@as(i128, s.a[1]) * den + dy * num, den) };
+    return .{ roundDiv(@as(i128, s[0][0]) * den + dx * num, den), roundDiv(@as(i128, s[0][1]) * den + dy * num, den) };
 }
 
 /// The parameters at which the edge `a`-`b` lies in the pixel of the grid
@@ -328,33 +203,6 @@ fn boundAt(edge: i128, closed: bool, start: i128, delta: i128) Bound {
     return if (delta < 0) .{ .num = -num, .den = -delta, .closed = closed } else .{ .num = num, .den = delta, .closed = closed };
 }
 
-/// Whether the grid point `h` lies on the closed segment `a`-`b`.
-fn onSegment(a: P, b: P, h: P) bool {
-    return cross(a, b, h) == 0 and h[0] >= @min(a[0], b[0]) and h[0] <= @max(a[0], b[0]) and
-        h[1] >= @min(a[1], b[1]) and h[1] <= @max(a[1], b[1]);
-}
-
-/// The run of `points` (sorted by coordinate; `Hot` or `P`) whose x lies in
-/// `[x0, x1]`, to filter by y.
-fn inBoxRange(comptime T: type, points: []const T, x0: i64, x1: i64) [2]usize {
-    const S = struct {
-        fn x(v: T) i64 {
-            return if (T == Hot) v.at[0] else v[0];
-        }
-        fn before(at: i64, v: T) bool {
-            return x(v) < at;
-        }
-        fn atOrBefore(at: i64, v: T) bool {
-            return x(v) <= at;
-        }
-    };
-    return .{ std.sort.partitionPoint(T, points, x0, S.before), std.sort.partitionPoint(T, points, x1, S.atOrBefore) };
-}
-
-fn edgeBox(e: Edge) [4]i64 {
-    return .{ @min(e.a[0], e.b[0]), @max(e.a[0], e.b[0]), @min(e.a[1], e.b[1]), @max(e.a[1], e.b[1]) };
-}
-
 /// The snap-rounded arrangement of every edge, into `out`: each edge cut at,
 /// or bent through, its routing points, as fragments meeting only at their
 /// ends; coincident fragments are one, windings summed, and one whose
@@ -362,178 +210,109 @@ fn edgeBox(e: Edge) [4]i64 {
 /// whose pixel span holds it; an edge end bends an edge already bent whose
 /// pixel span holds it, which makes it hot in turn, to a fixed point; and a
 /// point lying exactly on an edge cuts it without moving it.
-fn snapRound(gpa: Allocator, edges: []const Edge, out: *std.ArrayList(Frag)) Allocator.Error!void {
-    // ponytail: candidate points by an x-sorted scan and edge pairs by
-    // x-overlap, O(n²) when every edge spans one column; a grid of buckets
-    // if large curved layers make this slow.
+fn snapRound(gpa: Allocator, edges: *const Edges, out: *std.ArrayList(Frag)) Allocator.Error!void {
+    const ends = edges.ends.items;
     var points: std.ArrayList(Hot) = .empty;
     defer points.deinit(gpa);
-    for (edges) |e| try points.append(gpa, .{ .at = e.a, .hot = false });
-    const order = try gpa.alloc(u32, edges.len);
-    defer gpa.free(order);
-    for (order, 0..) |*o, i| o.* = @intCast(i);
-    std.mem.sortUnstable(u32, order, edges, struct {
-        fn lessThan(es: []const Edge, i: u32, j: u32) bool {
-            return edgeBox(es[i])[0] < edgeBox(es[j])[0];
-        }
-    }.lessThan);
-    for (order, 0..) |i, k| {
-        const xmax = edgeBox(edges[i])[1];
-        for (order[k + 1 ..]) |j| {
-            if (edgeBox(edges[j])[0] > xmax) break;
-            if (crossing(edges[i], edges[j])) |at| try points.append(gpa, .{ .at = at, .hot = true });
-        }
-    }
-    // By point, hot first, then one row per point.
-    std.mem.sortUnstable(Hot, points.items, {}, struct {
-        fn lessThan(_: void, a: Hot, b: Hot) bool {
-            if (!eqlP(a.at, b.at)) return lessP(a.at, b.at);
-            return a.hot and !b.hot;
-        }
-    }.lessThan);
-    var kept: usize = 0;
-    for (points.items) |h| {
-        if (kept > 0 and eqlP(points.items[kept - 1].at, h.at)) continue;
-        points.items[kept] = h;
-        kept += 1;
-    }
-    points.shrinkRetainingCapacity(kept);
-    const pts = points.items;
+    try pointsInto(gpa, ends, &points);
+    var near: std.ArrayList(Near) = .empty;
+    defer near.deinit(gpa);
+    try nearInto(gpa, ends, points.items, &near);
 
     // Bent edges attract the edge ends in their pixel spans, which bend
-    // other edges in turn.
-    const bent = try gpa.alloc(bool, edges.len);
+    // other edges in turn. Each round heats a point, so the rounds end.
+    const bent = try gpa.alloc(bool, ends.len);
     defer gpa.free(bent);
-    while (true) {
-        for (edges, bent) |e, *bt| {
-            const bx = edgeBox(e);
-            const r = inBoxRange(Hot, pts, bx[0], bx[1]);
-            bt.* = false;
-            for (pts[r[0]..r[1]]) |h| {
-                if (h.at[1] < bx[2] or h.at[1] > bx[3]) continue;
-                if (h.hot and !onSegment(e.a, e.b, h.at) and pixelSpan(e.a, e.b, h.at) != null) bt.* = true;
-            }
+    @memset(bent, false);
+    var grew = true;
+    while (grew) {
+        for (near.items) |n| {
+            if (points.items[n.point.row].hot and !n.point.on) bent[n.edge] = true;
         }
-        var grew = false;
-        for (edges, bent) |e, bt| {
-            if (!bt) continue;
-            const bx = edgeBox(e);
-            const r = inBoxRange(Hot, pts, bx[0], bx[1]);
-            for (pts[r[0]..r[1]]) |*h| {
-                if (h.at[1] < bx[2] or h.at[1] > bx[3]) continue;
-                if (!h.hot and pixelSpan(e.a, e.b, h.at) != null) {
-                    h.hot = true;
-                    grew = true;
-                }
-            }
+        grew = false;
+        for (near.items) |n| {
+            const point = &points.items[n.point.row];
+            if (!bent[n.edge] or point.hot) continue;
+            point.hot = true;
+            grew = true;
         }
-        if (!grew) break;
     }
 
     var frags: std.ArrayList(Frag) = .empty;
     defer frags.deinit(gpa);
     var route: std.ArrayList(Stop) = .empty;
     defer route.deinit(gpa);
-    for (edges) |e| {
-        const bx = edgeBox(e);
-        const r = inBoxRange(Hot, pts, bx[0], bx[1]);
+    var at: usize = 0;
+    while (at < near.items.len) {
+        const edge = near.items[at].edge;
+        const e = ends[edge];
         route.clearRetainingCapacity();
-        for (pts[r[0]..r[1]]) |h| {
-            if (h.at[1] < bx[2] or h.at[1] > bx[3]) continue;
-            if (!h.hot and !onSegment(e.a, e.b, h.at)) continue;
-            const span = pixelSpan(e.a, e.b, h.at) orelse continue;
-            try route.append(gpa, .{ .enter = span[0], .at = h.at });
+        while (at < near.items.len and near.items[at].edge == edge) : (at += 1) {
+            const point = near.items[at].point;
+            const h = points.items[point.row];
+            if (h.hot or point.on) try route.append(gpa, .{ .enter = pixelSpan(e[0], e[1], h.at).?[0], .at = h.at });
         }
         // Pixels are disjoint, so an edge enters them in a strict order; a
         // closed entry comes before an open one at the same parameter.
         std.mem.sort(Stop, route.items, {}, Stop.lessThan);
-        const w: usize = @intFromBool(e.right);
         for (route.items[0..route.items.len -| 1], route.items[@min(1, route.items.len)..]) |from, to| {
-            assert(!eqlP(from.at, to.at));
+            assert(!eql(from.at, to.at));
+            const forward = less(from.at, to.at);
             var wind = [2]i32{ 0, 0 };
-            const forward = lessP(from.at, to.at);
-            wind[w] = if (forward) 1 else -1;
+            wind[@intFromBool(edge >= edges.right)] = if (forward) 1 else -1;
             try frags.append(gpa, if (forward) .{ .p = from.at, .q = to.at, .wind = wind } else .{ .p = to.at, .q = from.at, .wind = wind });
         }
     }
-    try cutAndMerge(gpa, frags.items, out);
+    near.clearAndFree(gpa);
+    points.clearAndFree(gpa);
+    try arrangement.cutInto(gpa, frags.items, &.{}, out);
 }
 
-/// Cuts each fragment at every fragment end lying exactly inside it, so
-/// fragments meet only at their ends and coincide whole or not at all; then
-/// merges coincident ones, summing windings, and drops cancelled ones.
-fn cutAndMerge(gpa: Allocator, frags: []const Frag, out: *std.ArrayList(Frag)) Allocator.Error!void {
-    var ends: std.ArrayList(P) = .empty;
-    defer ends.deinit(gpa);
-    for (frags) |f| try ends.appendSlice(gpa, &.{ f.p, f.q });
-    std.mem.sortUnstable(P, ends.items, {}, struct {
-        fn lessThan(_: void, a: P, b: P) bool {
-            return lessP(a, b);
-        }
-    }.lessThan);
-    ends.shrinkRetainingCapacity(dedup(P, ends.items));
-    var cut: std.ArrayList(Frag) = .empty;
-    defer cut.deinit(gpa);
-    var stops: std.ArrayList(P) = .empty;
-    defer stops.deinit(gpa);
-    for (frags) |f| {
-        const y0 = @min(f.p[1], f.q[1]);
-        const y1 = @max(f.p[1], f.q[1]);
-        stops.clearRetainingCapacity();
-        const r = inBoxRange(P, ends.items, f.p[0], f.q[0]);
-        for (ends.items[r[0]..r[1]]) |v| {
-            if (v[1] >= y0 and v[1] <= y1 and onSegment(f.p, f.q, v)) try stops.append(gpa, v);
-        }
-        // `p < q` by (x, y), and so is every point between them on the
-        // segment; `ends` is sorted, so `stops` already is.
-        for (stops.items[0..stops.items.len -| 1], stops.items[@min(1, stops.items.len)..]) |a, b| {
-            try cut.append(gpa, .{ .p = a, .q = b, .wind = f.wind });
-        }
+/// Every edge end and every rounded crossing, one row per point, ascending;
+/// a crossing is hot.
+fn pointsInto(gpa: Allocator, edges: []const [2]P, out: *std.ArrayList(Hot)) Allocator.Error!void {
+    try out.ensureTotalCapacity(gpa, edges.len);
+    for (edges) |e| out.appendAssumeCapacity(.{ .at = e[0], .hot = false });
+    var leaves: Leaves = .{};
+    defer leaves.deinit(gpa);
+    try leaves_mod.leavesInto(gpa, edges, null, &leaves);
+    for (0..leaves.count()) |k| {
+        const close = leaves.segments(k);
+        for (close, 0..) |i, n| for (close[n + 1 ..]) |j| {
+            if (crossing(edges[i], edges[j])) |at| try out.append(gpa, .{ .at = at, .hot = true });
+        };
     }
-    std.mem.sortUnstable(Frag, cut.items, {}, struct {
-        fn lessThan(_: void, a: Frag, b: Frag) bool {
-            if (!eqlP(a.p, b.p)) return lessP(a.p, b.p);
-            return lessP(a.q, b.q);
-        }
-    }.lessThan);
-    out.clearRetainingCapacity();
-    for (cut.items) |f| {
-        if (out.items.len > 0) {
-            const m = &out.items[out.items.len - 1];
-            if (eqlP(m.p, f.p) and eqlP(m.q, f.q)) {
-                m.wind[0] += f.wind[0];
-                m.wind[1] += f.wind[1];
-                continue;
-            }
-        }
-        try out.append(gpa, f);
-    }
+    std.mem.sortUnstable(Hot, out.items, {}, Hot.lessThan);
     var kept: usize = 0;
-    for (out.items) |f| {
-        if (f.wind[0] == 0 and f.wind[1] == 0) continue;
-        out.items[kept] = f;
+    for (out.items) |h| {
+        if (kept > 0 and eql(out.items[kept - 1].at, h.at)) continue;
+        out.items[kept] = h;
         kept += 1;
     }
     out.shrinkRetainingCapacity(kept);
 }
 
-/// A non-vertical fragment's height at `x2 / 2`, as `num / den`, `den > 0`.
-fn yAt(f: Frag, x2: i64) [2]i128 {
-    const dx: i128 = f.q[0] - f.p[0];
-    const dy: i128 = f.q[1] - f.p[1];
-    return .{ 2 * @as(i128, f.p[1]) * dx + dy * (@as(i128, x2) - 2 * @as(i128, f.p[0])), 2 * dx };
-}
-
-fn orderAt(f: Frag, g: Frag, x2: i64) std.math.Order {
-    const a = yAt(f, x2);
-    const b = yAt(g, x2);
-    return std.math.order(a[0] * b[1], b[0] * a[1]);
-}
-
-fn add(w: [2]i32, v: [2]i32, sign: i32) [2]i32 {
-    return .{ w[0] + sign * v[0], w[1] + sign * v[1] };
-}
-
-fn pushPiece(gpa: Allocator, pieces: *std.ArrayList(Piece), from: P, to: P) Allocator.Error!void {
-    try pieces.append(gpa, .{ .sx = from[0], .sy = from[1], .ex = to[0], .ey = to[1] });
+/// Every point in the box of an edge whose pixel the edge passes, by edge.
+fn nearInto(gpa: Allocator, edges: []const [2]P, points: []const Hot, out: *std.ArrayList(Near)) Allocator.Error!void {
+    assert(points.len <= std.math.maxInt(u31));
+    const at = try gpa.alloc(P, points.len);
+    defer gpa.free(at);
+    for (at, points) |*p, h| p.* = h.at;
+    var leaves: Leaves = .{};
+    defer leaves.deinit(gpa);
+    try leaves_mod.leavesInto(gpa, edges, at, &leaves);
+    for (0..leaves.count()) |k| for (leaves.segments(k)) |i| {
+        const a, const b = edges[i];
+        for (leaves.points(k)) |j| {
+            const h = at[j];
+            if (h[0] < @min(a[0], b[0]) or h[0] > @max(a[0], b[0]) or h[1] < @min(a[1], b[1]) or h[1] > @max(a[1], b[1])) continue;
+            if (pixelSpan(a, b, h) == null) continue;
+            try out.append(gpa, .{ .edge = i, .point = .{ .row = @intCast(j), .on = onSegment(a, b, h) } });
+        }
+    };
+    std.mem.sortUnstable(Near, out.items, {}, struct {
+        fn lessThan(_: void, p: Near, q: Near) bool {
+            return p.edge < q.edge or (p.edge == q.edge and p.point.row < q.point.row);
+        }
+    }.lessThan);
 }

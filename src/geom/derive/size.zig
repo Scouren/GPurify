@@ -9,6 +9,8 @@
 //! - `pub const Error = error{ NotRectilinear, OutOfRange, Invalid } || Allocator.Error`
 //! - `pub fn mergeInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn sizedInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void`
+//! - `pub const Reach = struct { left: Dbu, right: Dbu, down: Dbu, up: Dbu }`
+//! - `pub fn growInto(gpa: Allocator, a: *const ValidatedLayer, reach: Reach, out: *ValidatedLayer) Error!void`
 //! - `pub fn holesInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Error!void`
 //! - `pub fn extentsInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Error!void`
 //! - `pub fn cornersInto(gpa: Allocator, a: *const ValidatedLayer, half: Dbu, out: *ValidatedLayer) Error!void`
@@ -16,7 +18,6 @@
 //! - `pub fn complementInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!bool`
 //! - `pub fn mergedInto(gpa: Allocator, builder: *const GeometryStoreBuilder, out: *ValidatedLayer) Error!void`
 //! - `pub fn pushRect(gpa: Allocator, builder: *GeometryStoreBuilder, r: Bbox) Allocator.Error!void`
-//! - `pub fn grown(r: Bbox, dx: Dbu, dy: Dbu) Error!Bbox`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -44,6 +45,23 @@ pub const Error = error{
     Invalid,
 } || Allocator.Error;
 
+/// The box `[-left, right] x [-down, up]` a layer is grown by, no side negative.
+pub const Reach = struct {
+    left: Dbu,
+    right: Dbu,
+    down: Dbu,
+    up: Dbu,
+
+    fn even(dx: Dbu, dy: Dbu) Reach {
+        return .{ .left = dx, .right = dx, .down = dy, .up = dy };
+    }
+
+    /// `b` grown, refused past the coordinate domain.
+    fn of(r: Reach, b: Bbox) Error!Bbox {
+        return .{ .xlo = try at(b.xlo - r.left), .ylo = try at(b.ylo - r.down), .xhi = try at(b.xhi + r.right), .yhi = try at(b.yhi + r.up) };
+    }
+};
+
 /// The one layer of every scratch store here.
 const only: @import("../ids.zig").LayerId = @fromBackingInt(0);
 
@@ -63,7 +81,7 @@ pub fn mergeInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer)
 /// Minkowski operation.
 pub fn sizedInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void {
     assert(std.math.sign(dx) * std.math.sign(dy) >= 0);
-    if (dx >= 0 and dy >= 0) return growInto(gpa, a, dx, dy, out);
+    if (dx >= 0 and dy >= 0) return growInto(gpa, a, .even(dx, dy), out);
     // Erosion is the complement of growing the complement, within a frame
     // far enough out that its own border does not erode `a`.
     var outside: ValidatedLayer = .empty;
@@ -71,8 +89,42 @@ pub fn sizedInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out
     if (!try complementInto(gpa, a, -dx, -dy, &outside)) return mergeInto(gpa, a, out);
     var eaten: ValidatedLayer = .empty;
     defer eaten.deinit(gpa);
-    try growInto(gpa, &outside, -dx, -dy, &eaten);
+    try growInto(gpa, &outside, .even(-dx, -dy), &eaten);
     try boolean.subtractionInto(gpa, a, &eaten, out);
+}
+
+/// `a` grown by the box of `reach`: exact, since a point the sum adds lies
+/// within the box of some boundary point, so the result is `a` itself
+/// together with each boundary edge swept by the box. A rectangle is one
+/// grown rectangle. Rows follow the boundary: rectangles cut from the whole
+/// figure would grow with its vertices times its height, and an erosion
+/// grows a complement, one figure with a hole per shape.
+pub fn growInto(gpa: Allocator, a: *const ValidatedLayer, reach: Reach, out: *ValidatedLayer) Error!void {
+    assert(@min(reach.left, reach.right, reach.down, reach.up) >= 0);
+    var builder: GeometryStoreBuilder = .empty;
+    defer builder.deinit(gpa);
+    const straight = a.isRectilinear();
+    for (0..a.len()) |i| {
+        const p = a.get(@intCast(i));
+        if (straight and p.ringCount() == 1 and p.outer().xs.len == 4) {
+            try pushRect(gpa, &builder, try reach.of(p.bbox()));
+            continue;
+        }
+        // Outer and holes as rows: every ring adds its winding.
+        for (0..p.ringCount()) |k| {
+            const r = p.ring(@intCast(k));
+            _ = try builder.push(gpa, only, r.xs, r.ys);
+        }
+        var it = width.polyEdges(p);
+        while (it.next()) |s| {
+            var xs: [6]Dbu = undefined;
+            var ys: [6]Dbu = undefined;
+            const n = try sweptBox(s.a, s.b, reach, &xs, &ys);
+            if (n < 3) continue;
+            _ = try builder.push(gpa, only, xs[0..n], ys[0..n]);
+        }
+    }
+    try mergedInto(gpa, &builder, out);
 }
 
 /// KLayout `holes`: every hole of `a` as a filled polygon, merged, so a hole
@@ -126,7 +178,7 @@ pub fn cornersInto(gpa: Allocator, a: *const ValidatedLayer, half: Dbu, out: *Va
                 const along = @as(i128, @as(i64, x) - r.xs[from]) * (@as(i64, r.xs[to]) - x);
                 const across = @as(i128, @as(i64, y) - r.ys[from]) * (@as(i64, r.ys[to]) - y);
                 if (along + across != 0) continue;
-                try boxes.append(gpa, try grown(.{ .xlo = x, .ylo = y, .xhi = x, .yhi = y }, half, half));
+                try boxes.append(gpa, try Reach.even(half, half).of(.{ .xlo = x, .ylo = y, .xhi = x, .yhi = y }));
             }
         }
     }
@@ -156,7 +208,7 @@ pub fn complementInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu
     for (a.bboxes()) |b| extent = extent.merge(b);
     var frame: ValidatedLayer = .empty;
     defer frame.deinit(gpa);
-    try boxesInto(gpa, &.{try grown(extent, dx, dy)}, &frame);
+    try boxesInto(gpa, &.{try Reach.even(dx, dy).of(extent)}, &frame);
     try boolean.subtractionInto(gpa, &frame, a, out);
     return true;
 }
@@ -179,78 +231,41 @@ pub fn pushRect(gpa: Allocator, builder: *GeometryStoreBuilder, r: Bbox) Allocat
     _ = try builder.push(gpa, only, &.{ r.xlo, r.xhi, r.xhi, r.xlo }, &.{ r.ylo, r.ylo, r.yhi, r.yhi });
 }
 
-/// `r` grown by `dx` left and right and `dy` above and below, refused past
-/// the coordinate domain.
-pub fn grown(r: Bbox, dx: Dbu, dy: Dbu) Error!Bbox {
-    return .{ .xlo = try at(r.xlo - dx), .ylo = try at(r.ylo - dy), .xhi = try at(r.xhi + dx), .yhi = try at(r.yhi + dy) };
-}
-
 // ---- private ----
 
 fn at(v: i64) Error!Dbu {
     return if (dbu.inDomain(v)) v else error.OutOfRange;
 }
 
-/// `a` grown by the box `[-dx, dx] x [-dy, dy]`, `dx, dy >= 0`: exact, since
-/// a point the sum adds lies within the box of some boundary point, so the
-/// result is `a` itself together with each boundary edge swept by the box. A
-/// rectangle is one grown rectangle. Rows follow the boundary: rectangles cut
-/// from the whole figure would grow with its vertices times its height, and
-/// an erosion grows a complement, one figure with a hole per shape.
-fn growInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void {
-    var builder: GeometryStoreBuilder = .empty;
-    defer builder.deinit(gpa);
-    const straight = a.isRectilinear();
-    for (0..a.len()) |i| {
-        const p = a.get(@intCast(i));
-        if (straight and p.ringCount() == 1 and p.outer().xs.len == 4) {
-            try pushRect(gpa, &builder, try grown(p.bbox(), dx, dy));
-            continue;
-        }
-        // Outer and holes as rows: every ring adds its winding.
-        for (0..p.ringCount()) |k| {
-            const r = p.ring(@intCast(k));
-            _ = try builder.push(gpa, only, r.xs, r.ys);
-        }
-        if (dx == 0 and dy == 0) continue;
-        var it = width.polyEdges(p);
-        while (it.next()) |s| {
-            var xs: [6]Dbu = undefined;
-            var ys: [6]Dbu = undefined;
-            const n = try sweptBox(s.a, s.b, dx, dy, &xs, &ys);
-            if (n < 3) continue;
-            _ = try builder.push(gpa, only, xs[0..n], ys[0..n]);
-        }
-    }
-    try mergedInto(gpa, &builder, out);
-}
-
-/// The edge `p`-`q` swept by the box `[-dx, dx] x [-dy, dy]` (not both 0):
-/// its convex hull, counter-clockwise, into `xs`/`ys`; a box for an axis
-/// edge, else a hexagon (a parallelogram when `dx` or `dy` is 0). Returns
-/// the vertex count, 0 for no area (an axis edge swept along itself, as
-/// `sized(d, 0)` sweeps a horizontal one); refused past the coordinate
+/// The edge `p`-`q` swept by the box of `reach`: its convex hull,
+/// counter-clockwise, into `xs`/`ys`; a box for an axis edge, else a hexagon
+/// (a parallelogram when the box is flat). Returns the vertex count, 0 for no
+/// area (an axis edge swept along itself, as `sized(d, 0)` sweeps a
+/// horizontal one, or any edge by an empty box); refused past the coordinate
 /// domain.
-fn sweptBox(p: Point, q: Point, dx: Dbu, dy: Dbu, xs: *[6]Dbu, ys: *[6]Dbu) Error!usize {
+fn sweptBox(p: Point, q: Point, reach: Reach, xs: *[6]Dbu, ys: *[6]Dbu) Error!usize {
+    const wide = reach.left + reach.right;
+    const tall = reach.down + reach.up;
+    if ((p.y == q.y or wide == 0) and tall == 0) return 0;
+    if (p.x == q.x and wide == 0) return 0;
     const l, const r = if (p.x < q.x or (p.x == q.x and p.y <= q.y)) .{ p, q } else .{ q, p };
     var corners: [6][2]i64 = undefined;
     var n: usize = 6;
     if (l.x == r.x or l.y == r.y) {
-        if ((l.y == r.y and dy == 0) or (l.x == r.x and dx == 0)) return 0;
-        const x0 = @min(l.x, r.x) - dx;
-        const x1 = @max(l.x, r.x) + dx;
-        const y0 = @min(l.y, r.y) - dy;
-        const y1 = @max(l.y, r.y) + dy;
+        const x0 = l.x - reach.left;
+        const x1 = r.x + reach.right;
+        const y0 = l.y - reach.down;
+        const y1 = r.y + reach.up;
         corners[0..4].* = .{ .{ x0, y0 }, .{ x1, y0 }, .{ x1, y1 }, .{ x0, y1 } };
         n = 4;
     } else if (r.y > l.y) {
         // Rising: `l` is the lower end.
-        corners = .{ .{ l.x - dx, l.y - dy }, .{ l.x + dx, l.y - dy }, .{ r.x + dx, r.y - dy }, .{ r.x + dx, r.y + dy }, .{ r.x - dx, r.y + dy }, .{ l.x - dx, l.y + dy } };
+        corners = .{ .{ l.x - reach.left, l.y - reach.down }, .{ l.x + reach.right, l.y - reach.down }, .{ r.x + reach.right, r.y - reach.down }, .{ r.x + reach.right, r.y + reach.up }, .{ r.x - reach.left, r.y + reach.up }, .{ l.x - reach.left, l.y + reach.up } };
     } else {
         // Falling: `l` is the upper end.
-        corners = .{ .{ l.x - dx, l.y - dy }, .{ r.x - dx, r.y - dy }, .{ r.x + dx, r.y - dy }, .{ r.x + dx, r.y + dy }, .{ l.x + dx, l.y + dy }, .{ l.x - dx, l.y + dy } };
+        corners = .{ .{ l.x - reach.left, l.y - reach.down }, .{ r.x - reach.left, r.y - reach.down }, .{ r.x + reach.right, r.y - reach.down }, .{ r.x + reach.right, r.y + reach.up }, .{ l.x + reach.right, l.y + reach.up }, .{ l.x - reach.left, l.y + reach.up } };
     }
-    // A zero `dx` or `dy` folds two corners of the hexagon into one.
+    // A box flat in one axis folds two corners of the hexagon into one.
     var kept: usize = 0;
     for (corners[0..n]) |c| {
         if (kept > 0 and std.mem.eql(i64, &corners[kept - 1], &c)) continue;
