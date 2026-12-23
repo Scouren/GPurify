@@ -73,7 +73,7 @@ pub const Layers = struct {
 };
 
 /// Bound on conductors per structure (FastCap sees twice as many imaged).
-const max_nets = 8;
+const max_nets = 10;
 
 /// FastCap (iteration tolerance 1e-5, multipole `order`) on `input`,
 /// written to `name` in `dir`: the Maxwell matrix in fF, row-major over

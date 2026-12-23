@@ -11,6 +11,7 @@
 //! - `pub const Virtual = union(enum) { none, filled, refused }`, `pub const Filled = struct { shapes, fills }`
 //! - `pub fn layersOf(scratch: Allocator, loaded: *const Loaded) Allocator.Error![]const LayerId`
 //! - `pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, store: *const GeometryStore, poly_net: []const u32, net_count: u32) Allocator.Error!Virtual`
+//! - `pub fn ignoredOf(arena: Allocator, fills: []const extract.fill.Fill) Allocator.Error![]const u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -90,4 +91,11 @@ pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
     for (out.poly_net.items, permutation.items) |*n, from| n.* = if (from < old) poly_net[from] else net_count + (from - old);
     try out.nets.buildInto(run_arena, out.poly_net.items, net_count + @as(u32, @intCast(fills.items.len)));
     return .{ .filled = .{ .shapes = out, .fills = fills.items } };
+}
+/// The nets of `fills` the deck ignores, ascending as `fills` is, in
+/// `arena`: an extraction reads them as not drawn.
+pub fn ignoredOf(arena: Allocator, fills: []const extract.fill.Fill) Allocator.Error![]const u32 {
+    var out: std.ArrayList(u32) = .empty;
+    for (fills) |f| if (f.treatment == .ignored) try out.append(arena, f.net);
+    return out.items;
 }

@@ -102,6 +102,7 @@ test {
     _ = @import("check/oracles.zig");
     _ = @import("check/deck/errors.zig");
     _ = @import("check/drc/overlay_laws.zig");
+    _ = @import("check/drc/overlay_near.zig");
     _ = @import("check/drc/overlay_deck.zig");
     _ = @import("check/drc/presence_deck.zig");
     _ = @import("check/drc/dfm_deck.zig");

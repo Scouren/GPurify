@@ -35,10 +35,10 @@ rules:
   licon.15: ran, examined 2 shapes, found 2 violations
 ...
 violations: 4
-  licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 153
-  licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 154
-  licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 92
-  licon.18 error layer poly_licon at (2750 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 93
+  licon.15 error layer poly_licon_peri at (1250 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 0
+  licon.15 error layer poly_licon_peri at (2750 nm, 2950 nm) measured 0 nm against limit 100 nm on shape 1
+  licon.18 error layer poly_licon at (1250 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 0
+  licon.18 error layer poly_licon at (2750 nm, 2950 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 1
 summary:
   drc: ran
   erc: not selected
@@ -94,8 +94,9 @@ by y and x:
 | `at (<x> nm, <y> nm)` | A point on the offending shape, in nanometres from the layout's origin. Where the rule measures a gap, the point is midway across it. |
 | `measured <value>` | What the rule measured, with its unit. |
 | `against limit <value>` | The limit from the deck, in the same unit. |
-| `on shape <a>` | A number that identifies the shape within this run. The same number in two rows is the same shape. A row with no shape leaves this field out. |
+| `on shape <a>` | The offending shape: its number among the shapes of the row's layer, counted from 0 (see [Shape numbers](#shape-numbers)). A row with no shape leaves this field out. |
 | `and shape <b>` | The second shape, for a rule that measures between two. |
+| `on <layer> shape <a> and <layer> shape <b>` | The same, when a shape is not on the row's layer or the row names no layer: every shape then names its own. |
 | `loaded most by <instance> <terminal>` | With `--currents`: the simulated device terminal whose current loads the place most. |
 | `fix <value>` | A hint, for the rules that give one: for an antenna violation, the protection diode area that would fix it. |
 
@@ -109,6 +110,18 @@ Values carry these units:
 | `uA` | Current. |
 | `ohm` | Resistance. |
 | None | A count or a ratio. |
+
+#### Shape numbers
+
+A shape is its layer and its number within that layer, counted from 0. The same layer and number
+in two rows is the same shape. Drawn shapes count in the order the layout gives them, derived ones
+in the order the deck's expression makes them. Shapes or layers added elsewhere in the layout or
+the deck do not move a shape's number; shapes added to its own layer can. In a
+[system report](../how-to/check-a-system.md) the layer is `<die>.<layer>`.
+
+Earlier versions counted all layers in one run of numbers, so a number moved whenever a layer
+before it gained a shape. A `--checkpoint` directory written by such a version is refused by its
+format, and an `--incremental` one is still read.
 
 ### Waived
 
@@ -246,7 +259,7 @@ indented for reading and cut to one violation and one rule:
       "at": { "unit": "nm", "x": 1250.000000, "y": 2950.000000 },
       "measured": { "kind": "length", "unit": "nm", "value": 0.000000 },
       "limit": { "kind": "length", "unit": "nm", "value": 100.000000 },
-      "shapes": [84, null]
+      "shapes": [{ "layer": "poly_licon", "number": 0 }, null]
     }
   ],
   "runs": [
@@ -286,7 +299,7 @@ A violation object:
 | `severity` | `"error"` or `"warning"`. |
 | `at` | `{"unit": "nm", "x": ..., "y": ...}`, the point, as in the text report. |
 | `measured`, `limit` | `{"kind": ..., "unit": ..., "value": ...}`. `kind` is `length`, `area`, `count`, `ratio`, `voltage`, `current` or `resistance`; `unit` is `nm`, `nm^2`, `mV`, `uA`, `ohm`, or `""` for a count or ratio. |
-| `shapes` | `[a, b]`, the two shape numbers; `b` is `null` for a rule that measures one shape. |
+| `shapes` | `[a, b]`, the two shapes, each `{"layer": <name>, "number": <n>}`: its layer's name and its number within that layer ([Shape numbers](#shape-numbers)). `b` is `null` for a rule that measures one shape, and both are for a row with no shape. |
 | `net`, `device`, `die` | The net, device or die a row with no shape is about, by name: a netlist-only ERC row's net or device; on a [system run](../how-to/check-a-system.md), an LVS row's device or net, which begins with its die's name, and a `system.die_mismatch` row's die. Present only on such a row; the text report prints it after the shapes, as `net <name>`, `device <name>` or `die <name>`. |
 | `label`, `label_layer`, `cell` | On an `lvs.unplaced_label` row, the text that lies on no shape and the cell that draws it (absent for a DEF's or a LEF's label); the text report prints them as `label <text> in cell <cell>`. On a [system run](../how-to/check-a-system.md) the text begins with its die's name and `label_layer` names the layer in that die's deck. |
 | `labels` | `[a, b]`, the two labels a short joins. Present only on a row about such a short (`lvs.net_seed_conflict`, `lvs.short_path`). |

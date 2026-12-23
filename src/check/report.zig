@@ -19,6 +19,12 @@
 //! byte, a start and its points. Its rows ascend strictly, so a lookup is a
 //! binary search and every table operation keeps the order without a sort.
 //!
+//! A row names a shape by its `PolyId`, the flat store's row, which moves
+//! with every layer below the shape's. A report prints the layer and the
+//! shape's number within it instead, which nothing outside the layer moves:
+//! the table carries the first row of each layer its rows name (`layers`,
+//! shape_layers.zig).
+//!
 //! The canonical order's key lives in canonical.zig; `sortCanonical`
 //! applies the permutation it gives to every column and side table.
 //!
@@ -37,7 +43,8 @@
 //! - `pub fn ruleId(strings: *const StrTable, name: []const u8) StrId`
 //! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`,
 //!   `pub const Subject = struct { what: Subject.What, name: StrId }`,
-//!   `pub const Property = struct { name: StrId, value: Measurement }`
+//!   `pub const Property = struct { name: StrId, value: Measurement }`,
+//!   `pub const LayerShape` (shape_layers.zig's)
 //! - `pub const Place = union(enum(u8)) { none, step, cut }`,
 //!   `Place.write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void`
 //! - `pub const MarkerShape = enum(u8) { edge_pair, edge, box, polygon }`, `MarkerShape.fits(s, points: usize) bool`,
@@ -77,6 +84,8 @@ const PolyId = geom.PolyId;
 const Point = geom.Point;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const shape_layers = @import("shape_layers.zig");
+const ShapeLayers = shape_layers.ShapeLayers;
 const canonical = @import("canonical.zig");
 
 /// How bad a finding is. Ordered, `warning < error`, so the max over a run
@@ -229,7 +238,7 @@ pub const nowhere: Point = .{ .x = 0, .y = 0 };
 pub const no_layer: LayerId = @fromBackingInt(std.math.maxInt(u16));
 /// A shape column's "no shape": `shape_a` of an edge-layer or LVS finding,
 /// `shape_b` of a finding naming one shape.
-pub const no_shape: PolyId = @fromBackingInt(std.math.maxInt(u32));
+pub const no_shape = shape_layers.no_shape;
 
 /// One finding, as pushed and as `Violations.get` gathers it.
 pub const Violation = struct {
@@ -273,6 +282,8 @@ pub const Subject = struct {
 /// A named value a `measure` rule attaches to its finding (catalog
 /// DRC-115, D54): a length, an area, a count or a ratio.
 pub const Property = struct { name: StrId, value: Measurement };
+
+pub const LayerShape = shape_layers.LayerShape;
 pub const MarkerShape = canonical.MarkerShape;
 pub const Marker = canonical.Marker;
 pub const Place = canonical.Place;
@@ -326,6 +337,8 @@ pub const Violations = struct {
     marker_shape: std.ArrayList(MarkerShape) = .empty,
     marker_start: std.ArrayList(u32) = .empty,
     marker_points: std.ArrayList(Point) = .empty,
+    /// The layers the rows' shapes are on (shape_layers.zig).
+    layers: ShapeLayers = .{},
 
     pub fn deinit(v: *Violations, gpa: Allocator) void {
         inline for (@typeInfo(Violations).@"struct".field_names) |name| @field(v, name).deinit(gpa);
@@ -528,7 +541,7 @@ pub const Violations = struct {
     }
 
     /// Appends row `row` of `other`, its fix hint, attribution, labels,
-    /// marker and properties included.
+    /// marker, properties and its shapes' layers included.
     pub fn pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void {
         try v.push(gpa, other.get(row));
         if (other.fixOf(row)) |fix| try v.setFix(gpa, v.len() - 1, fix);
@@ -540,30 +553,20 @@ pub const Violations = struct {
         }
         for (other.prop_row.items, other.props.items) |r, p| if (r == row) try v.addProperty(gpa, v.len() - 1, p);
         if (other.markerOf(row)) |marker| try v.setMarker(gpa, v.len() - 1, marker);
+        for ([_]PolyId{ other.shape_a.items[row], other.shape_b.items[row] }) |shape| try v.layers.take(gpa, &other.layers, shape);
     }
 
     /// Appends `other`'s rows after this table's, in their order. The result
-    /// is not canonical even when both inputs were. On error the table is
+    /// is not canonical even when both inputs were. On error the rows are
     /// unchanged.
     pub fn extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void {
         const base = v.len();
         assert(@as(u64, base) + other.len() <= std.math.maxInt(u32));
+        // A layer named and no row that uses it is harmless: these may fail
+        // half way, the rows below may not.
+        try v.layers.takeAll(gpa, &other.layers);
         try v.ensureUnusedCapacity(gpa, other.len());
-        try v.fix_row.ensureUnusedCapacity(gpa, other.fix_row.items.len);
-        try v.fix_value.ensureUnusedCapacity(gpa, other.fix_value.items.len);
-        try v.load_row.ensureUnusedCapacity(gpa, other.load_row.items.len);
-        try v.load.ensureUnusedCapacity(gpa, other.load.items.len);
-        try v.subject_row.ensureUnusedCapacity(gpa, other.subject_row.items.len);
-        try v.subject.ensureUnusedCapacity(gpa, other.subject.items.len);
-        try v.label_row.ensureUnusedCapacity(gpa, other.label_row.items.len);
-        try v.labels.ensureUnusedCapacity(gpa, other.labels.items.len);
-        try v.label_place.ensureUnusedCapacity(gpa, other.label_place.items.len);
-        try v.prop_row.ensureUnusedCapacity(gpa, other.prop_row.items.len);
-        try v.props.ensureUnusedCapacity(gpa, other.props.items.len);
-        try v.marker_row.ensureUnusedCapacity(gpa, other.marker_row.items.len);
-        try v.marker_shape.ensureUnusedCapacity(gpa, other.marker_shape.items.len);
-        try v.marker_start.ensureUnusedCapacity(gpa, other.marker_start.items.len);
-        try v.marker_points.ensureUnusedCapacity(gpa, other.marker_points.items.len);
+        inline for (.{ "fix_row", "fix_value", "load_row", "load", "subject_row", "subject", "label_row", "labels", "label_place", "prop_row", "props", "marker_row", "marker_shape", "marker_start", "marker_points" }) |f| try @field(v, f).ensureUnusedCapacity(gpa, @field(other, f).items.len);
         const point_base: u32 = @intCast(v.marker_points.items.len);
         assert(@as(u64, point_base) + other.marker_points.items.len <= std.math.maxInt(u32));
         inline for (row_columns) |name| @field(v, name).appendSliceAssumeCapacity(@field(other, name).items);

@@ -5,16 +5,23 @@
 //! `avoid` conductors, and per square its coupling to each net, fF.
 //!
 //! A net is critical when one of its names (its labels) matches the
-//! pattern (`*` any run, `?` one character). The coupling is the
-//! analytical extraction's lateral term (src/extract/joins.zig,
-//! closed_form.zig): a square and a net's rectangle on a conductor face
-//! each other when their projections overlap by a run `L` on one axis and
-//! a gap `S` separates them on the other, and couple by `ε₀·k·t·L/S`, `t`
-//! and `k` the conductor's `pex` thickness and dielectric, when `S` is at
-//! most the deck's `coupling_halo` thicknesses. Parallel plates, no fringe
-//! and no shielding, as the extraction reads them. The square's own
-//! capacitance to ground is the conductor's `area_cap` and `fringe_cap`
-//! over its area and perimeter (closed_form.zig's `groundCapacitance`).
+//! pattern (`*` any run, `?` one character). The coupling is the most the
+//! analytical extraction finds between a square and a net's rectangle
+//! (src/extract/lateral.zig, fringe.zig) when their projections overlap by
+//! a run on one axis and a gap separates them on the other:
+//!
+//! - on one plane, the closed form of two wires facing each other
+//!   (`wire_fringe.facingOverPlane`, `facingBetweenPlanes`), fading over
+//!   the outer half of the `coupling_halo`, with the deck's own height as
+//!   the plane and the net's wire as wide as the reach: a nearer plane or a
+//!   narrower wire takes less. A layer without a height or a `fringe_cap`
+//!   couples as parallel plates, `ε₀·k·t·L/S`, there and here.
+//! - on two planes, the fringe of each one's side that lands on the other.
+//!
+//! Nothing is left out for a shape that stands between, so never less. The
+//! square's own capacitance to ground is the conductor's `area_cap` and
+//! `fringe_cap` over its area and perimeter (closed_form.zig's
+//! `groundCapacitance`).
 //! What a net gains is what PEX's fill treatment makes of that one-piece
 //! network (src/extract/fill/, the deck's `pex_fill` line for the fill
 //! layer, floating by default): the lateral coupling itself for grounded
@@ -28,13 +35,16 @@
 //! past the lateral coupling whole (tying a piece to ground only raises
 //! what a net sees of it). So `max_coupling` is held against the lateral
 //! coupling whole, whatever the treatment, and under it no square is drawn
-//! over or under a critical net (`Critical.crossing`), where the extraction
+//! over or under a critical net (`Critical.kept`), where the extraction
 //! would add plate coupling the sum has no term for. In the extraction's
-//! model, then, no net gains more than the bound.
+//! model, then, no square brings a net more than its part of the bound. One
+//! thing has no term: a square beside a third wire draws that wire's fringe
+//! in towards it, a few percent of what the wire already gave the net.
 //!
 //! Contents:
-//! - `pub const Critical = struct`, `Critical.count`
-//! - `pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, c: FillCritical, avoid: []const LayerId, out: *Critical) Allocator.Error!void`
+//! - `pub const Critical = struct`, `Critical.count`, `Critical.reach`
+//! - `pub const Plane = struct`
+//! - `pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, c: FillCritical, avoid: []const LayerId, fill: LayerId, density: LayerId, out: *Critical) Allocator.Error!void`
 //! - `pub fn addSite(c: *const Critical, site: Bbox, near: []const u32, grid: Grid, per_net_ff: []f64) f64`
 //! - `pub fn load(gpa: Allocator, lateral_ff: []const f64, ground_ff: f64, treatment: FillTreatment, fill_layer: LayerId, per_net_ff: []f64) Allocator.Error!void`
 
@@ -52,94 +62,201 @@ const FillCritical = ingest.deck.FillCritical;
 const FillTreatment = ingest.deck.FillTreatment;
 const extract = @import("extract");
 const closed_form = extract.closed_form;
+const wire = extract.wire_fringe;
 const ParasiticNetwork = extract.network.ParasiticNetwork;
 const NodeId = extract.network.NodeId;
 const Loaded = @import("../load.zig").Loaded;
 const Extracted = @import("../extracted.zig").Extracted;
 
-/// The critical nets, by slot in name order, and their rectangles. Every
-/// column but `names` has one row per rectangle.
+/// The critical nets, by slot in name order, and their rectangles. `slot`
+/// and `plane` have one row per rectangle.
 pub const Critical = struct {
     /// Each net's first name that matches; a net's slot is its index.
     names: []const []const u8 = &.{},
+    /// Those on the `avoid` conductors, then, from `kept`, those on every
+    /// other conductor, under a `max_coupling` alone.
     rects: []const Bbox = &.{},
+    kept: usize = 0,
     slot: []const u32 = &.{},
-    /// `ε₀·k·t` of the rectangle's conductor, aF per µm of run at 1 µm gap.
-    coefficient: []const f64 = &.{},
-    /// The rectangle's coupling reach, `coupling_halo` thicknesses.
-    reach: []const Dbu = &.{},
-    /// The rectangle's conductor's `area_cap` (aF/µm²) and `fringe_cap`
-    /// (aF/µm): a square facing it has these to ground.
-    area_af_um2: []const f64 = &.{},
-    fringe_af_um: []const f64 = &.{},
-    /// The nets' rectangles on the conductors the line does not avoid,
-    /// under a `max_coupling`: fill over or under one would couple to it.
-    crossing: []const Bbox = &.{},
+    /// The rectangle's conductor, an index of `planes`.
+    plane: []const u8 = &.{},
+    planes: []const Plane = &.{},
 
     /// How many nets are critical.
     pub fn count(c: *const Critical) usize {
         return c.names.len;
     }
+
+    /// The farthest rectangle `i` and a square couple across.
+    pub fn reach(c: *const Critical, i: usize) Dbu {
+        const p = &c.planes[c.plane[i]];
+        return @max(p.net.reach, p.fill.reach);
+    }
+};
+
+/// One conductor of the critical nets against the fill's: the sections of
+/// both, µm and aF/µm, and how the two planes lie.
+pub const Plane = struct {
+    net: Section,
+    fill: Section,
+    lies: enum { beside, under, over, across },
+    /// Between the two planes, when one is over the other.
+    apart: f64,
+    /// The farthest plane a side on `net` stands from when there is metal
+    /// over it, 0 when there never is.
+    roof: f64,
+
+    /// Asserts nothing of the stack: heights the deck leaves out are 0 or
+    /// NaN, and planes that share a height without being one couple nothing.
+    fn between(loaded: *const Loaded, net: Section, fill: Section) Plane {
+        var p: Plane = .{ .net = net, .fill = fill, .lies = .across, .apart = 0, .roof = 0 };
+        const under = net.h - fill.h - fill.t;
+        const over = fill.h - net.h - net.t;
+        if (net.h == fill.h and net.t == fill.t) p.lies = .beside else if (under > 0) {
+            p.lies = .under;
+            p.apart = under;
+        } else if (over > 0) {
+            p.lies = .over;
+            p.apart = over;
+        }
+        const deck = &loaded.deck.deck;
+        for (deck.connectivity.conductors) |l| {
+            const d = deck.stack.height_nm[@backingInt(l)] / closed_form.nm_per_um - net.h - net.t;
+            if (d > 0) p.roof = @max(p.roof, net.h, d);
+        }
+        return p;
+    }
+
+    /// The most a square and a net's rectangle couple per µm of run, aF.
+    fn perRun(p: *const Plane, gap: Dbu, site_deep: Dbu, net_deep: Dbu, grid: Grid) f64 {
+        assert(gap >= 0 and site_deep > 0 and net_deep > 0);
+        const n = p.net;
+        switch (p.lies) {
+            .across => return 0,
+            // The fill is `lies` the net's wire: its own side looks the other way.
+            .under, .over => return n.lands(p.apart, p.lies == .over, gap, site_deep, grid) +
+                p.fill.lands(p.apart, p.lies == .under, gap, net_deep, grid),
+            .beside => {
+                if (gap == 0 or gap > n.reach) return 0;
+                const s = closed_form.micrometres(gap, grid);
+                if (n.ratio == 0) return n.k * n.t / s;
+                const far = closed_form.micrometres(n.reach, grid);
+                var sum: f64 = 0;
+                for ([_]f64{ far, @min(far, closed_form.micrometres(site_deep, grid)) }) |w| {
+                    const between_planes = if (p.roof > 0) wire.facingBetweenPlanes(s, p.roof, n.t, w) else 0;
+                    sum += @max(wire.facingOverPlane(s, n.h, n.t, w), between_planes) / 2.0;
+                }
+                return n.k * wire.nearness(s, far) * sum;
+            },
+        }
+    }
+};
+
+/// A conductor as the extraction prices its sidewalls.
+const Section = struct {
+    /// `ε₀·k`, thickness, height.
+    k: f64 = 0,
+    t: f64 = 0,
+    h: f64 = 0,
+    /// The deck's fringe over `wire_fringe.alone`; 0 when the layer couples
+    /// as plates.
+    ratio: f64 = 0,
+    reach: Dbu = 0,
+    area_af_um2: f64 = 0,
+    fringe_af_um: f64 = 0,
+
+    fn of(loaded: *const Loaded, layer: LayerId) Section {
+        const deck = &loaded.deck.deck;
+        const stack = &deck.stack;
+        const row = @backingInt(layer);
+        const nm = stack.thickness_nm[row];
+        const halo = nm * @as(f64, @floatFromInt(loaded.grid.dbu_per_um)) / closed_form.nm_per_um * deck.extraction.coupling_halo.?;
+        var s: Section = .{
+            .k = closed_form.epsilon0_af_per_um * stack.dielectric_k[row],
+            .t = nm / closed_form.nm_per_um,
+            .h = stack.height_nm[row] / closed_form.nm_per_um,
+            .area_af_um2 = stack.area_cap_af_um2[row],
+            .fringe_af_um = stack.fringe_cap_af_um[row],
+        };
+        // A layer the deck gives no thickness or dielectric couples to nothing.
+        if (!(s.k * s.t > 0) or !(halo >= 1)) return .{};
+        s.reach = @intFromFloat(@min(halo, @as(f64, @floatFromInt(geom.max_abs_dbu))));
+        if (s.h > 0 and s.fringe_af_um > 0) s.ratio = s.fringe_af_um / (s.k * wire.alone(s.t, s.h));
+        return s;
+    }
+
+    /// The most of one side's fringe to metal `apart` away, `over` it or
+    /// under, that lands from `gap` to `gap + deep` of the wall, aF/µm. A
+    /// neighbour within `gap + deep` draws in the fringe, never past the
+    /// share a wall there would leave: `1 - landed(gap)/landed(end)`.
+    fn lands(s: Section, apart: f64, over: bool, gap: Dbu, deep: Dbu, grid: Grid) f64 {
+        if (s.ratio == 0 or gap >= s.reach) return 0;
+        const from = wire.landed(closed_form.micrometres(gap, grid), apart);
+        const to = wire.landed(closed_form.micrometres(@min(gap + deep, s.reach), grid), apart);
+        const own = s.ratio * wire.alone(s.t, apart);
+        const open = if (over) @min(own, wire.betweenPlanes(std.math.inf(f64), apart, s.t)) else own;
+        return s.k * open * (1 - from / to);
+    }
 };
 
 /// The nets matching `c.net`, and each one's merged rectangles on each
-/// conductor of `avoid`, into `out` (in `scratch`). The deck was refused
-/// unless every such conductor has a thickness and a dielectric and the
-/// extraction states a `coupling_halo` (E3006). With `max_coupling`, also
-/// their rectangles on every other conductor (`Critical.crossing`).
-pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, c: FillCritical, avoid: []const LayerId, out: *Critical) Allocator.Error!void {
+/// conductor of `avoid`, into `out` (in `scratch`), against fill that is
+/// `fill`, the density layer's `density` when `fill` is no conductor. The
+/// deck was refused unless every such conductor has a thickness and a
+/// dielectric and the extraction states a `coupling_halo` (E3006). With
+/// `max_coupling`, also their rectangles on every other conductor.
+pub fn collect(scratch: Allocator, loaded: *const Loaded, extracted: *const Extracted, c: FillCritical, avoid: []const LayerId, fill: LayerId, density: LayerId, out: *Critical) Allocator.Error!void {
     const deck = &loaded.deck.deck;
-    const halo = deck.extraction.coupling_halo.?;
-    assert(halo >= 0);
+    assert(deck.extraction.coupling_halo.? >= 0);
+    const conductors = deck.connectivity.conductors;
     const found = try nets.matching(scratch, loaded, extracted, c.net);
     const names = try scratch.alloc([]const u8, found.len);
     for (found, names) |n, *name| name.* = n.name;
+    const square: ?Section = for ([_]LayerId{ fill, density }) |l| {
+        if (contains(conductors, l)) break Section.of(loaded, l);
+    } else null;
     var rects: std.ArrayList(Bbox) = .empty;
     var slot: std.ArrayList(u32) = .empty;
-    var coefficient: std.ArrayList(f64) = .empty;
-    var reach: std.ArrayList(Dbu) = .empty;
-    var area: std.ArrayList(f64) = .empty;
-    var fringe: std.ArrayList(f64) = .empty;
-    const stack = &deck.stack;
-    for (avoid) |layer| {
-        if (std.mem.indexOfScalar(LayerId, deck.connectivity.conductors, layer) == null) continue;
-        const row = @backingInt(layer);
-        const thickness_nm = stack.thickness_nm[row];
-        const k = closed_form.epsilon0_af_per_um * stack.dielectric_k[row] * thickness_nm / closed_form.nm_per_um;
-        const r: Dbu = @intFromFloat(@min(thickness_nm * @as(f64, @floatFromInt(loaded.grid.dbu_per_um)) / closed_form.nm_per_um * halo, @as(f64, @floatFromInt(geom.max_abs_dbu))));
-        const on = try nets.rectsOn(scratch, loaded, extracted, found, layer);
-        try rects.appendSlice(scratch, on.rects);
-        try slot.appendSlice(scratch, on.slot);
-        try coefficient.appendNTimes(scratch, k, on.rects.len);
-        try reach.appendNTimes(scratch, r, on.rects.len);
-        try area.appendNTimes(scratch, stack.area_cap_af_um2[row], on.rects.len);
-        try fringe.appendNTimes(scratch, stack.fringe_cap_af_um[row], on.rects.len);
+    var plane: std.ArrayList(u8) = .empty;
+    var planes: std.ArrayList(Plane) = .empty;
+    var kept: usize = 0;
+    for ([_]bool{ true, false }) |avoided| {
+        if (!avoided and c.max_coupling_af == null) break;
+        for (conductors, 0..) |layer, i| {
+            if (contains(avoid, layer) != avoided or contains(conductors[0..i], layer)) continue;
+            const on = try nets.rectsOn(scratch, loaded, extracted, found, layer);
+            if (on.rects.len == 0) continue;
+            try rects.appendSlice(scratch, on.rects);
+            try slot.appendSlice(scratch, on.slot);
+            try plane.appendNTimes(scratch, @intCast(planes.items.len), on.rects.len);
+            // Fill on no conductor of its own is on the net's.
+            const net = Section.of(loaded, layer);
+            try planes.append(scratch, .between(loaded, net, square orelse net));
+        }
+        if (avoided) kept = rects.items.len;
     }
-    var crossing: std.ArrayList(Bbox) = .empty;
-    if (c.max_coupling_af != null) for (deck.connectivity.conductors) |layer| {
-        if (std.mem.indexOfScalar(LayerId, avoid, layer) != null) continue;
-        try crossing.appendSlice(scratch, (try nets.rectsOn(scratch, loaded, extracted, found, layer)).rects);
-    };
-    out.* = .{ .names = names, .rects = rects.items, .slot = slot.items, .coefficient = coefficient.items, .reach = reach.items, .area_af_um2 = area.items, .fringe_af_um = fringe.items, .crossing = crossing.items };
-    assert(out.rects.len == out.reach.len);
+    out.* = .{ .names = names, .rects = rects.items, .kept = kept, .slot = slot.items, .plane = plane.items, .planes = planes.items };
+    assert(out.rects.len == out.plane.len and out.kept <= out.rects.len);
 }
 
-/// Adds `site`'s lateral coupling, fF, to each critical net into
-/// `per_net_ff` (by slot), over the rectangles `near` names (indices of
-/// `c.rects`, every one within its reach among them); returns the
-/// square's capacitance to ground, fF, by the first rectangle it faces
-/// (0 when it faces none).
+/// Adds `site`'s coupling, fF, to each critical net into `per_net_ff` (by
+/// slot), over the rectangles `near` names (indices of `c.rects`, every one
+/// within its reach among them); returns the square's capacitance to
+/// ground, fF, by the first rectangle it couples to (0 when to none).
 pub fn addSite(c: *const Critical, site: Bbox, near: []const u32, grid: Grid, per_net_ff: []f64) f64 {
     assert(per_net_ff.len == c.count());
     var ground: ?f64 = null;
     for (near) |i| {
         const f = facing(site, c.rects[i]) orelse continue;
-        if (f.gap > c.reach[i]) continue;
-        per_net_ff[c.slot[i]] += closed_form.couplingCapacitance(c.coefficient[i], f.run, f.gap, grid);
+        if (f.gap > c.reach(i)) continue;
+        const p = &c.planes[c.plane[i]];
+        const af = closed_form.micrometres(f.run, grid) * p.perRun(f.gap, f.site_deep, f.net_deep, grid);
+        if (af <= 0) continue;
+        per_net_ff[c.slot[i]] += af / 1000.0;
         if (ground == null) {
             const w = site.xhi - site.xlo;
             const h = site.yhi - site.ylo;
-            ground = closed_form.groundCapacitance(c.area_af_um2[i], c.fringe_af_um[i], @as(geom.DbuArea, w) * h, 2 * (w + h), grid);
+            ground = closed_form.groundCapacitance(p.fill.area_af_um2, p.fill.fringe_af_um, @as(geom.DbuArea, w) * h, 2 * (w + h), grid);
         }
     }
     return ground orelse 0;
@@ -185,13 +302,19 @@ pub fn load(gpa: Allocator, lateral_ff: []const f64, ground_ff: f64, treatment: 
 
 // ---- private ----
 
-/// The run and gap of two boxes facing across one axis (extract/joins.zig's
-/// `facing`): projections overlapping with positive length on one axis,
-/// apart on the other; null for boxes meeting at a corner or overlapping.
-fn facing(a: Bbox, b: Bbox) ?struct { run: Dbu, gap: Dbu } {
-    const along_x = @min(a.xhi, b.xhi) - @max(a.xlo, b.xlo);
-    const along_y = @min(a.yhi, b.yhi) - @max(a.ylo, b.ylo);
-    if (along_x > 0 and along_y < 0) return .{ .run = along_x, .gap = -along_y };
-    if (along_y > 0 and along_x < 0) return .{ .run = along_y, .gap = -along_x };
+fn contains(layers: []const LayerId, layer: LayerId) bool {
+    return std.mem.indexOfScalar(LayerId, layers, layer) != null;
+}
+
+/// The run and gap of a square and a net's box facing across one axis
+/// (extract/lateral.zig's `facing`), and how deep each is away from the
+/// other: projections overlapping with positive length on one axis, apart
+/// or edge to edge on the other; null for boxes meeting at a corner or
+/// overlapping.
+fn facing(site: Bbox, net: Bbox) ?struct { run: Dbu, gap: Dbu, site_deep: Dbu, net_deep: Dbu } {
+    const along_x = @min(site.xhi, net.xhi) - @max(site.xlo, net.xlo);
+    const along_y = @min(site.yhi, net.yhi) - @max(site.ylo, net.ylo);
+    if (along_x > 0 and along_y <= 0) return .{ .run = along_x, .gap = -along_y, .site_deep = site.yhi - site.ylo, .net_deep = net.yhi - net.ylo };
+    if (along_y > 0 and along_x <= 0) return .{ .run = along_y, .gap = -along_x, .site_deep = site.xhi - site.xlo, .net_deep = net.xhi - net.xlo };
     return null;
 }

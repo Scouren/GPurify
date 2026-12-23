@@ -31,12 +31,18 @@ test {
     _ = @import("extract/substrate/root.zig");
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");
+    _ = @import("extract/overlap.zig");
+    _ = @import("extract/facing/root.zig");
+    _ = @import("extract/facing/strips.zig");
+    _ = @import("extract/facing/window.zig");
     _ = @import("extract/frw/root.zig");
     _ = @import("extract/resist/root.zig");
     _ = @import("extract/pattern/root.zig");
     if (paths.gpu_tests) _ = @import("extract/gpu.zig");
     if (paths.comparison_tests) {
         _ = @import("extract/fastcap.zig");
+        _ = @import("extract/facing/fastcap.zig");
+        _ = @import("extract/facing/forms.zig");
         _ = @import("extract/fasthenry.zig");
         _ = @import("extract/frw/fastcap.zig");
         _ = @import("extract/gate_ngspice.zig");

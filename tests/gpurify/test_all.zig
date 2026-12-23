@@ -412,8 +412,10 @@ test "every pex case in the corpus agrees with its closed form" {
     try domainCases("pex", corpus.checkPexCase);
 }
 
-test "lateral coupling halves when the gap doubles and ignores the axis" {
-    // Oracle: law. Lateral coupling goes as 1/S and does not depend on the axis.
+test "lateral coupling falls by less than half when the gap doubles and ignores the axis" {
+    // Oracle: law. Two facing walls couple as 1/S, and the fringe around them
+    // falls off slower, so a doubled gap leaves more than half and less than
+    // all; it does not depend on the axis.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var failed: std.ArrayList([]const u8) = .empty;

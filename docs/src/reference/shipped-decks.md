@@ -6,7 +6,7 @@ with the sources of every number in its header.
 
 | Name | Process | Grid | Design rules | Electrical rules | Device models |
 |---|---|---|---:|---:|---:|
-| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 345 | 38 | 27 |
+| `sky130` | SkyWater SKY130, 130 nm, five aluminium metals | 5 nm | 375 | 40 | 27 |
 | `gf180mcu` | GlobalFoundries GF180MCU, 180 nm, 3.3 V, 5 V and 6 V | 5 nm | 824 | 58 | 37 |
 | `ihp_sg13g2` | IHP SG13G2, 130 nm SiGe BiCMOS | 5 nm | 575 | 49 | 12 |
 | `asap7` | ASAP7, predictive 7 nm FinFET | 1 nm | 238 | 4 | 8 |
@@ -68,10 +68,13 @@ rules the periphery table leaves unclear; SkyWater's KLayout deck `sky130A_mr.dr
   `core.unwritten`.
 - The copper back end and its rules (`ct.irdrop` and `via.irdrop` among them).
 - Recommended density rules (`m1.pd.1` to `m4.pd.1`, `x.18`) and the waffle-drop window rules.
-- `difftap.6`, `difftap.16`, the `hv.*` voltage-tag rules, `vhvi.3` to `vhvi.7`, `pwres.*`, `photo.*`,
-  `denmos.*`, `depmos.*`, `extd.*`, `uhvi.*`, `vpp.*`, `mf.*`, `indm.*`, and the frame, die and
-  seal-ring rules `x.12` to `x.29`, `x.25` and `x.26` excepted.
-- `nwell.7`, which spaces a deep n-well by net, and `hv.nwell.1`, whose text tag has no public layer.
+- The `hv.*` voltage-tag rules, `vhvi.3` to `vhvi.7`, `pwres.*`, `photo.*`, `denmos.*`, `depmos.*`,
+  `extd.*`, `uhvi.*`, `vpp.*`, `mf.*`, `indm.*`, the frame and seal-ring rules `x.12`, `x.15a`,
+  `x.19` and `x.23c`, and the pin rules `x.5` and `x.20`: a layout that draws one of their layers is refused.
+- Rules on shapes no layer marks, which a run cannot name: `dnwell.6`, `difftap.13` and `poly.16`
+  (RF transistors the manual lists elsewhere), `poly.X.1` (its table of W and L is not public),
+  `x.24` (the `condiode` label) and `hv.nwell.1` (the `shv_nwell` label).
+- `x.29`, an nfet inside deep n-well, is checked with the deck's switch `nfet_in_dnwell` on.
 - The `pd2nw` diode, the bipolar transistors, the 20 V devices, the native transistors and the
   metal resistors have no recogniser. VPP capacitors are fixed cells with no marker layer.
 - A `short` marker on poly or local interconnect splits the net, as in `sky130_fd_sc_hd__conb_1`,

@@ -35,16 +35,16 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
    *R_UNIT 1 OHM
    *L_UNIT 0.000001 UH
    ...
-   *D_NET tail 0.208679
+   *D_NET tail 0.172566
    *CONN
    *P tail B
    *CAP
-   1 tail 0.087585
-   2 tail outn 0.007172
+   1 tail 0.027682
+   2 tail outn 0.015795
    ...
    ```
 
-   Net `tail` has 0.208679 fF in total. A coupling capacitance appears in the `*CAP` section of
+   Net `tail` has 0.172566 fF in total. A coupling capacitance appears in the `*CAP` section of
    both nets it joins, as readers that take one net at a time expect.
 
 2. Write DSPF for a simulator, with the reference netlist so that devices and nets carry the
@@ -56,7 +56,7 @@ The examples use the sky130 diff pair from the tutorials, `diffpair.gds`, with r
 
    ```text
    ...
-   *|NET tail 0.208679f
+   *|NET tail 0.172566f
    ...
    * instance section
    ...

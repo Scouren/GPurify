@@ -261,6 +261,7 @@ pub fn checkSystem(gpa: Allocator, run_arena: Allocator, spec: *const System, di
         const in: pex.Inputs = .{ .spec = spec, .grid = b.grid, .placement = placement, .dies = dies, .decks = decks, .extracted = extracted, .faces = b.faces, .pairs = b.pairs, .class = b.at.class, .offset = b.at.offset, .net_name = b.layout.net_name.items, .strings = strings };
         if (!try pex.extractInto(a, request.device, in, request.out, &diag.why)) return error.Assembly;
     }
+    try nameShapes(a, spec, dies, strings, out);
     return run_.summarize(run_arena, out, .{ .not_selected, erc, lvs_status, .not_selected });
 }
 
@@ -392,14 +393,41 @@ fn bumps(arena: Allocator, spec: *const System, dies: []const Die, placed: []con
     const die = &placed[face.die];
     var out: std.ArrayList(Bump) = .empty;
     var bad: geom.PolyId = undefined;
+    const first = if (@backingInt(layer) < read.store.layerCount()) read.store.polysOnLayer(layer).start else 0;
     bonds.bumpsInto(arena, .{ .store = &read.store, .nets = &die.extracted.nets, .devices = &die.extracted.devices }, layer, die.placement, &out, &bad) catch |err| return switch (err) {
-        error.Hole => assembly(arena, diag, "die {s}, layer {s}: shape PolyId({d}) is a hole: a bump is one outline", .{ name, face.layer, @backingInt(bad) }),
-        error.NoArea => assembly(arena, diag, "die {s}, layer {s}: shape PolyId({d}) encloses no area", .{ name, face.layer, @backingInt(bad) }),
-        error.NoNet => assembly(arena, diag, "die {s}, layer {s}: shape PolyId({d}) is on no net: the layer is not a conductor", .{ name, face.layer, @backingInt(bad) }),
-        error.OutOfRange => assembly(arena, diag, "die {s}, layer {s}: shape PolyId({d}) lands past the assembly's range on its grid of {d} units per µm", .{ name, face.layer, @backingInt(bad), die.placement.scale * read.grid.dbu_per_um }),
+        error.Hole => assembly(arena, diag, "die {s}, layer {s}: shape {d} is a hole: a bump is one outline", .{ name, face.layer, @backingInt(bad) - first }),
+        error.NoArea => assembly(arena, diag, "die {s}, layer {s}: shape {d} encloses no area", .{ name, face.layer, @backingInt(bad) - first }),
+        error.NoNet => assembly(arena, diag, "die {s}, layer {s}: shape {d} is on no net: the layer is not a conductor", .{ name, face.layer, @backingInt(bad) - first }),
+        error.OutOfRange => assembly(arena, diag, "die {s}, layer {s}: shape {d} lands past the assembly's range on its grid of {d} units per µm", .{ name, face.layer, @backingInt(bad) - first, die.placement.scale * read.grid.dbu_per_um }),
         error.OutOfMemory => error.OutOfMemory,
     };
+    const base = shapeBase(dies, face.die);
+    if (base + read.store.polyCount() > std.math.maxInt(u32)) return assembly(arena, diag, "die {s}: the dies up to it hold more than 2^32 - 1 shapes", .{name});
+    for (out.items) |*b| b.poly = @fromBackingInt(@as(u32, @intCast(base + @backingInt(b.poly))));
     return out.items;
+}
+
+/// The assembly's row of die `die`'s first shape: the dies' stores one
+/// after another, so a finding names a shape of any die.
+fn shapeBase(dies: []const Die, die: usize) u64 {
+    var base: u64 = 0;
+    for (dies[0..die]) |d| base += d.store.polyCount();
+    return base;
+}
+
+/// Tells the report which layer of which die each shape a finding names is
+/// on: `<die>.<layer>`, as an assembly's nets are named.
+fn nameShapes(arena: Allocator, spec: *const System, dies: []const Die, strings: *StrTable, out: *Outputs) Allocator.Error!void {
+    if (out.violations.len() == 0) return;
+    for (spec.dies, dies, 0..) |d, read, die| {
+        const base = shapeBase(dies, die);
+        const start = read.store.layer_start.items;
+        if (base + read.store.polyCount() > std.math.maxInt(u32)) return; // no bump of it, nor of a later die, was placed
+        for (0..read.store.layerCount()) |l| if (start[l] != start[l + 1]) {
+            const name = try std.fmt.allocPrint(arena, "{s}.{s}", .{ d.name, strings.resolve(read.deck.deck.layers.name(@fromBackingInt(@as(u16, @intCast(l))))) });
+            try out.violations.layers.name(arena, try strings.intern(arena, name), @fromBackingInt(@as(u32, @intCast(base + start[l]))));
+        };
+    }
 }
 
 fn onGrid(arena: Allocator, grid: Grid, nm: ?f64, what: []const u8, diag: *Diagnostic) Error!?geom.Dbu {

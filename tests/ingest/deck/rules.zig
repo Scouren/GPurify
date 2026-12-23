@@ -653,7 +653,8 @@ test "a spacing table is complete and monotone" {
     // Oracle: the spacing table rules of docs/src/reference/drc/spacing.md
     // (DRC-026): `prl` and `width` start at 0 and rise, one row per width and
     // one cell per run length, and no cell smaller than the one before it in
-    // its row or column.
+    // its row or column. A cell of 0 asks for no space, so a table that asks
+    // for none anywhere is refused.
     const gpa = testing.allocator;
     const rows = "[[180nm, 180nm], [180nm, 220nm]]";
     const cases = [_][4][]const u8{
@@ -664,12 +665,17 @@ test "a spacing table is complete and monotone" {
         .{ "[0um, 1um]", "[0um, 300nm]", "[[180nm, 170nm], [180nm, 220nm]]", "cannot fall along a row or down a column" },
         .{ "[0um, 1um]", "[0um, 300nm]", "[[180nm, 220nm], [180nm, 200nm]]", "cannot fall along a row or down a column" },
         .{ "[0um, 1um]", "[0um, 300nm]", "[[180, 180nm], [180nm, 220nm]]", "needs a length" },
+        .{ "[0um, 1um]", "[0um, 300nm]", "[[-5nm, 180nm], [180nm, 220nm]]", "cannot be negative" },
+        .{ "[0um, 1um]", "[0um, 300nm]", "[[0nm, 0nm], [0nm, 0nm]]", "asks for no space in any cell" },
     };
     for (cases) |c| {
         const body = try std.fmt.allocPrint(gpa, "rule t space_table(met1; prl: {s}, width: {s}, space: {s})\n", .{ c[0], c[1], c[2] });
         defer gpa.free(body);
         try oneError(body, c[3]);
     }
+    var o = try ok("rule t space_table(met1; prl: [0um, 1um], width: [0um, 300nm], space: [[0nm, 0nm], [0nm, 220nm]])\n");
+    defer o.deinit();
+    try expectStrings(&.{ "prl=0dbu", "prl=1000dbu", "width=0dbu", "width=300dbu", "space=0dbu", "space=0dbu", "space=0dbu", "space=220dbu" }, (try o.rule("t")).params);
 }
 
 test "a rule argument may be a layer expression" {

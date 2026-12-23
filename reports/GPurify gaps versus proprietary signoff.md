@@ -225,7 +225,7 @@ The open reference point is favourable to a random-walk engine. A 2026 benchmark
 
 | Id | Feature addition | Evidence | Issue | Closable |
 |---|---|---|---|---|
-| P01 | Context-aware capacitance on every net: fringe coupling, shielding and multi-neighbour patterns, calibrated against a field solver | Parasitics explanation; StarRC | none | Code |
+| P01 | Context-aware capacitance on every net: fringe coupling, shielding and multi-neighbour patterns, calibrated against a field solver | PEX-003 (partial): closed forms price each side's fringe and share it between the metal beside, under and over it. Left: two wires on different layers that do not overlap (50 to 83 % low), line ends, corners, crossings, and the second neighbour, whose coupling goes to ground | none | Code |
 | P02 | Pattern pre-characterisation from the stack, generating the area, fringe and coupling tables the deck author supplies by hand today | [Cadence forum](https://community.cadence.com/cadence_technology_forums/f/custom-ic-design/35916/how-to-use-quantus-qrc-for-extraction) | none | Code |
 | P03 | Floating-random-walk solver with user-set accuracy and per-net error bounds | QuickCap NX; Quantus FS | none | Code |
 | P04 | Automatic engine choice: field solver for device and middle-of-line regions, patterns for metal | Siemens 3 nm blog cited above | none | Code |

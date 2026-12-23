@@ -13,10 +13,11 @@
 //! - `pub const Reading = struct { value: Dbu, at: ?Point }`, `pub const Margin = struct { d: Dbu, side: Side }`
 //! - `pub fn far() Dbu`, `pub fn saturate(d2: i128) i128`
 //! - `pub fn outward(a: Point, b: Point) Side`
-//! - `pub fn strips(inner: Bbox, host: Polygon) [4]Margin`
+//! - `pub const Host = union(enum) { whole: Polygon, near: []const Seg }`, `Host.edges(h: Host) Host.Edges`, `Edges.next(it: *Edges) ?Seg`
+//! - `pub fn strips(inner: Bbox, host: Host) [4]Margin`
 //! - `pub fn sideMidpoint(inner: Bbox, margin: Dbu, side: Side) Point`
-//! - `pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: Mode) Reading`
-//! - `pub fn axes(inner: Polygon, host: Polygon) [2]Reading`
+//! - `pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Host, mode: Mode) Reading`
+//! - `pub fn axes(inner: Polygon, host: Host) [2]Reading`
 
 const std = @import("std");
 const geom = @import("geom");
@@ -52,6 +53,38 @@ pub const Reading = struct { value: Dbu, at: ?Point };
 /// A margin on one side.
 pub const Margin = struct { d: Dbu, side: Side };
 
+/// The boundary a reading is taken to: a host's, or, to learn only whether
+/// a reading reaches some limit, its edges at most that far from the inner
+/// polygon. An edge left out is further, so a reading below the limit is
+/// the host's, and any other is at least the limit in both.
+pub const Host = union(enum) {
+    whole: Polygon,
+    near: []const Seg,
+
+    pub const Edges = union(enum) {
+        whole: geom.width.EdgeIter,
+        near: []const Seg,
+
+        pub fn next(it: *Edges) ?Seg {
+            switch (it.*) {
+                .whole => |*w| return w.next(),
+                .near => |*rest| {
+                    if (rest.len == 0) return null;
+                    defer rest.* = rest.*[1..];
+                    return rest.*[0];
+                },
+            }
+        }
+    };
+
+    pub fn edges(h: Host) Edges {
+        return switch (h) {
+            .whole => |poly| .{ .whole = geom.width.polyEdges(poly) },
+            .near => |list| .{ .near = list },
+        };
+    }
+};
+
 /// An inner edge's reading: its margin, side and box.
 const Edge = struct { d: Dbu, side: Side, edge: Bbox };
 
@@ -76,9 +109,9 @@ pub fn outward(a: Point, b: Point) Side {
 
 /// How far the host reaches past a box `inner` on each side, read along the
 /// side's own strip: the nearest host edge, holes included, facing it.
-pub fn strips(inner: Bbox, host: Polygon) [4]Margin {
+pub fn strips(inner: Bbox, host: Host) [4]Margin {
     var m = [4]Dbu{ far(), far(), far(), far() };
-    var it = geom.width.polyEdges(host);
+    var it = host.edges();
     while (it.next()) |e| {
         if (e.a.x == e.b.x) {
             if (@min(e.a.y, e.b.y) < inner.yhi and @max(e.a.y, e.b.y) > inner.ylo) {
@@ -111,7 +144,7 @@ pub fn sideMidpoint(inner: Bbox, margin: Dbu, side: Side) Point {
 /// strip of the least enclosed side of a rectangle); opposite the better
 /// axis of straight-out readings; full width the better axis's widest
 /// reading; adjacent one edge per convex corner.
-pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: Mode) Reading {
+pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Host, mode: Mode) Reading {
     switch (mode) {
         .non_coincident => {
             const found = apartEnclosure(inner, host) orelse return .{ .value = far(), .at = null };
@@ -128,7 +161,8 @@ pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: 
         },
         .every_side => {
             var d2: i128 = std.math.maxInt(i128);
-            for (0..host.ringCount()) |k| d2 = @min(d2, parts.rectsRingDist2(rects_in, host.ring(@intCast(k))));
+            var it = host.edges();
+            while (it.next()) |e| d2 = @min(d2, parts.rectsEdgeDist2(rects_in, e));
             const value = geom.ops.isqrt(saturate(d2));
             if (rects_in.len != 1) return .{ .value = value, .at = null };
             const box = inner.bbox();
@@ -142,7 +176,7 @@ pub fn enclosureOf(inner: Polygon, rects_in: []const Bbox, host: Polygon, mode: 
 /// Per axis, `[x, y]` (the vertical edges, the horizontal ones), the least
 /// straight-out reading of a contained inner polygon's edges in `host`
 /// (the first side on a tie), reported in that edge's strip.
-pub fn axes(inner: Polygon, host: Polygon) [2]Reading {
+pub fn axes(inner: Polygon, host: Host) [2]Reading {
     const pick = pickAxes(inner, host, false);
     var out: [2]Reading = undefined;
     for (&out, pick) |*o, e| o.* = .{ .value = e.d, .at = sideMidpoint(e.edge, e.d, e.side) };
@@ -153,7 +187,7 @@ pub fn axes(inner: Polygon, host: Polygon) [2]Reading {
 
 /// Per axis (vertical edges, horizontal edges) the most (`widest`) or least
 /// enclosed edge of `inner` in `host`, the first side on a tie.
-fn pickAxes(inner: Polygon, host: Polygon, widest: bool) [2]Edge {
+fn pickAxes(inner: Polygon, host: Host, widest: bool) [2]Edge {
     var pick: [2]?Edge = .{ null, null };
     var it = geom.width.polyEdges(inner);
     while (it.next()) |e| {
@@ -178,9 +212,9 @@ fn lesser(a: Margin, b: Margin) Margin {
 /// How far the host reaches past a box `inner` at each end of each side,
 /// `[left, right, bottom, top]` as `{low end, high end}`, read straight out
 /// just inside that end.
-fn stripEnds(inner: Bbox, host: Polygon) [4][2]Dbu {
+fn stripEnds(inner: Bbox, host: Host) [4][2]Dbu {
     var ends: [4][2]Dbu = @splat(.{ far(), far() });
-    var it = geom.width.polyEdges(host);
+    var it = host.edges();
     while (it.next()) |e| {
         if (e.a.x == e.b.x) {
             const lo = @min(e.a.y, e.b.y);
@@ -209,7 +243,7 @@ fn keep(slot: *[2]Dbu, low: bool, high: bool, d: Dbu) void {
 /// One of the two sides at each convex corner: the least, over corners, of
 /// the better edge meeting there read at that corner's end, reported in
 /// the strip past the better edge of the worst corner.
-fn adjacentEnclosure(inner: Polygon, host: Polygon) Reading {
+fn adjacentEnclosure(inner: Polygon, host: Host) Reading {
     const ring = inner.outer();
     const n = ring.xs.len;
     var worst: ?Edge = null;
@@ -232,7 +266,7 @@ fn adjacentEnclosure(inner: Polygon, host: Polygon) Reading {
 }
 
 /// An edge `a -> b`'s reading at its endpoint `p`, outward from the inner.
-fn atEnd(a: Point, b: Point, p: Point, host: Polygon) Edge {
+fn atEnd(a: Point, b: Point, p: Point, host: Host) Edge {
     const edge = Bbox.point(a.x, a.y).include(b.x, b.y);
     const side = outward(a, b);
     const e = stripEnds(edge, host)[@backingInt(side)];
@@ -248,12 +282,12 @@ fn vertex(ring: geom.Ring, i: usize) Point {
 /// edge facing the same way at or beyond it, over pairs that do not touch,
 /// and the middle of the gap between that pair's boxes; null when every
 /// such pair touches.
-fn apartEnclosure(inner: Polygon, host: Polygon) ?Apart {
+fn apartEnclosure(inner: Polygon, host: Host) ?Apart {
     var best: ?Apart = null;
     var it = geom.width.polyEdges(inner);
     while (it.next()) |e| {
         const side = outward(e.a, e.b);
-        var ht = geom.width.polyEdges(host);
+        var ht = host.edges();
         while (ht.next()) |f| {
             if (outward(f.a, f.b) != side) continue;
             const beyond = switch (side) {

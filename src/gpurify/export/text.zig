@@ -16,6 +16,7 @@
 //! - `pub const Summary = struct`, `Summary.passed(s: Summary) bool`
 //! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`, `pub const bent_gate`
 //! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) std.Io.Writer.Error!void`
+//! - `pub fn shapeOf(v: *const Violations, shape: PolyId) ?report.LayerShape`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
 //! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, lost: []const Lost, early: bool) std.Io.Writer.Error!void`
@@ -129,12 +130,23 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, re
     }
 }
 
+/// `shape` as a report names it: its layer and its number there; null for
+/// `report.no_shape`. The run names every layer its rows' shapes are on
+/// (`Violations.layers`), and a row number is no answer: without a layer
+/// this stops, in every build mode.
+pub fn shapeOf(v: *const Violations, shape: geom.PolyId) ?report.LayerShape {
+    if (shape == report.no_shape) return null;
+    return v.layers.of(shape) orelse @panic("a finding is on a shape whose layer the run did not name");
+}
+
 /// The violation count and one line per row, then the waived rows only
 /// when there are any. A row's layer prints as `layers` names it, the
 /// deck's name for a drawn or derived layer and the hidden name of an
 /// inner one (`x#1`, `<rule id>@k`). A row on no layer (`report.no_layer`,
 /// an LVS or system finding) has no `layer` clause, and a row on no shape
-/// (`report.no_shape`) no `on shape` clause. A short's row names its two
+/// (`report.no_shape`) no `on shape` clause. A shape's number counts within
+/// its layer; the clause names the layers when one is not the row's own
+/// (`on via1 shape 7 and met1 shape 0`). A short's row names its two
 /// labels (`labels VDD and VSS`), and a row placed among its short's
 /// rows says where in place of its measured and limit (`route 2 of 3,
 /// step 4 of 5`; `report.Place`). `layers` is the run's deck's
@@ -261,8 +273,7 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             try w.writeAll(" nm) ");
             try place.write(w, r.measured.exact(), r.limit.exact());
         }
-        if (r.shape_a != report.no_shape) try w.print(" on shape {d}", .{@backingInt(r.shape_a)});
-        if (r.shape_b != report.no_shape) try w.print(" and shape {d}", .{@backingInt(r.shape_b)});
+        try writeShapes(w, strings, if (r.layer == report.no_layer) null else layers.name(r.layer), .{ shapeOf(v, r.shape_a), shapeOf(v, r.shape_b) });
         if (v.labelsOf(row)) |names| try w.print(" labels {s} and {s}", .{ strings.resolve(names[0]), strings.resolve(names[1]) });
         if (v.loadOf(row)) |load| try w.print(" loaded most by {s} {s}", .{ strings.resolve(load.instance), strings.resolve(load.terminal) });
         if (v.subjectOf(row)) |x| {
@@ -276,6 +287,19 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         }
         try w.writeByte('\n');
     }
+}
+
+/// ` on shape 7 and shape 9` when both are on the row's `layer`; else each
+/// after its own layer's name, ` on via1 shape 7 and met1 shape 0`.
+fn writeShapes(w: *Writer, strings: *const StrTable, layer: ?geom.StrId, shapes: [2]?report.LayerShape) Writer.Error!void {
+    const bare = for (shapes) |maybe| {
+        if (maybe) |s| if (layer == null or s.layer != layer.?) break false;
+    } else true;
+    for (shapes, [_][]const u8{ " on ", " and " }) |maybe, word| if (maybe) |s| {
+        try w.writeAll(word);
+        if (!bare) try w.print("{s} ", .{strings.resolve(s.layer)});
+        try w.print("shape {d}", .{s.number});
+    };
 }
 
 /// Lengths in `nm` and areas in `nm^2` through the grid; the rest as Rust's
@@ -367,7 +391,12 @@ test "a run renders to this exact text" {
     const refusals = [_]Refusal{.{ .rule = sim, .why = "ngspice is not on PATH" }};
     var violations: Violations = .{};
     defer violations.deinit(gpa);
-    try violations.push(gpa, .{ .rule = width, .layer = @fromBackingInt(3), .severity = .@"error", .at = .{ .x = 4_200, .y = 8_600 }, .measured = .length(4), .limit = .length(200), .shape_a = @fromBackingInt(7), .shape_b = @fromBackingInt(9) });
+    try violations.push(gpa, .{ .rule = width, .layer = @fromBackingInt(3), .severity = .@"error", .at = .{ .x = 4_200, .y = 8_600 }, .measured = .length(4), .limit = .length(200), .shape_a = @fromBackingInt(17), .shape_b = @fromBackingInt(19) });
+    // li1's shapes start at row 4 and met1's at row 10; diff and poly hold none.
+    try violations.layers.name(gpa, layers.name(@fromBackingInt(3)), @fromBackingInt(10));
+    try violations.layers.name(gpa, layers.name(@fromBackingInt(2)), @fromBackingInt(4));
+    try violations.push(gpa, .{ .rule = width, .layer = @fromBackingInt(3), .severity = .@"error", .at = .{ .x = 0, .y = 0 }, .measured = .length(4), .limit = .length(200), .shape_a = @fromBackingInt(10), .shape_b = @fromBackingInt(9) });
+    try violations.push(gpa, .{ .rule = width, .layer = @fromBackingInt(3), .severity = .@"error", .at = .{ .x = 0, .y = 0 }, .measured = .length(4), .limit = .length(200), .shape_a = @fromBackingInt(4), .shape_b = report.no_shape });
     var waived: Violations = .{};
     defer waived.deinit(gpa);
     try waived.push(gpa, .{ .rule = antenna, .layer = report.no_layer, .severity = .warning, .at = .{ .x = 1, .y = -3 }, .measured = .area(48), .limit = .area(40), .shape_a = report.no_shape, .shape_b = report.no_shape });
@@ -398,8 +427,10 @@ test "a run renders to this exact text" {
         \\  m1_min_width: ran, examined 4231 shapes, found 1 violations
         \\  antenna_ratio: skipped, no design intent was supplied, examined 0 shapes, found 0 violations
         \\  sim_dc: refused (ngspice is not on PATH), examined 0 shapes, found 0 violations
-        \\violations: 1
+        \\violations: 3
         \\  m1_min_width error layer met1 at (2100 nm, 4300 nm) measured 2 nm against limit 100 nm on shape 7 and shape 9
+        \\  m1_min_width error layer met1 at (0 nm, 0 nm) measured 2 nm against limit 100 nm on met1 shape 0 and li1 shape 5
+        \\  m1_min_width error layer met1 at (0 nm, 0 nm) measured 2 nm against limit 100 nm on li1 shape 0
         \\waived: 1
         \\  antenna_ratio warning at (0.5 nm, -1.5 nm) measured 12 nm^2 against limit 10 nm^2 labels VDD and VSS fix 2 nm^2
         \\summary:

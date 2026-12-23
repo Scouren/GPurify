@@ -220,7 +220,10 @@ test "every query is the limit the checker reports" {
                     const w = base(cd, r.layer);
                     for (0..t.width.len) |row| for (0..t.prl.len) |column| {
                         const wide = if (row == 0) w else t.width[row] + 1;
-                        try spacingCase(cd, r.layer, sideBySide(wide, w, t.prl[column] + 1), what);
+                        const query = sideBySide(wide, w, t.prl[column] + 1);
+                        // A cell of 0 is no answer: another rule's, or none.
+                        if (t.at(row, column) == 0 and q.requiredSpacing(cd, r.layer, query) == null) continue;
+                        try spacingCase(cd, r.layer, query, what);
                     };
                 },
                 .min_enclosure => |r| try enclosureCase(cd, r.inner, r.outer, false, what),

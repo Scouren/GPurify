@@ -98,13 +98,18 @@ const k = 4.0;
 const plate_grow = 3_000;
 /// The bond key of a pillar 1001 nm tall in the pads' own dielectric.
 const tall_pillar = ", \"pillar\": { \"height_nm\": 1001, \"resistivity_ohm_um\": 1, \"dielectric_k\": 4 }";
-/// Either pad's `rc` ground across that pillar, fF: `beside(a, "rc",
-/// tall_pillar)` as this repository gave it on 22 Dec 2026. The slow test
-/// of the `rcc` pair holds it to its ground and coupling.
-const pillar_rc_ff = 0.101269989816020;
 /// The closed form of one of `beside`'s pads, fF: area, fringe and the
-/// facing 0.4 µm of its neighbour 0.15 µm away.
-const pad_ff = 10e-3 * 0.16 + 2e-3 * 1.6 + epsilon0_ff_per_um * k * 0.4 / 0.15;
+/// facing 0.4 µm of its neighbour 0.15 µm away, 1 µm thick, 0.4 wide and
+/// 1.001 up (the PEX page's form, PEX-003).
+const pad_ff = 10e-3 * 0.16 + 2e-3 * 1.6 + epsilon0_ff_per_um * k * 0.4 *
+    (1.0 / 0.15 * @exp(-0.0546 * 0.15 / 1.001) + 1.3 * 0.4 / (0.4 + 5.33 * 0.15) + 0.868 * std.math.pow(f64, 0.4 / 0.55, 0.235) * @exp(-0.644 * 0.15 / 1.001));
+/// What the region's solve adds to it across that pillar: `beside(a, "rc",
+/// tall_pillar)` as this repository gave it on 22 Dec 2026, 0.101269989816020,
+/// less the closed form of that day, which had plates in place of the
+/// facing form. The slow test of the `rcc` pair holds the sum to its ground
+/// and coupling.
+const region_ff = 0.101269989816020 - (10e-3 * 0.16 + 2e-3 * 1.6 + epsilon0_ff_per_um * k * 0.4 / 0.15);
+const pillar_rc_ff = pad_ff + region_ff;
 /// The host threads each solve runs on: the matrix does not depend on it.
 const device: geom.Device = .{ .backend = .cpu, .min_work = .always, .threads = 4 };
 

@@ -158,6 +158,23 @@ test "bonded bumps sharing less than the stated area are rows" {
     }
 }
 
+test "a system row names each shape by its die, its layer and its number there" {
+    // Oracle: construct-from-answer. `padded` draws a die's bumps in slot
+    // order, so slot `k`'s bump is the layer's shape `k` on both dies, and
+    // each of the three overlap rows (the test above) is between the two.
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    const a = state.allocator();
+    const dies, const system = try pair(a, 1, 1, null, null, 1, ", \"min_overlap_nm2\": 39801");
+    const r = try sys.ran(a, dies, system, try reference(a));
+    var out: std.Io.Writer.Allocating = .init(a);
+    try gpurify.@"export".text.writeViolations(&out.writer, &r.strings, &.{}, r.grid, &r.outputs.violations, &r.outputs.waived);
+    for ([_][]const u8{ " on XA.bump shape 0 and XB.bump shape 0\n", " on XA.bump shape 1 and XB.bump shape 1\n", " on XA.bump shape 2 and XB.bump shape 2\n" }) |want| {
+        errdefer std.debug.print("{s}", .{out.written()});
+        try testing.expectEqual(@as(usize, 1), std.mem.count(u8, out.written(), want));
+    }
+}
+
 test "a die's grid rescaled with its coordinates changes nothing" {
     // Oracle: metamorphic. The same assembly with `XB` drawn on 3000 units
     // per µm, every coordinate times 3, is the same physical assembly: the
@@ -265,7 +282,7 @@ test "a face off the nets, a TSV the deck cannot carry and a repeated bond are r
     const a = state.allocator();
     const dies, const system = try pair(a, 1, 1, null, null, 0, "");
     const cut = try std.mem.replaceOwned(u8, a, system, "{ \"die\": \"XB\", \"layer\": \"bump\" }", "{ \"die\": \"XB\", \"layer\": \"vbump\" }");
-    try expectStarts("die XB, layer vbump: shape PolyId(", try refusal(a, dies, cut));
+    try testing.expectEqualStrings("die XB, layer vbump: shape 0 is on no net: the layer is not a conductor", try refusal(a, dies, cut));
     const absent = try std.mem.replaceOwned(u8, a, system, "{ \"die\": \"XB\", \"layer\": \"bump\" }", "{ \"die\": \"XB\", \"layer\": \"bump9\" }");
     try testing.expectEqualStrings("die XB: its deck has no layer bump9", try refusal(a, dies, absent));
     const unknown = try std.mem.replaceOwned(u8, a, try asm_.withTsv(a, system, "XB"), "\"layer\": \"tsv\"", "\"layer\": \"tsv9\"");

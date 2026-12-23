@@ -25,7 +25,7 @@
 //! - `pub const Outer = struct { x: i64, y: i64, row: u32 }`, `pub fn orderOuter(at: [2]i64, o: Outer) std.math.Order`
 //! - `pub const Numbering = struct`, `Numbering.init(gpa: Allocator, eval_backing: Allocator, device: Device, hs: *const HierStore, table: *const LayerTable, rs: *const RuleSet, names: cells.Names) Allocator.Error!Numbering`,
 //!   `Numbering.deinit(n: *Numbering) void`, `Numbering.outers(n: *Numbering, arena: Allocator, layer: LayerId) Error!?[]const Outer`,
-//!   `Numbering.firstRow(n: *Numbering, layer: LayerId) Error!?u32`
+//!   `Numbering.firstRow(n: *Numbering, layer: LayerId) Error!?u32`, `Numbering.count(n: *Numbering, l: LayerId) Error!?u32`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -126,8 +126,8 @@ pub const Numbering = struct {
 
     /// Layer `l`'s ring count in the flat store, counted once: a cell
     /// selection's from the hierarchy (`select.freeInto`), any other's by
-    /// evaluating it.
-    fn count(n: *Numbering, l: LayerId) Error!?u32 {
+    /// evaluating it; null when it cannot be counted.
+    pub fn count(n: *Numbering, l: LayerId) Error!?u32 {
         const slot = &n.rings[@backingInt(l) - n.drawn];
         if (slot.*) |c| return c;
         const total = if (n.table.op(l).? == .in_cells) try selectedRows(n, l) orelse return null else try n.evaluate(l, null) orelse return null;

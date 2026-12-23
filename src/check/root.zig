@@ -368,6 +368,7 @@ test {
     // Every pub body analyzed, called by a test yet or not.
     refAll(@This());
     _ = report;
+    _ = @import("shape_layers.zig");
     _ = marker;
     _ = rects;
     _ = proximity;

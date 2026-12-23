@@ -27,15 +27,15 @@
 # findings), on tests/foundry/sky130_rules.txt's structures (a pass at each
 # limit, a fail one grid step past it) and on every sky130_fd_sc_hd cell (held
 # clean).
-# What the 182 rules of the theirs_missing rows rest on, sources as
+# What the 214 rules of the theirs_missing rows rest on, sources as
 # pdks/sky130.deck's header names them:
-#   127  the periphery manual [S1], a rule of the same id each: wells, implants,
+#   157  the periphery manual [S1], a rule of the same id each: wells, implants,
 #        diffusion, poly, resistors, varactors, contacts, high voltage, presence
 #        and butting edges (sky130A_mr.drc states the current required rules, a
 #        shorter list). `.cross` is a P rule's number on a gap over the core's edge
 #    13  ar.*: the antenna table Ig [S4]
 #    15  *.oldfill.*: Cadence's SKY130 manual [S11], warnings
-#    17  x.22, x.22.metal and nwell.4 [S1], vgs.*, vds.* the operating voltages [S7], EM.* and
+#    19  x.22, x.22.metal, nwell.4, hvnwell.10 and .11 [S1], vgs.*, vds.* the operating voltages [S7], EM.* and
 #        the metal densities the technology LEF [S8]
 #     8  no written rule of the foundry: supply_short, soft_connection,
 #        floating_gate, tie_high_low, ir_drop, multiple_drivers, esd.pad, well_bias,
@@ -48,7 +48,7 @@ dnwell.3 dnwell.3.notch	dnwell.3	MRW_dnwell.SP.1	agrees
 nwell.1	nwell.1	MR_nwell.WID.1	agrees	
 nwell.2a nwell.2a.notch	nwell.2a	MR_nwell.SP.1	agrees	
 nwell.6	nwell.6	MR_nwell.ENC.1	agrees	
-nwell.9 MR_nwell.CON.1	nwell.9	MR_nwell.CON.1	agrees	
+nwell.9 MR_nwell.CON.1	nwell.9	MR_nwell.CON.1	differs	sky130.cross.tsv: the foundry counts rdl, a wire, among the high-voltage markers; [S1] names hvi alone
 hvtp.1	hvtp.1	MR_hvtp.WID.1	agrees	
 hvtp.2 hvtp.2.notch	hvtp.2	MR_hvtp.SP.1	agrees	
 hvtr.1	hvtr.1	hvtr.1	agrees	
@@ -90,7 +90,7 @@ ct.1	ct.1	MR_mcon.WID.1 MR_mcon.LEN.1 MR_mcon.ANG.1	agrees
 ct.2	ct.2	MR_mcon.SP.1	agrees	
 ct.4	ct.4	MR_mcon.CON.10	agrees	
 m1.1	m1.1	MR_met1.WID.1	agrees	
-m1.2 m1.2.notch	m1.2	MR_met1.SP.1	agrees	
+m1.2 m1.2.notch	m1.2	MR_met1.SP.1	differs	our `notch` measures facing edges alone, not two corners of one shape across a gap; every .notch rule has it
 m1.3a m1.3b	m1.3a m1.3b	MRW_met1.SP.2	agrees	
 m1.4	m1.4	MR_met1.ENC.1 MR_met1.CON.1	agrees	
 m1.5	m1.5	m1.5 MR_met1.CON.1	agrees	the manual's 'mcon must be enclosed by met1 on one of two adjacent sides by at least 0.060' is broken by an mcon off met1 too; the foundry reports that half under MR_met1.CON.1
@@ -185,7 +185,7 @@ MR_licon.CON.13	licon.CON.13	MR_licon.CON.13	agrees
 MR_licon.CON.xx	licon.CON.xx	MR_licon.CON.xx	agrees	
 licon.2b	licon.2b licon.2c licon.2d	MR_licon.SP.2 MR_licon.SP.3 MR_licon.SP.4	agrees	One cut-class table in the deck (slotted licons 0.35 end to end, 0.51 otherwise and from a square licon); the foundry writes three checks. Neither test_violators nor sky130_fd_sc_hd draws a slotted licon.
 MRW_licon.SP.15	licon.SP.15	MRW_licon.SP.15	agrees	
-MRW_licon.SP.16	licon.SP.16	MRW_licon.SP.16	agrees	'space of side-to-side licon': ours reads the 2um sides; the foundry's projection check marks bars end to end as well, against its own 0.35 (MR_licon.SP.2)
+MRW_licon.SP.16	licon.SP.16	MRW_licon.SP.16	differs	'space of side-to-side licon': ours reads the 2um sides; the foundry's projection check marks bars end to end as well, against its own 0.35 (MR_licon.SP.2)
 capm.5	capm.5	MR_capm.SP.3	agrees	
 cap2m.5	cap2m.5	MR_cap2m.SP.3	agrees	
 li.3.core li.3.core.notch	li.7(core)	li.7	agrees	
@@ -232,8 +232,8 @@ difftap.9	difftap.9	-	theirs_missing	sky130A_mr.drc has no check for it
 difftap.10	difftap.10	-	theirs_missing	sky130A_mr.drc has no check for it
 difftap.11	difftap.11	-	theirs_missing	sky130A_mr.drc has no check for it
 poly.1b	poly.1b	-	theirs_missing	sky130A_mr.drc has no check for it
-poly.4	poly.4	-	theirs_missing	sky130A_mr.drc has no check for it
-poly.5	poly.5	-	theirs_missing	sky130A_mr.drc has no check for it
+poly.4 poly.4.gate	poly.4	-	theirs_missing	sky130A_mr.drc has no check for it
+poly.5 poly.5.varactor	poly.5	-	theirs_missing	sky130A_mr.drc has no check for it
 poly.7	poly.7	-	theirs_missing	sky130A_mr.drc has no check for it
 poly.8	poly.8	-	theirs_missing	sky130A_mr.drc has no check for it
 poly.9	poly.9	-	theirs_missing	sky130A_mr.drc has no check for it
@@ -264,8 +264,8 @@ nsd.5a	nsd.5a	-	theirs_missing	sky130A_mr.drc has no check for it
 psd.5a	psd.5a	-	theirs_missing	sky130A_mr.drc has no check for it
 nsd.5b	nsd.5b	-	theirs_missing	sky130A_mr.drc has no check for it
 psd.5b	psd.5b	-	theirs_missing	sky130A_mr.drc has no check for it
-nsd.7	nsd.7	-	theirs_missing	sky130A_mr.drc has no check for it
-psd.7	psd.7	-	theirs_missing	sky130A_mr.drc has no check for it
+nsd.7 nsd.7.butted	nsd.7	-	theirs_missing	sky130A_mr.drc has no check for it
+psd.7 psd.7.butted	psd.7	-	theirs_missing	sky130A_mr.drc has no check for it
 nsd.10a	nsd.10a	-	theirs_missing	sky130A_mr.drc has no check for it
 psd.10b	psd.10b	-	theirs_missing	sky130A_mr.drc has no check for it
 nsd.11	nsd.11	-	theirs_missing	sky130A_mr.drc has no check for it
@@ -294,7 +294,7 @@ poly.13	poly.13	-	theirs_missing	sky130A_mr.drc has no check for it
 hvntm.3	hvntm.3	-	theirs_missing	sky130A_mr.drc has no check for it
 hvntm.4	hvntm.4	-	theirs_missing	sky130A_mr.drc has no check for it
 hvntm.5	hvntm.5	-	theirs_missing	sky130A_mr.drc has no check for it
-hvntm.6a	hvntm.6a	-	theirs_missing	sky130A_mr.drc has no check for it
+hvntm.6a hvntm.6a.butted	hvntm.6a	-	theirs_missing	sky130A_mr.drc has no check for it
 ar.poly.1	ar.poly.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 ar.licon.1	ar.licon.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 ar.li.1	ar.li.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
@@ -385,3 +385,25 @@ x.26	x.26	-	theirs_missing	sky130A_mr.drc has no check for it
 MR_thkox.CON.1	MR_thkox.CON.1	-	theirs_missing	the words of the foundry's MR_thkox.CON.1 on the layer they name (75/21); its check reads hvi (row difftap.21)
 poly.2.cross	poly.2.cross	-	theirs_missing	a gap with one side in the core and one out: the foundry checks each side of its edge apart
 li.3.cross	li.3.cross	-	theirs_missing	li wholly in the core against the li past its edge: the foundry reads neither pair at 0.17
+nwell.7 nwell.7.dnwell	nwell.7	-	theirs_missing	sky130A_mr.drc has no check for it
+dnwell.5	dnwell.5	-	theirs_missing	sky130A_mr.drc has no check for it
+dnwell.7	dnwell.7	-	theirs_missing	sky130A_mr.drc has no check for it
+ncm.X.3	ncm.X.3	-	theirs_missing	sky130A_mr.drc has no check for it
+difftap.6 difftap.6.tap	difftap.6	-	theirs_missing	sky130A_mr.drc has no check for it
+difftap.14a	difftap.14a	-	theirs_missing	sky130A_mr.drc has no check for it
+difftap.16	difftap.16	-	theirs_missing	sky130A_mr.drc has no check for it
+licon.16.source	licon.16	-	theirs_missing	sky130A_mr.drc has no check for it
+licon.19	licon.19	-	theirs_missing	sky130A_mr.drc has no check for it
+rfdiode.1 rfdiode.2 rfdiode.3	rfdiode	-	theirs_missing	sky130A_mr.drc has no check for it
+x.21	x.21	-	theirs_missing	sky130A_mr.drc has no check for it
+x.23b	x.23b	-	theirs_missing	sky130A_mr.drc has no check for it
+x.23f	x.23f	-	theirs_missing	sky130A_mr.drc has no check for it
+nsm.3	nsm.3	-	theirs_missing	sky130A_mr.drc has no check for it
+nsm.3a	nsm.3a	-	theirs_missing	sky130A_mr.drc has no check for it
+nsm.3b	nsm.3b	-	theirs_missing	sky130A_mr.drc has no check for it
+pad.3	pad.3	-	theirs_missing	sky130A_mr.drc has no check for it
+x.2a x.2a.tap	x.2a	-	theirs_missing	sky130A_mr.drc has no check for it
+x.2.li	x.2.li	-	theirs_missing	sky130A_mr.drc lets li have 45 degree edges (li_angle, of the row x.3a)
+hvnwell.10	hvnwell.10	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
+hvnwell.11	hvnwell.11	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
+hvntm.7	hvntm.7	-	theirs_missing	sky130A_mr.drc has no check for it

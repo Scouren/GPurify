@@ -34,15 +34,17 @@ pub const SpacingTable = struct {
     prl: []const Dbu,
     /// Widths heading the rows: from 0, strictly rising.
     width: []const Dbu,
-    /// Row-major, `width.len` rows of `prl.len` positive cells.
+    /// Row-major, `width.len` rows of `prl.len` cells; one of 0 asks for
+    /// no space.
     space: []const Dbu,
 
-    /// Complete and monotone: cells never fall along a row or down a column.
+    /// Complete and monotone: cells never fall along a row or down a
+    /// column, from 0 at the least to a last one above it.
     pub fn isValid(t: SpacingTable) bool {
         const columns = t.prl.len;
         if (!startsAndRises(t.prl) or !startsAndRises(t.width)) return false;
         if (t.space.len != columns * t.width.len) return false;
-        for (t.space) |cell| if (cell <= 0) return false;
+        if (t.space[0] < 0 or t.space[t.space.len - 1] <= 0) return false;
         for (0..t.width.len) |r| for (1..columns) |c| if (t.at(r, c - 1) > t.at(r, c)) return false;
         for (columns..t.space.len) |i| if (t.space[i - columns] > t.space[i]) return false;
         return true;

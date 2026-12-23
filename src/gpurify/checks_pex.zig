@@ -120,7 +120,6 @@ const Pex = struct {
         const conn = &deck.connectivity;
         const stack = stackOf(stack_in);
         const vias: extract.Vias = .{ .cut = conn.via_cut, .connects = conn.via_connects };
-        const poly_net = p.poly_net;
         // The deck's lateral coupling reach: 0 for an `r` extraction, which
         // keeps no capacitance; no reach is every process's.
         const halo = couplingHalo(deck.extraction) orelse {
@@ -137,9 +136,10 @@ const Pex = struct {
             try tsvs.append(scratch, .{ .layer = layer, .length_nm = m.length_nm, .liner_nm = m.liner_nm, .liner_k = m.liner_k, .resistivity_ohm_um = m.resistivity_ohm_um, .depletion = m.depletion, .coupling_reach_nm = m.coupling_reach_nm });
         var cut_laws: std.ArrayList(extract.analytical.CutLaw) = .empty;
         try extract.tsv.cutLawsInto(scratch, tsvs.items, &cut_laws);
+        const fills = try p.fillNets();
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.bare, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded) }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.bare, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded), .absent = try pex_fill.ignoredOf(scratch, fills) }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
@@ -159,16 +159,16 @@ const Pex = struct {
         }
         try extract.device_region.addInto(scratch, &net, try p.mosColumns(why) orelse return null, deck.pex_models.device.items, grid);
         var tsv_refusal: extract.tsv.Refusal = .{};
-        extract.tsv.addInto(scratch, &net, p.store, poly_net, vias, tsvs.items, grid, &tsv_refusal) catch |err| {
+        extract.tsv.addInto(scratch, &net, p.store, p.poly_net, vias, tsvs.items, grid, &tsv_refusal) catch |err| {
             why.* = switch (err) {
-                error.Overlap => try std.fmt.allocPrint(p.run_arena, "pex_tsv: the depletion edges of TSV cuts PolyId({d}) and PolyId({d}) meet, where no pair model holds", .{ @backingInt(tsv_refusal.a), @backingInt(tsv_refusal.b) }),
+                error.Overlap => try substrate.overlapText(p.run_arena, loaded, p.store, tsv_refusal),
                 error.OutOfMemory => return error.OutOfMemory,
             };
             return null;
         };
         if (try substrate.modelOf(scratch, loaded)) |model| {
             var sub_refusal: extract.substrate.Refusal = .{};
-            extract.substrate.addInto(scratch, p.device.threads, &net, p.store, poly_net, model, designExtent(loaded), grid, &sub_refusal) catch |err| switch (err) {
+            extract.substrate.addInto(scratch, p.device.threads, &net, p.store, p.poly_net, model, designExtent(loaded), grid, &sub_refusal) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => |e| {
                     why.* = try substrate.refusalText(p.run_arena, e, sub_refusal);
@@ -177,7 +177,7 @@ const Pex = struct {
             };
         }
         var fill_refusal: extract.fill.Refusal = .{};
-        extract.fill.treat(scratch, &net, try p.fillNets(), &fill_refusal) catch |err| {
+        extract.fill.treat(scratch, &net, fills, &fill_refusal) catch |err| {
             why.* = switch (err) {
                 error.Cluster => try std.fmt.allocPrint(p.run_arena, "{d} floating fill pieces couple into one cluster whose elimination passes {d} couplings", .{ fill_refusal.pieces, extract.fill.max_edges }),
                 error.OutOfMemory => return error.OutOfMemory,

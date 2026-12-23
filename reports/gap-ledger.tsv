@@ -163,7 +163,7 @@ P21	closed		Per-corner SPEF and DSPF as physical corners
 P22	closed		Density corners and mask-shift corners	
 P23	closed		Sensitivity or statistical SPEF	
 P24	open	DECKS-*	Corner sets in the shipped decks	only where the PDK publishes corners
-P25	closed		Distributed resistance that follows the current path through bends, tees, width steps ...	
+P25	partial	PEX-ACC	Distributed resistance that follows the current path through bends, tees, width steps ...	no shipped deck states `resistance path`, and the network they get chains the regions in layer order; `path` refuses long rails and joins a row of cuts along one into one node
 P26	closed		Meshed resistance of wide plates and power devices	
 P27	closed		Loop inductance with a return-path search	loop resistance over a wide plane reads 1.9 % high
 P28	closed		Frequency-dependent R and L with skin and proximity effect, beyond the single 1 MHz point	
@@ -234,7 +234,7 @@ F24	open	ENH	Enhancement
 F25	open	ENH	Filler and decap insertion	
 F26	open	SOC	SoC integration	
 F27	open	SOC	Inter-die DRC beyond bump alignment	
-F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 144 rows differ on some structure (83 gf180mcu, 47 ihp_sg13g2, 14 sky130), tests/xcheck/*.cross.tsv, and 7 gf180mcu checks have no rule
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 163 rows differ on some structure (83 gf180mcu, 63 ihp_sg13g2, 17 sky130), tests/xcheck/*.cross.tsv, and 7 gf180mcu checks have no rule
 F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
 F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 7 foundry checks without a rule, all gf180mcu, each with its reason
 F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
