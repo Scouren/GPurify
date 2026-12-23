@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Bridged = struct { net: NetId, layer: LayerId }`
-//! - `pub fn bridgedInto(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void`
+//! - `pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void`
 //! - `pub fn holds(bridged: []const Bridged, net: NetId) bool`
 //! - `pub fn without(arena: Allocator, connectivity: *const Connectivity, out_of: []const bool) Allocator.Error!Connectivity`
 
@@ -33,12 +33,12 @@ pub const Bridged = struct { net: NetId, layer: LayerId };
 /// `connectivity.unstated` layers hold together, ascending, into `out`
 /// (cleared). A net drawn on such a layer alone has no piece and is none.
 /// Nets joined through a `connect global` layer count as joined: that layer
-/// is one ideal node.
-pub fn bridgedInto(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void {
+/// is one ideal node. `out` grows by `gpa`, everything else by `scratch`.
+pub fn bridgedInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, poly_net: []const u32, net_count: u32, out: *std.ArrayList(Bridged)) Allocator.Error!void {
     assert(poly_net.len == store.polyCount());
     out.clearRetainingCapacity();
     if (connectivity.unstated.len == 0) return;
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(scratch);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const unstated = try arena.alloc(bool, store.layerCount());
@@ -46,8 +46,8 @@ pub fn bridgedInto(gpa: Allocator, store: *const GeometryStore, connectivity: *c
     for (connectivity.unstated) |l| unstated[@backingInt(l)] = true;
     const hard = try without(arena, connectivity, unstated);
     var pieces: NetTable = .{};
-    defer pieces.deinit(gpa);
-    try net_.extractNetsInto(gpa, store, &hard, &pieces);
+    defer pieces.deinit(scratch);
+    try net_.extractNetsInto(scratch, scratch, store, &hard, &pieces);
 
     const none = @backingInt(NetId.none);
     const layer_of = try arena.alloc(?LayerId, net_count);

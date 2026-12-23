@@ -87,7 +87,7 @@ pub const Work = struct {
         var diag: gpurify.LoadDiagnostic = .{};
         const loaded = try gpurify.load(gpa, a, io, w.tmp.dir, inputs(layout), &.{}, &diag);
         var why: gpurify.ExtractDiagnostic = .none;
-        const x = try gpurify.extract(a, &loaded, &why);
+        const x = try gpurify.extract(gpa, a, &loaded, &why);
         const conductor = loaded.deck.deck.layers.id(&loaded.strings, on).?;
         var missing: usize = 0;
         for (loaded.store.layerBboxes(loaded.deck.deck.layers.id(&loaded.strings, layer).?)) |b| {

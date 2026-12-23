@@ -49,7 +49,7 @@ fn drcPeak(deck: []const u8) !usize {
     var diag: gpurify.LoadDiagnostic = .{};
     const loaded = try gpurify.loadBytes(testing.allocator, arena, io, tmp.dir, .{ .layout = "synth.gds", .deck = "synth.deck" }, bytes.items, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, &loaded, &ediag);
+    const extracted = try gpurify.extract(testing.allocator, arena, &loaded, &ediag);
     var counting: Counting = .{ .child = testing.allocator };
     var out: gpurify.Outputs = .{};
     const summary = try gpurify.runChecks(counting.allocator(), arena, &loaded, &extracted, .{ .checks = .{ .drc = true } }, &out);

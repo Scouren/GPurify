@@ -122,7 +122,7 @@ fn runCase(a: Allocator, dir: std.Io.Dir, case: Case, decks: []const gpurify.Nam
         options.deselected = ids;
     }
     var ediag: gpurify.ExtractDiagnostic = .none;
-    var extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(ra, &loaded, &ediag);
+    var extracted: gpurify.Extracted = if (loaded.hierarchy != null) .{} else try gpurify.extract(gpa, ra, &loaded, &ediag);
     try gpurify.deriveByNet(ra, &loaded, &extracted);
     var ran: Ran = .{};
     var session: ?checkpoint.Session = null;

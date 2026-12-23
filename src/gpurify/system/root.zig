@@ -348,7 +348,7 @@ fn place(arena: Allocator, spec: *const System, dies: []const Die, grid: Grid, s
     for (spec.dies, dies, out) |d, read, *p| {
         diag.what = d.name;
         p.deck = try withTsv(arena, d, &read, strings, diag);
-        p.extracted = try extracted_.extractLayout(arena, &read.store, &p.deck, &read.provenance, &diag.extract);
+        p.extracted = try extracted_.extractLayout(arena, arena, &read.store, &p.deck, &read.provenance, &diag.extract);
         p.graph = .{};
         try lvs.fromLayoutInto(arena, &p.extracted.nets, &p.extracted.devices, &p.extracted.ports, strings, read.grid, &p.graph);
         for (p.graph.net_name.items) |*name| if (name.*) |label| {

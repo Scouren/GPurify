@@ -357,7 +357,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     if (out.loaded.hierarchy != null or out.loaded.netlist_only) {
         out.extracted = .{};
     } else {
-        out.extracted = try extracted_.extract(run_arena, &out.loaded, &diag.extract);
+        out.extracted = try extracted_.extract(gpa, run_arena, &out.loaded, &diag.extract);
         try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
     }
     out.outputs = .{};

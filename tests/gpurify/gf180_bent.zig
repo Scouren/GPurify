@@ -35,7 +35,7 @@ test "gf180mcu's deck gives an L-shaped gate of each polarity its edges' w and l
         var ldiag: gpurify.LoadDiagnostic = .{};
         const die = try gpurify.loadDie(gpa, a, io, tmp.dir, "bent.gds", "gf180mcu.deck", &strings, &ldiag);
         var ediag: gpurify.ExtractDiagnostic = .none;
-        const extracted = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &ediag);
+        const extracted = try gpurify.extractLayout(gpa, a, &die.store, &die.deck.deck, &die.provenance, &ediag);
         const d = &extracted.devices;
         try testing.expectEqual(1, d.len());
         try testing.expectEqualStrings(model, strings.resolve(d.model.items[0]));

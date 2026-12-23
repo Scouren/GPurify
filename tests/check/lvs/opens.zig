@@ -86,7 +86,7 @@ fn run(rects: []const [5]i64, order: []const usize, sym: u3, controls: *const Lv
     try lb.finish(gpa, &store, &ids);
     var polys: [8]PolyId = undefined;
     for (rects, 0..) |_, i| polys[i] = ids.of(handles[i]);
-    try topology.extractNetsInto(gpa, &store, &connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &store, &connectivity, &nets);
     try lvs.internRuleIds(gpa, &strings);
     const vdd = try strings.intern(gpa, "VDD");
     var labels: [8]Label = undefined;

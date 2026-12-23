@@ -160,7 +160,7 @@ fn ours(a: Allocator, dir: std.Io.Dir, comptime how: []const u8) !Sized {
     var ldiag: gpurify.LoadDiagnostic = .{};
     const die = try gpurify.loadDie(gpa, a, io, dir, "bent.gds", "bent.deck", &strings, &ldiag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extractLayout(a, &die.store, &die.deck.deck, &die.provenance, &ediag);
+    const extracted = try gpurify.extractLayout(gpa, a, &die.store, &die.deck.deck, &die.provenance, &ediag);
     const d = &extracted.devices;
     var out: Sized = .empty;
     for (0..d.len()) |k| {

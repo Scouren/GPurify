@@ -97,7 +97,7 @@ test "a ring on a derived layer keeps its hole for net extraction" {
     });
     var nets: topology.NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &r.store, &d.deck.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &r.store, &d.deck.connectivity, &nets);
     const sd = d.id("sd");
     const a = nets.netOf(rowAt(&r.store, sd, 500, null));
     const b = nets.netOf(rowAt(&r.store, sd, 1200, null));
@@ -129,10 +129,10 @@ test "a sky130 pw2nd diode has its anode on the substrate" {
     });
     var nets: topology.NetTable = .{};
     defer nets.deinit(gpa);
-    try topology.extractNetsInto(gpa, &r.store, &d.deck.connectivity, &nets);
+    try topology.extractNetsInto(gpa, gpa, &r.store, &d.deck.connectivity, &nets);
     var devices: topology.DeviceTable = .{};
     defer devices.deinit(gpa);
-    try topology.recogniseInto(gpa, &r.store, &nets, &d.deck.devices, &devices);
+    try topology.recogniseInto(gpa, gpa, &r.store, &nets, &d.deck.devices, &devices);
     try testing.expectEqual(@as(u32, 1), devices.len());
     try testing.expectEqual(d.strings.get("sky130_fd_pr__diode_pw2nd_05v5"), devices.model.items[0]);
     const t = devices.terminalsOf(@fromBackingInt(@intCast(0))).nets;

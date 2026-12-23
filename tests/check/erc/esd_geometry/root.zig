@@ -59,9 +59,9 @@ pub const Cell = struct {
 
     pub fn init(c: *Cell, lb: *LayoutBuilder) !void {
         try lb.finish(gpa, &c.store, &c.ids);
-        try check.topology.extractNetsInto(gpa, &c.store, &c.connectivity, &c.nets);
+        try check.topology.extractNetsInto(gpa, gpa, &c.store, &c.connectivity, &c.nets);
         const recognition: ingest.deck.DeviceRecognition = .{ .kind = &.{.diode}, .marker = &.{l(mkd)}, .terminal_start = &.{ 0, 2 }, .terminal = &.{ l(met1), l(pad_layer) }, .model = &.{dio}, .value = &.{.{}} };
-        try check.topology.recogniseInto(gpa, &c.store, &c.nets, &recognition, &c.devices);
+        try check.topology.recogniseInto(gpa, gpa, &c.store, &c.nets, &recognition, &c.devices);
         c.sheet[pad_layer] = 0.0625;
         c.sheet[met1] = 0.125;
         c.sheet[padv] = 0.25;

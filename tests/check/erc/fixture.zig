@@ -278,8 +278,8 @@ pub fn build(arena: Allocator, f: *const Fixture, out: *Built) !void {
 
     var channel_diag: topology.channel.ChannelDiagnostic = undefined;
     try topology.refuseConductingChannels(gpa, &out.store, &out.cd.deck.connectivity, &out.cd.deck.devices, &channel_diag);
-    try topology.extractNetsInto(gpa, &out.store, &out.cd.deck.connectivity, &out.nets);
-    try topology.recogniseInto(gpa, &out.store, &out.nets, &out.cd.deck.devices, &out.devices);
+    try topology.extractNetsInto(gpa, gpa, &out.store, &out.cd.deck.connectivity, &out.nets);
+    try topology.recogniseInto(gpa, gpa, &out.store, &out.nets, &out.cd.deck.devices, &out.devices);
     try topology.bindPortsInto(gpa, &out.nets, out.provenance.labels(), &out.ports);
     if (out.intent != null and out.ports.shortedNet() != null) {
         std.debug.print("{s}: erc: one net carries two labels\n", .{f.name});

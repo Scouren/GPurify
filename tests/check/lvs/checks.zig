@@ -119,7 +119,7 @@ fn draw(d: *Drawn, layers: u16, rects: []const [5]i64, global: ?u16) ![8]PolyId 
     const conductors = [_]LayerId{@fromBackingInt(metal)};
     const globals: []const LayerId = if (global) |g| &.{@fromBackingInt(g)} else &.{};
     const connectivity: Connectivity = .{ .conductors = &conductors, .intra_layer_touch = true, .global = globals };
-    try topology.extractNetsInto(gpa, &d.store, &connectivity, &d.nets);
+    try topology.extractNetsInto(gpa, gpa, &d.store, &connectivity, &d.nets);
     try lvs.internRuleIds(gpa, &d.strings);
     return polys;
 }

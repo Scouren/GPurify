@@ -87,9 +87,9 @@ const World = struct {
         w.ids = .{};
         try lb.finish(gpa, &w.store, &w.ids);
         w.nets = .{};
-        try topology.extractNetsInto(gpa, &w.store, &w.dk.connectivity, &w.nets);
+        try topology.extractNetsInto(gpa, gpa, &w.store, &w.dk.connectivity, &w.nets);
         w.devices = .{};
-        try topology.recogniseInto(gpa, &w.store, &w.nets, &w.dk.devices, &w.devices);
+        try topology.recogniseInto(gpa, gpa, &w.store, &w.nets, &w.dk.devices, &w.devices);
         try testing.expectEqual(@as(usize, 4), w.devices.len());
         var measured: std.ArrayList(lvs.lde.Measured) = .empty;
         defer measured.deinit(gpa);

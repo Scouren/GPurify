@@ -14,7 +14,7 @@
 //!   `netColumn(t: *const NetTable) []const u32`, `polysOf(t: *const NetTable, net: NetId) []const PolyId`,
 //!   `sameNet(t: *const NetTable, a: PolyId, b: PolyId) bool`,
 //!   `pathInto(t: *const NetTable, gpa: Allocator, from: PolyId, to: PolyId, out: *std.ArrayList(PolyId)) Allocator.Error!bool`
-//! - `pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void`
+//! - `pub fn extractNetsInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void`
 //! - `pub fn intraLayerEdgesInto(gpa: Allocator, store: *const GeometryStore, layer: LayerId, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 //! - `pub fn viaEdgesInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, connects: [2]LayerId, out: *std.ArrayList([2]u32)) Allocator.Error!void`
 //! - `pub fn viaCutsInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, connects: [2]LayerId, out: *std.ArrayList([3]u32)) Allocator.Error!void`
@@ -33,6 +33,7 @@ const Pair = geom.index.Pair;
 const ops = geom.ops;
 const Connectivity = @import("ingest").deck.Connectivity;
 const rects = @import("../rects.zig");
+const keep = @import("keep.zig");
 const meet = @import("meet.zig");
 const soft = @import("soft.zig");
 const SoftConflict = soft.SoftConflict;
@@ -53,10 +54,8 @@ pub const NetTable = struct {
     net_start: std.ArrayList(u32) = .empty,
     polys: std.ArrayList(PolyId) = .empty,
     /// Every join the last extraction made, `(a, b)` store rows: kept for
-    /// `pathInto` and so a second extraction reuses the allocation.
+    /// `pathInto`.
     edges: std.ArrayList([2]u32) = .empty,
-    labels: std.ArrayList(u32) = .empty,
-    scratch: EdgeScratch = .{},
     /// Hole rows bound to their outers, over every layer of the store.
     holes: Holes = .{},
     /// Per net: every shape is on a global layer (the substrate alone).
@@ -71,8 +70,6 @@ pub const NetTable = struct {
         t.net_start.deinit(gpa);
         t.polys.deinit(gpa);
         t.edges.deinit(gpa);
-        t.labels.deinit(gpa);
-        t.scratch.deinit(gpa);
         t.holes.deinit(gpa);
         t.global_only.deinit(gpa);
         t.soft_conflicts.deinit(gpa);
@@ -213,73 +210,14 @@ const EdgeScratch = struct {
 /// joins the one net that wins it (soft.zig). Boxes only prune; every join is an
 /// exact test. Asserts every layer named is in the store, and the store's
 /// rows fit `u32`.
-pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void {
-    const rows = store.polyCount();
-    const all_layers = try gpa.alloc(LayerId, store.layerCount());
-    defer gpa.free(all_layers);
-    for (all_layers, 0..) |*l, i| l.* = @fromBackingInt(@intCast(i));
-    try out.holes.build(gpa, store, all_layers);
-    out.edges.clearRetainingCapacity();
-    if (connectivity.intra_layer_touch) {
-        for (connectivity.conductors) |layer| try intraLayerEdgesAppend(gpa, store, &out.holes, layer, &out.scratch, &out.edges);
-    }
-    for (connectivity.via_cut, connectivity.via_connects) |cut, connects| {
-        try viaEdgesAppend(gpa, store, &out.holes, cut, connects, &out.scratch, &out.edges);
-    }
-    // A global layer is one net: chain its shapes, holes included.
-    for (connectivity.global) |layer| {
-        const r = store.polysOnLayer(layer);
-        if (r.len() < 2) continue;
-        for (r.start + 1..r.end) |row| try out.edges.append(gpa, .{ r.start, @intCast(row) });
-    }
-    const conducts = try gpa.alloc(bool, store.layerCount());
-    defer gpa.free(conducts);
-    @memset(conducts, false);
-    for (connectivity.conductors) |l| conducts[@backingInt(l)] = true;
-    for (connectivity.global) |l| conducts[@backingInt(l)] = true;
-    // A hole row is part of its outer's polygon: it shares the outer's net.
-    for (out.holes.outers(), out.holes.holes()) |outer, hole| {
-        if (!conducts[@backingInt(store.polyLayer(outer))]) continue;
-        const o = @backingInt(outer);
-        const h = @backingInt(hole);
-        try out.edges.append(gpa, .{ @min(o, h), @max(o, h) });
-    }
-    try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &out.labels);
-    // One way: each lower piece joins the net that wins it, then again.
-    out.soft_conflicts.clearRetainingCapacity();
-    out.soft_pieces = 0;
-    if (connectivity.soft_cut.len > 0) {
-        out.soft_pieces = try soft.softEdgesAppend(gpa, store, connectivity, out.labels.items, &out.edges, &out.soft_conflicts);
-        try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &out.labels);
-    }
-
-    // Labels to dense ids: a label is its component's least row, so walking
-    // rows ascending ranks nets by their least polygon.
-    try out.poly_net.resize(gpa, rows);
-    const rank = try gpa.alloc(u32, rows);
-    defer gpa.free(rank);
-    @memset(rank, no_parent);
-    var next: u32 = 0;
-    for (out.poly_net.items, out.labels.items, 0..) |*net, label, row| {
-        if (!conducts[@backingInt(store.polyLayer(@fromBackingInt(@intCast(row))))]) {
-            net.* = .none;
-            continue;
-        }
-        if (rank[label] == no_parent) {
-            rank[label] = next;
-            next += 1;
-        }
-        net.* = @fromBackingInt(rank[label]);
-    }
-    try rebuildIndex(gpa, out.poly_net.items, next, &out.net_start, &out.polys);
-    if (builtin.mode == .debug) assert(partitionHolds(out));
-    try out.global_only.resize(gpa, next);
-    @memset(out.global_only.items, true);
-    for (out.poly_net.items, 0..) |net, row| {
-        if (net == .none) continue;
-        const layer = store.polyLayer(@fromBackingInt(@intCast(row)));
-        if (std.mem.indexOfScalar(LayerId, connectivity.global, layer) == null) out.global_only.items[@backingInt(net)] = false;
-    }
+pub fn extractNetsInto(scratch: Allocator, gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void {
+    var built: NetTable = .{};
+    defer built.deinit(scratch);
+    try trace(scratch, store, connectivity, &built);
+    // Validation scratch, no row of the table.
+    built.holes.layer.deinit(scratch);
+    built.holes.layer = .empty;
+    try keep.copyInto(gpa, &built, out);
 }
 
 /// Edges `a < b` from shapes touching on one conductor layer, into `out`
@@ -321,6 +259,77 @@ pub fn viaCutsInto(gpa: Allocator, store: *const GeometryStore, cut: LayerId, co
 }
 
 // ---- private ----
+
+/// `extractNetsInto` with every table in `gpa`, into an empty `out`.
+fn trace(gpa: Allocator, store: *const GeometryStore, connectivity: *const Connectivity, out: *NetTable) Allocator.Error!void {
+    const rows = store.polyCount();
+    const all_layers = try gpa.alloc(LayerId, store.layerCount());
+    defer gpa.free(all_layers);
+    for (all_layers, 0..) |*l, i| l.* = @fromBackingInt(@intCast(i));
+    try out.holes.build(gpa, store, all_layers);
+    var edges: EdgeScratch = .{};
+    defer edges.deinit(gpa);
+    var labels: std.ArrayList(u32) = .empty;
+    defer labels.deinit(gpa);
+    if (connectivity.intra_layer_touch) {
+        for (connectivity.conductors) |layer| try intraLayerEdgesAppend(gpa, store, &out.holes, layer, &edges, &out.edges);
+    }
+    for (connectivity.via_cut, connectivity.via_connects) |cut, connects| {
+        try viaEdgesAppend(gpa, store, &out.holes, cut, connects, &edges, &out.edges);
+    }
+    // A global layer is one net: chain its shapes, holes included.
+    for (connectivity.global) |layer| {
+        const r = store.polysOnLayer(layer);
+        if (r.len() < 2) continue;
+        for (r.start + 1..r.end) |row| try out.edges.append(gpa, .{ r.start, @intCast(row) });
+    }
+    const conducts = try gpa.alloc(bool, store.layerCount());
+    defer gpa.free(conducts);
+    @memset(conducts, false);
+    for (connectivity.conductors) |l| conducts[@backingInt(l)] = true;
+    for (connectivity.global) |l| conducts[@backingInt(l)] = true;
+    // A hole row is part of its outer's polygon: it shares the outer's net.
+    for (out.holes.outers(), out.holes.holes()) |outer, hole| {
+        if (!conducts[@backingInt(store.polyLayer(outer))]) continue;
+        const o = @backingInt(outer);
+        const h = @backingInt(hole);
+        try out.edges.append(gpa, .{ @min(o, h), @max(o, h) });
+    }
+    try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &labels);
+    // One way: each lower piece joins the net that wins it, then again.
+    if (connectivity.soft_cut.len > 0) {
+        out.soft_pieces = try soft.softEdgesAppend(gpa, store, connectivity, labels.items, &out.edges, &out.soft_conflicts);
+        try geom.connectivity.componentsInto(gpa, rows, out.edges.items, &labels);
+    }
+
+    // Labels to dense ids: a label is its component's least row, so walking
+    // rows ascending ranks nets by their least polygon.
+    try out.poly_net.resize(gpa, rows);
+    const rank = try gpa.alloc(u32, rows);
+    defer gpa.free(rank);
+    @memset(rank, no_parent);
+    var next: u32 = 0;
+    for (out.poly_net.items, labels.items, 0..) |*net, label, row| {
+        if (!conducts[@backingInt(store.polyLayer(@fromBackingInt(@intCast(row))))]) {
+            net.* = .none;
+            continue;
+        }
+        if (rank[label] == no_parent) {
+            rank[label] = next;
+            next += 1;
+        }
+        net.* = @fromBackingInt(rank[label]);
+    }
+    try rebuildIndex(gpa, out.poly_net.items, next, &out.net_start, &out.polys);
+    if (builtin.mode == .debug) assert(partitionHolds(out));
+    try out.global_only.resize(gpa, next);
+    @memset(out.global_only.items, true);
+    for (out.poly_net.items, 0..) |net, row| {
+        if (net == .none) continue;
+        const layer = store.polyLayer(@fromBackingInt(@intCast(row)));
+        if (std.mem.indexOfScalar(LayerId, connectivity.global, layer) == null) out.global_only.items[@backingInt(net)] = false;
+    }
+}
 
 fn onNet(t: *const NetTable, e: [2]u32, net: NetId) bool {
     const rows = t.poly_net.items.len;

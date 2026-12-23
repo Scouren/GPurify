@@ -74,8 +74,8 @@ const Run = struct {
         defer lb.deinit(gpa);
         for (shapes) |s| _ = try lb.push(gpa, @backingInt(dk.layers.id(&r.strings, s.layer).?), &s.xs, &s.ys);
         try lb.finish(gpa, &r.store, &r.ids);
-        try topology.extractNetsInto(gpa, &r.store, &dk.connectivity, &r.nets);
-        try topology.recogniseInto(gpa, &r.store, &r.nets, &dk.devices, &r.devices);
+        try topology.extractNetsInto(gpa, gpa, &r.store, &dk.connectivity, &r.nets);
+        try topology.recogniseInto(gpa, gpa, &r.store, &r.nets, &dk.devices, &r.devices);
     }
 
     /// Device `d`'s named measure `name`, as a number in grid units.

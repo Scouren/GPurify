@@ -56,7 +56,7 @@ pub fn inShapes(arena: Allocator, loaded: *const Loaded, store: *const GeometryS
     if (conn.unstated.len == 0) return .{};
     assert(poly_net.len == store.polyCount());
     var bridged: std.ArrayList(Bridged) = .empty;
-    try bridge.bridgedInto(arena, store, conn, poly_net, net_count, &bridged);
+    try bridge.bridgedInto(arena, arena, store, conn, poly_net, net_count, &bridged);
     const layer_of = try arena.alloc(?LayerId, net_count);
     @memset(layer_of, null);
     const other = try arena.alloc(bool, net_count);

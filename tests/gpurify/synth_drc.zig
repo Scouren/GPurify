@@ -39,7 +39,7 @@ fn drc(arena: Allocator, s: *const synth.Synth) !Report {
     var diag: gpurify.LoadDiagnostic = .{};
     const loaded = try gpurify.loadBytes(gpa, arena, io, tmp.dir, .{ .layout = "synth.gds", .deck = "synth.deck" }, bytes.items, &.{}, &diag);
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(arena, &loaded, &ediag);
+    const extracted = try gpurify.extract(gpa, arena, &loaded, &ediag);
     var out: gpurify.Outputs = .{};
     _ = try gpurify.runChecks(gpa, arena, &loaded, &extracted, .{ .checks = .{ .drc = true } }, &out);
     const v = &out.violations;

@@ -123,8 +123,8 @@ fn extract(e: *Extracted, names: []const []const u8) !void {
     defer lb.deinit(gpa);
     try drawInto(&lb, &dk.layers, &e.strings);
     try lb.finish(gpa, &e.store, &e.ids);
-    try topology.extractNetsInto(gpa, &e.store, &dk.connectivity, &e.nets);
-    try topology.recogniseInto(gpa, &e.store, &e.nets, &dk.devices, &e.devices);
+    try topology.extractNetsInto(gpa, gpa, &e.store, &dk.connectivity, &e.nets);
+    try topology.recogniseInto(gpa, gpa, &e.store, &e.nets, &dk.devices, &e.devices);
 }
 
 /// One device's parameters, sorted by name then value, against `want`.

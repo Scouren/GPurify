@@ -59,7 +59,7 @@ const Hand = struct {
 
     fn extract(w: *Hand) !gpurify.Extracted {
         var diag: gpurify.ExtractDiagnostic = .none;
-        return gpurify.extract(w.alloc(), &w.loaded, &diag);
+        return gpurify.extract(gpa, w.alloc(), &w.loaded, &diag);
     }
 
     const Checked = struct { outputs: gpurify.Outputs, summary: gpurify.Summary };
@@ -368,7 +368,7 @@ test "a deck that leaves raw diffusion conducting under a mos marker is refused"
     try builder.finish(a, @intCast(d.layers.len()), &store, &order);
     var diag: gpurify.ExtractDiagnostic = .none;
     const provenance: ingest.Provenance = .{};
-    try testing.expectError(error.ConductingChannel, gpurify.extractLayout(a, &store, &d, &provenance, &diag));
+    try testing.expectError(error.ConductingChannel, gpurify.extractLayout(gpa, a, &store, &d, &provenance, &diag));
 }
 
 test "a short between labelled nets extracts and intent on it is refused" {

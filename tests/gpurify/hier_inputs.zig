@@ -98,7 +98,7 @@ fn jsonOf(arena: Allocator, loaded: *const gpurify.Loaded, mode: hier_drc.Mode) 
     defer run_arena.deinit();
     const ra = run_arena.allocator();
     var ediag: gpurify.ExtractDiagnostic = .none;
-    const extracted = try gpurify.extract(ra, loaded, &ediag);
+    const extracted = try gpurify.extract(gpa, ra, loaded, &ediag);
     var outputs: gpurify.Outputs = .{};
     const summary = try gpurify.runChecks(gpa, ra, loaded, &extracted, .{ .checks = .{ .drc = true }, .drc_mode = mode }, &outputs);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = "deck", .layout_path = "layout" };
