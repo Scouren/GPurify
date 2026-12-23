@@ -120,7 +120,7 @@ test "a run that reads a layer its load left out is refused by the layer's name"
         defer tmp.cleanup();
         const loaded = try loadFor(a, tmp.dir, .{ .checks = l.checks }, l.rules);
         var why: gpurify.ExtractDiagnostic = .none;
-        const extracted = try gpurify.extract(a, &loaded, &why);
+        const extracted = try gpurify.extract(gpa, a, &loaded, &why);
         var out: gpurify.Outputs = .{};
         const summary = try gpurify.runChecks(gpa, a, &loaded, &extracted, .{ .checks = .{ .drc = true } }, &out);
         try testing.expectEqualStrings(
