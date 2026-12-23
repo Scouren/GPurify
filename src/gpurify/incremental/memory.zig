@@ -274,6 +274,7 @@ fn localRules(scratch: Allocator, deck: *const CompiledDeck, strings: *const Str
     for (source.derived.items) |row| grown += switch (row.op) {
         .sized => |s| @as(i64, @intCast(@abs(s.dx))) + @as(i64, @intCast(@abs(s.dy))),
         .gaps => |below| below,
+        .corners => |half| 2 * half,
         .extended => |e| e.begin + e.end + e.outside + e.inside,
         .decompose => |m| m.reach(),
         else => 0,

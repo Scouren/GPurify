@@ -21,7 +21,7 @@
 //!   `edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg`,
 //!   `appendEdges(s: *GeometryStore, gpa: Allocator, layer: LayerId, edges: []const Seg) Allocator.Error!void`,
 //!   `appendLayer(s: *GeometryStore, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu, vert_start: []const u32, vert_len: []const u32) Allocator.Error!void`,
-//!   `cloneExact(s: *const GeometryStore, gpa: Allocator) Allocator.Error!GeometryStore`
+//!   `moveExact(s: *GeometryStore, from: Allocator, to: Allocator) Allocator.Error!GeometryStore`
 //! - `pub const GeometryStoreBuilder = struct`, `GeometryStoreBuilder.empty`, `deinit`,
 //!   `ensureUnusedCapacity(b: *GeometryStoreBuilder, gpa: Allocator, polys: usize, verts: usize) Allocator.Error!void`,
 //!   `push(b: *GeometryStoreBuilder, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu) Allocator.Error!u32`,
@@ -209,17 +209,27 @@ pub const GeometryStore = struct {
         for (s.layer_start.items[l + 1 ..]) |*offset| offset.* += @intCast(rings);
     }
 
-    /// A copy on `gpa` whose every column holds exactly its rows, no spare
-    /// capacity: for a store built and derived on a freeing allocator and
-    /// kept in an arena, which cannot take back what a column grew past.
-    pub fn cloneExact(s: *const GeometryStore, gpa: Allocator) Allocator.Error!GeometryStore {
+    /// The store moved from `from`, which holds it, to `to`, every column
+    /// holding exactly its rows: for a store built and derived on a freeing
+    /// allocator and kept in an arena, which cannot take back what a column
+    /// grew past. Each column is freed once copied, so one column is held
+    /// twice at a time and never the store. `s` is left empty, on failure too.
+    pub fn moveExact(s: *GeometryStore, from: Allocator, to: Allocator) Allocator.Error!GeometryStore {
+        const polys = s.polyCount();
+        const layers = s.layerCount();
         var out: GeometryStore = .empty;
-        errdefer out.deinit(gpa);
-        inline for (@typeInfo(GeometryStore).@"struct".field_names) |name| {
-            @field(out, name) = .fromOwnedSlice(try gpa.dupe(@TypeOf(@field(s, name).items[0]), @field(s, name).items));
-            assert(@field(out, name).capacity == @field(s, name).items.len);
+        errdefer out.deinit(to);
+        defer {
+            s.deinit(from);
+            s.* = .empty;
         }
-        assert(out.polyCount() == s.polyCount() and out.layerCount() == s.layerCount());
+        inline for (@typeInfo(GeometryStore).@"struct".field_names) |name| {
+            const column = &@field(s, name);
+            @field(out, name) = .fromOwnedSlice(try to.dupe(@TypeOf(column.items[0]), column.items));
+            assert(@field(out, name).capacity == column.items.len);
+            column.clearAndFree(from);
+        }
+        assert(out.polyCount() == polys and out.layerCount() == layers);
         return out;
     }
 };

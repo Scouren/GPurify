@@ -61,7 +61,7 @@ one of gf180mcu's.
 
 The cells showed a new one: as shipped, LVS was clean on 1 of 229 gf180mcu cells
 and 64 of 84 ihp_sg13g2 cells, and the sky130 netlists' sizes were misread. Now
-220 of 229 and 80 of 84 match; tests/xcheck/cells.tsv has every cell that does not.
+220 of 229 and 84 of 84 match; tests/xcheck/cells.tsv has every cell that does not.
 
 A gate no recogniser takes was dropped without a word; the three decks name it
 now (`gate.unrecognised`). Until that is judged cell by cell, hierarchical ERC

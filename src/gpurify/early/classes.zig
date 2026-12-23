@@ -122,7 +122,7 @@ pub fn measureClass(source: Source) Class {
 /// reads its operands' shapes within its own lengths.
 pub fn layerClass(op: DerivedOp) Class {
     return switch (op) {
-        .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents => .local,
+        .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners => .local,
         .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented => .local,
         .with_text, .texts_outside, .extended, .in_cells => .local,
         .nets, .nets_touching, .supply_nets => .connectivity,

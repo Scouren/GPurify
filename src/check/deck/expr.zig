@@ -22,7 +22,7 @@
 //! - `pub inline fn placements(comptime patterns: []const []const u8) Expr`
 //! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `gaps`, `gapsTo`, `overlapping`, `covering`,
 //!   `notCovering`, `extended`, `interacting`, `notInteracting`, `interactingCount`, `notInteractingCount`, `inside`, `outside`, `insidePart`,
-//!   `outsidePart`, `holes`, `extents`, `edges`, `rectangles`, `nonRectangles`, `squares`,
+//!   `outsidePart`, `holes`, `extents`, `corners`, `edges`, `rectangles`, `nonRectangles`, `squares`,
 //!   `nonSquares`, `horizontal`, `vertical`, `withBboxMax`, `withBboxMin`, `withHoles`, `withRect`, `withoutRect`,
 //!   `withText`, `withTextAnyCase`, `withoutText`, `textsOutside`, `inCells`, `notInCells`,
 //!   `withArea`, `withWidth`, `withLength` (each `(comptime e: Expr, comptime ..) Expr`)
@@ -154,6 +154,12 @@ pub const Expr = struct {
 
     pub inline fn extents(comptime e: Expr) Expr {
         return comptime e.call(.extents, null, &.{});
+    }
+
+    /// `.corners(half)`: a square round each right-angle corner; 0 or less
+    /// is refused.
+    pub inline fn corners(comptime e: Expr, comptime half: Dbu) Expr {
+        return comptime e.call(.{ .corners = half }, null, &.{}).withFault(if (half <= 0) "`.corners` takes a length above 0" else null);
     }
 
     pub inline fn edges(comptime e: Expr) Expr {

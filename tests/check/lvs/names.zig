@@ -246,3 +246,53 @@ test "renaming tool-generated nets never changes the verdict" {
     }
     try testing.expect(bound > 10);
 }
+
+/// A resistor between two nets, the first named `used`, and one net on no
+/// device per entry of `idle`, named or not, in that order after them.
+fn withIdle(used: ?StrId, idle: []const ?StrId) !Graph {
+    var b = common.GraphBuilder.init(@intCast(2 + idle.len));
+    defer b.deinit();
+    _ = try b.deviceWithParams(.resistor, common.res, &.{ .{ .{ .pin = 0 }, 0 }, .{ .{ .pin = 0 }, 1 } }, &.{.{ value, 5 }});
+    if (used) |n| try b.nameNet(0, n);
+    for (idle, 2..) |name, net| if (name) |n| try b.nameNet(@intCast(net), n);
+    return b.finish();
+}
+
+test "a port no device uses pairs by its name alone" {
+    // Oracle: hand-worked. The reference has a resistor and the unused ports
+    // p and q. A layout with an idle net of each name is that circuit,
+    // whatever unlabelled wires it has besides; one without a label q, or
+    // with q on the resistor, has no port q, and q is the net to blame. As
+    // many idle nets on both sides, or fewer, never make up for the name.
+    const p = id(70);
+    const q = id(71);
+    var reference = try withIdle(null, &.{ p, q });
+    defer reference.deinit(gpa);
+    const Case = struct { used: ?StrId = null, idle: []const ?StrId, matches: bool };
+    var wrong: usize = 0;
+    for ([_]Case{
+        .{ .idle = &.{ p, q }, .matches = true },
+        .{ .idle = &.{ q, p }, .matches = true },
+        .{ .idle = &.{ null, q, null, p, null }, .matches = true },
+        .{ .idle = &.{p}, .matches = false },
+        .{ .idle = &.{ p, null }, .matches = false },
+        .{ .idle = &.{ null, p, null }, .matches = false },
+        .{ .idle = &.{ p, id(72) }, .matches = false },
+        .{ .used = q, .idle = &.{ p, null }, .matches = false },
+        .{ .used = q, .idle = &.{p}, .matches = false },
+        .{ .used = q, .idle = &.{ null, null, p }, .matches = false },
+    }, 0..) |case, k| {
+        var layout = try withIdle(case.used, case.idle);
+        defer layout.deinit(gpa);
+        var r = try common.compareWith(&layout, &reference, common.decisive(), &.{});
+        defer r.deinit(gpa);
+        var blamed = [2]bool{ false, false };
+        for (r.found.items) |d| for (&blamed, 2..) |*b, net| {
+            b.* = b.* or common.blamesNet(d, .reference, @intCast(net));
+        };
+        if ((r.verdict == .match) == case.matches and !blamed[0] and blamed[1] != case.matches) continue;
+        wrong += 1;
+        std.debug.print("case {d}: {t}, p blamed {}, q blamed {}\n", .{ k, r.verdict, blamed[0], blamed[1] });
+    }
+    try testing.expectEqual(0, wrong);
+}

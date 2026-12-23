@@ -26,6 +26,7 @@ const text =
     \\layer long = m.with_bbox_max(> 1000nm)
     \\layer ringed = m.with_holes(>= 1, < 4)
     \\layer near = m.gaps(< 40nm)
+    \\layer turns = m.corners(5nm)
     \\layer near_v = m.gaps(v, < 45nm)
     \\layer thin = v.non_squares().with_bbox_min(>= 100nm, < 200nm)
     \\layer roomy = m.with_rect(300nm x 100nm)
@@ -164,6 +165,7 @@ fn build(b: *DeckBuilder) anyerror!void {
     try b.derived("long", l("m").withBboxMax(&.{.{ .above = 1000 }}));
     try b.derived("ringed", l("m").withHoles(&.{ .{ .at_least = 1 }, .{ .below = 4 } }));
     try b.derived("near", l("m").gaps(40));
+    try b.derived("turns", l("m").corners(5));
     try b.derived("near_v", l("m").gapsTo(l("v"), 45));
     try b.derived("thin", l("v").nonSquares().withBboxMin(&.{ .{ .at_least = 100 }, .{ .below = 200 } }));
     try b.derived("roomy", l("m").withRect(300, 100));

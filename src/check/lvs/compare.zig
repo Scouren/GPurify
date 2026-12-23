@@ -214,6 +214,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (controls.equivalence_points) {
         try names_mod.equivalenceSeedsInto(gpa, &w.layout, &w.reference, @intCast(w.ports.items.len + controls.same_nets.len), &w.seeds);
     }
+    try names_mod.idleSeedsInto(gpa, &w.layout, &w.reference, &w.seeds);
     // `lvs subtypes loose`: one kind's models start in one class (L28).
     const loose = controls.subtypes == .loose;
     const settled = try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, loose, &w.partition);

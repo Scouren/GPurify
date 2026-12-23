@@ -201,6 +201,18 @@ lowest, keeping the first name), on the layout, the reference or both (the defau
 `bjt`, `resistor`, `capacitor`, `diode`, `inductor`. A model filtered is one `lvs ignore` does not
 name; a black box is never shorted; a target is filtered once per side.
 
+A tie cell is one use. sky130's `conb_1` ties each output to its supply through a marked piece of
+poly, a resistor of model `short` in the layout and in the PDK's netlist, and the shipped deck
+compares the two. A reference that writes the output as the supply net itself has no such device.
+For that reference, add to the deck:
+
+```text
+lvs filter "short" short layout
+```
+
+The layout's `short` devices are then joined, not compared: a tie cell whose marker is missing or
+drawn twice matches too.
+
 **`lvs supply`** names the power and ground nets the `c` option reads, by layout label, as
 Calibre's `LVS POWER NAME` and `LVS GROUND NAME` together. `filter_unused c` needs at least one.
 Several `lvs supply` lines add up; a name is stated once.
@@ -408,7 +420,8 @@ already left out on both sides, and a named port that reaches no device inside i
 **`lvs ports_by_name`** holds each port of the reference's top cell to the layout net its name
 labels, as KLayout's `flag_missing_ports` does, so swapped pad labels or a missing label are
 reported rather than matched by structure. Without it, names only break ties between nets nothing
-else tells apart.
+else tells apart. A net on no device has its name alone: an unused port of the reference pairs
+with the layout net on no device labelled with its name, and with no other.
 
 **`lvs same_nets`** pairs the layout net labelled with the first name with the reference net of
 the second, which need not be a port, as KLayout's `same_nets!` does. The two pair with each other

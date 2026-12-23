@@ -3,9 +3,11 @@
 //! names seed no pairing and break no tie. `lvs equivalence_points` makes
 //! every user name both sides give a net seed the pairing: the layout net
 //! labelled with it and the reference net of that name start in one class,
-//! as `lvs same_nets` rows do. In: the two reduced graphs, the deck's
-//! patterns and the run's string table. Out: seeds appended after the
-//! ports' and `same_nets`'s, and the names refinement reads.
+//! as `lvs same_nets` rows do. A net on no device, an unused port's, has its
+//! name alone to pair it by, so it seeds without a statement. In: the two
+//! reduced graphs, the deck's patterns and the run's string table. Out:
+//! seeds appended after the ports' and `same_nets`'s, and the names
+//! refinement reads.
 //!
 //! A pattern matches the whole name: `*` any run, `?` one byte, `#` a run
 //! of ASCII digits, none included (Calibre's `^n[0-9]*$` is `n#`), every
@@ -17,6 +19,7 @@
 //! - `pub fn isUserName(patterns: []const []const u8, strings: ?*const StrTable, name: StrId) bool`
 //! - `pub fn userNamesInto(gpa: Allocator, g: *Graph, patterns: []const []const u8, strings: ?*const StrTable, saved: *std.ArrayList(?StrId)) Allocator.Error!void`
 //! - `pub fn equivalenceSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, first: u32, seeds: *std.ArrayList(u32)) Allocator.Error!void`
+//! - `pub fn idleSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, seeds: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -116,6 +119,39 @@ pub fn equivalenceSeedsInto(gpa: Allocator, layout: *const Graph, reference: *co
         const slot = &seeds.items[side.base + net];
         if (slot.* == no_net) slot.* = first + @as(u32, @intCast(at));
     };
+}
+
+/// Seeds every named net on no device: one with the other side's idle net
+/// of that name, or on its own when there is none, past the ranks `seeds`
+/// holds. No other net is told apart from it, neither a floating wire nor
+/// a second unused port. `seeds` is sized as `equivalenceSeedsInto` sizes it.
+pub fn idleSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, seeds: *std.ArrayList(u32)) Allocator.Error!void {
+    const split = layout.deviceCount() + layout.netCount();
+    const total = @as(usize, split) + reference.deviceCount() + reference.netCount();
+    const Idle = struct { name: u32, node: u32 };
+    var idle: std.ArrayList(Idle) = .empty;
+    defer idle.deinit(gpa);
+    for ([_]*const Graph{ layout, reference }, [_]u32{ layout.deviceCount(), split + reference.deviceCount() }) |g, base| {
+        for (g.net_name.items, 0..) |name, n| if (name) |id| {
+            if (g.terminalsOn(@intCast(n)).devices.len == 0) try idle.append(gpa, .{ .name = @backingInt(id), .node = base + @as(u32, @intCast(n)) });
+        };
+    }
+    if (idle.items.len == 0) return;
+    if (seeds.items.len == 0) try seeds.appendNTimes(gpa, no_net, total);
+    assert(seeds.items.len == total);
+    var rank: u32 = 0;
+    for (seeds.items) |s| if (s != no_net) {
+        rank = @max(rank, s + 1);
+    };
+    std.mem.sortUnstable(Idle, idle.items, {}, struct {
+        fn less(_: void, a: Idle, b: Idle) bool {
+            return a.name < b.name or (a.name == b.name and a.node < b.node);
+        }
+    }.less);
+    for (idle.items, 0..) |net, i| {
+        if (i > 0 and idle.items[i - 1].name != net.name) rank += 1;
+        if (seeds.items[net.node] == no_net) seeds.items[net.node] = rank;
+    }
 }
 
 // ---- private ----

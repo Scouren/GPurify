@@ -331,6 +331,13 @@ pub const DeckBuilder = struct {
         var paths: @TypeOf(b.doc.reports.path) = .empty;
         for (b.doc.reports.path.items) |r| if (b.stated(r.rule)) try paths.append(arena, r);
         b.doc.reports.path = paths;
+        // And its measure program, in a list of its own likewise; a rule
+        // replaced by one of another kind has none.
+        var programs: @TypeOf(b.doc.measures.rules) = .empty;
+        for (b.doc.measures.rules.items) |r| for (b.doc.rules.items) |s| {
+            if (std.mem.eql(u8, s.id, r.rule) and std.mem.eql(u8, s.kind, "measure")) try programs.append(arena, r);
+        };
+        b.doc.measures.rules = programs;
         const d = try ingest_deck.lower(arena, gpa, &b.doc, b.strings, &diag.deck);
         var cd = try compile.fromDeck(gpa, d, b.grid, b.strings, diag);
         errdefer cd.deinit(gpa);
