@@ -263,14 +263,15 @@ pub fn onTrack(c: Ctx) Error!Rule {
 /// Files a derived layer `read`'s net sources (`RuleSet.netSources`), once
 /// per layer: the conductors it is computed from and, down every other
 /// operand, the drawn layers. A shape of it on no net of its own takes the
-/// net of the source shapes it overlaps. A drawn layer or a conductor needs
-/// none.
+/// net of the source shapes it overlaps. A layer picked out of a conductor
+/// by another layer reads the conductor alone: the other lies over the shape
+/// without being on its net. A drawn layer or a conductor needs none.
 pub fn fileNetSources(c: Ctx, read: LayerId) Error!void {
     if (!c.layers.isDerived(read) or isConductor(c, read)) return;
     if (std.mem.indexOfScalar(LayerId, c.rs.net_source_layer.items, read) != null) return;
     var drawn: std.ArrayList(LayerId) = .empty;
     var todo: std.ArrayList(LayerId) = .empty;
-    try todo.append(c.r.scratch, read);
+    try todo.append(c.r.scratch, pickedConductor(c, read) orelse read);
     while (todo.pop()) |next| {
         if (c.layers.isDerived(next) and !isConductor(c, next)) {
             try todo.appendSlice(c.r.scratch, c.layers.operands(next));
@@ -311,6 +312,16 @@ fn refuseMasks(r: Reader, param: []const u8) Error!void {
 
 fn isConductor(c: Ctx, layer: LayerId) bool {
     return std.mem.indexOfScalar(LayerId, c.conductors, layer) != null;
+}
+
+/// The conductor `layer`'s shapes are picked or cut out of, if they are.
+fn pickedConductor(c: Ctx, layer: LayerId) ?LayerId {
+    var at = layer;
+    while (!isConductor(c, at)) : (at = c.layers.operands(at)[0]) switch (c.layers.op(at) orelse return null) {
+        .not, .interacting, .touching, .inside, .outside, .overlapping, .covering => {},
+        else => return null,
+    };
+    return at;
 }
 
 fn lessLayer(_: void, a: LayerId, b: LayerId) bool {

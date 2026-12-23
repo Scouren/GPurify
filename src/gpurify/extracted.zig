@@ -34,6 +34,10 @@ pub const Extracted = struct {
     /// Net names from labels, bound as drawn: an open names every piece, a
     /// short carries every name.
     ports: topology.PortTable = .{},
+    /// The nets a layer of no stated resistance (`pex <layer> sheet
+    /// unstated`) alone holds together, ascending: no resistance network
+    /// takes one. Empty without such a layer.
+    bridged: std.ArrayList(topology.bridge.Bridged) = .empty,
 };
 
 /// `ConductingChannel`/`Geometry`: a channel marker over conductor, or a
@@ -44,9 +48,11 @@ pub const Error = topology.channel.ChannelError || topology.port.PortError || Al
 
 pub const Diagnostic = topology.channel.ChannelDiagnostic;
 
-/// `extractLayout` over a `Loaded`.
+/// `extractLayout` over a `Loaded`, with its `bridged` nets.
 pub fn extract(extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted {
-    return extractLayout(extract_arena, &loaded.store, &loaded.deck.deck, &loaded.provenance, diag);
+    var out = try extractLayout(extract_arena, &loaded.store, &loaded.deck.deck, &loaded.provenance, diag);
+    try topology.bridge.bridgedInto(extract_arena, &loaded.store, &loaded.deck.deck.connectivity, out.nets.netColumn(), out.nets.netCount(), &out.bridged);
+    return out;
 }
 
 /// The second derivation: every layer of the deck selected by net, or

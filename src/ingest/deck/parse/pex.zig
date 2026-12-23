@@ -42,10 +42,17 @@ const pex_key_list = blk: {
     break :blk s;
 };
 
-/// `pex <layer> <key> <value> ..`: one row, every key but the optional ones required.
+/// `pex <layer> <key> <value> ..`: one row, every key but the optional ones
+/// required; or `pex <layer> sheet unstated`, alone.
 pub fn pex(p: *Parser) PErr!void {
     const layer = try p.layerWord();
     for (p.out.pex.items) |row| if (eql(row.layer, layer)) return p.failTok(p.toks[p.pos - 1], "`{s}` already has a pex row", .{layer});
+    for (p.out.connectivity.unstated.items) |l| if (eql(l, layer)) return p.failTok(p.toks[p.pos - 1], "`{s}` already has a pex row, `sheet unstated`", .{layer});
+    if (p.is("sheet") and p.pos + 1 < p.toks.len and eql(p.text(p.toks[p.pos + 1]), "unstated")) {
+        p.pos += 2;
+        if (!p.lineEnd()) return p.failTok(p.peek(), "pex `{s}` sheet unstated stands alone: the layer has no other value", .{layer});
+        return p.out.connectivity.unstated.append(p.arena, layer);
+    }
     const row = try pexValues(p, layer);
     var missing: std.ArrayList([]const u8) = .empty;
     for (kinds.pex_keys, row) |key, v| {
@@ -493,6 +500,7 @@ fn pexValues(p: *Parser, layer: []const u8) PErr!tables.CornerValues {
         layer: []const u8,
         row: tables.CornerValues = @splat(null),
         pub fn read(r: *@This(), q: *Parser, at: usize, key: []const u8) PErr!bool {
+            if (eql(key, "sheet") and q.is("unstated")) return q.failTok(q.peek(), "`sheet unstated` stands alone on a `pex <layer>` line: `{s}` has another value here, or this is a corner", .{r.layer});
             const v = try q.value();
             const number = (try convert.quantity(q, v, kinds.pex_keys[at][1], key)).toF64();
             // A thickness, and a dielectric that is stated, are positive; a

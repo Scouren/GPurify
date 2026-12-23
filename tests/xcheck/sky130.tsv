@@ -48,7 +48,7 @@ dnwell.3 dnwell.3.notch	dnwell.3	MRW_dnwell.SP.1	agrees
 nwell.1	nwell.1	MR_nwell.WID.1	agrees	
 nwell.2a nwell.2a.notch	nwell.2a	MR_nwell.SP.1	agrees	
 nwell.6	nwell.6	MR_nwell.ENC.1	agrees	
-nwell.9	nwell.9	MR_nwell.CON.1	agrees	
+nwell.9	nwell.9	MR_nwell.CON.1	differs	on structures of other checks only (cross.tsv)
 hvtp.1	hvtp.1	MR_hvtp.WID.1	agrees	
 hvtp.2 hvtp.2.notch	hvtp.2	MR_hvtp.SP.1	agrees	
 hvtr.1	hvtr.1	hvtr.1	agrees	
@@ -71,7 +71,7 @@ nsd.1	nsd.1	MR_nsdm.WID.1 MR_nsdm.WID.2	agrees
 nsd.2 nsd.2.notch nsd.2.cross	nsd.2	MR_nsdm.SP.1 MR_nsdm.SP.2	agrees	
 psd.1	psd.1	MR_psdm.WID.1 MR_psdm.WID.2	agrees	
 psd.2 psd.2.notch psd.2.cross	psd.2	MR_psdm.SP.1 MR_psdm.SP.2	agrees	
-nsd.8	nsd.8	nsdm_psdm_overlap	agrees	
+nsd.8	nsd.8	nsdm_psdm_overlap	differs	on structures of other checks only (cross.tsv)
 licon.1	licon.1	licon.1 licon.1_c MR_licon.WID.1	agrees	
 licon.1b	licon.1b	MR_licon.WID.2	differs	on structures of other checks only (cross.tsv)
 licon.2	licon.2	MR_licon.SP.1	agrees	
@@ -82,7 +82,7 @@ licon.13	licon.13	licon.13 licon.13_a	agrees
 licon.17	licon.17	licon.17	agrees	
 li.1	li.1	li.1	agrees	
 li.1a	li.1a	-	theirs_missing	sky130A_mr.drc has no check for it
-li.3 li.3.notch	li.3	li.3	agrees	
+li.3 li.3.notch	li.3	li.3	differs	on structures of other checks only (cross.tsv)
 li.5	li.5	li.5	differs	on structures of other checks only (cross.tsv)
 li.6	li.6	li.6	agrees	
 li.7	li.7	MR_li.WID.4	agrees	

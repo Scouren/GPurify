@@ -13,11 +13,13 @@ Every integer and float is little-endian, and nothing is padded.
 | Field | Type | Meaning |
 |---|---|---|
 | magic | 4 bytes | `GPDB` |
-| version | u32 | 1 |
+| version | u32 | 1, or 2 for a file with notes |
 | net count | u32 | One per layout net, numbered from 0 |
 | net names | per net: u32 length, then the bytes | The net's label; length 0 for an unlabelled net |
 | network count | u32 | The nominal first, then each corner in deck order |
 | networks | per network, below | |
+| note count | u32 | Version 2 only |
+| notes | per note: u32 length, then the bytes | Version 2 only: what every network leaves out |
 
 Each network:
 
@@ -37,7 +39,11 @@ Each network:
 A net's nodes are one run of rows, nets ascending, and the elements are sorted by near node, as
 the SPEF, DSPF and SPICE writers read them. A reader refuses a file with another magic or
 version, a count that runs past the end of the file, a node past its network's node count, a net
-past the net count, an unknown kind, or bytes after the last network.
+past the net count, an unknown kind, or bytes after the last field.
+
+The notes are there when the deck states `pex <layer> sheet unstated`: one line per such layer,
+and one per net only it joins. A net on such a layer has more capacitance than its elements add
+up to, so a reader that knows version 1 only refuses the file rather than miss that.
 
 ## Example
 

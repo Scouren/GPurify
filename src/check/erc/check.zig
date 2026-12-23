@@ -11,12 +11,13 @@
 //! Contents:
 //! - `pub const Inputs = struct`
 //! - `pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
-//! - `pub const boltzmann_ev_per_k: f64`, `pub const budget_unused_id: []const u8`
+//! - `pub const boltzmann_ev_per_k: f64`, `pub const budget_unused_id: []const u8`, `pub const Unresolved = struct`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Bbox = geom.Bbox;
+const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const DesignIntent = @import("ingest").intent.DesignIntent;
 const report = @import("../report.zig");
@@ -46,6 +47,8 @@ const power_solve = @import("power/root.zig").solve;
 const Kelvin = @import("electrical/root.zig").tables.Kelvin;
 const MacroPinAntenna = @import("antenna/root.zig").tables.MacroPinAntenna;
 const RuleSet = @import("rule_set.zig").RuleSet;
+const RuleHead = @import("head.zig").RuleHead;
+const Kind = @import("kinds.zig").Kind;
 const Scratch = @import("scratch.zig").Scratch;
 const run_ = @import("run.zig");
 const thermal_out = @import("thermal/out.zig");
@@ -56,6 +59,15 @@ pub const boltzmann_ev_per_k = @import("electrical/root.zig").tables.boltzmann_e
 /// The warning row of a net whose budget simulated currents replaced
 /// (catalog ERC-E14); a caller passing `Inputs.currents` interns it.
 pub const budget_unused_id = "erc.budget_unused";
+
+/// A refused rule and a net of `Process.bridged` behind it.
+pub const Unresolved = struct {
+    rule: StrId,
+    net: NetId,
+    /// False for a rule over paths of its own, which may have been refused
+    /// for another cause.
+    certain: bool,
+};
 
 /// What one ERC run reads.
 pub const Inputs = struct {
@@ -84,6 +96,9 @@ pub const Inputs = struct {
     /// What a circuit simulator answered for the simulated kinds (catalog
     /// ERC-H5); null refuses their rows.
     simulated: ?*const @import("sim/root.zig").Simulated = null,
+    /// Where a rule refused over a net with no known resistance is named,
+    /// in `gpa` memory the caller frees; null: nowhere.
+    unresolved: ?*std.ArrayList(Unresolved) = null,
     /// Heat a caller places on the die (`--power`, catalog ERC-E15), each
     /// source in the substrate cell under its point.
     heat: thermal_out.Heat = .{},
@@ -106,11 +121,19 @@ pub const Inputs = struct {
     dynamic: ?*@import("power/root.zig").drops.DynamicOut = null,
 };
 
+/// The kinds that read a solved supply grid.
+const grid_kinds = [_]Kind{ .ir_drop, .em_current_density, .em_rms, .em_peak, .electromigration, .dynamic_ir_drop, .thermal_map, .em_thermal, .reliability };
+
+/// The kinds that build a network of their own over a path's nets, and
+/// refuse the row when one has no known resistance.
+const path_kinds = [_]Kind{ .esd_path, .esd_window, .esd_bump_p2p, .esd_transient, .esd_pin_pair, .esd_clamp_resistance, .esd_cross_domain };
+
 /// Runs every row of `rs` over one extracted design, appending to `out`
 /// and exactly one `RuleRun` per row to `runs`. Every shared table is built
 /// once, in `gpa` scratch freed on return.
 pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
     const d = in.design;
+    const first_run = runs.items.len;
     var net_facts: facts.NetFacts = .{};
     defer net_facts.deinit(gpa);
     try facts.classifyNetsInto(gpa, d.nets, d.devices, &net_facts);
@@ -233,10 +256,31 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
         .activity = in.activity,
         .dynamic = in.dynamic,
     }, &scratch, out, runs);
+    // Rows over a network that left a net out for its unknown resistance
+    // keep what they found on the rest, and have not run.
+    var left_out: ?NetId = if (grid.bridged_net.items.len != 0) grid.bridged_net.items[0] else null;
+    for (&more_grid) |*g| if (left_out == null and g.bridged_net.items.len != 0) {
+        left_out = g.bridged_net.items[0];
+    };
+    const new = runs.items[first_run..];
+    if (left_out) |net| for (grid_kinds) |k| try refuseRows(gpa, rs.head(k), net, new, in.unresolved);
+    if (networks.bridged_net.items.len != 0) try refuseRows(gpa, rs.head(.p2p_resistance), networks.bridged_net.items[0], new, in.unresolved);
+    if (in.unresolved) |list| if (in.process.bridged.len != 0) for (path_kinds) |k| for (rs.head(k).rule.items) |id| for (new) |run| {
+        if (run.rule == id and run.outcome == .refused) try list.append(gpa, .{ .rule = id, .net = in.process.bridged[0].net, .certain = false });
+    };
     if (in.currents) |c| try recordBudgetsUnused(gpa, d, c, &intent, in.strings, out, runs);
 }
 
 // ---- private ----
+
+/// Turns the runs of `head`'s rules from ran to refused over `net`.
+fn refuseRows(gpa: Allocator, head: *const RuleHead, net: NetId, runs: []RuleRun, unresolved: ?*std.ArrayList(Unresolved)) Allocator.Error!void {
+    for (head.rule.items) |id| for (runs) |*run| {
+        if (run.rule != id or run.outcome != .ran) continue;
+        run.outcome = .refused;
+        if (unresolved) |list| try list.append(gpa, .{ .rule = id, .net = net, .certain = true });
+    };
+}
 
 /// One `erc.budget_unused` warning per net whose budget the simulated
 /// currents replaced, at the net's lowest polygon: measured the net's
@@ -267,11 +311,11 @@ fn buildAndSolve(gpa: Allocator, d: Design, intent: *const IntentMap, loads: Loa
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },
     };
-    // Every piece floating still has findings to report; nothing at all
-    // has none.
+    // Every piece floating, or of an unknown resistance, still has findings
+    // to report; nothing at all has none.
     if (grid.isEmpty()) {
         solution.feed_current.clearRetainingCapacity();
-        return if (grid.floating_net.items.len == 0) .no_supply else .{ .solved = .{ .grid = grid, .solution = solution } };
+        return if (grid.floating_net.items.len + grid.bridged_net.items.len == 0) .no_supply else .{ .solved = .{ .grid = grid, .solution = solution } };
     }
     power_solve.solveInto(gpa, grid, &scratch.solve, solution, &diag) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,

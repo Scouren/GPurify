@@ -54,7 +54,7 @@ pub fn choicesInto(gpa: Allocator, cd: *const CompiledDeck, out: *std.ArrayList(
     const stack = deck.stack;
     const per_dbu = 1000.0 / @as(f64, @floatFromInt(cd.grid.dbu_per_um));
     for (deck.connectivity.conductors) |layer| {
-        if (extract.isGlobal(deck.connectivity.global, layer)) continue;
+        if (extract.isGlobal(deck.connectivity.bare, layer)) continue;
         const l = @backingInt(layer);
         const thickness = value(stack.thickness_nm, l);
         if (!(thickness > 0.0 and value(stack.height_nm, l) > 0.0)) continue;

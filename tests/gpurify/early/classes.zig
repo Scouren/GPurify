@@ -64,6 +64,7 @@ const extra_deck =
     \\rule map via_map(v1, m1, m2; below_min: 100nm, below_max: 1um, above_min: 100nm, above_max: 1um, cut: 100nm x 100nm)
     \\rule mxc max_space(v1) <= 2um
     \\rule cs space(v1, center) >= 300nm
+    \\rule vas via_array_space(v1; array: 15) >= 280nm
     \\rule ar aspect_ratio(m1) <= 3
     \\rule cc size(v1; allowed: [200nm x 200nm, 100nm x 300nm])
     \\rule ia interior_angle(p) >= 87deg
@@ -114,7 +115,6 @@ const vacuous = [_][]const u8{
     "minimum_cut",
     "metal_width_via",
     "max_cut_spacing",
-    "via_array_spacing",
     "cut_class_spacing",
     "attached_wide_spacing",
     "polygon_validity",

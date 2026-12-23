@@ -104,6 +104,11 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("psd_c", l("pact").not(l("gatpoly")).group().@"and"(l("nwell")));
     try b.derived("ptap", l("pact").not(l("gatpoly")).group().not(l("nwell")));
     try b.derived("gatpoly_c", l("gatpoly").not(l("res_mk")));
+    try b.derived("pwell_own", l("nwell").holes().@"and"(l("nbulay")).group().@"or"(l("digisub").not(l("nwell")).group()).group().not(l("pwell_block")));
+    try b.derived("psub", l("activ").not(l("nwell")).group().not(l("pwell_block")).group().not(l("pwell_own")));
+    try b.derived("psub_tie", l("ptap").@"and"(l("psub")));
+    try b.derived("pwell_tie", l("ptap").@"and"(l("pwell_own")));
+    try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")));
     try b.derived("pact_nw", l("pact").@"and"(l("nwell")));
     try b.derived("pact_pw", l("pact").not(l("nwell")).group().not(l("pwell_block")));
     try b.derived("nact_pw", l("nact").not(l("nwell")).group().not(l("pwell_block")));

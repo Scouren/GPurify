@@ -82,7 +82,7 @@ test "a GPDB file reads back every corner's network byte for byte, with its name
     try entries.append(a, .{ .name = "nominal", .temperature_k = r.loaded.deck.deck.temperature.?.raw, .network = &o.parasitics.? });
     for (o.corners.items) |*c| try entries.append(a, .{ .name = r.loaded.strings.resolve(c.name), .temperature_k = c.temperature_k, .network = &c.network });
     var out: std.Io.Writer.Allocating = .init(a);
-    try ex.gpdb.write(&out.writer, net_name, entries.items);
+    try ex.gpdb.write(&out.writer, net_name, entries.items, &.{});
     var db: extract.gpdb.Database = .{};
     var diag: extract.gpdb.Diagnostic = .{};
     extract.gpdb.readInto(a, out.written(), &db, &diag) catch |e| {

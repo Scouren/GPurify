@@ -30,6 +30,8 @@
 //! - `pub fn notesOf(arena: Allocator, loaded: *const Loaded, corner: *const ProcessCorner) Allocator.Error![]const []const u8`
 //! - `pub const Moved = struct { stack, edits }`
 //! - `pub fn moved(arena: Allocator, grid: Grid, stack: *const ProcessStack, s: Sensitivity, sign: f64, edit: *[1]CornerEdit) Allocator.Error!?Moved`
+//! - `pub fn layerName(loaded: *const Loaded, layer: LayerId) []const u8`
+//! - `pub fn netName(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, net: u32) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -201,19 +203,20 @@ pub fn moved(arena: Allocator, grid: Grid, stack: *const ProcessStack, s: Sensit
     return .{ .stack = out, .edits = &.{} };
 }
 
-// ---- private ----
-
-fn layerName(loaded: *const Loaded, layer: LayerId) []const u8 {
+/// A layer as the deck names it; asserts it is one of the deck's.
+pub fn layerName(loaded: *const Loaded, layer: LayerId) []const u8 {
     assert(@backingInt(layer) < loaded.deck.deck.layers.len());
     return loaded.strings.resolve(loaded.deck.deck.layers.name(layer));
 }
 
 /// A net by its label, else by its number.
-fn netName(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, net: u32) Allocator.Error![]const u8 {
+pub fn netName(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, net: u32) Allocator.Error![]const u8 {
     if (net == extract.none) return "(none)";
     if (extracted.ports.nameOf(@fromBackingInt(net))) |id| return loaded.strings.resolve(id);
     return std.fmt.allocPrint(arena, "#{d}", .{net});
 }
+
+// ---- private ----
 
 /// One edited layer's pieces into `builder`: per net, the merged rows sized
 /// by the bias and moved by the shift; then any two nets' pieces that touch

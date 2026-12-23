@@ -30,7 +30,7 @@ pub fn gridInto(arena: Allocator, loaded: *const Loaded, extracted: *const Extra
     var intent: erc.facts.IntentMap = .{};
     try erc.facts.resolveIntentInto(arena, if (loaded.intent) |*i| i else null, &extracted.ports, &extracted.nets, &intent);
     const deck = &loaded.deck.deck;
-    const process: erc.power_grid.Process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity };
+    const process: erc.power_grid.Process = .{ .grid = loaded.grid, .stack = &deck.stack, .connectivity = &deck.connectivity, .bridged = extracted.bridged.items };
     var diag: erc.power_grid.PowerDiag = .{};
     erc.power_extract.extractInto(arena, &loaded.store, &extracted.nets, &extracted.devices, &intent, .{}, process, grid, &diag) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
