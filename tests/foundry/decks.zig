@@ -156,8 +156,8 @@ test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
     try tmp.dir.writeFile(io, .{ .sub_path = "rules.gds", .data = sheet.items });
     const rules_gds = try tmp.dir.realPathFileAlloc(io, "rules.gds", a);
     try layouts.append(a, .{ .name = "rules", .gds = rules_gds, .style = .gf, .runs = try gfRun(a, script, "all,-density,-geom,-antenna") });
-    for (&gf180_dies.all) |*d| {
-        const name = try std.fmt.allocPrint(a, "die-{s}-{s}", .{ d.check, if (d.fails) "fail" else "pass" });
+    for (&gf180_dies.all, 0..) |*d, i| {
+        const name = try std.fmt.allocPrint(a, "die{d}-{s}-{s}", .{ i, d.check, if (d.fails) "fail" else "pass" });
         const file = try std.fmt.allocPrint(a, "{s}.gds", .{name});
         var bytes: std.ArrayList(u8) = .empty;
         try gf180_dies.write(a, d, &bytes);

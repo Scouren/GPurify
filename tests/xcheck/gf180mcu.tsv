@@ -51,8 +51,8 @@ LPW.1_3.3V	LPW.1_LV	LPW.1_LV	differs	on structures of other checks only (cross.t
 LPW.1_5V	LPW.1_MV	LPW.1_MV	agrees	
 LPW.3	LPW.3	LPW.3	agrees	
 LPW.11	LPW.11	LPW.11	agrees	
-NW.2a_3.3V NW.2a_3.3V.mixed NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	differs	on structures of other checks only (cross.tsv)
-NW.2a_5V NW.2a_5V.notch NW.2a_5V.corner	NW.2a_MV	NW.2a_MV	differs	on structures of other checks only (cross.tsv)
+NW.2a_3.3V NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	differs	on structures of other checks only (cross.tsv)
+NW.2a_5V NW.2a_5V.mixed NW.2a_5V.notch NW.2a_5V.corner	NW.2a_MV	NW.2a_MV	differs	on structures of other checks only (cross.tsv)
 NW.3	NW.3	NW.3	agrees	
 DF.1a_3.3V	DF.1a_LV	DF.1a_LV	agrees	
 DF.1a_5V	DF.1a_MV	DF.1a_MV	agrees	
@@ -98,7 +98,7 @@ DV.1	DV.1	DV.1	agrees
 DV.2 DV.2.notch	DV.2	DV.2	agrees	
 DV.3	DV.3	DV.3	agrees	
 DV.5	DV.5	DV.5	agrees	
-DV.6	DV.6	DV.6	differs	on structures of other checks only (cross.tsv)
+DV.6	DV.6	DV.6	agrees	
 DV.8	DV.8	DV.8	agrees	
 PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	agrees	
 PL.1_5V	PL.1_MV	PL.1_MV	agrees	
@@ -178,23 +178,23 @@ M5.3	M5.3	M5.3	agrees
 M5.4	M5.4	M5.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 V1.1	V1.1	V1.1	differs	on structures of other checks only (cross.tsv)
 V1.2a V1.2a.corner	V1.2a	V1.2a	agrees	
-V1.2b	V1.2b	V1.2b	differs	on structures of other checks only (cross.tsv)
+V1.2b	V1.2b	V1.2b	agrees	
 V1.4a	V1.4a	V1.4a	agrees	
 V2.1	V2.1	V2.1	differs	on structures of other checks only (cross.tsv)
 V2.2a V2.2a.corner	V2.2a	V2.2a	agrees	
-V2.2b	V2.2b	V2.2b	differs	on structures of other checks only (cross.tsv)
+V2.2b	V2.2b	V2.2b	agrees	
 V2.4a	V2.4a	V2.4a	agrees	
 V3.1	V3.1	V3.1	differs	on structures of other checks only (cross.tsv)
 V3.2a V3.2a.corner	V3.2a	V3.2a	agrees	
-V3.2b	V3.2b	V3.2b	differs	on structures of other checks only (cross.tsv)
+V3.2b	V3.2b	V3.2b	agrees	
 V3.4a	V3.4a	V3.4a	agrees	
 V4.1	V4.1	V4.1	differs	on structures of other checks only (cross.tsv)
 V4.2a V4.2a.corner	V4.2a	V4.2a	agrees	
-V4.2b	V4.2b	V4.2b	differs	on structures of other checks only (cross.tsv)
+V4.2b	V4.2b	V4.2b	agrees	
 V4.4a	V4.4a	V4.4a	agrees	
 V5.1	V5.1	V5.1	differs	on structures of other checks only (cross.tsv)
 V5.2a V5.2a.corner	V5.2a	V5.2a	agrees	
-V5.2b	V5.2b	V5.2b	differs	on structures of other checks only (cross.tsv)
+V5.2b	V5.2b	V5.2b	agrees	
 V5.4a	V5.4a	V5.4a	agrees	
 V2.3b	V2.3b	V2.3b	agrees	
 V3.3b	V3.3b	V3.3b	agrees	
@@ -303,6 +303,10 @@ DCF.6a	DCF.6a	DCF.6a	agrees
 DCF.6b	DCF.6b	DCF.6b	agrees	
 DCF.6c	DCF.6c	DCF.6c	agrees	
 DCF.6d	DCF.6d	DCF.6d	agrees	
+DCF.6a.in	DCF.6a.in	-	theirs_missing	[DRM] DCF.6a is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
+DCF.6b.in	DCF.6b.in	-	theirs_missing	[DRM] DCF.6b is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
+DCF.6c.in	DCF.6c.in	-	theirs_missing	[DRM] DCF.6c is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
+DCF.6d.in	DCF.6d.in	-	theirs_missing	[DRM] DCF.6d is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
 DCF.8a	DCF.8a	DCF.8a	agrees	
 DE.2	DE.2	DE.2	agrees	
 DE.3	DE.3	DE.3	agrees	
@@ -342,6 +346,10 @@ DPF.6a	DPF.6a	DPF.6a	agrees
 DPF.6b	DPF.6b	DPF.6b	agrees	
 DPF.6c	DPF.6c	DPF.6c	agrees	
 DPF.6d	DPF.6d	DPF.6d	agrees	
+DPF.6a.in	DPF.6a.in	-	theirs_missing	[DRM] DPF.6a is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
+DPF.6b.in	DPF.6b.in	-	theirs_missing	[DRM] DPF.6b is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
+DPF.6c.in	DPF.6c.in	-	theirs_missing	[DRM] DPF.6c is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
+DPF.6d.in	DPF.6d.in	-	theirs_missing	[DRM] DPF.6d is a distance to the boundary, so it holds fill inside the well too; the foundry KLayout deck measures from outside alone
 DPF.8	DPF.8	DPF.8	agrees	
 DPF.9	DPF.9	DPF.9	agrees	
 DV.9	DV.9	DV.9	agrees	
@@ -359,8 +367,8 @@ EF.08	EF.08	EF.08	agrees
 EF.09	EF.09	EF.09	agrees	
 EF.10 EF.10.notch EF.10.corner	EF.10	EF.10	differs	on structures of other checks only (cross.tsv)
 EF.11 EF.11.notch EF.11.corner	EF.11	EF.11	agrees	
-EF.12	EF.12	EF.12	differs	on structures of other checks only (cross.tsv)
-EF.13	EF.13	EF.13	differs	on structures of other checks only (cross.tsv)
+EF.12 EF.12.on	EF.12	EF.12	agrees	
+EF.13 EF.13.on	EF.13	EF.13	agrees	
 EF.14	EF.14	EF.14	agrees	
 EF.15	EF.15	EF.15	agrees	
 EF.16a	EF.16a	EF.16a	agrees	
@@ -387,7 +395,7 @@ HRES.12a	HRES.12a	HRES.12a	agrees
 HRES.12b HRES.12b.big	HRES.12b	HRES.12b	agrees	
 HRES.9 HRES.9.on HRES.9.hole HRES.9.end	HRES.9	HRES.9	agrees	
 LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
-LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+LPW.2a_5V LPW.2a_5V.mixed	LPW.2a_MV	LPW.2a_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 LPW.5	LPW.5	LPW.5	agrees	
 LRES.6	LRES.6	LRES.6	agrees	
 LRES.9a	LRES.9a	LRES.9a	agrees	
@@ -405,7 +413,7 @@ MDN.10d MDN.10d.max	MDN.10d	MDN.10d	differs	on structures of other checks only (
 MDN.10ei	MDN.10ei	MDN.10ei	agrees	
 MDN.10eii	MDN.10eii	MDN.10eii	differs	on structures of other checks only (cross.tsv)
 MDN.10f MDN.10f.out	MDN.10f	MDN.10f	agrees	
-MDN.11 MDN.11.max MDN.11.drain MDN.11.out	MDN.11	MDN.11	differs	on structures of other checks only (cross.tsv)
+MDN.11 MDN.11.max MDN.11.drain MDN.11.out	MDN.11	MDN.11	agrees	
 MDN.12 MDN.12.out	MDN.12	MDN.12	differs	on structures of other checks only (cross.tsv)
 MDN.13a	MDN.13a	MDN.13a	agrees	
 MDN.13b	MDN.13b	MDN.13b	agrees	
@@ -435,7 +443,7 @@ MDN.9	MDN.9	MDN.9	agrees
 MDP.1	MDP.1	MDP.1	agrees	
 MDP.10 MDP.10.max MDP.10.out	MDP.10	MDP.10	differs	on structures of other checks only (cross.tsv)
 MDP.10a MDP.10a.own MDP.10a.owns MDP.10a.corner	MDP.10a	MDP.10a	agrees	
-MDP.10b MDP.10b.notch	MDP.10b	MDP.10b	agrees	
+MDP.10b MDP.10b.notch	MDP.10b	MDP.10b	differs	on structures of other checks only (cross.tsv)
 MDP.11 MDP.11.on	MDP.11	MDP.11	differs	on structures of other checks only (cross.tsv)
 MDP.12	MDP.12	MDP.12	agrees	
 MDP.13a	MDP.13a	MDP.13a	agrees	
@@ -470,7 +478,7 @@ MDP.9d MDP.9d.min	MDP.9d	MDP.9d	differs	on structures of other checks only (cros
 MDP.9ei	MDP.9ei	MDP.9ei	agrees	
 MDP.9eii	MDP.9eii	MDP.9eii	agrees	
 MDP.9f	MDP.9f	MDP.9f	agrees	
--	MIMTM.11	MIMTM.11	ours_missing	needs a kind: the total area of one layer inside each shape of another (FuseTop per Metal5 plate) against a maximum
+MIMTM.11	MIMTM.11	MIMTM.11	agrees	
 MIMTM.7	MIMTM.7	MIMTM.7	agrees	
 MIMTM.8b	MIMTM.8b	MIMTM.8b	agrees	
 MSLOT1.0	MSLOT1.0	MSLOT1.0	agrees	
@@ -543,17 +551,17 @@ NP.3d	NP.3d	NP.3d	agrees
 NP.3e	NP.3e	NP.3e	agrees	
 NP.4a	NP.4a	NP.4a	agrees	
 NP.4b	NP.4b	NP.4b	differs	on structures of other checks only (cross.tsv)
-NP.5b	NP.5b	NP.5b	agrees	
+NP.5b	NP.5b	NP.5b	differs	on structures of other checks only (cross.tsv)
 NP.5ci	NP.5ci	NP.5ci	differs	One pass structure of the unit layout has an NPLUS edge at 429 nm from the LVPWELL where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
 NP.5cii NP.5cii.side	NP.5cii	NP.5cii	agrees	
 NP.5di	NP.5di	NP.5di	agrees	
 NP.5dii	NP.5dii	NP.5dii	differs	on structures of other checks only (cross.tsv)
 NP.6	NP.6	NP.6	agrees	
 NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_3.3V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
-NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_5V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+NW.2b_5V NW.2b_5V.mixed	NW.2b_MV	NW.2b_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_5V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 O.CO.7	O.CO.7	O.CO.7	agrees	
 O.DF.3a O.DF.3a.notch O.DF.3a.corner	O.DF.3a	O.DF.3a	agrees	
-O.DF.6	O.DF.6	O.DF.6	differs	on structures of other checks only (cross.tsv)
+O.DF.6 O.DF.6.on	O.DF.6	O.DF.6	agrees	
 O.DF.9	O.DF.9	O.DF.9	agrees	
 O.PL.2	O.PL.2	O.PL.2	differs	on structures of other checks only (cross.tsv)
 O.PL.3a O.PL.3a.notch O.PL.3a.corner	O.PL.3a	O.PL.3a	agrees	
@@ -605,7 +613,7 @@ S.M1.1_LV	S.M1.1_LV	S.M1.1_LV	agrees
 S.PL.5a_MV	S.PL.5a_MV	S.PL.5a_MV	agrees	
 S.PL.5b_MV	S.PL.5b_MV	S.PL.5b_MV	agrees	
 SB.14a SB.14a.butt	SB.14a	SB.14a	agrees	
-SB.14b SB.14b.butt	SB.14b	SB.14b	agrees	
+SB.14b	SB.14b	SB.14b	agrees	
 SB.15a	SB.15a	SB.15a	agrees	
 SB.15b	SB.15b	SB.15b	agrees	
 SB.16	SB.16	SB.16	agrees	
@@ -654,9 +662,61 @@ IO.2	IO.2	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no
 IO.3	IO.3	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 IO.3b	IO.3b	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 IO.4	IO.4	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
-LVESD.3a	LVESD.3a	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
-LVESD.3b	LVESD.3b	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
-LVESD.4b	LVESD.4b	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
-LVESD.4c	LVESD.4c	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
-LVESD.8b	LVESD.8b	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
-LVESD.8c	LVESD.8c	-	theirs_missing	[DRM] 14.4.1 (3.3V LV SAB MOSFET device rules, ESD_MK); the foundry KLayout deck has no LVESD check
+LVESD.3a	LVESD.3a	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.3b	LVESD.3b	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.1	LVESD.1	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.4b	LVESD.4b	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.4c	LVESD.4c	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.7	LVESD.7	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.7a	LVESD.7a	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.8b	LVESD.8b	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.8c	LVESD.8c	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.11	LVESD.11	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.12	LVESD.12	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.13a	LVESD.13a	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.13b	LVESD.13b	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+COLVESD.7	COLVESD.7	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+COLVESD.7a	COLVESD.7a	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.1	HVNESD.1	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.4b	HVNESD.4b	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.4c	HVNESD.4c	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.7	HVNESD.7	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.7a	HVNESD.7a	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.8b	HVNESD.8b	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.8c	HVNESD.8c	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.11	HVNESD.11	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.12	HVNESD.12	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.13a	HVNESD.13a	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.13b	HVNESD.13b	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+COHVNESD.7	COHVNESD.7	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+COHVNESD.7a	COHVNESD.7a	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.1	HVPESD.1	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.4b	HVPESD.4b	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.4c	HVPESD.4c	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.7	HVPESD.7	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.7a	HVPESD.7a	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.8b	HVPESD.8b	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.8c	HVPESD.8c	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.11	HVPESD.11	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.12	HVPESD.12	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.13a	HVPESD.13a	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.13b	HVPESD.13b	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+COHVPESD.7	COHVPESD.7	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+COHVPESD.7a	COHVPESD.7a	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.1.tap	LVESD.1.tap	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.5b	LVESD.5b	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.6b	LVESD.6b	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.6c	LVESD.6c	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.1.tap.p	LVESD.1.tap.p	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.5b.p	LVESD.5b.p	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.6b.p	LVESD.6b.p	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LVESD.6c.p	LVESD.6c.p	-	theirs_missing	[DRM] 14.4.1, table 57 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.1.tap	HVNESD.1.tap	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.5b	HVNESD.5b	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.6b	HVNESD.6b	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVNESD.6c	HVNESD.6c	-	theirs_missing	[DRM] 14.4.3, table 58 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.1.tap	HVPESD.1.tap	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.5b	HVPESD.5b	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.6b	HVPESD.6b	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+HVPESD.6c	HVPESD.6c	-	theirs_missing	[DRM] 14.4.4, table 59 (ESD_MK MOSFET); the foundry KLayout deck has no ESD device check
+LDMOS.device	LDMOS.device	-	theirs_missing	[DRM] 14.3.3 and 14.3.4, what an LDMOS is; the foundry KLayout deck has no check for a marker with no device under it

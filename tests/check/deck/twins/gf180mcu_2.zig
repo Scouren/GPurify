@@ -141,8 +141,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("ESD.4a", row(.edge_enclosure_euclidean, .{ .edges = l("ncomp").interacting(l("esd")).edges().notInteracting(l("pcomp")), .outer = l("esd") }, .{ .limit = 240 }));
     try b.rule("ESD.6", row(.edge_enclosure, .{ .edges = l("gate").edges().@"and"(l("poly2").edges()).group().interacting(l("esd")), .outer = l("esd") }, .{ .limit = 450 }));
     try b.rule("ESD.pl", row(.edge_width, .{ .edges = l("gate").interacting(l("poly2").overlapping(l("dualgate")).interacting(l("esd"))).edges().@"and"(l("poly2").edges()) }, .{ .limit = 800 }));
-    try b.rule("NAT.4", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).group().notInteracting(l("v5_xtor")).notInteracting(l("dualgate")).edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
-    try b.rule("NAT.5", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).group().overlapping(l("dualgate")).edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
+    try b.rule("NAT.4", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).@"and"(l("poly2").@"and"(l("nat")).group().notInteracting(l("v5_xtor")).notInteracting(l("dualgate"))).group().edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
+    try b.rule("NAT.5", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).@"and"(l("poly2").@"and"(l("nat")).group().overlapping(l("dualgate"))).group().edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
     try b.rule("PRES.6", row(.edge_enclosure, .{ .edges = l("pres_poly").edges().insidePart(l("sab")), .outer = l("sab") }, .{ .limit = 280 }));
     try b.rule("LRES.6", row(.edge_enclosure, .{ .edges = l("lres_poly").edges().insidePart(l("sab")), .outer = l("sab") }, .{ .limit = 280 }));
     try b.rule("MIMTM.8b", row(.forbidden, .{ .layer = l("fusetop").withArea(&.{.{ .above = 10_000_000_000 }}) }, .{}));
@@ -168,14 +168,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("mdp17_ncomp_out", l("ncomp").outside(l("dnwell")).outside(l("nwell")));
     try b.derived("mdp17_ring", l("ncomp").@"and"(l("dnwell")));
     try b.rule("MDP.17a", row(.guard_ring, .{ .target = l("mdp17_ldpmos"), .ring = l("mdp17_ring") }, .{ .near = "mdp17_ncomp_out", .within = 40000 }));
-    try b.derived("lvesd_gate", l("gate").@"and"(l("esd_mk")).group().not(l("dualgate")));
-    try b.derived("lvesd_dcont", l("contact").inside(l("comp").interacting(l("lvesd_gate"))).not(l("lvs_source")));
-    try b.rule("LVESD.3a", row(.min_width, .{ .layer = l("lvesd_gate") }, .{ .limit = 300 }).warned());
-    try b.rule("LVESD.3b", row(.forbidden, .{ .layer = l("lvesd_gate").withWidth(&.{.{ .above = 500 }}) }, .{}));
-    try b.rule("LVESD.4b", row(.forbidden, .{ .layer = l("lvesd_gate").withBboxMax(&.{.{ .below = 20000 }}) }, .{}));
-    try b.rule("LVESD.4c", row(.forbidden, .{ .layer = l("lvesd_gate").withBboxMax(&.{.{ .above = 60000 }}) }, .{}));
-    try b.rule("LVESD.8b", row(.min_spacing_diff, .{ .a = l("lvesd_dcont"), .b = l("lvesd_gate") }, .{ .limit = 1000 }));
-    try b.rule("LVESD.8c", row(.forbidden, .{ .layer = l("lvesd_gate").notInteracting(l("lvesd_dcont").sized(4000)) }, .{}));
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
 }

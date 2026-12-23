@@ -106,10 +106,11 @@ test {
     _ = @import("gpurify/ihp_diode_wells.zig");
     _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gate_census.zig");
-    _ = @import("gpurify/gf180_hv_esd.zig");
+    _ = @import("gpurify/gf180_hv_rings.zig");
     _ = @import("gpurify/gf180_bent.zig");
     _ = @import("gpurify/gf180_dies.zig");
     _ = @import("gpurify/gf180_angles.zig");
+    _ = @import("gpurify/gf180_esd.zig");
     _ = @import("gpurify/layer_corners.zig");
     _ = @import("gpurify/gf180_rules.zig");
     _ = @import("gpurify/flow.zig");

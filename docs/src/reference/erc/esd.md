@@ -1029,20 +1029,27 @@ A finding of the first rule measures the fingers' count or summed width at the f
 ballast rule holds only gate edges the block touches: a transistor with no block at all is not held,
 so pair it with a rule that every ESD gate touches the block.
 
-**Status and limits.** Expressible. The shipped `gf180mcu` deck carries LVESD.3a (a `warning`, as
-the manual only recommends it), 3b, 4b, 4c, 8b and 8c. A finger is a gate under `esd_mk` and not
-`dualgate`: its narrowest width is the channel length, its bounding box's longer side the finger
-width. A drain contact is a contact in the finger's COMP outside `lvs_source`. LVESD.8c (the nearest
-drain contact at most 4 µm from the gate) grows the drain contacts by 4 µm, square at the corners,
-which measures the edge distance for a contact inside a COMP that the gate crosses. The foundry's
-KLayout deck states no LVESD rule, so the cross-check ledger marks these rows as theirs missing.
-The deck does not carry LVESD.1 (which transistor protects a pad is not in the layout), 2, 5b, 6b and
-6c (a finger count is a `pattern_bounds` row on an ESD model the deck's devices do not name), 7a, 11,
-12 and 13 (they depend on how the silicide block covers the finger), or the high-voltage ESD tables.
-The ballast is a length, not ohms.
+**Status and limits.** Expressible. The shipped `gf180mcu` deck carries the manual's three ESD MOSFET
+tables: LVESD (3.3 V, N and P channel: the `.p` rows read the N well's pick-up), HVNESD and HVPESD
+(under `dualgate`). A finger is a gate under `esd_mk`: its narrowest width is the channel length, its
+bounding box's longer side the finger width. A part of the COMP between gates that `lvs_source`
+overlaps is a source, any other a drain. The fingers in the hole of a pick-up ring are one transistor,
+counted for row 5(b) and their widths summed for rows 6(b) and 6(c) by a
+[`measure`](../deck/measure.md) rule. Rows 8(c) and 13(b), the farthest a nearest contact may stand,
+grow the contacts by the limit, square at the corners, which measures the edge distance for a contact
+inside a COMP that the gate crosses.
 
-**Sources.** [GF180MCU Design Rule Manual §14.4.1](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_4_1.html),
-rules LVESD.1 to LVESD.13; IHP SG13G2 Layout Rules §6.8.
+LVESD.3(a), a minimum the manual calls recommended, and row CO*x*ESD.7 are `warning`s. What the
+manual only recommends (the rows it marks `G.`, `G_` or `**`, and the junction and finger widths of
+the ESD diodes, held where a diode mark and `esd_mk` lie together) stands behind
+`let esd_recommended = false`, off as in the manual: set it to `true` in a copy of the deck to hold a
+device to it. The deck does not carry row 2, the same channel length in every finger, which the manual
+marks "not coded" and gives no value. The foundry's KLayout deck states none of these rows, so the
+cross-check ledger marks them as theirs missing. The ballast is a length, not ohms.
+
+**Sources.** [GF180MCU Design Rule Manual §14.4.1](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_4_1.html)
+(rules LVESD.1 to LVESD.13), §14.4.3 (HVNESD), §14.4.4 (HVPESD), §14.4.2 and
+§14.4.5 (diodes); IHP SG13G2 Layout Rules §6.8.
 
 ## Package and system
 
