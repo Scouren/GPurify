@@ -7,7 +7,8 @@
 //! - `Error`, `mergeInto`, `sizedInto`, `holesInto`, `extentsInto`, `boxesInto` (size.zig)
 //! - `withAreaInto`, `withWidthInto`, `withBboxInto`, `Side`, `withHolesInto`, `withRectInto`, `rectanglesInto` (measure.zig)
 //! - `interactingInto`, `insideInto`, `insideFlags`, `outsideInto`, `overlappingInto`, `overlappingFlags`,
-//!   `coveringInto`, `touchingInto`, `holdingFigures`, `interiorPoint8`, `containsScaled`, `sharingAreaPairs`, `boxPairs` (relate.zig)
+//!   `coveringInto`, `touchingInto`, `holdingFigures`, `interiorPoint8`, `sharingAreaPairs`, `boxPairs` (relate.zig);
+//!   `containsScaled` (poly_grid.zig)
 //! - `EdgeOp`, `Extension`, `edgesInto`, `edgeBooleanInto`, `edgePartInto`, `edgeInteractingInto`,
 //!   `extendedInto`, `withLengthInto` (edges.zig)
 //! - `Near`, `nearPairsInto`, `Conflicts`, `leleInto`, `leleMaskInto`, `SadpPart`, `sadpInto` (decompose.zig)
@@ -17,6 +18,7 @@
 const size = @import("size.zig");
 const measure = @import("measure.zig");
 const relate = @import("relate.zig");
+const poly_grid = @import("poly_grid.zig");
 const edges = @import("edges.zig");
 const decompose = @import("decompose.zig");
 const tracks = @import("tracks.zig");
@@ -47,7 +49,7 @@ pub const overlappingFlags = relate.overlappingFlags;
 pub const coveringInto = relate.coveringInto;
 pub const holdingFigures = relate.holdingFigures;
 pub const interiorPoint8 = relate.interiorPoint8;
-pub const containsScaled = relate.containsScaled;
+pub const containsScaled = poly_grid.containsScaled;
 pub const sharingAreaPairs = relate.sharingAreaPairs;
 pub const boxPairs = relate.boxPairs;
 
@@ -74,3 +76,9 @@ pub const TrackScheme = tracks.TrackScheme;
 pub const Grid = tracks.Grid;
 pub const trackMaskInto = tracks.trackMaskInto;
 pub const trackCutsInto = tracks.trackCutsInto;
+
+// ---- tests ----
+
+test {
+    _ = poly_grid;
+}

@@ -28,6 +28,7 @@ const ValidatedLayer = @import("../view.zig").ValidatedLayer;
 const width = @import("../width.zig");
 const size = @import("size.zig");
 const Error = size.Error;
+const PolyGrids = @import("poly_grid.zig").PolyGrids;
 const relate = @import("relate.zig");
 
 /// How an edge boolean combines its operands.
@@ -193,14 +194,12 @@ pub fn edgeInteractingInto(gpa: Allocator, a: []const Seg, b: *const ValidatedLa
     defer cand.deinit(gpa);
     try edgeCandidates(gpa, a, b, &start, &cand);
     out.clearRetainingCapacity();
+    var in_b: PolyGrids = .init(b);
+    defer in_b.deinit(gpa);
     for (a, 0..) |s, i| {
-        var meets = false;
-        for (cand.items[start.items[i]..start.items[i + 1]]) |p| {
-            const poly = b.get(p);
-            var it = width.polyEdges(poly);
-            while (it.next()) |t| meets = meets or ops.segmentsIntersect(s, t);
-            meets = meets or relate.containsScaled(poly, s.a.x, s.a.y, 1);
-        }
+        const meets = for (cand.items[start.items[i]..start.items[i + 1]]) |p| {
+            if (try in_b.edgeMeets(gpa, p, s) or try in_b.contains(gpa, p, s.a.x, s.a.y, 1)) break true;
+        } else false;
         if (meets == keep) try out.append(gpa, s);
     }
 }
