@@ -77,6 +77,7 @@ pub fn fromTables(arena: Allocator, layers: *const LayerTable, connectivity: tab
         });
     }
     doc.netlist_scale_nm = devices.netlist_scale_nm;
+    doc.netlist_scale_all = devices.netlist_scale_all;
     doc.netlist_positional_wl = devices.netlist_positional_wl;
     for (0..n) |at| {
         if (at >= stack.thickness_nm.len or !(stack.thickness_nm[at] > 0.0)) continue;

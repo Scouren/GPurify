@@ -124,9 +124,9 @@ can name it, as a diode's anode on the substrate does.
 
 `connect label <text layer> names <layer>` names nets from the layout's text: a text on the text
 layer names the net of the shape on `<layer>` it sits on, its edge included. The text layer is a
-drawn layer, since only a GDS layer carries text records, and the named layer is a conductor. A
-text layer may be the conductor's own layer, and one conductor may take names from several text
-layers:
+drawn layer, since only a GDS layer carries text records, and the named layer is a conductor or a
+global layer. A text layer may be the conductor's own layer, and one conductor may take names from
+several text layers:
 
 ```text
 connect label met1       names met1
@@ -135,7 +135,17 @@ connect label met1_pin   names met1
 ```
 
 A text on a label layer that lies on no shape of the layer it names refuses the layout, with the
-text and its position: a dropped label would leave its net without its name.
+text and its position: a dropped label would leave its net without its name. A text layer may name
+several layers, one row each; the first row whose layer has a shape under the text wins.
+
+A global layer is one net everywhere, so a text that names one and lies on no shape of any layer its
+rows name still names that net. It is refused only when the layout has no shape on the global layer.
+The `sky130` deck names its substrate this way, after the isolated p-well inside a deep n-well:
+
+```text
+connect label pwell_label names pwell_iso
+connect label pwell_label names psub
+```
 
 LVS, SPEF and the intent file all refer to nets by these names. A net with no label is
 `n<number>` in every netlist `pex` writes.

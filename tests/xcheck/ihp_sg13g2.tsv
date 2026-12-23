@@ -100,7 +100,7 @@ PWB.f1	PWB.f1 PWellBlock.f1	PWB.f1	agrees
 NBL.a	NBL.a	NBL.a	agrees	
 NBL.b NBL.b.notch	NBL.b	NBL.b	agrees	
 NBL.e	NBL.e	NBL.e	differs	[LR] §4.1 defines 'unrelated' as regions that do not touch, and the deck holds that; the foundry deck reads another net (props_ne), so the PASS cell's N+Activ, on the well's own net at 0.99 um, is flagged here. With wells as nets the row can follow the foundry's reading.
-NBL.f	NBL.f	NBL.f	differs	as NBL.e, for the P+Activ; the gaps under 0.50 um taken as a layer would give the foundry's form
+NBL.f	NBL.f	NBL.f	differs	as NBL.e, for the P+Activ: the PASS cell's P+ tap lies 0.495 um from the nBuLay on its own net (props_ne). It waits for the wells as nets.
 NBLB.a	NBLB.a	NBLB.a	agrees	
 NBLB.b NBLB.b.notch	NBLB.b	NBLB.b	agrees	
 NBLB.c	NBLB.c	NBLB.c	agrees	

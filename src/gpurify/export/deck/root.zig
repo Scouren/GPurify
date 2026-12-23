@@ -29,7 +29,7 @@
 //!   and either `gds: [layer, datatype]` or `derived: {op, operands,
 //!   ...}`: `op` as the deck spells it (`and`, `sized`, `not_interacting`,
 //!   ...), `operands` the ids it reads (receiver first), and its
-//!   parameters: `sized` `dx_nm`, `dy_nm`; `with_area` `min_nm2`,
+//!   parameters: `sized` `dx_nm`, `dy_nm`; `gaps` `below_nm` (exclusive); `with_area` `min_nm2`,
 //!   `max_nm2`; `with_length`, `with_bbox_max|min` `min_nm`, `max_nm`
 //!   (inclusive, `null` open); `with_holes` `min_holes`, `max_holes`
 //!   (likewise); `with_width` `min_2w2_nm2`, `max_2w2_nm2`
@@ -221,6 +221,7 @@ fn layers(w: *Writer, cd: *const CompiledDeck, strings: *const StrTable) Error!v
             .@"and", .@"or", .not, .interacting, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .rectangles, .edges, .part, .oriented, .texts_outside, .nets_touching, .supply_nets => {},
             .touching => |n| try range(w, "shapes", n.lo, if (n.hi == std.math.maxInt(u32)) std.math.maxInt(i128) else n.hi),
             .sized => |s| try w.print(",\"dx_nm\":{d},\"dy_nm\":{d}", .{ s.dx, s.dy }),
+            .gaps => |d| try w.print(",\"below_nm\":{d}", .{d}),
             .with_area => |r| try range(w, "nm2", r.lo, r.hi),
             .with_width => |r| try range(w, "2w2_nm2", r.lo, r.hi),
             .with_length => |r| try range(w, "nm", r.lo, r.hi),
@@ -265,7 +266,7 @@ fn opWord(op: ingest_deck.DerivedOp) []const u8 {
         .nets_touching => |keep| if (keep) "nets_touching" else "nets_not_touching",
         .supply_nets => |keep| if (keep) "supply_nets" else "signal_nets",
         .decompose => |m| m.word(),
-        .@"and", .@"or", .not, .sized, .inside, .outside, .overlapping, .holes, .extents, .extent, .placements, .with_area, .with_width, .edges, .with_holes, .with_length, .texts_outside, .extended => @tagName(op),
+        .@"and", .@"or", .not, .sized, .gaps, .inside, .outside, .overlapping, .holes, .extents, .extent, .placements, .with_area, .with_width, .edges, .with_holes, .with_length, .texts_outside, .extended => @tagName(op),
     };
 }
 

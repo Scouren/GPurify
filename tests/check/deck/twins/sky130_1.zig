@@ -107,7 +107,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("licon_nt", l("licon").@"and"(l("ntap")));
     try b.derived("licon_pt", l("licon").@"and"(l("ptap")));
     try b.derived("licon_po", l("licon").@"and"(l("poly_c")));
-    try b.derived("psub", l("diff").@"or"(l("tap")).group().not(l("nwell")).group().not(l("dnwell")));
+    try b.derived("psub", l("diff").@"or"(l("tap")).group().@"or"(l("nsdm").@"or"(l("psdm")).group()).group().not(l("nwell")).group().not(l("dnwell")));
     try b.derived("psub_tie", l("ptap").not(l("dnwell")));
     try b.derived("pwell_iso", l("dnwell").not(l("nwell")));
     try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")));

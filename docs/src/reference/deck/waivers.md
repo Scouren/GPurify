@@ -40,7 +40,8 @@ A keyed waiver covers a violation of its rule by what it is about, wherever it l
   names; on a layout, the device whose marker is either of its shapes, by the name the extracted
   netlist gives it when no reference does (`M3`, `R0`: its family letter and layout index,
   after an `X` when the deck calls the model a
-  [`subckt`](devices.md#models-that-are-subcircuits), `XM3`).
+  [`subckt`](devices.md#models-that-are-subcircuits), `XM3`). The sky130, IHP SG13G2 and GF180MCU
+  decks call every transistor so: a waiver that names `M3` there covers nothing, and must say `XM3`.
 - `path (x, y) (x, y)`: a violation between two shapes, such as a point-to-point resistance, whose
   one shape holds one point and other shape the other, in either order, edges included.
 

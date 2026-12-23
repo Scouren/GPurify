@@ -204,8 +204,14 @@ fn spiceCard(b: *Build, card: []const Tok, ports: []const Tok, env: *const Env) 
     if (valued and positional.len == 4 and c.model == null) return element(b, head, kind, positional[0..2], positional[2], positional[3], pairs, env, &c);
     if (valued and positional.len == 3 and isValue(positional[2])) return element(b, head, kind, positional[0..2], positional[2], c.model, pairs, env, &c);
     if (positional.len == 2 and (valued or kind == .diode)) return element(b, head, kind, positional, null, c.model, pairs, env, &c);
+    // `D1 a k dnw 4p 8u`: SPICE's area, then HSPICE's junction perimeter.
+    if (kind == .diode and c.model == null and positional.len > 3 and isValue(positional[3])) {
+        const sized = try positionalSizes(b, positional[3..], &.{ "area", "pj" });
+        const named = try std.mem.concat(b.arena, Pair, &.{ sized, pairs });
+        return element(b, head, kind, positional[0..2], null, positional[2], named, env, &c);
+    }
     if (kind == .mos and b.positional_wl and c.model == null and positional.len > 5) {
-        const sized = try positionalSizes(b, positional[5..]);
+        const sized = try positionalSizes(b, positional[5..], &.{ "l", "w", "ad", "as", "pd", "ps", "nrd", "nrs" });
         const named = try std.mem.concat(b.arena, Pair, &.{ sized, pairs });
         const t = try lexer.splitTerminals(kind, positional[0..5], head, b.diag);
         return element(b, head, kind, t[0], null, t[1][0], named, env, &c);
@@ -219,11 +225,11 @@ fn spiceCard(b: *Build, card: []const Tok, ports: []const Tok, env: *const Env) 
     return element(b, head, kind, t[0], null, t[1][0], pairs, env, &c);
 }
 
-/// Under the deck's `netlist_positional_wl`, a transistor card's bare
-/// numbers after its model named in HSPICE's element order (report id
-/// L17); a token that is no value, or more than eight, is refused.
-fn positionalSizes(b: *Build, values: []const Tok) Error![]const Pair {
-    const order = [_][]const u8{ "l", "w", "ad", "as", "pd", "ps", "nrd", "nrs" };
+/// A card's bare numbers after its model, named by `order`, HSPICE's
+/// element order: a transistor's under the deck's `netlist_positional_wl`
+/// (report id L17), a diode's always. A token that is no value, or more of
+/// them than `order` names, is refused.
+fn positionalSizes(b: *Build, values: []const Tok, order: []const []const u8) Error![]const Pair {
     assert(values.len > 0);
     if (values.len > order.len) return b.fail(error.Unexpected, values[order.len]);
     const out = try b.arena.alloc(Pair, values.len);

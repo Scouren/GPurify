@@ -14,8 +14,9 @@ const PErr = parser.PErr;
 const What = @import("../unwritten.zig").What;
 const rules = @import("rules.zig");
 
-/// The statement after `unwritten`: an id no other line has, a drawn layer
-/// or a list of them, and the names of the rules or devices left out.
+/// The statement after `unwritten`: an id no other line has, a layer or a
+/// list of them (drawn, for `rules`), and the names of the rules or devices
+/// left out.
 pub fn unwritten(p: *Parser) PErr!void {
     const t = p.peek();
     if (t.tok != .rule_id) return p.failTok(t, "expected an id after `unwritten`", .{});
@@ -26,12 +27,13 @@ pub fn unwritten(p: *Parser) PErr!void {
     var layers: std.ArrayList([]const u8) = .empty;
     for (if (on == .list) on.list.items else &.{on}) |v| {
         const name = try p.layerName(v);
-        if (!p.isDrawn(name)) return p.fail(v.span(), "`{s}` is derived; `unwritten` reads drawn layers", .{name});
         try layers.append(p.arena, name);
     }
     if (layers.items.len == 0) return p.fail(on.span(), "`unwritten` names no layer", .{});
     const word = try p.ident("rules or devices");
     const what = std.meta.stringToEnum(What, word.name) orelse return p.fail(word.span, "expected rules or devices, found `{s}`", .{word.name});
+    // A `devices` line may read a part of a drawn layer (lowering checks it).
+    if (what == .rules) for (layers.items) |name| if (!p.isDrawn(name)) return p.fail(on.span(), "`{s}` is derived; an `unwritten` line of rules reads drawn layers", .{name});
     const list = try p.value();
     if (list != .list or list.list.items.len == 0) return p.fail(list.span(), "expected a list of the {s}' names in quotes", .{word.name});
     const names = try p.arena.alloc([]const u8, list.list.items.len);

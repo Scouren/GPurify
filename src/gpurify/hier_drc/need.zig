@@ -310,7 +310,8 @@ pub fn deckRuleNeed(rs: *const RuleSet, table: *const LayerTable, at: u32, drawn
 /// `with_width`, `rectangles`, `with_bbox`, `with_holes`: its filled holes, its box, or
 /// the whole figure kept by its own measure, within its box; figures of
 /// different frames have disjoint boxes), or a sizing (`sized`, whose
-/// frames isolate boxes grown by the sizing: `cells.Eval.reach`) of
+/// frames isolate boxes grown by the sizing: `cells.Eval.reach`), or the
+/// `gaps` of one or two (frames grown by the gap likewise), of
 /// polygon layers; or an edge
 /// layer: a polygon layer's `edges`, an edge boolean, edges touching a
 /// polygon layer or not (`interacting`), the part inside or outside one
@@ -457,8 +458,8 @@ fn localUnder(table: *const LayerTable, layer: LayerId, drawn: u32, depth: u32) 
         .@"and", .@"or", .not, .interacting, .touching, .inside, .outside, .overlapping, .covering => {},
         // Of one merged figure alone, kept within its box.
         .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_holes => {},
-        // Past its box by at most the sizing, which frames isolate.
-        .sized => {},
+        // Past its box by at most the sizing or the gap, which frames isolate.
+        .sized, .gaps => {},
         // A drawn layer's rings, each kept by its placement path (`select`).
         .in_cells => return @backingInt(table.operands(layer)[0]) < drawn,
         // Whole figures kept by the texts on a drawn layer, points of the

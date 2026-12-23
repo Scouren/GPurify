@@ -389,8 +389,12 @@ halo share a residue, as they do in the flat layout. Two placements 40 apart, si
 and 21, stand apart, come within 5, touch and overlap exactly as in the flat run
 (`tests/gpurify/hier_sized.zig`). A sized layer of a sized layer reaches by the sum: under
 `a.sized(10nm).sized(12nm)` placements 40, 47 and 60 apart merge, come within 3 and stand 16 apart,
-as in the flat run, where frames grown by the outer sizing alone would split the first two. That moves 16 rules per cell (gf180mcu's 5, ihp_sg13g2's 11),
-and 29 more of gf180mcu's rules and 6 more of ihp_sg13g2's now run with no flat layout at all.
+as in the flat run, where frames grown by the outer sizing alone would split the first two. `gaps`
+is computed the same way: a gap reaches past the shapes it lies between by less than its distance,
+so the boxes grow by that
+(`tests/gpurify/hier_gaps.zig`). `sized` and `extents` moved 16 rules per cell (gf180mcu's 5,
+ihp_sg13g2's 11), and 29 more of gf180mcu's rules and 6 more of ihp_sg13g2's now run with no flat
+layout at all.
 
 The census golden names, for each rule of a local kind still held back, what holds it: an
 operation a residue does not compute, and every lower layer whose chain reads more drawn or
