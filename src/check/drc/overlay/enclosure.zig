@@ -4,7 +4,9 @@
 //! `LENGTH`) selects are held. In: two rectilinear layers. Out: one
 //! violation per inner polygon enclosed less than the limit (an unhosted one
 //! measures 0). Under `any` overhang pairs (LEF's several `ENCLOSURE` rows of
-//! one band) a polygon is held to the pair it misses by least. Ported from crates/check/src/drc/rules/overlay.rs
+//! one band) a polygon is held to the pair it misses by least. The edges near
+//! an inner polygon tell whether it holds; only one that does not is read
+//! against its whole host, for what the violation reports. Ported from crates/check/src/drc/rules/overlay.rs
 //! (`enclosure`, `wide_part`, `redundant_cuts`, `overhang_length`,
 //! `pair_layers`); layers with a slanted edge go to
 //! `octilinear.zig`.
@@ -22,6 +24,7 @@ const DbuArea = geom.DbuArea;
 const Bbox = geom.Bbox;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
+const Seg = geom.Seg;
 const ValidatedLayer = geom.ValidatedLayer;
 const report = @import("../../report.zig");
 const Verdict = report.Verdict;
@@ -43,6 +46,57 @@ const unhosted: i64 = -(1 << 42);
 /// The overhang pair an inner polygon misses by least: how much more it
 /// needs, whether on its lesser axis reading, and the overhang there.
 const Miss = struct { need: i64, on_lesser: bool, limit: Dbu };
+
+/// Every edge of a merged layer, found by place: a rail merged across a
+/// block has thousands, and a cut on it needs the few beside the cut.
+const Boundary = struct {
+    edges: std.ArrayList(Seg) = .empty,
+    /// Figure `f`'s are `edges[start[f]..start[f + 1]]`.
+    start: std.ArrayList(u32) = .empty,
+    /// Each edge's box grown by one unit, labelled with its row, since only
+    /// boxes sharing area are found.
+    places: SortedRects = .{},
+    /// The answer of the last `near`.
+    found: std.ArrayList(Seg) = .empty,
+
+    fn deinit(b: *Boundary, gpa: Allocator) void {
+        b.edges.deinit(gpa);
+        b.start.deinit(gpa);
+        b.places.deinit(gpa);
+        b.found.deinit(gpa);
+    }
+
+    fn build(b: *Boundary, gpa: Allocator, merged: *const ValidatedLayer) Allocator.Error!void {
+        try b.start.append(gpa, 0);
+        for (0..merged.len()) |f| {
+            var it = geom.width.polyEdges(merged.get(@intCast(f)));
+            while (it.next()) |e| try b.edges.append(gpa, e);
+            try b.start.append(gpa, @intCast(b.edges.items.len));
+        }
+        const boxes = try gpa.alloc(Bbox, b.edges.items.len);
+        defer gpa.free(boxes);
+        const labels = try gpa.alloc(u32, boxes.len);
+        defer gpa.free(labels);
+        for (boxes, labels, b.edges.items, 0..) |*box, *label, e, i| {
+            box.* = grownBy(rects.segBbox(e), 1);
+            label.* = @intCast(i);
+        }
+        try b.places.build(gpa, boxes, labels);
+    }
+
+    /// Figure `f`'s edges, among them every one at most `reach` from `box`;
+    /// the slice lives until the next call.
+    fn near(b: *Boundary, gpa: Allocator, f: u32, box: Bbox, reach: Dbu) Allocator.Error![]const Seg {
+        std.debug.assert(reach >= 0);
+        b.found.clearRetainingCapacity();
+        var hits = b.places.overlapping(grownBy(box, reach));
+        while (hits.next()) |hit| {
+            if (hit.label < b.start.items[f] or hit.label >= b.start.items[f + 1]) continue;
+            try b.found.append(gpa, b.edges.items[hit.label]);
+        }
+        return b.found.items;
+    }
+};
 
 /// Per inner polygon on its best host; `examined` counts the held ones.
 /// `any`, overhang pairs `(a, b)` with `a <= b` (`.opposite` only): a
@@ -103,10 +157,16 @@ pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu
         var hits = by_figure.overlapping(mine[0]);
         if (hits.next()) |hit| f.* = hit.label;
     }
+    var boundary: Boundary = .{};
+    defer boundary.deinit(gpa);
+    try boundary.build(gpa, merged);
+    // The furthest any reading is held to.
+    var reach = limit;
+    for (any) |k| reach = @max(reach, k[1]);
     var examined: u64 = 0;
     var under: std.ArrayList(u32) = .empty;
     defer under.deinit(gpa);
-    for (0..inner_rects.len()) |poly| {
+    polys: for (0..inner_rects.len()) |poly| {
         const inner = inner_rects.row.items[poly];
         const inner_box = inner_boxes[poly];
         const mine = inner_rects.of(@intCast(poly));
@@ -135,13 +195,22 @@ pub fn enclosure(c: *const Ctx, outer: LayerId, inner_layer: LayerId, limit: Dbu
             const h = host_rects.poly_of_row.items[@backingInt(pair.b) - host_first];
             const figure = figure_of[h] orelse continue;
             const host = @backingInt(host_rects.row.items[h]);
-            const theirs = figureRects(s, figure);
             var covered: DbuArea = 0;
-            for (mine) |box| covered += geom.rects.clippedArea(theirs, box);
+            for (mine) |box| {
+                var hits = by_figure.overlapping(box);
+                while (hits.next()) |hit| if (hit.label == figure) {
+                    covered += hit.clip.area();
+                };
+            }
             if (covered != area) continue;
+            // Merged figures are disjoint, so this is the only one covering
+            // the polygon, and enough from it is enough.
+            const near: strips.Host = .{ .near = try boundary.near(gpa, figure, inner_box, reach) };
+            if (holds(drawn.get(@intCast(poly)), mine, near, limit, mode, any)) continue :polys;
+            const host_figure: strips.Host = .{ .whole = merged.get(figure) };
             var axes: [2]strips.Reading = undefined;
-            const reading = if (any.len == 0) strips.enclosureOf(drawn.get(@intCast(poly)), mine, merged.get(figure), mode) else blk: {
-                axes = strips.axes(drawn.get(@intCast(poly)), merged.get(figure));
+            const reading = if (any.len == 0) strips.enclosureOf(drawn.get(@intCast(poly)), mine, host_figure, mode) else blk: {
+                axes = strips.axes(drawn.get(@intCast(poly)), host_figure);
                 break :blk strips.Reading{ .value = -shortfall(any, axes[0].value, axes[1].value).need, .at = null };
             };
             // A full-width reading is a maximum: the best host has the least.
@@ -206,6 +275,20 @@ pub fn covers(part: *const SortedRects, boxes: []const Bbox, area: DbuArea) bool
 }
 
 // ---- private ----
+
+fn grownBy(b: Bbox, by: Dbu) Bbox {
+    return .{ .xlo = b.xlo - by, .ylo = b.ylo - by, .xhi = b.xhi + by, .yhi = b.yhi + by };
+}
+
+/// Whether a covered inner polygon has what the rule asks of `host`.
+fn holds(inner: geom.Polygon, mine: []const Bbox, host: strips.Host, limit: Dbu, mode: Mode, any: []const [2]Dbu) bool {
+    if (any.len > 0) {
+        const axes = strips.axes(inner, host);
+        return shortfall(any, axes[0].value, axes[1].value).need <= 0;
+    }
+    const value = strips.enclosureOf(inner, mine, host, mode).value;
+    return if (mode == .full_width) value == 0 else value >= limit;
+}
 
 fn pairA(want: PolyId, p: geom.index.Pair) std.math.Order {
     return std.math.order(@backingInt(want), @backingInt(p.a));
@@ -330,4 +413,43 @@ fn runThrough(spans: [][2]i64, at: i64) i64 {
     }
     const run = cur orelse return 0;
     return if (run[0] <= at and at <= run[1]) @divTrunc(run[1] - run[0], 2) else 0;
+}
+
+// ---- tests ----
+
+test "a cut on a long rail reads the edges beside it, all of them" {
+    // Oracle: the scan of every edge of the figure, by distance; and a count
+    // that does not follow the rail's length: a cut at a tooth's foot has at
+    // most its tooth's, its two notches' and the rail's edges in reach.
+    const gpa = std.testing.allocator;
+    for ([_]u32{ 4, 400 }) |teeth| {
+        var boxes: std.ArrayList(Bbox) = .empty;
+        defer boxes.deinit(gpa);
+        try boxes.append(gpa, .{ .xlo = 0, .ylo = 0, .xhi = 100 * @as(Dbu, teeth), .yhi = 50 });
+        for (0..teeth) |t| {
+            const x = 100 * @as(Dbu, @intCast(t));
+            try boxes.append(gpa, .{ .xlo = x, .ylo = 50, .xhi = x + 60, .yhi = 90 });
+        }
+        var drawn: ValidatedLayer = .empty;
+        defer drawn.deinit(gpa);
+        try geom.derive.boxesInto(gpa, boxes.items, &drawn);
+        var rail: ValidatedLayer = .empty;
+        defer rail.deinit(gpa);
+        try geom.derive.mergeInto(gpa, &drawn, &rail);
+        try std.testing.expectEqual(@as(u32, 1), rail.len());
+        var b: Boundary = .{};
+        defer b.deinit(gpa);
+        try b.build(gpa, &rail);
+        for ([_]Dbu{ 0, 15, 16, 40 }) |reach| {
+            const cut: Bbox = .{ .xlo = 215, .ylo = 20, .xhi = 235, .yhi = 40 };
+            const near = try b.near(gpa, 0, cut, reach);
+            try std.testing.expect(near.len <= 12);
+            for (b.edges.items) |e| {
+                if (rects.bboxGap2(cut, rects.segBbox(e)) > geom.mulWide(reach, reach)) continue;
+                for (near) |n| {
+                    if (std.meta.eql(n, e)) break;
+                } else return error.TestMissedEdge;
+            }
+        }
+    }
 }
