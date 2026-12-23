@@ -46,7 +46,8 @@ const full_widths = [8]u32{ 4, 3, 2, 2, 2, 2, 0, 0 };
 /// same design and ports. Rows, in order:
 /// - `lvs.floating_net` (LVS-006): a net no terminal lands on, other than a
 ///   labelled one or one of global-layer shapes alone; on its lowest
-///   polygon, measured 0 against 1; examines every net.
+///   polygon, measured 0 against 1; examines every net. A warning: such a
+///   net changes no circuit, and one cut off from a device is a mismatch.
 /// - `lvs.label_conflict` (LVS-001, LVS-002): one label on several nets, a
 ///   row per consecutive pair, on the lowest polygon carrying it on each,
 ///   measured 2 against 1; a warning when the label is must-connect.
@@ -231,7 +232,10 @@ fn checkFloatingNets(gpa: Allocator, design: Design, ports: *const PortTable, ru
     }
     for (design.devices.terminal_net.items) |n| lowest[@backingInt(n)] = report.no_shape;
     for (lowest) |poly| {
-        if (poly != report.no_shape) try out.push(gpa, onFirstShape(design.store, graphViolation(rule, poly, report.no_shape, 0, 1)));
+        if (poly == report.no_shape) continue;
+        var row = onFirstShape(design.store, graphViolation(rule, poly, report.no_shape, 0, 1));
+        row.severity = .warning;
+        try out.push(gpa, row);
     }
     try report.recordRun(gpa, runs, out, before, rule, .ran, count);
 }
