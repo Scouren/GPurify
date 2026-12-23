@@ -117,6 +117,50 @@ test "extraction does not depend on the order the devices were emitted in" {
     try assertExtractsToItsNetlist(&case, &nets);
 }
 
+test "a net only an unstated layer joins is bridged wherever its last shape lies" {
+    // Oracle: by hand. Two met1 pads each cut into one well, and a met2
+    // strap cut to the first, to the second, to both or to none: without
+    // the well the net is in two pieces but when the strap joins them.
+    // Shapes are walked by layer, so a strap on the first pad ends the walk
+    // on the piece it began with.
+    const well, const met1, const met2, const wcont, const via = .{ 0, 1, 2, 3, 4 };
+    const connectivity: Connectivity = .{
+        .conductors = &.{ lid(well), lid(met1), lid(met2) },
+        .via_cut = &.{ lid(wcont), lid(via) },
+        .via_connects = &.{ .{ lid(well), lid(met1) }, .{ lid(met1), lid(met2) } },
+        .intra_layer_touch = true,
+        .unstated = &.{lid(well)},
+    };
+    for ([_][2]bool{ .{ true, false }, .{ false, true }, .{ true, true }, .{ false, false } }) |strapped| {
+        var lb = LayoutBuilder.init(5);
+        defer lb.deinit(gpa);
+        _ = try lb.rect(gpa, well, 0, 0, 3000, 1000);
+        for ([_]i64{ 0, 2000 }, strapped) |x, on| {
+            _ = try lb.rect(gpa, met1, x, 0, x + 1000, 1000);
+            _ = try lb.rect(gpa, wcont, x + 100, 100, x + 200, 200);
+            if (on) _ = try lb.rect(gpa, via, x + 500, 500, x + 600, 600);
+        }
+        if (strapped[0] or strapped[1]) _ = try lb.rect(gpa, met2, if (strapped[0]) 400 else 2400, 400, if (strapped[1]) 2700 else 700, 700);
+        var store: geom.GeometryStore = .empty;
+        defer store.deinit(gpa);
+        var ids: Ids = .{};
+        defer ids.deinit(gpa);
+        try lb.finish(gpa, &store, &ids);
+        var nets: NetTable = .{};
+        defer nets.deinit(gpa);
+        try topology.extractNetsInto(gpa, &store, &connectivity, &nets);
+        try testing.expectEqual(1, nets.netCount());
+        const poly_net = try gpa.alloc(u32, store.polyCount());
+        defer gpa.free(poly_net);
+        for (poly_net, 0..) |*net, row| net.* = @backingInt(nets.netOf(@fromBackingInt(@intCast(row))));
+        var bridged: std.ArrayList(topology.bridge.Bridged) = .empty;
+        defer bridged.deinit(gpa);
+        try topology.bridge.bridgedInto(gpa, &store, &connectivity, poly_net, nets.netCount(), &bridged);
+        const want = [_]topology.bridge.Bridged{.{ .net = @fromBackingInt(0), .layer = lid(well) }};
+        try testing.expectEqualSlices(topology.bridge.Bridged, want[0..@intFromBool(!(strapped[0] and strapped[1]))], bridged.items);
+    }
+}
+
 test "net ids ascend with the smallest polygon on each net" {
     // Oracle: law. A net id is the rank of its least polygon, so ids ascend
     // with each net's first polygon and each net's polygons ascend.
