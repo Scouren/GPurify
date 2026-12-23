@@ -22,6 +22,23 @@ const twins = .{
 
 // ---- private ----
 
+/// The shipped deck `name` less its `measure` rules, each one line of the
+/// text: `DeckBuilder` states none (tests/check/deck/measure.zig and
+/// covered.zig test their programs).
+fn textOf(arena: std.mem.Allocator, name: []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var lines = std.mem.splitScalar(u8, try common.shippedText(arena, name), '\n');
+    while (lines.next()) |line| {
+        const code = std.mem.trimStart(u8, line, " ");
+        if (std.mem.startsWith(u8, code, "rule ") and std.mem.find(u8, code, " measure(") != null) {
+            try testing.expectEqual(std.mem.countScalar(u8, code, '('), std.mem.countScalar(u8, code, ')'));
+            continue;
+        }
+        try out.print(arena, "{s}\n", .{line});
+    }
+    return out.items;
+}
+
 /// The twin `parts` built into `c`'s strings, on `c`'s grid.
 fn buildTwin(c: *common.Compiled, parts: anytype) !check.deck.CompiledDeck {
     var b = DeckBuilder.init(c.arena.allocator(), c.cd.grid, &c.strings);
@@ -43,7 +60,7 @@ test "every shipped deck equals its twin" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     inline for (twins) |twin| {
-        var c = try common.compileText(try common.shippedText(arena.allocator(), twin[0]), 1000);
+        var c = try common.compileText(try textOf(arena.allocator(), twin[0]), 1000);
         defer c.deinit();
         var built = try buildTwin(&c, twin[1]);
         defer built.deinit(gpa);
@@ -57,7 +74,7 @@ test "every twin survives printing" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     inline for (twins) |twin| {
-        var c = try common.compileText(try common.shippedText(arena.allocator(), twin[0]), 1000);
+        var c = try common.compileText(try textOf(arena.allocator(), twin[0]), 1000);
         defer c.deinit();
         const built = try buildTwin(&c, twin[1]);
         c.cd.deinit(gpa);

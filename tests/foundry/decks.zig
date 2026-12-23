@@ -85,9 +85,9 @@ fn gfRun(a: Allocator, script: []const u8, tables: []const u8) ![]const Run {
 fn perSubckt(a: Allocator, layout: []const u8, netlist: []const u8) !Library {
     var out: std.ArrayList(cells.Cell) = .empty;
     var rest = netlist;
-    while (std.mem.find(u8, rest, ".SUBCKT ")) |at| {
+    while (std.ascii.findIgnoreCase(rest, ".subckt ")) |at| {
         rest = rest[at..];
-        const end = (std.mem.find(u8, rest, "\n.ENDS") orelse return error.TestNoEnds) + "\n.ENDS\n".len;
+        const end = (std.ascii.findIgnoreCase(rest, "\n.ends") orelse return error.TestNoEnds) + "\n.ends\n".len;
         var words = std.mem.tokenizeAny(u8, rest, " \n");
         _ = words.next();
         try out.append(a, .{ .name = words.next().?, .layout = layout, .netlist = rest[0..@min(end, rest.len)] });
@@ -112,11 +112,13 @@ fn standardCells(a: Allocator) !Libraries {
         cell.netlist = text.items;
     };
     const pdk = try checkout(a, "ihp_open_pdk");
-    const cdl = try std.Io.Dir.cwd().readFileAlloc(io, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/cdl/sg13g2_stdcell.cdl"), a, .unlimited);
+    // The library's `cdl` has the same devices without the areas and
+    // perimeters its schematic guesses; two cells of the sample read it.
+    const spice = try std.Io.Dir.cwd().readFileAlloc(io, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice"), a, .unlimited);
     return .{
         .sky130 = .{ .files = hd.files, .cells = sky },
         .gf180mcu = try library.read(a, try need(a, try checkout(a, "gf180mcu_fd_sc_mcu7t5v0"), "cells"), ".cdl"),
-        .ihp_sg13g2 = try perSubckt(a, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"), cdl),
+        .ihp_sg13g2 = try perSubckt(a, try need(a, pdk, "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"), spice),
     };
 }
 

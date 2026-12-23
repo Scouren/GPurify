@@ -84,6 +84,8 @@ pub const DerivedOp = union(enum) {
     holes,
     /// The bounding box of each shape, one shape per box, unmerged.
     extents,
+    /// A square this far to every side round each right-angle corner, unmerged.
+    corners: Dbu,
     /// `extent()`: one box, the bounding box of every shape on every
     /// operand; the deck spells no operand and every drawn layer is one,
     /// so the box is the checked top cell's drawn extent (KLayout
@@ -147,7 +149,7 @@ pub const DerivedOp = union(enum) {
     pub fn makesEdges(op: DerivedOp) ?bool {
         return switch (op) {
             .edges => true,
-            .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
+            .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .extent, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => false,
             .@"and", .@"or", .not, .interacting, .part, .with_length, .oriented => null,
         };
     }
@@ -157,7 +159,7 @@ pub const DerivedOp = union(enum) {
     pub fn selectsByNet(op: DerivedOp) bool {
         return switch (op) {
             .nets, .nets_touching, .supply_nets => true,
-            .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
+            .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .in_cells, .placements, .decompose => false,
         };
     }
 };

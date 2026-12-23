@@ -36,6 +36,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("gpurify/netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/blackbox_netgen.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_netgen.zig");
+    if (@import("paths").comparison_tests) _ = @import("gpurify/hier_lvs_klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/yosys.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/parasitic_readers.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_spef_sta.zig");

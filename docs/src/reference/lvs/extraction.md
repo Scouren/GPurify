@@ -383,9 +383,9 @@ See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
 
 ### LVS-006: Floating nets
 
-**What it catches.** A net that no device terminal reaches and no label names: a stray piece of metal, or a well with no tap. It does nothing electrically, so it usually marks a forgotten connection or a leftover shape.
+**What it catches.** A net that no device terminal reaches and no label names: a stray piece of metal, or a well with no tap. It does nothing electrically: a leftover shape, or the dummy poly and diffusion of a fill cell. A connection forgotten from a device is a mismatch of its own.
 
-**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1.
+**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1. It is a warning: the comparison decides the exit code, so a layout that matches exits 0 with its floating nets listed, and one that does not match exits 1.
 
 ![The example inverter beside an unlabelled met1 square that touches nothing, flagged as a floating net](../../diagrams/lvs-006.svg)
 
@@ -402,11 +402,11 @@ rules:
   lvs.floating_net: ran, examined 6 shapes, found 1 violations
 ...
 violations: 1
-  lvs.floating_net error layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 34
+  lvs.floating_net warning layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 34
 lvs: Match
 ```
 
-The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no label. The circuits still match, since the comparison skips a net with nothing on it.
+The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no label. The circuits still match, since the comparison skips a net with nothing on it, and the run exits 0.
 
 **Status and limits.** Implemented. No known limits.
 

@@ -4,7 +4,9 @@
 //! nets its pins land on (catalog LVS-010, LVS-017). The builders
 //! (layout_graph.zig, reference_graph.zig) append rows; `finish` drops the
 //! pins of a kept placement that reach nothing in the parent, so both
-//! sides compare a placement by the pins its parent uses.
+//! sides compare a placement by the pins its parent uses. A port of the
+//! top on such a pin alone keeps it no pin: it stays the child's own port,
+//! which no series merge crosses.
 //!
 //! Six questions:
 //! 1. In/out: projected cells' device rows and placements' pins → a
@@ -21,6 +23,7 @@
 //! Contents:
 //! - `pub const none`, `pub const CellGraph = struct`, `CellGraph.cellCount(c: *const CellGraph) u32`,
 //!   `CellGraph.pinsOf(c: *const CellGraph, k: u32) [2]u32`
+//! - `pub const Use = enum`, `pub const Port = struct`
 //! - `pub const Builder = struct`, `Builder.freshNet`, `Builder.appendDevices`, `Builder.addCell`, `Builder.finish`
 
 const std = @import("std");
@@ -64,6 +67,23 @@ pub const CellGraph = struct {
         return .{ c.g.device_terminal_start.items[c.own + k], c.g.device_terminal_start.items[c.own + k + 1] };
     }
 };
+
+/// What reaches a cell's pin from outside, weakest first: nothing; a port
+/// of the top and no device, which stops a series merge as the flat
+/// comparison's ports do and pairs nothing; a parent's wiring.
+pub const Use = enum(u8) {
+    unused,
+    top_port,
+    joined,
+
+    /// The stronger of the two.
+    fn raise(u: *Use, by: Use) void {
+        if (@backingInt(by) > @backingInt(u.*)) u.* = by;
+    }
+};
+
+/// A port net of a cell graph and what reaches it.
+pub const Port = struct { net: u32, use: Use };
 
 /// Appends a side's rows; `finish` makes the `CellGraph`.
 pub const Builder = struct {
@@ -128,29 +148,32 @@ pub const Builder = struct {
         try b.cell_term_start.append(arena, @intCast(b.cell_term.items.len));
     }
 
-    /// The graph, `ports` its port nets (repeats count once). `joined[q]`
-    /// is each pin of pair `q`'s representative (`context.joinedInto`;
-    /// empty: each its own). A cell device's terminals on a net that
-    /// nothing but its own pins of one representative reach, and no port,
-    /// are dropped, and the net with them; of its terminals of one
-    /// representative on one net, one is kept. `used[q][pin]` is set for
-    /// each kept. With `pins_model`, the cell's pins are one more device of
-    /// that model, the last, one terminal per port net, all of one role:
-    /// what a parent connects to a placed cell is then told from what it
-    /// does not, as the flat comparison tells them by the parent's devices.
-    pub fn finish(b: *Builder, arena: Allocator, ports_in: []const u32, used: []const []bool, pins_model: ?StrId, joined: []const []const u32) Allocator.Error!CellGraph {
+    /// The graph, `ports` its port nets (the strongest of repeats counts).
+    /// `joined[q]` is each pin of pair `q`'s representative
+    /// (`context.joinedInto`; empty: each its own). A cell device's
+    /// terminals on a net that nothing but its own pins of one
+    /// representative reach are dropped, and the net with them, unless the
+    /// net is a `.joined` port; of its terminals of one representative on
+    /// one net, one is kept. `used[q][pin]` is raised to `.joined` for each
+    /// kept, to `.top_port` for each dropped with a `.top_port` net. With
+    /// `pins_model`, the cell's pins are one more device of that model, the
+    /// last, one terminal per `.joined` port net, all of one role: what a
+    /// parent connects to a placed cell is then told from what it does not,
+    /// as the flat comparison tells them by the parent's devices.
+    pub fn finish(b: *Builder, arena: Allocator, ports_in: []const Port, used: []const []Use, pins_model: ?StrId, joined: []const []const u32) Allocator.Error!CellGraph {
         const g = &b.out.g;
         if (g.device_terminal_start.items.len == 0) try g.device_terminal_start.append(arena, 0);
         if (g.device_param_start.items.len == 0) try g.device_param_start.append(arena, 0);
         b.out.own = g.deviceCount();
         if (b.cell_term_start.items.len == 0) try b.cell_term_start.append(arena, 0);
-        const port = try arena.alloc(bool, b.nets);
-        @memset(port, false);
+        const port = try arena.alloc(Use, b.nets);
+        @memset(port, .unused);
         var ports: std.ArrayList(u32) = .empty;
-        for (ports_in) |n| if (!port[n]) {
-            port[n] = true;
-            try ports.append(arena, n);
-        };
+        for (ports_in) |p| {
+            if (p.use == .unused) continue;
+            if (port[p.net] == .unused) try ports.append(arena, p.net);
+            port[p.net].raise(p.use);
+        }
         const reach = try arena.alloc(u32, b.nets);
         @memset(reach, 0);
         for (g.terminal_net.items) |n| if (n != no_net) {
@@ -182,8 +205,9 @@ pub const Builder = struct {
             const pin_from = b.out.pin.items.len;
             for (terms) |t| {
                 const r = if (reps.len != 0) reps[t.pin] else t.pin;
-                if (!port[t.net] and rep_on[t.net] != mixed and count_on[t.net] == reach[t.net]) {
+                if (port[t.net] != .joined and rep_on[t.net] != mixed and count_on[t.net] == reach[t.net]) {
                     lost[t.net] = true;
+                    used[c.pair][t.pin].raise(port[t.net]);
                     continue;
                 }
                 const seen = for (g.terminal_net.items[from..], b.out.pin.items[pin_from..]) |n, pin| {
@@ -193,7 +217,7 @@ pub const Builder = struct {
                 try g.terminal_net.append(arena, t.net);
                 try g.terminal_role.append(arena, .{ .pin = t.role });
                 try b.out.pin.append(arena, t.pin);
-                used[c.pair][t.pin] = true;
+                used[c.pair][t.pin] = .joined;
             }
             try g.device_terminal_start.append(arena, @intCast(g.terminal_net.items.len));
             try g.device_param_start.append(arena, @intCast(g.param.items.len));
@@ -202,10 +226,10 @@ pub const Builder = struct {
         if (pins_model) |model| {
             try g.device_kind.append(arena, .cell);
             try g.device_model.append(arena, model);
-            for (ports.items) |n| {
+            for (ports.items) |n| if (port[n] == .joined) {
                 try g.terminal_net.append(arena, n);
                 try g.terminal_role.append(arena, .{ .pin = 0 });
-            }
+            };
             try g.device_terminal_start.append(arena, @intCast(g.terminal_net.items.len));
             try g.device_param_start.append(arena, @intCast(g.param.items.len));
         }
@@ -225,7 +249,7 @@ pub const Builder = struct {
             n.* = renumber[n.*];
             assert(n.* != none);
         };
-        for (ports.items) |n| try g.port_net.append(arena, renumber[n]);
+        for (ports.items) |n| if (!lost[n]) try g.port_net.append(arena, renumber[n]);
         try lvs.graph.transposeInto(arena, g, kept);
         g.assertValid();
         return b.out;
@@ -256,14 +280,14 @@ test "a placement's pin on a net nothing else reaches is dropped with its net" {
     for (&nets) |*n| n.* = try b.freshNet(arena, none, null);
     try b.appendDevices(arena, &src, nets[0..2], 7);
     try b.addCell(arena, 3, @fromBackingInt(1), &.{ nets[1], nets[2] }, &.{ 10, 11 }, &.{ 0, 1 });
-    var pins: [12]bool = @splat(false);
-    var other: [12]bool = @splat(false);
-    const c = try b.finish(arena, &.{nets[3]}, &.{ &other, &other, &other, &pins }, null, &.{});
+    var pins: [12]Use = @splat(.unused);
+    var other: [12]Use = @splat(.unused);
+    const c = try b.finish(arena, &.{.{ .net = nets[3], .use = .joined }}, &.{ &other, &other, &other, &pins }, null, &.{});
     try std.testing.expectEqual(3, c.g.netCount());
-    var want: [12]bool = @splat(false);
-    want[10] = true;
-    try std.testing.expectEqualSlices(bool, &want, &pins);
-    try std.testing.expect(std.mem.allEqual(bool, &other, false));
+    var want: [12]Use = @splat(.unused);
+    want[10] = .joined;
+    try std.testing.expectEqualSlices(Use, &want, &pins);
+    try std.testing.expect(std.mem.allEqual(Use, &other, .unused));
     try std.testing.expectEqualSlices(u32, &.{ 0, 1, 1 }, c.g.terminal_net.items);
     try std.testing.expectEqualSlices(u32, &.{2}, c.g.port_net.items);
     try std.testing.expectEqual(1, c.own);
@@ -283,7 +307,7 @@ test "two pins of one placement on a net of their own go when the cell joins the
         var b: Builder = .{};
         const a = try b.freshNet(arena, none, null);
         try b.addCell(arena, 0, @fromBackingInt(0), &.{ a, a }, &.{ 0, 1 }, &.{ 0, 1 });
-        var used: [2]bool = @splat(false);
+        var used: [2]Use = @splat(.unused);
         const c = try b.finish(arena, &.{}, &.{&used}, null, &.{reps});
         try std.testing.expectEqual(kept, c.g.terminal_net.items.len);
         try std.testing.expectEqual(@as(u32, if (kept == 0) 0 else 1), c.g.netCount());

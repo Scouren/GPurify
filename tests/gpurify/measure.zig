@@ -35,6 +35,7 @@ const expressed = [_]Pair{
     .{ .kind = "min_edge_length", .builtin = "rule r edge_length(met1) >= 100nm\nrule s edge_length(poly) >= 300nm", .language = "rule r measure(edges(met1), require: length >= 100nm)\nrule s measure(edges(poly), require: length >= 300nm)" },
     .{ .kind = "density", .builtin = "rule r density(met1; window: 2000nm, step: 2000nm) >= 0.3\nrule s density(met1; window: 2000nm, step: 1000nm) <= 0.8", .language = "rule r measure(windows(met1; window: 2000nm, step: 2000nm), require: density >= 0.3)\nrule s measure(windows(met1; window: 2000nm, step: 1000nm), require: density <= 0.8)" },
     .{ .kind = "total_area", .builtin = "rule r total_area(met1) <= 1000000nm2", .language = "rule r measure(layer(met1, manhattan), require: area <= 1000000nm2)" },
+    .{ .kind = "region_density", .builtin = "rule r region_density(met1, met2) <= 25%\nrule s region_density(met1, met2) >= 90%", .language = "rule r measure(figures(met2, met1, manhattan), require: covered / area <= 25%)\nrule s measure(figures(met2, met1, manhattan), require: covered / area >= 90%)" },
 };
 
 /// Every other DRC kind and what the language would need to state it.
@@ -74,7 +75,6 @@ const not_expressed = [_]struct { []const u8, []const u8 }{
     .{ "global_density", "layer counts its figures as examined where global_density counts one, and cannot clip to a boundary layer" },
     .{ "density_balance", "windows over two layers; a window neither covers is examined but not judged" },
     .{ "cover_density", "windows over two layers and a limit looked up in a band table" },
-    .{ "region_density", "a sum over the rows inside each region figure" },
     .{ "count", "layer counts its figures as examined where count counts at least one" },
     .{ "critical_area", "a critical-area source" },
     .{ "mean_critical_area", "a critical-area source" },

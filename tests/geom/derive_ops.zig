@@ -355,6 +355,31 @@ test "extents give each shape its own box" {
     try testing.expectEqual(@as(i128, 100 + 120), area(&got));
 }
 
+test "corners are the right angles alone, however the shape is turned" {
+    // Oracle: `KLayout`'s `corners(90)` and `corners(-90)`, by hand. The L
+    // has five convex corners and one concave; the square turned 45 degrees
+    // four, the square with one corner cut the three left, and the 3-4-5
+    // square, whose edges run at no multiple of 45 degrees, four.
+    var got: ValidatedLayer = .empty;
+    defer got.deinit(gpa);
+    var l = try lShape(2);
+    defer l.deinit(gpa);
+    try derive.cornersInto(gpa, &l, 1, &got);
+    try expectBoxes(&got, &.{ .{ -1, -1, 1, 1 }, .{ -1, 9, 1, 11 }, .{ 3, 1, 5, 3 }, .{ 3, 9, 5, 11 }, .{ 9, -1, 11, 1 }, .{ 9, 1, 11, 3 } });
+    var turned = try octLayer(&.{&.{ .{ 0, -5 }, .{ 5, 0 }, .{ 0, 5 }, .{ -5, 0 } }});
+    defer turned.deinit(gpa);
+    try derive.cornersInto(gpa, &turned, 2, &got);
+    try expectBoxes(&got, &.{ .{ -7, -2, -3, 2 }, .{ -2, -7, 2, -3 }, .{ -2, 3, 2, 7 }, .{ 3, -2, 7, 2 } });
+    var cut = try octLayer(&.{&.{ .{ 0, 0 }, .{ 10, 0 }, .{ 10, 9 }, .{ 9, 10 }, .{ 0, 10 } }});
+    defer cut.deinit(gpa);
+    try derive.cornersInto(gpa, &cut, 1, &got);
+    try expectBoxes(&got, &.{ .{ -1, -1, 1, 1 }, .{ -1, 9, 1, 11 }, .{ 9, -1, 11, 1 } });
+    var skew = try fx.layerOf(&.{&.{ .{ 0, 0 }, .{ 4, 3 }, .{ 1, 7 }, .{ -3, 4 } }}, .any, true);
+    defer skew.deinit(gpa);
+    try derive.cornersInto(gpa, &skew, 1, &got);
+    try testing.expectEqual(@as(u32, 4), got.len());
+}
+
 test "with area selects on the area net of holes" {
     // Oracle: hand-derived areas in the comments: 4, 9, 16, and 16 - 4 = 12 for
     // the holed square, so `5..=9` keeps the 9 and the holed square is 12, not 16.

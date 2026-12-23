@@ -244,8 +244,9 @@ test "two names on one net are one seed conflict row at the first label" {
 test "a floating net and a split label are located on their shapes" {
     // Oracle: construct-from-answer, F70. Three rectangles apart: the first
     // unlabelled on no device, a floating net at (600, 0); the other two
-    // both VDD, an open at (200, 0) naming both. The split label is an
-    // error, a warning when the deck's must-connect names it.
+    // both VDD, an open at (200, 0) naming both. The floating net is a
+    // warning; the split label an error, or a warning when the deck's
+    // must-connect names it.
     var d: Drawn = .{};
     defer d.deinit();
     const polys = try draw(&d, 1, &.{ .{ metal, 600, 0, 700, 100 }, .{ metal, 200, 0, 300, 100 }, .{ metal, 400, 0, 500, 100 } }, null);
@@ -259,9 +260,9 @@ test "a floating net and a split label are located on their shapes" {
     var runs: std.ArrayList(RuleRun) = .empty;
     defer runs.deinit(gpa);
     try lvs.checkLayout(gpa, &d.graph, d.design(), &d.ports, &d.strings, &.{}, &out, &runs);
-    for ([_]struct { []const u8, PolyId, PolyId, i64, u32, u32 }{
-        .{ "lvs.floating_net", lone, report.no_shape, 600, 0, 1 },
-        .{ "lvs.label_conflict", left, right, 200, 2, 1 },
+    for ([_]struct { []const u8, PolyId, PolyId, i64, u32, u32, report.Severity }{
+        .{ "lvs.floating_net", lone, report.no_shape, 600, 0, 1, .warning },
+        .{ "lvs.label_conflict", left, right, 200, 2, 1, .@"error" },
     }) |case| {
         var buf: [8]Violation = undefined;
         const found = rowsOf(&out, d.strings.get(case[0]).?, &buf);
@@ -270,6 +271,7 @@ test "a floating net and a split label are located on their shapes" {
         try testing.expectEqual(case[2], found[0].shape_b);
         try expectAt(found[0], case[3], 0, metal);
         try expectCounts(found[0], case[4], case[5]);
+        try testing.expectEqual(case[6], found[0].severity);
     }
     const gnd = try d.strings.intern(gpa, "GND");
     const conflict = d.strings.get("lvs.label_conflict").?;

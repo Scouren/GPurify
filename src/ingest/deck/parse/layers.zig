@@ -271,6 +271,13 @@ fn call(p: *Parser, receiver: LExpr, op: []const u8, span: Span) PErr!LExpr {
         if (d <= 0) return p.fail(v.span(), "`.gaps` takes a length above 0", .{});
         _ = try p.expect(")");
         derived = .{ .gaps = d };
+    } else if (eql(op, "corners")) {
+        _ = try p.expect("(");
+        const v = try p.value();
+        const d = try convert.length(p, v, op);
+        if (d <= 0) return p.fail(v.span(), "`.corners` takes a length above 0", .{});
+        _ = try p.expect(")");
+        derived = .{ .corners = d };
     } else if (eql(op, "extended")) {
         derived = try extended(p);
         takes = true;
