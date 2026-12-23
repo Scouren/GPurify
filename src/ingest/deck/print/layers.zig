@@ -130,6 +130,7 @@ pub const Printer = struct {
             .with_holes => |b| p.call(r, "with_holes", try p.bounds(r.name, b.lo, b.hi, .count)),
             .with_rect => |w| p.call(r, if (w.keep) "with_rect" else "without_rect", try std.fmt.allocPrint(p.arena, "{s} x {s}", .{ try p.dbu(w.w), try p.dbu(w.h) })),
             .extents => p.call(r, "extents", ""),
+            .corners => |d| p.call(r, "corners", try p.dbu(d)),
             .extent => "extent()",
             .edges => p.call(r, "edges", ""),
             .with_area => |b| p.call(r, "with_area", try p.bounds(r.name, b.lo, b.hi, .area)),

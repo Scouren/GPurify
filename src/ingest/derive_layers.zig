@@ -168,7 +168,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
+            .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -202,7 +202,7 @@ const Pass = struct {
                 d.folded.clear();
                 if (!box.isEmpty()) try derive.boxesInto(gpa, &.{box}, &d.folded);
             },
-            .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
+            .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .texts_outside, .with_text, .decompose => try d.selection(op, operands),
             // Edge operations: the parser never gives them a polygon result.
             // A cell selection and a selection by net copy rows instead.
             .edges, .part, .with_length, .oriented, .in_cells, .placements, .nets, .nets_touching, .supply_nets => unreachable,
@@ -229,6 +229,7 @@ const Pass = struct {
             .covering => |keep| try derive.coveringInto(gpa, a, b, keep, out),
             .holes => try derive.holesInto(gpa, a, out),
             .extents => try derive.extentsInto(gpa, a, out),
+            .corners => |half| try derive.cornersInto(gpa, a, half, out),
             .with_area => |r| try derive.withAreaInto(gpa, a, r.lo, r.hi, out),
             .with_width => |r| try derive.withWidthInto(gpa, a, r.lo, r.hi, out),
             .rectangles => |r| try derive.rectanglesInto(gpa, a, r.square, r.keep, out),

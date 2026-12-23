@@ -11,6 +11,7 @@
 //! - `pub fn sizedInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void`
 //! - `pub fn holesInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Error!void`
 //! - `pub fn extentsInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Error!void`
+//! - `pub fn cornersInto(gpa: Allocator, a: *const ValidatedLayer, half: Dbu, out: *ValidatedLayer) Error!void`
 //! - `pub fn boxesInto(gpa: Allocator, boxes: []const Bbox, out: *ValidatedLayer) Error!void`
 //! - `pub fn complementInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!bool`
 //! - `pub fn mergedInto(gpa: Allocator, builder: *const GeometryStoreBuilder, out: *ValidatedLayer) Error!void`
@@ -105,6 +106,32 @@ pub fn holesInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer)
 /// ("The boxes will not be merged").
 pub fn extentsInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Error!void {
     return boxesInto(gpa, a.bboxes(), out);
+}
+
+/// KLayout `corners(90)` and `corners(-90)`, each a square reaching `half`
+/// to every side of the corner, unmerged: the vertices of `a`, holes too,
+/// where the boundary turns by exactly a right angle, whichever way its
+/// edges run. Asserts `half > 0`.
+pub fn cornersInto(gpa: Allocator, a: *const ValidatedLayer, half: Dbu, out: *ValidatedLayer) Error!void {
+    assert(half > 0);
+    var boxes: std.ArrayList(Bbox) = .empty;
+    defer boxes.deinit(gpa);
+    for (0..a.len()) |i| {
+        const p = a.get(@intCast(i));
+        for (0..p.ringCount()) |k| {
+            const r = p.ring(@intCast(k));
+            const n = r.xs.len;
+            for (r.xs, r.ys, 0..) |x, y, v| {
+                const from = (v + n - 1) % n;
+                const to = (v + 1) % n;
+                const along = @as(i128, @as(i64, x) - r.xs[from]) * (@as(i64, r.xs[to]) - x);
+                const across = @as(i128, @as(i64, y) - r.ys[from]) * (@as(i64, r.ys[to]) - y);
+                if (along + across != 0) continue;
+                try boxes.append(gpa, try grown(.{ .xlo = x, .ylo = y, .xhi = x, .yhi = y }, half, half));
+            }
+        }
+    }
+    return boxesInto(gpa, boxes.items, out);
 }
 
 /// One rectangle per box, unmerged. A box with no area is `error.Invalid`.
