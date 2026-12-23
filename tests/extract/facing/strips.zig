@@ -4,7 +4,7 @@
 //! sidewall, on wires against numbers worked from the forms elsewhere,
 //! and on a side alone against the deck's own fringe.
 //!
-//! Contents: `stack`, `Lattice`; helpers `couplings`, `within`, `ringOf`,
+//! Contents: `stack`, `Lattice`; helpers `couplings`, `within`, `on`, `ringOf`,
 //! `lands`, `one`, `two`, `walk`; then the tests.
 
 const std = @import("std");
@@ -47,12 +47,17 @@ fn couplings(polys: []const Poly, s: fixture.Symmetry, d: [2]i64, nets: usize, o
 
 /// `couplings` under a `coupling_halo` of `far`.
 fn within(far: f64, polys: []const Poly, s: fixture.Symmetry, d: [2]i64, nets: usize, out: []f64) !void {
+    try on(stack, far, polys, s, d, nets, out);
+}
+
+/// `within` on the layers of `process`.
+fn on(process: extract.Stack, far: f64, polys: []const Poly, s: fixture.Symmetry, d: [2]i64, nets: usize, out: []f64) !void {
     var c = try fixture.placed(polys, s, d);
     defer c.deinit();
     var n: ParasiticNetwork = .empty;
     defer n.deinit(gpa);
     var refusal: extract.analytical.Refusal = .{};
-    try extract.analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = &.{ @fromBackingInt(0), @fromBackingInt(1), @fromBackingInt(2) }, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = stack, .halo = far, .grid = fixture.grid }, &n, &refusal);
+    try extract.analytical.extractInto(gpa, .{ .store = &c.store, .nets = &c.nets, .conductors = &.{ @fromBackingInt(0), @fromBackingInt(1), @fromBackingInt(2) }, .global = &.{}, .vias = .{ .cut = &.{}, .connects = &.{} }, .stack = process, .halo = far, .grid = fixture.grid }, &n, &refusal);
     @memset(out, 0.0);
     for (n.from.items, n.to.items, n.kind.items, n.value.items) |from, to, kind, v| {
         if (kind != .coupling_cap and kind != .ground_cap) continue;
@@ -111,9 +116,9 @@ fn walk(l: Lattice, line: usize, column: bool, width: []const f64, nets: usize, 
             while (gap <= last and gap <= reach and l.net(m, if (down) i - gap else i + gap, line, column) == none) gap += 1;
             const other = if (gap <= last and gap <= reach + 1) l.net(m, if (down) i - gap else i + gap, line, column) else none;
             const s = @as(f64, @floatFromInt(gap - 1)) * u;
-            // A neighbour past half the reach counts less, linearly to nothing.
+            // In the last tenth of the reach a neighbour counts less, linearly to nothing.
             const far = halo * t;
-            const near = if (other == none) 0.0 else if (s < far / 2) 1.0 else 2.0 - 2.0 * s / far;
+            const near = if (other == none) 0.0 else if (s < 0.9 * far) 1.0 else 10.0 - 10.0 * s / far;
             const to_ground = &out[own * nets + own];
             for (1..reach + 1) |x| {
                 if (other != none and x >= gap) break;
@@ -290,10 +295,10 @@ test "nothing jumps as a neighbour leaves the reach" {
 
 test "the fade moves a wire's total by less than a twentieth" {
     // Oracle: the same wire under four times the reach, where the neighbour
-    // is in the half that counts whole. The middle of three wires on each of
-    // sky130's lower metals under the shipped decks' `coupling_halo` of ten
-    // thicknesses: up to half of that nothing changes, and out to the end of
-    // it the total by 4.6 % at most (met1, at the end), as far as the deck's
+    // counts whole. The middle of three wires on each of sky130's lower
+    // metals under the shipped decks' `coupling_halo` of ten thicknesses: up
+    // to nine tenths of that nothing changes, coupling or ground, and at the
+    // end of it the total by 4.6 % at most (met1), as far as the deck's
     // fringe of a lone wire stands from that of a wire with far neighbours.
     var most: f64 = 0;
     for (0..layers) |layer| for (3..11) |tenth| {
@@ -308,16 +313,47 @@ test "the fade moves a wire's total by less than a twentieth" {
             p.* = .{ .layer = @intCast(layer), .net = @intCast(i), .pts = r };
         }
         var total: [2]f64 = undefined;
-        for (&total, [2]f64{ 10, 40 }) |*t, far| {
+        var facing: [2]f64 = undefined;
+        for (&total, &facing, [2]f64{ 10, 40 }) |*t, *f, far| {
             var got: [9]f64 = undefined;
             try within(far, &polys, fixture.Symmetry.all[0], .{ 0, 0 }, 3, &got);
             t.* = got[4] + got[1] + got[5];
+            f.* = got[1];
         }
         const off = @abs(total[0] / total[1] - 1.0);
-        if (tenth <= 5) try testing.expect(off < 1e-12);
+        if (tenth <= 9) {
+            try testing.expect(off < 1e-12);
+            try testing.expectApproxEqRel(facing[1], facing[0], 1e-12);
+        }
         most = @max(most, off);
     };
     try testing.expect(most > 0.03 and most < 0.05);
+}
+
+test "two wires alone couple as their field at every gap inside the reach" {
+    // Oracle: the exact two-dimensional field of two wires over a plane
+    // (tools/wire_fringe_fit.py pair, which gives the coupling over eps; the
+    // same to 1e-4 on twice the panels). Met1 of sky130 and
+    // Metal1 of gf180mcu, 0.5 um wide and 50 um long, at the gaps of JKU's
+    // bench, 0.2 to 3.2 um, of a reach of 3.6 and 5.5 um. Within the
+    // largest error the forms state, 12 %.
+    var gf180: extract.Stack = stack;
+    gf180.thickness_nm = &.{ 550, 1, 1 };
+    gf180.height_nm = &.{ 1_230, 90_000, 95_000 };
+    gf180.area_cap_af_um2 = &.{ 29.304, 1, 1 };
+    gf180.fringe_cap_af_um = &.{ 39.431, 1, 1 };
+    gf180.dielectric_k = &.{ 4.0, 4.0, 4.0 };
+    const gaps = [_]i64{ 200, 400, 800, 1_600, 3_200 };
+    const field = [2][gaps.len]f64{ .{ 3.2728, 1.9786, 1.1626, 0.6168, 0.2677 }, .{ 4.2153, 2.4429, 1.3847, 0.7149, 0.3047 } };
+    for ([_]extract.Stack{ stack, gf180 }, field) |process, want| for (gaps, want) |gap, over_eps| {
+        const a = [_][2]i64{ .{ 0, 0 }, .{ 50_000, 0 }, .{ 50_000, 500 }, .{ 0, 500 } };
+        const b = [_][2]i64{ .{ 0, 500 + gap }, .{ 50_000, 500 + gap }, .{ 50_000, 1_000 + gap }, .{ 0, 1_000 + gap } };
+        var got: [4]f64 = undefined;
+        try on(process, 10, &.{ .{ .layer = 0, .net = 0, .pts = &a }, .{ .layer = 0, .net = 1, .pts = &b } }, fixture.Symmetry.all[0], .{ 0, 0 }, 2, &got);
+        const exact = over_eps * e0 * process.dielectric_k[0] * 50.0 / 1e3;
+        errdefer std.debug.print("gap {d}: {d:.4} fF, the field's {d:.4}\n", .{ gap, got[1], exact });
+        try testing.expectApproxEqRel(exact, got[1], 0.12);
+    };
 }
 
 test "a coupling is the same seen from either wire" {

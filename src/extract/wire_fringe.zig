@@ -39,11 +39,13 @@ const assert = std.debug.assert;
 const pow = std.math.pow;
 
 /// How much of a neighbour at `s` a side sees that looks as far as `reach`:
-/// all of it to half the reach, then less in a straight line to none at the
-/// reach, so nothing jumps as a neighbour crosses the edge.
+/// all of it to nine tenths of the reach, then less in a straight line to
+/// none at the reach, so nothing jumps as a neighbour crosses the edge. A
+/// deck states the reach for the neighbours inside it to couple, so the
+/// ramp is no wider than that needs.
 pub fn nearness(s: f64, reach: f64) f64 {
     assert(s >= 0.0 and reach > 0.0);
-    return @max(0.0, @min(1.0, 2.0 * (1.0 - s / reach)));
+    return @max(0.0, @min(1.0, 10.0 * (1.0 - s / reach)));
 }
 
 /// The fraction of a side's fringe to a plane at `h` landing within `x`.
