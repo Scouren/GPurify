@@ -347,9 +347,9 @@ rules:
   system.bump_space: ran, examined 4 shapes, found 1 violations
 ...
 violations: 3
-  system.bump_offset error at (12000 nm, 10000 nm) measured 4000 nm against limit 2000 nm on shape 0 and shape 0
-  system.bump_offset error at (62000 nm, 10000 nm) measured 4000 nm against limit 2000 nm on shape 1 and shape 1
-  system.bump_space error at (37000 nm, 10000 nm) measured 26000 nm against limit 30000 nm on shape 1 and shape 0
+  system.bump_offset error at (12000 nm, 10000 nm) measured 4000 nm against limit 2000 nm on Xint.bump shape 0 and Xchip.bump shape 0
+  system.bump_offset error at (62000 nm, 10000 nm) measured 4000 nm against limit 2000 nm on Xint.bump shape 1 and Xchip.bump shape 1
+  system.bump_space error at (37000 nm, 10000 nm) measured 26000 nm against limit 30000 nm on Xint.bump shape 1 and Xchip.bump shape 0
 ...
 ```
 

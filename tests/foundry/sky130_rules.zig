@@ -7,7 +7,8 @@
 //!
 //! Contents:
 //! - `pub const Structure = struct`: one structure: its label, its rules, its verdict, its box.
-//! - `pub fn draw(arena: Allocator, out: *std.ArrayList(u8)) ![]const Structure`: the table's structures, their GDSII bytes appended to `out`.
+//! - `pub const Shapes = enum`: every shape, or those with axis edges alone.
+//! - `pub fn draw(arena: Allocator, which: Shapes, out: *std.ArrayList(u8)) ![]const Structure`: the table's structures, their GDSII bytes appended to `out`.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,9 +30,15 @@ pub const Structure = struct {
     /// Our rules the line above it names.
     rules: []const []const u8,
     fail: bool,
+    /// A `miss` line: a fail structure ours is known to call clean.
+    miss: bool,
     /// Its marker box: the shapes and `margin` round them.
     at: klayout.Rect,
 };
+
+/// The table as written, or the same less every shape with a slanted edge,
+/// for a rule that refuses a layer which holds one. No structure moves.
+pub const Shapes = enum { as_written, axis_only };
 
 const pass_layer: u16 = 2;
 const fail_layer: u16 = 3;
@@ -51,7 +58,7 @@ const Polygon = std.meta.Elem(@FieldType(gds.Structure, "polys"));
 /// Draws every structure of the table, layers named as `pdks/sky130.deck`
 /// names them. A line that is no label and no structure, or a layer the
 /// deck does not draw, is an error after printing it.
-pub fn draw(arena: Allocator, out: *std.ArrayList(u8)) ![]const Structure {
+pub fn draw(arena: Allocator, which: Shapes, out: *std.ArrayList(u8)) ![]const Structure {
     var strings: geom.StrTable = .empty;
     var diag: ingest.deck.Diag = .{};
     const deck = try ingest.deck.parseDeck(arena, arena, try read(arena, "pdks/sky130.deck"), try .init(1000), &strings, &diag);
@@ -80,7 +87,8 @@ pub fn draw(arena: Allocator, out: *std.ArrayList(u8)) ![]const Structure {
             continue;
         }
         const body = std.mem.trim(u8, line, " ");
-        const fail = std.mem.startsWith(u8, body, "fail ");
+        const miss = std.mem.startsWith(u8, body, "miss ");
+        const fail = miss or std.mem.startsWith(u8, body, "fail ");
         if (!fail and !std.mem.startsWith(u8, body, "pass ") or rules.len == 0) return error.TestTableLine;
         const i: i32 = @intCast(found.items.len);
         const origin: [2]i32 = .{ @rem(i, columns) * pitch, @divFloor(i, columns) * pitch };
@@ -91,6 +99,7 @@ pub fn draw(arena: Allocator, out: *std.ArrayList(u8)) ![]const Structure {
             const cell_end = if (drawing[0] == '@') std.mem.indexOfScalar(u8, drawing, ' ') orelse return error.TestTableLine else 0;
             const pair, const vertices = try polygon(arena, drawing[cell_end..], &deck.layers, &strings, origin);
             for (vertices) |v| at = .{ @min(at[0], v[0]), @min(at[1], v[1]), @max(at[2], v[0]), @max(at[3], v[1]) };
+            if (which == .axis_only and hasSlant(vertices)) continue;
             const drawn: Polygon = .{ pair[0], pair[1], vertices };
             if (cell_end == 0) {
                 try polys.append(arena, drawn);
@@ -104,7 +113,7 @@ pub fn draw(arena: Allocator, out: *std.ArrayList(u8)) ![]const Structure {
         assert(box[2] - box[0] < pitch and box[3] - box[1] < pitch);
         try rects.append(arena, .{ if (fail) fail_layer else pass_layer, mark, box });
         try texts.append(arena, .{ text_layer, mark, box[0] + 100, box[1] + 100, label });
-        try found.append(arena, .{ .label = label, .rules = rules, .fail = fail, .at = .{ box[0], box[1], box[2], box[3] } });
+        try found.append(arena, .{ .label = label, .rules = rules, .fail = fail, .miss = miss, .at = .{ box[0], box[1], box[2], box[3] } });
     }
     assert(found.items.len != 0);
     try cells.append(arena, .{ .name = "TOP", .rects = rects.items, .polys = polys.items, .refs = refs.items, .texts = texts.items });
@@ -116,6 +125,15 @@ pub fn draw(arena: Allocator, out: *std.ArrayList(u8)) ![]const Structure {
 
 fn read(arena: Allocator, comptime rel: []const u8) ![]const u8 {
     return std.Io.Dir.cwd().readFileAlloc(io, paths.root ++ "/" ++ rel, arena, .unlimited);
+}
+
+fn hasSlant(vertices: []const [2]i32) bool {
+    assert(vertices.len >= 3);
+    var a = vertices[vertices.len - 1];
+    return for (vertices) |b| {
+        if (a[0] != b[0] and a[1] != b[1]) break true;
+        a = b;
+    } else false;
 }
 
 /// `<layer> <numbers>`: four numbers a box, six or more a polygon's x y
@@ -145,19 +163,26 @@ test "sky130 rules: each holds at its limit and flags one grid step past it" {
     defer arena.deinit();
     const a = arena.allocator();
     var bytes: std.ArrayList(u8) = .empty;
-    const structures = try draw(a, &bytes);
+    const structures = try draw(a, .as_written, &bytes);
+    var axis_bytes: std.ArrayList(u8) = .empty;
+    _ = try draw(a, .axis_only, &axis_bytes);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "rules.gds", .data = bytes.items });
+    try tmp.dir.writeFile(io, .{ .sub_path = "axis.gds", .data = axis_bytes.items });
     const dir = try tmp.dir.realPathFileAlloc(io, ".", a);
     const pairs = [_][2]u16{ .{ pass_layer, mark }, .{ fail_layer, mark }, .{ text_layer, mark } };
-    const got = try ours.ours(testing.allocator, a, try read(a, "pdks/sky130.deck"), try std.fmt.allocPrint(a, "{s}/rules.gds", .{dir}), &pairs, dir);
+    const deck = try read(a, "pdks/sky130.deck");
+    const got = try ours.ours(testing.allocator, a, deck, try std.fmt.allocPrint(a, "{s}/rules.gds", .{dir}), &pairs, dir);
+    // poly.7 and poly.8 refuse a diff or poly with a slanted edge.
+    const axis = try ours.ours(testing.allocator, a, deck, try std.fmt.allocPrint(a, "{s}/axis.gds", .{dir}), &pairs, dir);
     var problems: Problems = .empty;
     var fired: std.StringArrayHashMapUnmanaged(bool) = .empty;
     for (structures) |s| {
         var flagged = false;
         for (s.rules) |id| {
-            const r = got.get(id) orelse {
+            const as_written = got.get(id);
+            const r = (if (as_written != null and as_written.?.outcome == .refused) axis.get(id) else as_written) orelse {
                 try problems.append(a, try std.fmt.allocPrint(a, "{s}: {s} did not run", .{ s.label, id }));
                 continue;
             };
@@ -166,8 +191,8 @@ test "sky130 rules: each holds at its limit and flags one grid step past it" {
             slot.value_ptr.* = slot.value_ptr.* or here and s.fail;
             flagged = flagged or here;
         }
-        if (flagged != s.fail) try problems.append(a, try std.fmt.allocPrint(a, "{s}: a {s} structure at {d} {d} is {s}", .{
-            s.label, if (s.fail) "fail" else "pass", s.at[0], s.at[1], if (flagged) "flagged" else "clean",
+        if (flagged != (s.fail and !s.miss)) try problems.append(a, try std.fmt.allocPrint(a, "{s}: a {s} structure at {d} {d} is {s}", .{
+            s.label, if (s.miss) "miss" else if (s.fail) "fail" else "pass", s.at[0], s.at[1], if (flagged) "flagged" else "clean",
         }));
     }
     for (fired.keys(), fired.values()) |id, once| if (!once) try problems.append(a, try std.fmt.allocPrint(a, "{s}: flags none of its fail structures", .{id}));

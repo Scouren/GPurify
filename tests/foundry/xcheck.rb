@@ -166,10 +166,11 @@ class Sheets
 
   def layers(names) = @layers = names
 
-  # Structures `gap` apart, in rows up to `width` wide.
-  def sheet(name, gap:, width:)
+  # Structures `gap` apart, in rows up to `width` wide; `turned` draws each a second time with x and y swapped, for
+  # rules that treat the two directions by parts of their own.
+  def sheet(name, gap:, width:, turned: false)
     return unless name == $sheet
-    @gap, @width = gap, width
+    @gap, @width, @turned = gap, width, turned
     yield
   end
 
@@ -183,16 +184,20 @@ class Sheets
 
   private
 
+  # The turned copy is a cell of its own: a deck run by cell reports a cell once.
   def place(ids, kind)
-    cell = @layout.create_cell("S#{@layout.cells}")
-    yield Pen.new(@layout, cell, @layers)
-    b = cell.bbox
-    @x, @y, @row = 0, @y + @row + @gap, 0 if @x + b.width > @width
-    @top.insert(RBA::CellInstArray.new(cell.cell_index, RBA::Trans.new(@x - b.left, @y - b.bottom)))
-    at = b.moved(@x - b.left, @y - b.bottom).enlarged(@gap / 2 - 1)
-    ids.split.each { |id| @found << [kind, id, at] }
-    @x += b.width + @gap
-    @row = [@row, b.height].max
+    (@turned ? [RBA::Trans::R0, RBA::Trans::M45] : [RBA::Trans::R0]).each do |turn|
+      cell = @layout.create_cell("S#{@layout.cells}")
+      yield Pen.new(@layout, cell, @layers)
+      @layout.layer_indexes.each { |layer| cell.shapes(layer).transform(turn) }
+      b = cell.bbox
+      @x, @y, @row = 0, @y + @row + @gap, 0 if @x + b.width > @width
+      @top.insert(RBA::CellInstArray.new(cell.cell_index, RBA::Trans.new(@x - b.left, @y - b.bottom)))
+      at = b.moved(@x - b.left, @y - b.bottom).enlarged(@gap / 2 - 1)
+      ids.split.each { |id| @found << [kind, id, at] }
+      @x += b.width + @gap
+      @row = [@row, b.height].max
+    end
   end
 end
 

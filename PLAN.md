@@ -55,8 +55,8 @@ needs a rule kind and one a sheet resistance no source states.
 
 The rows that differ are the larger job. tests/foundry now compares every row on
 every structure, not only on those drawn for its rule, and tests/xcheck/*.cross.tsv
-has a line per crossing: 150 rows agree and 14 differ in sky130, 484 and 91 in
-gf180mcu, 433 and 47 in ihp_sg13g2. Every crossing of the three has a cause but
+has a line per crossing: 147 rows agree and 17 differ in sky130, 484 and 91 in
+gf180mcu, 417 and 63 in ihp_sg13g2. Every crossing of the three has a cause but
 one of gf180mcu's.
 
 The cells showed a new one: as shipped, LVS was clean on 1 of 229 gf180mcu cells
@@ -94,8 +94,8 @@ out where it finds no NVIDIA card. The audits and test.yml name -Dcuda-arch now.
 | LAYERS | the layer refusals (part of F30) | merged: every layer in each PDK's own layer map is declared, ignored with a reason, or refused with the names of the rules not written; a default-suite test holds a pinned sample of the cells |
 | LVS-CELLS | LVS on real cells, its part of L19 F30 | in progress: every standard cell of the three PDKs is LVS clean as shipped, or its cause is one Netgen or KLayout shows too; wrong netlists still fail |
 | DECKS-GF | D36 E39, its part of L19 E20 P24 F28 F30 | round 2 merged: 817 rows, 8 foundry checks without a rule, each with its reason in the ledger; left: the 91 rows that differ, E39's comparison |
-| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 3 merged: 641 rows, no foundry check without a rule; left: the 47 rows that differ, the ledger's own pieces |
-| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | rounds 1 to 3 merged: 383 rows, no foundry check without a rule; left: the 14 rows that differ, manual lines without a rule, asap7's recognisers |
+| DECKS-IHP | its part of L19 E20 P24 F28 F30 | round 4 merged: 645 rows, no foundry check without a rule; the 63 rows that differ are read one by one, none a miss the manual backs; left: fringe capacitances |
+| DECKS-SKY | D21 D30 D31 D32 D34, its part of L19 E20 P24 F28 F30 | rounds 1 to 4 merged: 415 rows, no foundry check without a rule, every manual line written or named; left: a notch between two corners of one shape (every deck misses it), asap7's recognisers |
 | BOOL-SCALE | the blocker of V-REAL | parts 1 to 3 merged: the neighbour search keeps one grid per shape size, and a rectilinear boolean sweeps what each edge spans, so a routed sky130 block runs the whole DRC deck with nothing found, as KLayout with the foundry deck: 24 s and 1.6 GB on 1 thread, a shared machine, against 28 s and 0.5 GB on 2; left: enclosure by cut (m1.4, m1.5), the scratch that extraction leaves in memory, work side by side (more threads gain nothing yet), and a routed block of 25,422 cells (398 um square), which runs out of memory where KLayout with the foundry deck takes 172 s and 867 MB; done when that block's flat DRC beats KLayout's time under 2 GB, and time and peak grow as the area |
 | V-REAL | S08 S23 L36 F29 | one finished public design per open PDK goes through DRC, LVS, ERC and PEX; verdicts, time and memory are held beside KLayout, Magic, Netgen and OpenRCX; the thread speed-up is measured; begun on that sky130 block: the foundry deck finds nothing on it, and on a 100 um window of it GPurify reports nothing away from the cut edges |
 | X-KL | F09 | rounds 1 to 3 merged: KLayout and Magic decks translated, what an unread statement could change is refused, a Magic rule that can report fewer places says so; paused; left: the gf180mcu and IHP decks as shipped give no rule, one note per deck for the corner reach, then sizing, universal DRC and the rules that differ from Magic |

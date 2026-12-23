@@ -170,20 +170,23 @@ test "span tables hold both lists to positive strict rises" {
 
 test "spacing tables are complete and never fall" {
     // Oracle: `SpacingTable`'s rustdoc: run lengths and widths "start at 0
-    // and strictly rise", `width.len()` rows of `prl.len()` positive cells
-    // that "never fall along a row or column". A 2 x 2 base `[[10, 20], [30,
-    // 40]]`, and equal cells everywhere (never falling, so valid), broken one
-    // condition at a time.
+    // and strictly rise", `width.len()` rows of `prl.len()` cells that "never
+    // fall along a row or column"; and docs/src/reference/drc/spacing.md
+    // (DRC-026): a cell of 0 asks for no space, and some cell asks. A 2 x 2
+    // base `[[10, 20], [30, 40]]`, equal cells everywhere (never falling, so
+    // valid) and zeros but for the last, broken one condition at a time.
     const T = tables.SpacingTable;
     try testing.expect((T{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 10, 20, 30, 40 } }).isValid());
     try testing.expect((T{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 10, 10, 10, 10 } }).isValid());
+    try testing.expect((T{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 0, 0, 0, 40 } }).isValid());
     const broken = [_]T{
         .{ .prl = &.{ 1, 100 }, .width = &.{ 0, 200 }, .space = &.{ 10, 20, 30, 40 } },
         .{ .prl = &.{ 0, 100 }, .width = &.{ 1, 200 }, .space = &.{ 10, 20, 30, 40 } },
         .{ .prl = &.{ 0, 0 }, .width = &.{ 0, 200 }, .space = &.{ 10, 20, 30, 40 } },
         .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 0 }, .space = &.{ 10, 20, 30, 40 } },
         .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 10, 20, 30 } },
-        .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 0, 20, 30, 40 } },
+        .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ -1, 20, 30, 40 } },
+        .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 0, 0, 0, 0 } },
         .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 20, 10, 30, 40 } },
         .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 30, 40, 10, 20 } },
         .{ .prl = &.{ 0, 100 }, .width = &.{ 0, 200 }, .space = &.{ 10, 40, 30, 35 } },

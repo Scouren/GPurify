@@ -329,6 +329,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("areaid_rdlprobepad", .{ 81, 27 });
     try b.layer("areaid_sd", .{ 81, 70 });
     try b.layer("areaid_analog", .{ 81, 79 });
+    try b.layer("text", .{ 83, 44 });
     try b.layer("areaid_it", .{ 81, 84 });
     try b.layer("areaid_lvt", .{ 81, 108 });
     try b.layer("blanking", .{ 124, 40 });
@@ -398,7 +399,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.ignore(.{ 82, 5 });
     try b.ignore(.{ 82, 25 });
     try b.ignore(.{ 82, 59 });
-    try b.ignore(.{ 83, 44 });
     try b.ignore(.{ 122, 5 });
 }
 

@@ -22,6 +22,10 @@
 #     not_comparable  both sides have the rule and the harness does not
 #                     compare it; the note says why
 #   note     how it differs, or why one side has no rule
+# Misses the layout manual backs, 0: no structure is known that the foundry deck
+# flags by [LR] and GPurify passes. Each it flags alone is a line of
+# ihp_sg13g2.differences.tsv or .cross.tsv with the reason; a new one that [LR]
+# backs is a fault of ours and changes this number.
 # A structure not compared because GPurify refused a rule there is a line
 # of tests/xcheck/ihp_sg13g2.refused.tsv.
 # Compared on the unit cells (testing/testcases/unit: each rule's row, its
@@ -173,7 +177,7 @@ Cnt.g1	Cnt.g1	Cnt.g1	agrees
 Cnt.g2	Cnt.g2	Cnt.g2	agrees	
 M1.a	M1.a	M1.a	agrees	
 M1.b M1.b.notch M1.b.fil	M1.b	M1.b	agrees	
-M1.c1	M1.c1	M1.c1	agrees	
+M1.c1	M1.c1	M1.c1	differs	on structures of other checks only (cross.tsv)
 M1.d	M1.d	M1.d	agrees	
 M1.j	M1.j	M1.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 M1.k	M1.k	M1.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
@@ -240,27 +244,27 @@ M5Fil.c	M5Fil.c MFil.c	M5Fil.c	agrees
 M5Fil.d	M5Fil.d MFil.d	M5Fil.d	agrees	
 M5Fil.h	M5Fil.h MFil.h	M5Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Min. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
 M5Fil.k	M5Fil.k MFil.k	M5Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). Windows as with_density_backup of density.drc, by a run of both on dies of 0.06 to 1.6 mm, with two exceptions: on a die where its first grid is 1x1 it reports no window (800 x 800 um) or not the one at the origin (900 x 900 um), and it flags a density at the limit. [LR] §5.18, "Max. ... coverage ratio for any 800 x 800 um2 chip area", judges every such area and passes the limit.
-V1.a	V1.a	V1.a	agrees	
+V1.a	V1.a	V1.a	differs	on structures of other checks only (cross.tsv)
 V1.b	V1.b	V1.b	agrees	
 V1.b1	V1.b1	V1.b1	agrees	Read as [LR] §5.19 note 1 (PDF p. 39) and the foundry deck: 0.29 um in one direction. On the 5 nm grid the deck joins across 0.14 um where the foundry joins across 0.143 um, so a 0.285 um array both ways passes the deck (deck note).
 V1.c	V1.c	V1.c	agrees	
 V1.c1	V1.c1	V1.c1	agrees	
-V2.a	V2.a	V2.a	agrees	
+V2.a	V2.a	V2.a	differs	on structures of other checks only (cross.tsv)
 V2.b	V2.b	V2.b	agrees	
 V2.b1	V2.b1	V2.b1	agrees	
 V2.c	V2.c	V2.c	agrees	
 V2.c1	V2.c1	V2.c1	agrees	
-V3.a	V3.a	V3.a	agrees	
+V3.a	V3.a	V3.a	differs	on structures of other checks only (cross.tsv)
 V3.b	V3.b	V3.b	agrees	
 V3.b1	V3.b1	V3.b1	agrees	
 V3.c	V3.c	V3.c	agrees	
 V3.c1	V3.c1	V3.c1	agrees	
-V4.a	V4.a	V4.a	agrees	
+V4.a	V4.a	V4.a	differs	on structures of other checks only (cross.tsv)
 V4.b	V4.b	V4.b	agrees	
 V4.b1	V4.b1	V4.b1	agrees	
 V4.c	V4.c	V4.c	agrees	
 V4.c1	V4.c1	V4.c1	agrees	
-TV1.a	TV1.a	TV1.a	agrees	
+TV1.a	TV1.a	TV1.a	differs	on structures of other checks only (cross.tsv)
 TV1.b	TV1.b	TV1.b	agrees	
 TV1.c	TV1.c	TV1.c	agrees	
 TV1.d	TV1.d	TV1.d	agrees	
@@ -268,7 +272,7 @@ TM1.a	TM1.a	TM1.a	agrees
 TM1.b TM1.b.notch TM1.b.fil	TM1.b	TM1.b	agrees	
 TM1.c	TM1.c	TM1.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
 TM1.d	TM1.d	TM1.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell). A run of both on each of the 84 standard cells and on a routed block gives the same values; with metal drawn outside the boundary IHP counts it, ours does not.
-TV2.a	TV2.a	TV2.a	agrees	
+TV2.a	TV2.a	TV2.a	differs	on structures of other checks only (cross.tsv)
 TV2.b	TV2.b	TV2.b	agrees	
 TV2.c	TV2.c	TV2.c	agrees	
 TV2.d	TV2.d	TV2.d	agrees	
@@ -327,7 +331,7 @@ Seal.d.TopVia2	Seal.d.TopVia2 Seal.d	Seal.d.TopVia2	agrees
 MIM.a	MIM.a Mim.a	MIM.a	agrees	
 MIM.b	MIM.b Mim.b	MIM.b	agrees	
 MIM.c	MIM.c Mim.c	MIM.c	agrees	
-MIM.d	MIM.d Mim.d	MIM.d	agrees	
+MIM.d	MIM.d Mim.d	MIM.d	differs	on structures of other checks only (cross.tsv)
 MIM.e	MIM.e Mim.e	MIM.e	agrees	
 MIM.f	MIM.f Mim.f	MIM.f	agrees	
 Slt.a.M1	Slt.a.M1	Slt.a.M1	agrees	
@@ -421,7 +425,7 @@ M5.f	M5.f	M5.f	agrees
 Cnt.g	Cnt.g	Cnt.g	agrees	
 Cnt.j	Cnt.j	Cnt.j	agrees	
 nSDB.e	nSDB.e	nSDB.e	agrees	
-MIM.h MIM.h.via	MIM.h Mim.h	MIM.h	agrees	
+MIM.h MIM.h.via	MIM.h Mim.h	MIM.h	differs	a TopVia1 over the edge of a MIM is flagged here beside a second via inside it ([LR] §6.11: TopVia1 must be over MIM); the foundry deck asks each MIM for one TopVia1 only
 Pad.i	Pad.i	Pad.i	agrees	
 Pin.e	Pin.e	Pin.e	agrees	
 AFil.i	AFil.i	AFil.i	agrees	
@@ -444,7 +448,7 @@ Ant.i	Ant.i	Ant.i	agrees
 Cnt.c.SRAM	Cnt.c.SRAM	Cnt.c.SRAM	agrees	
 Cnt.c.digibnd	Cnt.c.digibnd	Cnt.c.digibnd	agrees	
 CntB.a CntB.a.max	CntB.a	CntB.a	differs	on structures of other checks only (cross.tsv)
-CntB.a1	CntB.a1	CntB.a1	agrees	
+CntB.a1	CntB.a1	CntB.a1	differs	on structures of other checks only (cross.tsv)
 CntB.b CntB.b.notch	CntB.b	CntB.b	differs	on structures of other checks only (cross.tsv)
 CntB.b1	CntB.b1	CntB.b1	agrees	
 CntB.b2	CntB.b2	CntB.b2	agrees	
@@ -466,10 +470,10 @@ Gat.g	Gat.g	Gat.g	agrees
 LBE.b1	LBE.b1	LBE.b1	agrees	maximum area as forbidden(lbe.with_area(> 250000um2)), [LR] §9.1
 LBE.d	LBE.d	LBE.d	agrees	
 LBE.h	LBE.h	LBE.h	agrees	
-LU.c	LU.c	LU.c	agrees	the foundry deck grows the Cont in 29 steps of 0.21 um, to 6.09 um; the deck to the 6.00 um of [LR] §7.2.2
-LU.c1	LU.c1	LU.c1	agrees	as LU.c
-LU.d	LU.d	LU.d	agrees	max enclosure of Cont by a lone NWell tie, [LR] §7.2.2; the foundry grows Cont inside Activ in steps, the deck in a square (deck note): the same on straight ties
-LU.d1	LU.d1	LU.d1	agrees	as LU.d, for a lone substrate tie
+LU.c	LU.c	LU.c	differs	a tie with no Cont is flagged here ([LR] §7.2.2 holds the tie to 6 um beyond its Cont; LU.a and LU.b count it as a tie); the foundry deck reports only a tie one of its Conts reaches the edge of; it grows the Cont in 29 steps of 0.21 um, to 6.09 um; the deck to the 6.00 um of [LR] §7.2.2
+LU.c1	LU.c1	LU.c1	differs	as LU.c
+LU.d LU.d.cont LU.d.bent	LU.d	LU.d	differs	as LU.c, for a lone NWell tie: LU.d.cont names one with no Cont; a square measures the 6 um on a rectangle, LU.c's growth on a tie with a bend (LU.d.bent)
+LU.d1 LU.d1.cont LU.d1.bent	LU.d1	LU.d1	differs	as LU.d, for a lone substrate tie
 M1.g	M1.g	M1.g	agrees	
 M1.i	M1.i	M1.i	agrees	
 M2.g	M2.g	M2.g	agrees	
@@ -520,7 +524,7 @@ Pin.f_M4	Pin.f_M4	Pin.f_M4	agrees
 Pin.f_M5	Pin.f_M5	Pin.f_M5	agrees	
 Pin.g	Pin.g	Pin.g	agrees	
 Pin.h	Pin.h	Pin.h	agrees	
-Rhi.b	Rhi.b	Rhi.b	agrees	the foundry deck reports the nSD past the pSD only (its two halves of the difference are the same one); the deck reports either
+Rhi.b	Rhi.b	Rhi.b	differs	the foundry deck reports the nSD past the pSD only (its two halves of the difference are the same one); the deck reports either; on structures of other checks only (cross.tsv)
 Rsil.c	Rsil.c	Rsil.c	differs	[LR] §6.2 asks the RES to reach the GatPoly edge (0.00 um); the foundry deck passes a RES that stops short of it and flags one that reaches 0 to 1 um past it
 Sdiod.a Sdiod.a.max	Sdiod.a	Sdiod.a	differs	the foundry deck holds the least of "min. and max." ([LR] §6.7) only, and passes a PWell:block 0.255 um round the ContBar
 Sdiod.b Sdiod.b.max	Sdiod.b	Sdiod.b	agrees	
@@ -573,7 +577,7 @@ npn13G2L.cR	npn13G2L.cR	npn13G2L.cR	agrees
 npn13G2V.a	npn13G2V.a	npn13G2V.a	differs	as npn13G2.a ([LR] §6.1.3: 1.00 um)
 npn13G2V.b	npn13G2V.b	npn13G2V.b	differs	as npn13G2.a: the foundry deck reports from 6 um ([LR] §6.1.3: 5.00 um)
 npn13G2V.cR	npn13G2V.cR	npn13G2V.cR	agrees	
-npnG2.b npnG2.b.tie	npnG2.b	npnG2.b	agrees	
+npnG2.b npnG2.b.tie	npnG2.b	npnG2.b	differs	a TRANS named npn13* with no Substrate-Tie round it is flagged here ([LR] §6.1: the tie must enclose TRANS); the foundry deck looks only for a tie without TRANS
 npnG2.c	npnG2.c	npnG2.c	agrees	
 npnG2.d.NWell	npnG2.d.NWell	npnG2.d.NWell	agrees	
 npnG2.d.N_Activ	npnG2.d.N_Activ	npnG2.d.N_Activ	agrees	

@@ -463,6 +463,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     }
     try checks_after.applyWaivers(run_arena, loaded, extracted, out);
     if (options.checks.erc) try erc_debug.explainInto(run_arena, loaded, extracted, out);
+    try nameShapes(run_arena, loaded, out);
     return summarize(run_arena, out, .{ drc, erc, lvs_status, pex });
 }
 
@@ -534,6 +535,23 @@ fn unit(gpa: Allocator, run_arena: Allocator, session: ?*checkpoint.Session, com
     };
     try checkpoint.stage.store(s, gpa, stage, out, before, status);
     return status;
+}
+
+/// Tells the report's tables which rows each layer's shapes take, from the
+/// flat store or, without one, the hierarchy's counts of the drawn layers
+/// (a rule that ran per cell named the derived layers it found on).
+fn nameShapes(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void {
+    const layers = &loaded.deck.deck.layers;
+    const start = if (loaded.hierarchy) |*h| h.layer_start.items else loaded.store.layer_start.items;
+    // None without a layout. A layer the deck has no name for (a store made
+    // by hand) stays unnamed, and the writer stops at a shape on it.
+    const named = @min(start.len -| 1, layers.len());
+    for ([_]*Violations{ &out.violations, &out.waived }) |v| if (v.len() != 0) {
+        for (start[0..named], 0..) |first, l| {
+            const end = start[l + 1];
+            if (first != end) try v.layers.name(run_arena, layers.name(@fromBackingInt(@as(u16, @intCast(l)))), @fromBackingInt(first));
+        }
+    };
 }
 
 /// Rust sorts by the rule's `StrId` (a stable sort, so equal ids keep order).

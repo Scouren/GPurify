@@ -127,6 +127,7 @@ pub const Ran = struct {
     outputs: gpurify.Outputs,
     summary: gpurify.Summary,
     strings: geom.StrTable,
+    grid: geom.Grid,
     arena: Allocator,
 
     /// Every row, in report order.
@@ -264,7 +265,7 @@ pub fn checkDies(arena: Allocator, dies: []const DieSpec, system: []const u8, re
     const models = try gpurify.system.allModels(arena, read);
     var netlist_diag: ingest.netlist.Diagnostic = .{};
     const netlist = try gpurify.reference.readReferenceText(arena, reference, false, &models, &strings, &netlist_diag);
-    var out: Ran = .{ .outputs = .{}, .summary = undefined, .strings = undefined, .arena = arena };
+    var out: Ran = .{ .outputs = .{}, .summary = undefined, .strings = undefined, .grid = try gpurify.system.assemblyGrid(arena, &spec, read, diag), .arena = arena };
     out.summary = try gpurify.system.checkSystem(gpa, arena, &spec, read, intents, &netlist, &strings, null, &out.outputs, diag);
     out.strings = strings;
     return out;

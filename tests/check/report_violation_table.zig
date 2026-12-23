@@ -161,6 +161,46 @@ fn freeLines(lines: *std.ArrayList([]u8)) void {
     lines.deinit(gpa);
 }
 
+test "a shape is named by its layer and its number there, and a table takes the names its rows need" {
+    // Oracle: construct-from-answer. Three layers of 4, 0 and 3 shapes, one
+    // row after another: rows 0 to 3 are layer 11's shapes 0 to 3, rows 4
+    // to 6 layer 13's 0 to 2, whichever is named first; the empty layer 12
+    // is never named. A row copied into another table (`pushRow`), or a
+    // table appended to one (`extend`), is on the same shapes there.
+    const want = [_]struct { u32, u32 }{ .{ 11, 0 }, .{ 11, 1 }, .{ 11, 2 }, .{ 11, 3 }, .{ 13, 0 }, .{ 13, 1 }, .{ 13, 2 } };
+    var all: Violations = .{};
+    defer all.deinit(gpa);
+    try testing.expectEqual(null, all.layers.of(@fromBackingInt(0)));
+    try all.layers.name(gpa, @fromBackingInt(13), @fromBackingInt(4));
+    try testing.expectEqual(null, all.layers.of(@fromBackingInt(3)));
+    try all.layers.name(gpa, @fromBackingInt(11), @fromBackingInt(0));
+    try all.layers.name(gpa, @fromBackingInt(13), @fromBackingInt(4));
+    for (want, 0..) |w, id| {
+        const got = all.layers.of(@fromBackingInt(@as(u32, @intCast(id)))).?;
+        try testing.expectEqual(w, .{ @backingInt(got.layer), got.number });
+    }
+    try testing.expectEqual(null, all.layers.of(report.no_shape));
+
+    var row = orderedCorpus()[0];
+    row.shape_a = @fromBackingInt(5);
+    row.shape_b = report.no_shape;
+    try all.push(gpa, row);
+    row.shape_b = @fromBackingInt(2);
+    try all.push(gpa, row);
+    var copied: Violations = .{};
+    defer copied.deinit(gpa);
+    try copied.pushRow(gpa, &all, 0);
+    try testing.expectEqual(@as(u32, 1), copied.layers.of(@fromBackingInt(5)).?.number);
+    try testing.expectEqual(null, copied.layers.of(@fromBackingInt(2)));
+    try copied.pushRow(gpa, &all, 1);
+    try testing.expectEqual(@as(u32, 2), copied.layers.of(@fromBackingInt(2)).?.number);
+    var joined: Violations = .{};
+    defer joined.deinit(gpa);
+    try joined.extend(gpa, &all);
+    try testing.expectEqual(all.layers.of(@fromBackingInt(5)), joined.layers.of(@fromBackingInt(5)));
+    try testing.expectEqual(all.layers.of(@fromBackingInt(2)), joined.layers.of(@fromBackingInt(2)));
+}
+
 test "sortCanonical orders by rule then layer then y then x then shapes" {
     // Oracle: construct-from-answer. The corpus is the cartesian product of
     // two values in each key field, enumerated in the promised order, so its

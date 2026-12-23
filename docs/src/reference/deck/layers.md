@@ -357,7 +357,7 @@ On the layout of the [first-deck tutorial](../../tutorials/first-deck.md), wire 
 rules:
   M1.NOVIA: ran, examined 1 shapes, found 1 violations
 violations: 1
-  M1.NOVIA error layer m1_no_via at (0 nm, 600 nm) measured 200000 nm^2 against limit 0 nm^2 on shape 4
+  M1.NOVIA error layer m1_no_via at (0 nm, 600 nm) measured 200000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 

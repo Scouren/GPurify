@@ -758,7 +758,7 @@ says so on stderr (`note: tile: --tile 0.5 um raised to 1.954 um, ...`). A rule 
 `--hierarchy hierarchical` runs it. When nothing else in the run reads the flat layout, it is not
 built: before tiling, the flat layout was capped at 2^28 shapes (`ingest.layout.max_flat_polygons`,
 checked when the layout is flattened); a tiled run reads the hierarchy, whose cap is 2^32 - 1
-shapes (`geom.hier.max_ids`, the 32-bit shape numbers a report names).
+shapes (`geom.hier.max_ids`, shapes counted in 32 bits over all layers).
 
 Measured: a synthetic layout of 3 x 10^8 shapes, past the old cap, checked tiled on 4 CPU threads
 in ReleaseFast, took 15 minutes at a peak of 336 MB and reported its generator's violations

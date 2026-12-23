@@ -75,6 +75,7 @@ const World = struct {
         try w.violations.push(gpa, .{ .rule = density, .layer = report.no_layer, .severity = .warning, .at = .{ .x = 40, .y = 60 }, .measured = .ratio(0.8125), .limit = .ratio(0.75), .shape_a = report.no_shape, .shape_b = report.no_shape });
         try w.violations.setLabels(gpa, 0, .{ try w.strings.intern(gpa, "VDD"), try w.strings.intern(gpa, "VSS") });
         try w.violations.push(gpa, .{ .rule = width, .layer = conductor, .severity = .@"error", .at = .{ .x = 10, .y = 20 }, .measured = .length(80), .limit = .length(100), .shape_a = w.lower, .shape_b = w.upper });
+        try w.violations.layers.name(gpa, w.layers.name(conductor), w.lower);
         w.runs = .{
             .{ .rule = width, .outcome = .ran, .examined = 1234, .violations = 1 },
             .{ .rule = density, .outcome = .ran, .examined = 5678, .violations = 1 },
@@ -179,7 +180,8 @@ test "the json report is exactly these bytes" {
     // Oracle: golden, written by hand from the known world (module doc): the
     // violation rows in the table's order, floats at six decimals, the skipped
     // rule beside the ones that ran; `layer_name` the deck's name, `null` for
-    // `report.no_layer`, and a `report.no_shape` shape `null`; a short's
+    // `report.no_layer`, each shape its layer and its number there, and a
+    // `report.no_shape` shape `null`; a short's
     // `labels` by name, only on the row that has them; each run's
     // `domain` as given, and the summary, every stage status once, with the
     // text summary's fields in its order (json.zig's `writeReport` doc,
@@ -190,7 +192,7 @@ test "the json report is exactly these bytes" {
     ++
         \\"violations":[{"rule":"m1.density","layer":65535,"layer_name":null,"severity":"warning","at":{"unit":"nm","x":40.000000,"y":60.000000},"measured":{"kind":"ratio","unit":"","value":0.812500},"limit":{"kind":"ratio","unit":"","value":0.750000},"shapes":[null,null],"labels":["VDD","VSS"]},
     ++
-        \\{"rule":"m1.width","layer":0,"layer_name":"met1","severity":"error","at":{"unit":"nm","x":10.000000,"y":20.000000},"measured":{"kind":"length","unit":"nm","value":80.000000},"limit":{"kind":"length","unit":"nm","value":100.000000},"shapes":[0,1]}],
+        \\{"rule":"m1.width","layer":0,"layer_name":"met1","severity":"error","at":{"unit":"nm","x":10.000000,"y":20.000000},"measured":{"kind":"length","unit":"nm","value":80.000000},"limit":{"kind":"length","unit":"nm","value":100.000000},"shapes":[{"layer":"met1","number":0},{"layer":"met1","number":1}]}],
     ++
         \\"runs":[{"rule":"m1.width","domain":"drc","outcome":"ran","examined":1234,"violations":1},{"rule":"m1.density","domain":"drc","outcome":"ran","examined":5678,"violations":1},{"rule":"m1.antenna","domain":"erc","outcome":"skipped:no_design_intent","examined":0,"violations":0}],
     ++

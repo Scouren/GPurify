@@ -24,11 +24,16 @@ licon.1b	gpurify	sky130_rules	fail	licon.CON.xx	997800 1497800 1006200 1505050	a
 licon.9	gpurify	sky130_rules	fail	licon.CON.13	797800 1497800 806200 1505050	the licon lies in psdm, outside rpm; the foundry measures a space and passes an overlap; "Spacing, no overlap, between poly_licon and psdm" [S1] backs ours
 licon.9	gpurify	sky130_rules	pass	licon.CON.xx	897800 1497800 906200 1505050	the licon lies in psdm, outside rpm; the foundry measures a space and passes an overlap; "Spacing, no overlap, between poly_licon and psdm" [S1] backs ours
 nsd.8	gpurify	sky130_rules	pass	hv.*	1197500 1597500 1206000 1603500	nsdm laps over a p-tap; the foundry looks at diff alone; "Nsdm and psdm cannot overlap diff/tap regions of opposite doping" [S1] backs ours
+nwell.9	foundry	sky130_rules	fail	rdl	398000 2893000 414000 2910000	rdl laps over the n-well; the foundry counts rdl among its high-voltage markers (hvi, rdl, uhvi, vhvi) and wants the well inside them; rdl is the redistribution metal, a wire over any well, and "(Nwell overlapping hvi) must be enclosed by hvi" [S1] names no other marker; backs ours
+nwell.9	gpurify	sky130_rules	fail	rdl	697300 2893000 713500 2910000	hvi over one part of the n-well and rdl over the rest; the foundry counts rdl among its high-voltage markers, so its two together enclose the well; "(Nwell overlapping hvi) must be enclosed by hvi" [S1] backs ours
 via3.4	gpurify	sky130_rules	pass	via3.1	897500 1897500 911000 1911000	a seal ring's via3 with no met3; the foundry asks for met3 under a box alone (via3.4_a); "Via3 must be enclosed by Met3" [S1] has no exemption and backs ours
 via3.5	gpurify	sky130_rules	pass	via3.1	897500 1897500 911000 1911000	a seal ring's via3 with no met3; the foundry asks for met3 under a box alone (via3.4_a); "Via3 must be enclosed by Met3 on one of two adjacent sides" [S1] has no exemption and backs ours
 via4.4	gpurify	sky130_rules	pass	via4.ring.seal	297500 1997500 311000 2011000	a seal ring's via4 with no met4; the foundry asks for met4 under a box alone, though its text says "m4 must enclose all via4" [S14]; [S1] backs ours
+x.2	foundry	sky130_rules	fail	licon.ANG.1	1197900 2897900 1202270 2902270	a tie: ours reports the licon as MR_licon.ANG.1
 x.2	foundry	sky130_rules	fail	licon.ANG.1	497900 1597900 502270 1602270	a tie: ours reports the licon as MR_licon.ANG.1
 x.2	foundry	sky130_rules	pass	licon.ANG.1	597500 1597500 611000 1611000	inside the seal ring, where [S1] x.3 permits every angle "for all the layers"; backs ours
+x.2	foundry	sky130_rules	pass	x.2.capm	1097500 6197500 1111000 6211000	under the drain-extended marker; [S1] x.2 frees tap "inside areaid.en"; backs ours
+x.2	foundry	sky130_rules	pass	x.2.capm	1197500 6197500 1211000 6211000	under the npn marker; [S1] x.2 frees poly of "gated_npn"; backs ours
 x.2	foundry	sky130_rules	pass	x.2.capm	197500 297500 211000 311000	inside the 20V marker; "45 degree angles allowed on diff, tap inside UHVI" [S1] x.2c backs ours
 x.2	foundry	sky130_rules	pass	x.2.capm	297500 297500 311000 311000	in the ESD marker; [S1] x.2 exempts poly of "ESD flare gates"; backs ours
 x.2	foundry	sky130_rules	pass	x.2.capm	97500 297500 111000 311000	inside the seal ring, where [S1] x.3 permits every angle "for all the layers"; backs ours

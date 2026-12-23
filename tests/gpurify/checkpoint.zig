@@ -466,6 +466,17 @@ test "a directory from another deck, layout, input set, option set or tool refus
         try testing.expectEqual(c[0], refusal.code);
         try testing.expect(std.mem.startsWith(u8, refusal.text, @tagName(c[0])));
     }
+    // A unit as an earlier file format wrote it (whole, its checksum right)
+    // is refused, never read: its findings lack the layers of their shapes.
+    const unit = (try checkpoint.file.verify(a, before[0][1])).unit;
+    var earlier = unit.header;
+    earlier.format -= 1;
+    try tmp.dir.createDirPath(io, "old");
+    var old = try tmp.dir.openDir(io, "old", .{});
+    defer old.close(io);
+    try checkpoint.file.write(gpa, io, old, &earlier, unit.payload);
+    const refused = (try runCase(a, tmp.dir, base, &decks, .{}, .{ .path = "old", .mode = .@"resume" })).refusal orelse return error.TestExpectedRefusal;
+    try testing.expectEqual(.E4605, refused.code);
     // Every keyed option, changed alone; the table names every field.
     comptime for (@typeInfo(gpurify.RunOptions).@"struct".field_names) |f| {
         @setEvalBranchQuota(100_000);

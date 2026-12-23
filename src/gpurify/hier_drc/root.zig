@@ -375,6 +375,12 @@ fn evaluate(gpa: Allocator, eval_backing: Allocator, device: Device, rs: *const 
     }
     var emitter: Emitter = .{ .gpa = gpa, .e = &e, .out = found, .outers = outers[0..derived.len] };
     try emitter.emit(top, .{ 0, 0 }, offsets, 0);
+    // Without a flat store only this run knows where a derived layer's rows
+    // start, which the report counts its shapes from.
+    if (ids == .counted and found.len() != before) {
+        for (derived, outers[0..derived.len]) |l, own| if (own.len != 0) try found.layers.name(gpa, table.name(l), @fromBackingInt(own[0].row));
+        for (layers, offsets[0..layers.len]) |l, first| if (@backingInt(l) >= drawn and try ids.counted.count(l) != @as(?u32, 0)) try found.layers.name(gpa, table.name(l), @fromBackingInt(first));
+    }
     const result = e.results.items[top];
     if (trace) |t| {
         t.reused += e.reused;

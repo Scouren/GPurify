@@ -231,7 +231,11 @@ pub fn requiredSpacing(cd: *const CompiledDeck, layer: LayerId, q: SpacingQuery)
     for (st.items(.table), 0..) |i, at| if (st_rows.speaks(at)) {
         const t = rs.spacingTable(i);
         const run: Run = .{ .length = q.run_length };
-        for (0..t.width.len) |row| if (row == 0 or tables.isWide(wider, t.rowSquare(row))) bump(&best, t.at(row, t.column(row, run)));
+        for (0..t.width.len) |row| if (row == 0 or tables.isWide(wider, t.rowSquare(row))) {
+            // A cell of 0 asks for no space: no answer, rather than one of 0.
+            const need = t.at(row, t.column(row, run));
+            if (need > 0) bump(&best, need);
+        };
     };
     return best;
 }

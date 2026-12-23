@@ -103,7 +103,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("TM2.c", row(.global_density, .{ .layer = l("topmetal2_den"), .boundary = l("chip") }, .{ .limit = 0.25, .maximum = false }));
     try b.rule("TM2.d", row(.global_density, .{ .layer = l("topmetal2_den"), .boundary = l("chip") }, .{ .limit = 0.70, .maximum = true }));
     try b.derived("topmetal2_noind", l("topmetal2").not(l("ind")));
-    try b.rule("TM2.bR", row(.spacing_table, .{ .layer = l("topmetal2_noind") }, .{ .prl = &.{ 0, 50000 }, .width = &.{ 0, 5000 }, .space = &.{ 5, 5, 5, 5000 } }).warned());
+    try b.rule("TM2.bR", row(.spacing_table, .{ .layer = l("topmetal2_noind") }, .{ .prl = &.{ 0, 50000 }, .width = &.{ 0, 5000 }, .space = &.{ 0, 0, 0, 5000 } }).warned());
     try b.rule("TM1Fil.a", row(.min_width, .{ .layer = l("topmetal1_filler") }, .{ .limit = 5000 }));
     try b.rule("TM1Fil.a1", row(.forbidden, .{ .layer = l("topmetal1_filler").withBboxMax(&.{.{ .above = 10_000 }}) }, .{}));
     try b.rule("TM1Fil.b", row(.min_spacing, .{ .layer = l("topmetal1_filler") }, .{ .limit = 3000 }));

@@ -58,7 +58,7 @@ const ihp_other = [_][]const u8{ "npnsubstratetie", "copperpillar", "metalslits"
 
 /// The sheets of tests/foundry/ihp_shapes.rb.
 const ihp_sheets = [_][]const u8{
-    "small", "devices", "blocks", "resistors", "hbt", "angles", "angles_gatpoly", "pads", "bumps", "pillars", "seal", "lbe", "chip_pass", "chip_fail", "latchup", "slits", "slit_sizes", "wells", "reach",
+    "small", "devices", "blocks", "resistors", "hbt", "angles", "angles_gatpoly", "pads", "bumps", "pillars", "seal", "lbe", "chip_pass", "chip_fail", "latchup", "slits", "slit_sizes", "wells", "reach", "members", "seal_cuts",
 };
 
 /// The three PDKs' standard cells, each with its own netlist.
@@ -240,7 +240,7 @@ test "foundry ledger: sky130 against sky130_klayout_pdk's sky130A_mr.drc" {
     const violators = try need(a, try checkout(a, "open_pdks"), "sky130/klayout/test_violators.gds");
     const hd = try gdsUnder(a, try need(a, try checkout(a, "sky130_fd_sc_hd"), "cells"));
     var bytes: std.ArrayList(u8) = .empty;
-    _ = try sky130_rules.draw(a, &bytes);
+    _ = try sky130_rules.draw(a, .as_written, &bytes);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "rules.gds", .data = bytes.items });

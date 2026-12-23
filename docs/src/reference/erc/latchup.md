@@ -1097,7 +1097,7 @@ shipped decks, name by name.
 | gf180mcu | IO.4 | — | IO.4 | `guard_ring` | The ring's width. |
 | ihp_sg13g2 | LU.a | LU.a | LU.a | `missing_tie` | Tap distance in an n-well. |
 | ihp_sg13g2 | LU.b | LU.b | LU.b | `missing_tie` | Tap distance in the substrate. |
-| ihp_sg13g2 | LU.c | LU.c | LU.c | `forbidden` | The Cont of the diffusion and its abutted tie, grown 6 µm within the two (steps of 210 nm, each cut back to them), must cover the tie; IHP's deck grows 29 steps, to 6.09 µm. A tie no Cont reaches is reported by neither. |
+| ihp_sg13g2 | LU.c | LU.c | LU.c | `forbidden` | The Cont of the diffusion and its abutted tie, grown 6 µm within the two (steps of 210 nm, each cut back to them), must cover the tie; IHP's deck grows 29 steps, to 6.09 µm. A tie no Cont reaches is reported too; IHP's deck is silent there. |
 | ihp_sg13g2 | LU.c1 | LU.c1 | LU.c1 | `forbidden` | As LU.c, for a substrate tie. |
-| ihp_sg13g2 | LU.d | LU.d | LU.d | `enclosure` | Contact enclosure by a lone n-well tie. |
-| ihp_sg13g2 | LU.d1 | LU.d1 | LU.d1 | `enclosure` | Contact enclosure by a lone substrate tie. |
+| ihp_sg13g2 | LU.d | LU.d | LU.d, LU.d.cont, LU.d.bent | `enclosure`, `forbidden`, `forbidden` | Contact enclosure by a lone n-well tie; `.cont` is a tie with no Cont, which ties nothing though LU.a counts it (IHP's deck is silent there); `.bent` is a tie with a bend, by LU.c's growth. |
+| ihp_sg13g2 | LU.d1 | LU.d1 | LU.d1, LU.d1.cont, LU.d1.bent | `enclosure`, `forbidden`, `forbidden` | As LU.d, for a substrate tie. |

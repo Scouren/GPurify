@@ -87,13 +87,13 @@ XB mid out RB
      system.bump_offset: ran, examined 1 shapes, found 1 violations
    ...
    violations: 1
-     system.bump_offset error at (10200 nm, 0 nm) measured 400 nm against limit 200 nm on shape 0 and shape 0
+     system.bump_offset error at (10200 nm, 0 nm) measured 400 nm against limit 200 nm on XA.bump shape 0 and XB.bump shape 0
    summary:
    ...
      1 violations: 1 errors, 0 warnings
    ```
 
-   The bond at (10200 nm, 0 nm) is offset by 400 nm against the 200 nm `max_offset_nm`. Each shape number counts within its own die. The run exits 1.
+   The bond at (10200 nm, 0 nm) is offset by 400 nm against the 200 nm `max_offset_nm`. Each shape is named by its die, its layer and its number there. The run exits 1.
 
 4. Fix what the rows name, and rerun until the run exits 0. The rows a system run reports:
 

@@ -42,8 +42,9 @@ const Digest = codec.Digest;
 /// The first eight bytes of every unit file.
 pub const magic: [8]u8 = "GPCKPT\x00\x01".*;
 
-/// The layout version; a file of another one is refused, not read.
-pub const format: u32 = 1;
+/// The layout version; a file of another one is refused, not read. 2: a
+/// unit's findings carry the first row of each layer their shapes are on.
+pub const format: u32 = 2;
 
 /// A unit file's name is its unit's name and this.
 pub const suffix = ".unit";

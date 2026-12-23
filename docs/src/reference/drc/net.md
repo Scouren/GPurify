@@ -261,7 +261,7 @@ reaching 3.3 V.
 | `isolation` | layer or `none` | `hv_domain`: a layer that isolates the device. |
 
 **Status and limits.** Implemented. sky130's text tags (`shv_nwell`, `hv_bb`, `hv_lv`) are not read.
-No shipped deck carries `hv_tag` yet: the manual names no voltage for "high voltage".
+The shipped sky130 deck holds n-wells to it (`hvnwell.11`: above 1.8 V, inside `hvi`).
 
 **Sources.** SkyWater SKY130 rules hv.X.1 to hv.X.6 and hvnwell.11.
 

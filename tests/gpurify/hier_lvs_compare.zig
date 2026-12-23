@@ -6,7 +6,8 @@
 //!
 //! Contents:
 //! - the verdict differential, clean and planted, and with the top's
-//!   ports unlabelled; a port of the top inside a placed cell's chain
+//!   ports unlabelled; a port of the top inside a placed cell's chain;
+//!   names that pair nets under `lvs equivalence_points`
 //! - `lvs flatten_small`: the compared pairs by name against the threshold
 //! - the report's cell pair table and its flat fallback
 //! - nested arrays past the flat reader's 2^28 cap, compared in bounded memory
@@ -280,6 +281,60 @@ test "a port of the top inside a placed cell's series chain stops the merge ther
         matched += @intFromBool(want == .match);
     };
     try testing.expectEqual(5, matched);
+}
+
+test "lvs equivalence_points: a name pairs a top net one placed cell alone is on, as flat" {
+    // Oracle: the flat comparison, and by hand: one cell, 100 ohm from m
+    // and 300 ohm from k to one inner net. Which label is on which end the
+    // circuit does not say, so labels M and N change ends and still match;
+    // under the statement the names pair the nets, and M is then on a
+    // different resistor on each side. The reference's nets of those names
+    // count whether the top lists them as ports or not.
+    const extra =
+        \\layer rp = gds(20, 0)
+        \\layer rm = gds(21, 0)
+        \\layer rbody = rp and rm
+        \\layer rend = rp not rm
+        \\connect conductors [rend]
+        \\connect via cont [rend, met1]
+        \\device resistor rbody model "rr" terminals [rend, rend] sheet 100ohm
+        \\
+    ;
+    const strip = [_]struct { u16, u16, [4]i32 }{
+        .{ 20, 0, .{ 0, 0, 7000, 1000 } },     .{ 21, 0, .{ 1000, 0, 2000, 1000 } }, .{ 21, 0, .{ 3000, 0, 6000, 1000 } },
+        .{ 8, 0, .{ 400, 400, 600, 600 } },    .{ 10, 0, .{ 300, 300, 700, 700 } },  .{ 8, 0, .{ 6400, 400, 6600, 600 } },
+        .{ 10, 0, .{ 6300, 300, 6700, 700 } },
+    };
+    var matched: u32 = 0;
+    for ([_]bool{ true, false }) |points| for ([_]bool{ true, false }) |swapped| for ([_][]const u8{ "", " M", " M N" }) |ports| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        const cells = [_]gds.Structure{
+            .{ .name = "RR", .rects = &strip },
+            .{
+                .name = "TOP",
+                .rects = &.{
+                    .{ 11, 0, .{ 400, 400, 600, 600 } },   .{ 12, 0, .{ 300, 300, 700, 700 } },
+                    .{ 11, 0, .{ 6400, 400, 6600, 600 } }, .{ 12, 0, .{ 6300, 300, 6700, 700 } },
+                },
+                .texts = &.{ .{ 12, 5, 500, 500, if (swapped) "N" else "M" }, .{ 12, 5, 6500, 500, if (swapped) "M" else "N" } },
+                .refs = &.{.{ .cell = "RR" }},
+            },
+        };
+        var bytes: std.ArrayList(u8) = .empty;
+        try gds.writeLibrary(arena, &cells, &bytes);
+        const spice = try std.fmt.allocPrint(arena, ".subckt RR m k\nR0 m a rr r=100\nR1 a k rr r=300\n.ends\n.subckt TOP{s}\nX0 M N RR\n.ends\n", .{ports});
+        const b = try extract_test.loadParts(arena, bytes.items, spice, if (points) extra ++ "lvs equivalence_points\n" else extra);
+        const c = try compareBoth(arena, &b);
+        errdefer std.debug.print("points {}, swapped {}, ports `{s}`\n", .{ points, swapped, ports });
+        const want: std.meta.Tag(lvs.Verdict) = if (points and swapped) .mismatch else .match;
+        try testing.expectEqual(want, (try flatVerdict(arena, &b)).verdict);
+        try testing.expectEqual(want, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+        try testing.expectEqual(2, c.traced.len);
+        matched += @intFromBool(want == .match);
+    };
+    try testing.expectEqual(9, matched);
 }
 
 test "the report lists every pair parents first, the planted leaf failing, and says why a run compared flat" {

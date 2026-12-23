@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub fn modelOf(arena: Allocator, loaded: *const Loaded) Allocator.Error!?Model`
 //! - `pub fn refusalText(arena: Allocator, err: extract.substrate.Error, refusal: extract.substrate.Refusal) Allocator.Error![]const u8`
+//! - `pub fn overlapText(arena: Allocator, loaded: *const Loaded, store: *const GeometryStore, refusal: extract.tsv.Refusal) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -56,4 +57,17 @@ pub fn refusalText(arena: Allocator, err: sub.Error, refusal: sub.Refusal) Alloc
         error.NoConvergence => "pex_substrate: the substrate solve did not converge",
         error.OutOfMemory => error.OutOfMemory,
     };
+}
+
+/// Why a pair of `store`'s TSV cuts has no depletion model, in `arena`,
+/// each cut as the report names a shape: its layer, its number there.
+pub fn overlapText(arena: Allocator, loaded: *const Loaded, store: *const geom.GeometryStore, refusal: extract.tsv.Refusal) Allocator.Error![]const u8 {
+    var name: [2][]const u8 = undefined;
+    var number: [2]u32 = undefined;
+    for ([_]geom.PolyId{ refusal.a, refusal.b }, &name, &number) |cut, *n, *k| {
+        const layer = store.polyLayer(cut);
+        n.* = loaded.strings.resolve(loaded.deck.deck.layers.name(layer));
+        k.* = @backingInt(cut) - store.polysOnLayer(layer).start;
+    }
+    return std.fmt.allocPrint(arena, "pex_tsv: the depletion edges of TSV cuts {s} shape {d} and {s} shape {d} meet, where no pair model holds", .{ name[0], number[0], name[1], number[1] });
 }

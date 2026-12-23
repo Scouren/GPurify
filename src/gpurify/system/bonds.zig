@@ -89,7 +89,8 @@ pub const Placement = struct {
     }
 };
 
-/// One bump of a face: its shape and net on its own die, its placed box,
+/// One bump of a face: its shape on its own die (in an assembly, counted
+/// over the shapes of the dies before it too), its net there, its placed box,
 /// and its placed outline, empty when the box is the outline (a
 /// rectangle). The outline's slices live in `bumpsInto`'s `gpa`.
 pub const Bump = struct { poly: PolyId, net: NetId, at: Bbox, ring: Ring = no_ring };
