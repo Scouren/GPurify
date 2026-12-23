@@ -13,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub const Class = enum { x, y, rise, fall }`, `pub fn classOf(e: Seg) ?Class`, `pub fn perpendicular(a: Class, b: Class) bool`
-//! - `pub fn facingNear(e: Seg, f: Seg) ?SegNear`
+//! - `pub fn facingNear(e: Seg, f: Seg) ?SegNear`, `pub fn insideNear45(e: Seg, f: Seg) ?SegNear`
 //! - `pub const Angles = enum { axis, octilinear, other }`, `pub fn anglesOf(edges: []const Seg) Angles`
 //! - `pub fn length2(e: Seg) DbuArea`
 //! - `pub fn runsPast(e: Seg, f: Seg, prl: Dbu) bool`
@@ -151,27 +151,15 @@ pub fn perpendicular(a: Class, b: Class) bool {
 /// 135-degree angle, have no such parts: KLayout's edge `space` does not
 /// pair them either.
 pub fn facingNear(e: Seg, f: Seg) ?SegNear {
-    const ce = classOf(e).?;
-    const cf = classOf(f).?;
-    assert(ce != cf);
-    assert(!perpendicular(ce, cf));
-    const x = crossing(e, ce, f, cf);
-    const ue = unit(ce);
-    const uf = unit(cf);
-    // The unit steps of an axis class and a diagonal one are 45 degrees
-    // apart (+1) or 135 (-1).
-    const same: i2 = @intCast(ue[0] * uf[0] + ue[1] * uf[1]);
-    var best: ?SegNear = null;
-    for (halves(e, ue, x)) |half_e| {
-        const he = half_e orelse continue;
-        for (halves(f, uf, x)) |half_f| {
-            const hf = half_f orelse continue;
-            if (@as(i8, he.sign) * hf.sign * same < 0) continue;
-            const near = geom.ops.segSegNear2(he.seg, hf.seg);
-            if (best == null or near.d2 < best.?.d2) best = near;
-        }
-    }
-    return best;
+    return nearestHalves(e, f, .either);
+}
+
+/// `facingNear` over the parts whose shapes lie between them: each part on
+/// the other edge's left, its shape's side. The width where a bar turns: the
+/// corner on its inner side against the 45-degree cut on its outer one.
+/// KLayout's edge `width` with the Euclidean metric pairs the same parts.
+pub fn insideNear45(e: Seg, f: Seg) ?SegNear {
+    return nearestHalves(e, f, .inside);
 }
 
 /// `.axis` when every edge is horizontal or vertical, `.octilinear` when
@@ -274,6 +262,42 @@ pub fn uncoveredTwice(figures: *const ValidatedLayer, e: Seg, limit: Dbu) ?i128 
 }
 
 // ---- private ----
+
+/// `facingNear`'s and `insideNear45`'s measure: every pair of halves whose
+/// rays run within 90 degrees of each other, on the shapes' sides only when
+/// `sides` asks for it.
+fn nearestHalves(e: Seg, f: Seg, sides: enum { either, inside }) ?SegNear {
+    const ce = classOf(e).?;
+    const cf = classOf(f).?;
+    assert(ce != cf);
+    assert(!perpendicular(ce, cf));
+    const x = crossing(e, ce, f, cf);
+    const ue = unit(ce);
+    const uf = unit(cf);
+    // The unit steps of an axis class and a diagonal one are 45 degrees
+    // apart (+1) or 135 (-1).
+    const same: i2 = @intCast(ue[0] * uf[0] + ue[1] * uf[1]);
+    var best: ?SegNear = null;
+    for (halves(e, ue, x)) |half_e| {
+        const he = half_e orelse continue;
+        for (halves(f, uf, x)) |half_f| {
+            const hf = half_f orelse continue;
+            if (@as(i8, he.sign) * hf.sign * same < 0) continue;
+            if (sides == .inside and !(onLeft(e, hf.seg) and onLeft(f, he.seg))) continue;
+            const near = geom.ops.segSegNear2(he.seg, hf.seg);
+            if (best == null or near.d2 < best.?.d2) best = near;
+        }
+    }
+    return best;
+}
+
+/// Whether `half`, which lies on one side of `e`'s line, lies on its left.
+fn onLeft(e: Seg, half: Seg) bool {
+    const a = geom.ops.cross(e.a, e.b, half.a);
+    const b = geom.ops.cross(e.a, e.b, half.b);
+    assert(a >= 0 and b >= 0 or a <= 0 and b <= 0);
+    return a > 0 or b > 0;
+}
 
 /// The canonical unit step of a class.
 fn unit(c: Class) [2]i64 {

@@ -63,6 +63,8 @@ the overlap of poly and diffusion, and the rule reads two of its edge sets.
 edges are the gate's poly sides, and the width between them is the channel length. The gate edges
 on the diffusion boundary are the channel's ends, and the width between them is the channel width.
 GPurify measures straight across between two parallel edges that face each other across the gate.
+Where the gate bends by 45°, its inner corner against the 45° side opposite is measured too, by the
+shortest distance.
 
 ![A gate 0.13 µm long and 0.36 µm wide, measured between its poly edges and between its diffusion edges](../../diagrams/drc-011.svg)
 
@@ -102,7 +104,8 @@ and 360 nm wide against 420 nm. Both points are the middle of the gate. A findin
 names no shape.
 
 **Status and limits.** Implemented. A straight gate is measured exactly. A bent gate is measured side
-pair by side pair, so each straight stretch of it is held to the limit on its own.
+pair by side pair: each straight stretch, and each inner corner against a 45° side. A bend with a
+right angle inside and outside is measured on its straight stretches alone.
 
 **Sources.** SkyWater SKY130 rules poly.1b, difftap.2 and poly.13; IHP SG13G2 rules Gat.a1 to Gat.a4;
 GlobalFoundries GF180MCU rule PL.2.

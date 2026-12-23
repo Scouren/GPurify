@@ -264,6 +264,30 @@ test "edge width across a 45 degree bar is exact on a half unit square" {
     }
 }
 
+test "edge width where a bar bends is its inner corner against the cut outside" {
+    // Oracle: hand-derived. A bar 750 wide turns from up to right; its outer
+    // corner is cut along `y = x + 50`, its inner corner is (3000, 2150):
+    // `900/√2 ≈ 636.4` apart, twice-squared 810000, under 637 (811538)
+    // reported floored, 636, half way to the foot (2550, 2600), once for each
+    // inner side; legal at 636 (808992). The straight stretches, 750 wide,
+    // are over both. KLayout 0.30's edge `width` with the Euclidean metric
+    // pairs the same edges (klayout_45.zig). Each side drawn the other way
+    // round, its shape outside, leaves nothing between them.
+    const sides = [_]Seg{ seg(3000, 0, 3000, 2150), seg(3000, 2150, 8000, 2150), seg(8000, 2900, 2850, 2900), seg(2850, 2900, 2250, 2300), seg(2250, 2300, 2250, 0) };
+    var w = try runOne(&sides, &.{}, &.{}, .{ .edge_width = .{ .layer = E, .limit = 637 } });
+    defer w.deinit();
+    const bend: Found = .{ .m = 636, .x = 2775, .y = 2375 };
+    try testing.expectEqualSlices(Found, &.{ bend, bend }, w.found.items);
+    var at = try runOne(&sides, &.{}, &.{}, .{ .edge_width = .{ .layer = E, .limit = 636 } });
+    defer at.deinit();
+    try testing.expectEqual(@as(usize, 0), at.found.items.len);
+    var back = sides;
+    for (&back) |*e| std.mem.swap(geom.Point, &e.a, &e.b);
+    var outside = try runOne(&back, &.{}, &.{}, .{ .edge_width = .{ .layer = E, .limit = 637 } });
+    defer outside.deinit();
+    try testing.expectEqual(@as(usize, 0), outside.found.items.len);
+}
+
 test "edge facing space judges a 45 degree run against prl" {
     // Oracle: hand-derived. Two bars' facing sides `40/√2 ≈ 28.28` apart
     // ((0, 0)-(100, 100) with its shape above, and (140, 100)-(40, 0) one
