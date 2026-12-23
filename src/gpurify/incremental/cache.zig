@@ -147,10 +147,6 @@ pub const Session = struct {
 /// A row with no counterpart.
 const none = std.math.maxInt(u32);
 
-/// The most layers a rule reads here: its own and, for a net rule, the
-/// drawn layers its derived layers take their nets from.
-const max_layers = 14;
-
 /// One rule's course through `run`: why it runs whole, or its entry,
 /// its previous regions, what planning found, and its tasks
 /// `first..first + count` of the stage's.
@@ -406,8 +402,8 @@ fn runEnd(hashes: []const u128, order: []const u32, from: usize) usize {
 /// regions still valid, and every other row of its layers clustered and
 /// dealt into new regions, one task each. Reads `session` only.
 fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, at: u32, store: *const GeometryStore, nets: ?[]const u32, old: ?*const state_.Rule, halo: Dbu, out: *Planned) Error!void {
-    var buf: [max_layers]LayerId = undefined;
-    const layers = layersOf(rules, at, &buf);
+    var buf: [regions.max_clustered]LayerId = undefined;
+    const layers = layersOf(rules, at, &buf).?; // `netSplittable` turned the others away
     var classes: std.ArrayList(u32) = .empty;
     defer classes.deinit(gpa);
     // Each previous region whose rows are all here, in order: a candidate.
@@ -510,8 +506,8 @@ fn planRegions(gpa: Allocator, session: *const Session, rules: *const RuleSet, a
 
 /// Rule `at`'s layers, ascending and distinct: `regions.layersOf`, and for
 /// `net_spacing` each derived layer's net sources (`RuleSet.netSources`),
-/// which its verdict reads through the overlap.
-fn layersOf(rules: *const RuleSet, at: u32, out: *[max_layers]LayerId) []const LayerId {
+/// which its verdict reads through the overlap. Null past `regions.max_clustered`.
+fn layersOf(rules: *const RuleSet, at: u32, out: *[regions.max_clustered]LayerId) ?[]const LayerId {
     var own: [7]LayerId = undefined;
     const base = regions.layersOf(rules.get(at), &own);
     var n: usize = 0;
@@ -521,7 +517,7 @@ fn layersOf(rules: *const RuleSet, at: u32, out: *[max_layers]LayerId) []const L
     }
     if (rules.get(at) == .net_spacing) for (base) |l| for (rules.netSources(l)) |src| {
         if (std.mem.indexOfScalar(LayerId, out[0..n], src) != null) continue;
-        assert(n < max_layers);
+        if (n == regions.max_clustered) return null;
         out[n] = src;
         n += 1;
     };
@@ -531,7 +527,7 @@ fn layersOf(rules: *const RuleSet, at: u32, out: *[max_layers]LayerId) []const L
 
 /// A net rule's reach when it may run region by region: a net column,
 /// every layer it reads (`layersOf`) computed polygons, rectilinear, and
-/// at least one row; else null.
+/// no more of them than `regions.max_clustered`, and at least one row; else null.
 fn netSplittable(rules: *const RuleSet, at: u32, store: *const GeometryStore, nets: ?[]const u32) ?Dbu {
     if (nets == null) return null;
     const rule = rules.get(at);
@@ -539,9 +535,9 @@ fn netSplittable(rules: *const RuleSet, at: u32, store: *const GeometryStore, ne
         .net_spacing => |r| r.limit,
         else => unreachable,
     };
-    var buf: [max_layers]LayerId = undefined;
+    var buf: [regions.max_clustered]LayerId = undefined;
     var rows: u64 = 0;
-    for (layersOf(rules, at, &buf)) |l| {
+    for (layersOf(rules, at, &buf) orelse return null) |l| {
         if (@backingInt(l) >= store.layerCount()) return null;
         if (store.isUncomputed(l) or store.edgesOnLayer(l).len != 0) return null;
         const r = store.polysOnLayer(l);

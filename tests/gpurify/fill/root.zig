@@ -114,6 +114,27 @@ test "density_cmp brings the range of a rule's windows within its bound" {
     }
 }
 
+test "fill serves the end windows where the rule puts them" {
+    // Oracle: the deck's own density DRC on the filled layout, and hand
+    // numbers. A 15 um die, 10 um windows every 10 um. Moved back `inside`,
+    // the end windows start at 5 um and fill brings each to 0.3. Left
+    // hanging `over`, the corner one starts at 10 um, a quarter of it die:
+    // 0.3 of the window is more than the sites there hold, and DRC flags it.
+    const die: Rect = .{ "die", 0, 0, 15_000, 15_000 };
+    const line = "size 1um space 500nm keep 1um avoid [met1, nofill]";
+    inline for (.{ .{ "10um", 1 }, .{ "10um, edge: inside", 0 } }) |c| {
+        const plain = try deck(testing.allocator, "10um", "0.3", "0.6", line);
+        defer testing.allocator.free(plain);
+        const text = try std.mem.replaceOwned(u8, testing.allocator, plain, "step: 10um", "step: " ++ c[0]);
+        var w: Work = try .init(text, &.{die}, &.{});
+        defer w.deinit();
+        _ = try w.fill(.{});
+        const found = try w.drc("out.gds");
+        try testing.expectEqual(c[1] > 0, count(found, "pd.min") > 0);
+        try testing.expectEqual(0, count(found, "pd.max"));
+    }
+}
+
 test "a target past the maximum stops at the maximum" {
     // Oracle: hand-derived and the deck's DRC. `cover_density 0.9` over a
     // 0.25 maximum: the window holds met1's 0.2 and five 1 % squares, the

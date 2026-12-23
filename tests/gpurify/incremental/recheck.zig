@@ -124,6 +124,31 @@ test "every shipped deck: each recheck reports the full run's bytes" {
     }
 }
 
+test "a net rule on a layer computed from many drawn layers rechecks to the full run's bytes" {
+    // Oracle: the full run of the same edited file (module doc). A net rule's
+    // recheck reads the drawn layers its shapes take their nets from: 9 is past
+    // the 7 a rule names itself, 16 past what a region takes, so that rule runs whole.
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    for ([_]u8{ 9, 16 }) |drawn| {
+        var text: std.ArrayList(u8) = .empty;
+        try text.appendSlice(a, "grid 1nm\n");
+        for (0..drawn) |i| try text.print(a, "layer m{d} = gds({d}, 0)\n", .{ i, i + 1 });
+        try text.appendSlice(a, "layer all = m0");
+        for (1..drawn) |i| try text.print(a, " or m{d}", .{i});
+        try text.appendSlice(a, "\nlayer one = m0 not (all not m0)\nconnect conductors [m0]\nconnect touch_within_layer\nrule n space(one; nets: different) >= 900nm\n");
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "many.deck", .data = text.items });
+        var reuse: Reuse = .{};
+        var layout = try Layout.fromRandom(a, text.items, drawn, 8, 12_000);
+        try editRounds(a, tmp.dir, &layout, "many.deck", &gpurify.pdks.decks, drawn, 3, .{ .options = small, .markers = false }, &reuse);
+        try testing.expect(reuse.compared > 0);
+        try testing.expectEqual(drawn == 9, reuse.ran > 0); // by region, and whole
+    }
+}
+
 test "the asap7 cells: each recheck reports the full run's bytes" {
     // Oracle: the full run of the same edited file, on each of the nine
     // ASAP7 cells under the shipped ASAP7 deck, two rounds of edits each.

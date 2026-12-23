@@ -20,6 +20,7 @@
 //! cluster, and its rule one region.
 //!
 //! Contents:
+//! - `pub const max_clustered`: the most layers `assign` and `clusterInto` take
 //! - `pub const Assignment = struct`, `deinit`, `regionCount`, `of(a: *const Assignment, region: u16) []const PolyId`
 //! - `pub fn layersOf(rule: Rule, out: *[7]LayerId) []const LayerId`
 //! - `pub fn splittable(rule: Rule, store: *const GeometryStore, min_rows: u32) ?Dbu`
@@ -44,6 +45,11 @@ const Rule = check.drc.Rule;
 const Violations = check.report.Violations;
 const no_shape = check.report.no_shape;
 const route = @import("hier_drc/root.zig").kinds;
+
+/// The most layers `clusterInto` and `assign` take: a rule's own and, for a
+/// net rule (incremental/cache.zig), the drawn layers its derived layers take
+/// their nets from.
+pub const max_clustered = 14;
 
 /// One rule's regions: each region's flat rows, ascending, CSR by region.
 /// Invariant: `start` is `regions + 1` offsets into `rows`, and every row
@@ -113,15 +119,16 @@ pub fn splittable(rule: Rule, store: *const GeometryStore, min_rows: u32) ?Dbu {
 
 /// Clusters `layers`' rows (module doc) and deals the clusters into
 /// `regions` regions, by the x of their box centres, `shift` rows past an
-/// equal share. Asserts `layers` ascending and distinct, at least one
-/// region and one row.
+/// equal share. Asserts `layers` ascending, distinct and at most
+/// `max_clustered`, at least one region and one row.
 pub fn assign(gpa: Allocator, store: *const GeometryStore, layers: []const LayerId, halo: Dbu, regions: u16, shift: u32) Allocator.Error!Assignment {
     assert(regions >= 1);
     assert(halo >= 0);
+    assert(layers.len >= 1 and layers.len <= max_clustered);
     for (layers[1..], layers[0 .. layers.len - 1]) |b, a| assert(@backingInt(a) < @backingInt(b));
     // Local index: the layers' rows one after another, so ascending local
     // is ascending flat.
-    var base: [max_layers + 1]u32 = undefined;
+    var base: [max_clustered + 1]u32 = undefined;
     base[0] = 0;
     for (layers, 0..) |l, k| base[k + 1] = base[k] + store.polysOnLayer(l).len();
     const n = base[layers.len];
@@ -183,12 +190,12 @@ pub fn assign(gpa: Allocator, store: *const GeometryStore, layers: []const Layer
 /// `parent` has one slot per row.
 pub fn clusterInto(gpa: Allocator, store: *const GeometryStore, layers: []const LayerId, halo: Dbu, parent: []u32) Allocator.Error!void {
     assert(halo >= 0);
-    var base: [max_layers + 1]u32 = undefined;
+    var base: [max_clustered + 1]u32 = undefined;
     base[0] = 0;
     for (layers, 0..) |l, k| base[k + 1] = base[k] + store.polysOnLayer(l).len();
     assert(parent.len == base[layers.len]);
     for (parent, 0..) |*p, i| p.* = @intCast(i);
-    var indexes: [max_layers]SpatialIndex = @splat(.empty);
+    var indexes: [max_clustered]SpatialIndex = @splat(.empty);
     defer for (&indexes) |*ix| ix.deinit(gpa);
     var pairs: std.ArrayList(Pair) = .empty;
     defer pairs.deinit(gpa);

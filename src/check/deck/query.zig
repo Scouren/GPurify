@@ -42,6 +42,7 @@ const tables = @import("../drc/tables.zig");
 const CutClassTable = tables.CutClassTable;
 const Kind = @import("../drc/kinds.zig").Kind;
 const rows = @import("../drc/rows.zig");
+const WindowEdge = rows.WindowEdge;
 const erc_antenna = @import("../erc/antenna/root.zig").tables;
 const erc_electrical = @import("../erc/electrical/root.zig").tables;
 const Millivolts = @import("../report.zig").Millivolts;
@@ -76,6 +77,8 @@ pub const DensityLimit = struct {
     /// The window side and step of a `density` rule; null for
     /// `global_density`, which measures the whole die.
     window: ?[2]Dbu,
+    /// Where the end windows lie; `over` for `global_density`.
+    edge: WindowEdge = .over,
     /// A fraction of the window or die.
     limit: f64,
     sense: LimitSense,
@@ -338,7 +341,7 @@ pub fn densityInto(gpa: Allocator, cd: *const CompiledDeck, layer: LayerId, out:
     for (rs.order.items, 0..) |slot, at| switch (slot.kind) {
         .density => {
             const r = rs.table(.density).get(slot.row);
-            if (r.layer == layer) try out.append(gpa, .{ .rule = rs.id.items[at], .window = .{ r.window, r.step }, .limit = r.limit, .sense = r.sense });
+            if (r.layer == layer) try out.append(gpa, .{ .rule = rs.id.items[at], .window = .{ r.window, r.step }, .edge = r.edge, .limit = r.limit, .sense = r.sense });
         },
         .global_density => {
             const r = rs.table(.global_density).get(slot.row);

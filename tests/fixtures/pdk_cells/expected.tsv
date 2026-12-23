@@ -7,7 +7,7 @@
 #   gf180mcu DF.13, DF.14, LU.3, LU.4 and floating_nwell, sky130 nwell.4: the
 #     tap is in another cell (filltie, tapvpwrvgnd_1).
 #   gf180mcu DCF.1b, Mn.4, MT.3, PL.8, ihp_sg13g2 *.g to *.k, TMn.c, TMn.d and LBE.i:
-#     densities, of a die. The ihp_sg13g2 ones skip: a cell draws no prBoundary.
+#     densities, of a die. A cell with no prBoundary is its own die, as in IHP's density.drc.
 #   sky130 nsd.10a, psd.10b and m1.6, ihp_sg13g2 pSD.k: areas of implant or metal
 #     that abutted cells join (each foundry's own deck flags its cell too).
 #   floating_gate: a cell's inputs are driven from outside. x.22 and
@@ -45,37 +45,16 @@ gf180mcu	erc	refuses diode.unrecognised	gf180mcu_fd_sc_mcu7t5v0__antenna
 gf180mcu	lvs	flags lvs.floating_net	gf180mcu_fd_sc_mcu7t5v0__antenna
 gf180mcu	lvs	verdict mismatch	gf180mcu_fd_sc_mcu7t5v0__antenna
 ihp_sg13g2	cells	files 5, cells 5, compared 5	sg13g2_inv_1 sg13g2_nand2_1 sg13g2_dlhq_1 sg13g2_antennanp sg13g2_fill_1
+ihp_sg13g2	drc	flags AFil.g	* but sg13g2_dlhq_1
+ihp_sg13g2	drc	flags GFil.g	*
+ihp_sg13g2	drc	flags M1.j	* but sg13g2_nand2_1 sg13g2_dlhq_1
+ihp_sg13g2	drc	flags M2.j	*
+ihp_sg13g2	drc	flags M3.j	*
+ihp_sg13g2	drc	flags M4.j	*
+ihp_sg13g2	drc	flags M5.j	*
+ihp_sg13g2	drc	flags TM1.c	*
+ihp_sg13g2	drc	flags TM2.c	*
 ihp_sg13g2	drc	flags pSD.k	sg13g2_fill_1
-ihp_sg13g2	drc	skips AFil.g	*
-ihp_sg13g2	drc	skips AFil.g1	*
-ihp_sg13g2	drc	skips AFil.g2	*
-ihp_sg13g2	drc	skips AFil.g3	*
-ihp_sg13g2	drc	skips GFil.g	*
-ihp_sg13g2	drc	skips LBE.i	*
-ihp_sg13g2	drc	skips M1.j	*
-ihp_sg13g2	drc	skips M1.k	*
-ihp_sg13g2	drc	skips M1Fil.h	*
-ihp_sg13g2	drc	skips M1Fil.k	*
-ihp_sg13g2	drc	skips M2.j	*
-ihp_sg13g2	drc	skips M2.k	*
-ihp_sg13g2	drc	skips M2Fil.h	*
-ihp_sg13g2	drc	skips M2Fil.k	*
-ihp_sg13g2	drc	skips M3.j	*
-ihp_sg13g2	drc	skips M3.k	*
-ihp_sg13g2	drc	skips M3Fil.h	*
-ihp_sg13g2	drc	skips M3Fil.k	*
-ihp_sg13g2	drc	skips M4.j	*
-ihp_sg13g2	drc	skips M4.k	*
-ihp_sg13g2	drc	skips M4Fil.h	*
-ihp_sg13g2	drc	skips M4Fil.k	*
-ihp_sg13g2	drc	skips M5.j	*
-ihp_sg13g2	drc	skips M5.k	*
-ihp_sg13g2	drc	skips M5Fil.h	*
-ihp_sg13g2	drc	skips M5Fil.k	*
-ihp_sg13g2	drc	skips TM1.c	*
-ihp_sg13g2	drc	skips TM1.d	*
-ihp_sg13g2	drc	skips TM2.c	*
-ihp_sg13g2	drc	skips TM2.d	*
 ihp_sg13g2	erc	flags floating_gate	* but sg13g2_antennanp sg13g2_fill_1
 ihp_sg13g2	erc	flags unconnected_conductor	sg13g2_fill_1
 ihp_sg13g2	lvs	flags lvs.floating_net	sg13g2_fill_1

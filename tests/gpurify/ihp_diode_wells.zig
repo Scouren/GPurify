@@ -2,7 +2,8 @@
 //! engine: Ant.h and Ant.i (catalog ERC-A10), a diode in the well its
 //! kind may not sit in flagged, the same diode in the right well, under
 //! recog_esd, or (Ant.h) in a labelled isolation box clean; and Ant.g
-//! (ERC-A9), the diode's least size.
+//! (ERC-A9), the diode's least size. And which n-wells nBuLay makes one net,
+//! read through NW.b1.
 
 const std = @import("std");
 const testing = std.testing;
@@ -105,4 +106,18 @@ test "Ant.g holds a protection diode to 0.16 um2" {
     try testing.expectEqual(1, try violations(a, "Ant.g", &.{ .{ "activ", 0, 0, 300, 300 }, marker }, &.{}));
     try testing.expectEqual(0, try violations(a, "Ant.g", &.{ .{ "activ", 0, 0, 400, 400 }, marker }, &.{}));
     try testing.expectEqual(0, try violations(a, "Ant.g", &.{ .{ "activ", 0, 0, 500, 500 }, marker }, &.{}));
+}
+
+test "n-wells over one drawn nBuLay are one net, and generated nBuLay joins none" {
+    // Oracle: spec example: [LR] 5.1 NW.b1 holds 1.80 um between wells on two
+    // nets, and nBuLay is n-type, so a drawn one under two wells makes them one
+    // net (ihp-sg13g2.drc connects nbulay_drw to nwell_drw). [LR] 4.2 generates
+    // nBuLay within each well 3 um wide or more: wells apart keep their nets.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const wells = [_]Rect{ .{ "nwell", 0, 0, 4000, 4000 }, .{ "nwell", 5000, 0, 9000, 4000 } };
+    try testing.expectEqual(1, try violations(a, "NW.b1", &wells, &.{}));
+    try testing.expectEqual(0, try violations(a, "NW.b1", &(wells ++ [_]Rect{.{ "nbulay", 500, 500, 8500, 3500 }}), &.{}));
+    try testing.expectEqual(1, try violations(a, "NW.b1", &(wells ++ [_]Rect{.{ "nbulay", 500, 500, 3500, 3500 }}), &.{}));
 }
