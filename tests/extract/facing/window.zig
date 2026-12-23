@@ -1,13 +1,14 @@
 //! Windows of routed wires against FastCap (PEX-003): signal routing of
 //! blocks placed and routed for these tests. Each file holds the wires and,
 //! for every net longer than 5 um, FastCap's total and couplings. The bounds
-//! are the errors measured when the forms were frozen (docs, PEX-003), so a
+//! are the errors measured (docs, PEX-003), so a
 //! change that makes totals or crosstalk worse fails here without FastCap.
 //!
 //! The first two are development windows: the forms were chosen with their
-//! errors in view. The third is the blind one: another process, scored once
-//! after the forms were frozen. It is no window to fit on either; a change of
-//! the forms needs a new blind one.
+//! errors in view. The third is another process, scored once after the forms
+//! were frozen. The width of the fade at the edge of the reach changed since,
+//! for a reason outside it (strips.zig, two wires alone), and it was scored
+//! again: it is blind no more, and a change of the forms needs a new one.
 //!
 //! The files' values: FastCap 2.0, order 2, tolerance 1e-3, cuts drawn, a
 //! grounded plane at 0 by images, one dielectric, by tools/window_fastcap.py,
@@ -45,9 +46,9 @@ const gf180mcu = [_]Layer{
     .{ "Metal4", .{ .thickness = 550, .height = 4680, .sheet = 0.09, .k = 4.0, .area = 7.602, .fringe = 28.153 } },
 };
 const drawn = [_]Drawn{
-    .{ .text = @embedFile("window_a.tsv"), .stack = &sky130, .most = .{ 6.3, 23.8 } },
-    .{ .text = @embedFile("window_b.tsv"), .stack = &sky130, .most = .{ 6.1, 19.2 } },
-    .{ .text = @embedFile("window_c.tsv"), .stack = &gf180mcu, .most = .{ 10.6, 23.3 } },
+    .{ .text = @embedFile("window_a.tsv"), .stack = &sky130, .most = .{ 6.4, 23.4 } },
+    .{ .text = @embedFile("window_b.tsv"), .stack = &sky130, .most = .{ 6.2, 19.1 } },
+    .{ .text = @embedFile("window_c.tsv"), .stack = &gf180mcu, .most = .{ 10.6, 23.2 } },
 };
 
 /// One file: the wires, and FastCap's rows.

@@ -170,8 +170,11 @@ the layer below or above, couples to that metal instead of the substrate: `(2/π
 within `x` of the side. A side with no neighbour starts from the deck's `fringe_cap`, scaled to a plane
 at another height by `(t/h)^0.222`.
 
-*The edge of the reach.* A neighbour counts whole up to half the reach (`coupling_halo` × `t`), and
+*The edge of the reach.* A neighbour counts whole up to nine tenths of the reach (`coupling_halo` × `t`), and
 from there less in a straight line to nothing at the reach, so no value jumps as a wire crosses it.
+In that last tenth and past it, the coupling left out goes to ground: the side reads as if alone. Two
+lone met1 wires of sky130, 0.5 µm wide, couple by 10.2 aF/µm in their field at 3.3 µm and by 8.2 here;
+at 3.55 µm by 9.2 and 1.2; from the reach, 3.6 µm, by 9.0 and 0. A larger `coupling_halo` keeps more.
 That moves a wire's total by up to 5 % on sky130's metals. It moves it by as much as the deck's
 `fringe_cap` is off the field of a lone wire: 18 % on sky130's li1, whose row states a third more than
 the field, and half for a row that states a third of it.
@@ -273,6 +276,9 @@ What they leave out:
   to a second neighbour reads 0. FastCap gives it 5 to 12 % of the nearest one's in a row of ten.
 - Two wires on different layers that do not overlap couple by fringe alone. Beside each other, they
   read 50 to 83 % low.
+- Two overlapping shapes with a layer or more left empty between them read low. On gf180mcu a 10 µm
+  square over a 30 µm one reads 1.66 fF for Metal5 over Metal1 where FastCap gives 2.14, and 3.15 fF
+  for Metal3 over Metal1 where it gives 3.71. With no layer skipped it is 5 to 8 % low.
 - Line ends, corners and crossings have no term of their own. They carry most of a short wire's fringe:
   a 0.2 µm by 0.2 µm crossing 0.3 µm apart reads 30 aF where FastCap gives 91.
 - For the same reason a net beside small floating pieces can read a little less than with nothing there,
@@ -284,11 +290,13 @@ FastCap, the mean size of error is:
 
 | Window | Used to choose the forms | Total | Coupling over a tenth of its net's total |
 | --- | --- | --- | --- |
-| 30 µm of gf180mcu, Metal1 to Metal4 | no | 10.5 % (worst 31 %) | 23.1 % (worst 73 %) |
-| 25 µm of sky130 | yes | 6.2 % (worst 19 %) | 23.6 % (worst 69 %) |
-| 25 µm of sky130 | yes | 6.0 % (worst 22 %) | 19.0 % (worst 68 %) |
+| 30 µm of gf180mcu, Metal1 to Metal4 | no | 10.5 % (worst 31 %) | 23.0 % (worst 72 %) |
+| 25 µm of sky130 | yes | 6.3 % (worst 19 %) | 23.2 % (worst 69 %) |
+| 25 µm of sky130 | yes | 6.1 % (worst 22 %) | 18.9 % (worst 68 %) |
 
-Expect the first row's errors on a layout of your own. On that window the forms before these, with the
+Expect the first row's errors on a layout of your own. That window was scored once, blind, and again
+after the fade at the edge of the reach was narrowed, which moved it by 0.1 %. The forms were not fitted
+to it. On it the forms before these, with the
 deck's whole fringe to ground, had 11.1 % on a total and 45.7 % on a coupling. So the couplings are
 twice as near, and the totals are not: their size of error hardly moved, and their mean went from 5.0 %
 low to 10.4 % low. The capacitance to ground reads about twice FastCap's there, and the coupling
