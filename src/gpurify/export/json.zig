@@ -10,7 +10,8 @@
 //! layer from 0, or `null`, `labels`, a short's two label names, where the row has them,
 //! `place`, where a short's row sits among its rows (`{"route", "routes",
 //! "step", "steps"}` for a route's step, `{"cut_shape", "cut_size"}` for a
-//! shape of its cut), where the row has one,
+//! shape of its cut, `{"deferred", "pairs", "because"}` for the pairs of
+//! names a net's row says were not searched), where the row has one,
 //! `fix` where the row has a hint, and `load`, the simulated
 //! `instance` and `terminal` loading it most, where the row has one);
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
@@ -275,6 +276,7 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
             .none => {},
             .step => |s| try w.print(",\"place\":{{\"route\":{d},\"routes\":{d},\"step\":{d},\"steps\":{d}}}", .{ s.route, s.routes, r.measured.exact(), r.limit.exact() }),
             .cut => try w.print(",\"place\":{{\"cut_shape\":{d},\"cut_size\":{d}}}", .{ r.measured.exact(), r.limit.exact() }),
+            .deferred => |why| try w.print(",\"place\":{{\"deferred\":{d},\"pairs\":{d},\"because\":\"{t}\"}}", .{ r.measured.exact(), r.limit.exact(), why }),
         }
         if (v.fixOf(row)) |fix| {
             try w.writeAll(",\"fix\":");

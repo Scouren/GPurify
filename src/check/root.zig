@@ -2,7 +2,7 @@
 //! check's Gompute kernel root.
 //!
 //! Files import only files above them in this order (a test in
-//! tests/check.zig greps for back edges): report → marker → rects → proximity/ →
+//! tests/check.zig greps for back edges): report → marker → box_tree → rects → proximity/ →
 //! topology/ → drc/ → erc/ → lvs/ → deck/.
 //!
 //! # Rule reference
@@ -252,7 +252,7 @@
 //! | `lvs.short_cut` | `lvs.isolateShorts` | a shape of the fewest whose removal separates the labels, vias preferred | DRC-086, LVS-005 |
 //! | `lvs.short_route` | `lvs.isolateShorts` | a step of one of the routes of a short | DRC-086, LVS-005 |
 //! | `lvs.short_uncuttable` | `lvs.isolateShorts` | a step of a route of a short no allowed cut breaks | DRC-086, LVS-005 |
-//! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed | DRC-086, LVS-005 |
+//! | `lvs.short_deferred` | `lvs.isolateShorts` | a shorted net whose pairs of labels were not all analysed, and why | DRC-086, LVS-005 |
 //! | `lvs.open_piece` | `lvs.isolateOpens` | one piece of a label drawn on several nets | LVS-005 |
 //! | `lvs.open_gap` | `lvs.isolateOpens` | the nearest approach that would join two pieces of a label | LVS-005 |
 //! | `lvs.supply_error` | `lvs.checkSupplies` | a net carrying a power name and a ground name, or a power or ground list no net carries | LVS-021 |
@@ -279,10 +279,12 @@
 //!   (`Expr`, `layer`, `Bound`); aliases `CompiledDeck`, `DeckBuilder`, `RuleRow`
 //! - `lvs`: layout versus schematic (lvs/root.zig: `Graph`, `compareTraced`, `checkLayout`, ...)
 //! - `marker`: `Want`, `Found`, `Search`, `edgePair`, `edgePairNear`, `ringInto` (marker.zig)
+//! - `box_tree`: `Tree`, `placesInto`, `Lookup`: boxes bounded as a tree
 //! - `rects`: `LayerRects`, `SortedRects`, owners, `polyDist2`, `segDist2`, `Holes`, `inMaterial`, ...
 pub const report = @import("report.zig");
 /// The edge pair a finding's distance was measured across (gap report F02).
 pub const marker = @import("marker.zig");
+pub const box_tree = @import("box_tree.zig");
 pub const rects = @import("rects.zig");
 pub const proximity = @import("proximity/root.zig");
 pub const drc = @import("drc/root.zig");
@@ -370,6 +372,7 @@ test {
     _ = report;
     _ = @import("shape_layers.zig");
     _ = marker;
+    _ = box_tree;
     _ = rects;
     _ = proximity;
     _ = proximity.distance;

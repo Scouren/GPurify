@@ -440,7 +440,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
-    const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
+    const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ gpa, run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex_args = .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out };
     const pex: StageStatus = if (!options.checks.pex) .not_selected else if (options.pex_hierarchical) try unit(gpa, run_arena, ck, .pex, out, hier_pex.runPex, pex_args) else try unit(gpa, run_arena, ck, .pex, out, checks_pex.runPex, pex_args);
@@ -450,7 +450,7 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     // A run's temporary labels may make a short of their own.
     const layout_checked = options.checks.lvs and loaded.reference != null;
     const shorted = extracted.ports.shortedNet() != null or loaded.short_labels.len > 0;
-    if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ run_arena, loaded, extracted, options.shorts, options.markers, out });
+    if (!layout_checked and shorted) try domain(gpa, checks_after.netSeedShorts, .{ gpa, run_arena, loaded, extracted, options.shorts, options.markers, out });
     // A label on no shape names no net: a warning whatever was selected
     // (`compareAlone` records it from the cells it read alone).
     if (loaded.hierarchy == null) try unplaced.recordInto(run_arena, loaded, &loaded.provenance, &extracted.ports, out);

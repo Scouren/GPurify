@@ -6,7 +6,7 @@
 //!
 //! Contents:
 //! - `pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Allocator.Error!void`
-//! - `pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void`
+//! - `pub fn netSeedShorts(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void`
 //! - `pub fn applyWaivers(run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, out: *Outputs) Allocator.Error!void`
 
 const std = @import("std");
@@ -57,12 +57,12 @@ pub fn holdBackLaterStages(run_arena: Allocator, loaded: *const Loaded, out: *Ou
 /// The `lvs.net_seed_conflict` row for a net carrying two labels, then the
 /// short isolation over `selection` (shorts.zig), the run's temporary
 /// labels included.
-pub fn netSeedShorts(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void {
+pub fn netSeedShorts(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, selection: shorts.Selection, markers: bool, out: *Outputs) Allocator.Error!void {
     var violations: Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
     const design: check.lvs.Design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices };
     if (extracted.ports.shortedNet() != null) try check.lvs.checkNetSeedConflicts(scratch, design, &extracted.ports, &loaded.strings, &violations, &runs);
-    try shorts.isolateShorts(scratch, loaded, extracted, selection, markers, &violations, &runs);
+    try shorts.isolateShorts(gpa, scratch, loaded, extracted, selection, markers, &violations, &runs);
     try run_.appendStage(run_arena, out, &violations, runs.items);
 }
 

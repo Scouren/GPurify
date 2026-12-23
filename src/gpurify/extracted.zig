@@ -51,7 +51,7 @@ pub const Diagnostic = topology.channel.ChannelDiagnostic;
 /// `extractLayout` over a `Loaded`, with its `bridged` nets.
 pub fn extract(scratch: Allocator, extract_arena: Allocator, loaded: *const Loaded, diag: *Diagnostic) Error!Extracted {
     var out = try extractLayout(scratch, extract_arena, &loaded.store, &loaded.deck.deck, &loaded.provenance, diag);
-    try topology.bridge.bridgedInto(scratch, extract_arena, &loaded.store, &loaded.deck.deck.connectivity, out.nets.netColumn(), out.nets.netCount(), &out.bridged);
+    try topology.bridge.bridgedInto(scratch, extract_arena, &loaded.store, &loaded.deck.deck.connectivity, out.nets.hardJoins(), out.nets.netColumn(), out.nets.netCount(), &out.bridged);
     return out;
 }
 

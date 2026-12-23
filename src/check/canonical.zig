@@ -18,7 +18,7 @@
 //! - `pub const no_marker: u32`
 //! - `pub const MarkerShape = enum(u8) { edge_pair, edge, box, polygon }`, `MarkerShape.fits(s, points: usize) bool`,
 //!   `pub const Marker = struct { shape: MarkerShape, points: []const Point }`
-//! - `pub const Place = union(enum(u8)) { none, step, cut }`,
+//! - `pub const Place = union(enum(u8)) { none, step, cut, deferred }`, `pub const Place.Deferral = enum(u8)`,
 //!   `Place.write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void`
 //! - `pub fn order(gpa: Allocator, v: *const Violations, marker_of: []const u32, perm: []u32) Allocator.Error!void`
 
@@ -73,10 +73,24 @@ pub const Place = union(enum(u8)) {
     /// A shape of the short's minimum cut; `measured` is its place in the
     /// cut, from 1, and `limit` the cut's size.
     cut,
+    /// The net's pairs of names left unsearched for one cause: `measured`
+    /// of them, `limit` the pairs selected on the net.
+    deferred: Deferral,
+
+    /// Why a pair of shorted names was not searched for its routes.
+    pub const Deferral = enum(u8) {
+        /// Past the pairs searched on one net.
+        net_pairs,
+        /// Behind the pairs naming a supply, as the run asked.
+        supplies_first,
+        /// Past the work one run spends on shorts.
+        run_work,
+    };
 
     /// The place in words, with the row's counts `measured` and `limit`:
-    /// `route 2 of 3, step 4 of 5`, `shape 1 of a 2-shape cut`. Asserts a
-    /// place and counts from 1.
+    /// `route 2 of 3, step 4 of 5`, `shape 1 of a 2-shape cut`, `5 of 21
+    /// pairs of names not searched, past the pairs of one net; shorted all
+    /// the same`. Asserts a place and counts from 1.
     pub fn write(p: Place, w: *std.Io.Writer, measured: i128, limit: i128) std.Io.Writer.Error!void {
         assert(p != .none);
         assert(measured >= 1 and measured <= limit);
@@ -84,6 +98,11 @@ pub const Place = union(enum(u8)) {
             .none => unreachable,
             .step => |s| try w.print("route {d} of {d}, step {d} of {d}", .{ s.route, s.routes, measured, limit }),
             .cut => try w.print("shape {d} of a {d}-shape cut", .{ measured, limit }),
+            .deferred => |why| try w.print("{d} of {d} pairs of names not searched, {s}; shorted all the same", .{ measured, limit, switch (why) {
+                .net_pairs => "past the pairs of one net",
+                .supplies_first => "behind the supplies",
+                .run_work => "past the work of one run",
+            } }),
         }
     }
 };
@@ -116,14 +135,14 @@ const SortCtx = struct {
     }
 
     /// A placed row's short, route and step (or cut place); zeros for a
-    /// row with none, which so keeps its order among the rest.
+    /// row of no route, which so keeps its order among the rest.
     fn placeKey(ctx: SortCtx, row: u32) [5]i128 {
         if (ctx.label_of.len == 0 or ctx.label_of[row] == no_marker) return @splat(0);
         const k = ctx.label_of[row];
         const names = ctx.v.labels.items[k];
         const step = ctx.v.measured.items[row];
         return switch (ctx.v.label_place.items[k]) {
-            .none => @splat(0),
+            .none, .deferred => @splat(0),
             .step => |s| .{ 1, @backingInt(names[0]), @backingInt(names[1]), s.route, step },
             .cut => .{ 1, @backingInt(names[0]), @backingInt(names[1]), 0, step },
         };
