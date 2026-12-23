@@ -6,9 +6,9 @@
 //! from crates/geom/src/boolean.rs.
 //!
 //! Rectilinear operands take the cut sweep (`rectilinear.zig`); operands
-//! with a 45-degree edge the trapezoid sweep at doubled scale
+//! with a 45-degree edge the arrangement of their edges at doubled scale
 //! (`octilinear.zig`), then a snap of any vertex between grid
-//! points; operands at any other angle the snap-rounded sweep
+//! points; operands at any other angle the snap-rounded arrangement
 //! (`anyangle.zig`).
 //!
 //! Contents:
@@ -211,6 +211,7 @@ test {
     _ = rectilinear;
     _ = octilinear;
     _ = anyangle;
+    _ = @import("arrangement.zig");
 }
 
 fn shoelace(r: *const Rings, k: usize) i128 {

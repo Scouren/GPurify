@@ -23,7 +23,7 @@
 //! - `linalg`: `dot`, `nrm2`, `spmv`, and the `axpy` / `xpay` Gompute specs
 //! - `connectivity`: `componentsInto`
 //! - `ops`: `Point`, `Seg`, `Ring`, predicates and exact distances
-//! - `simple`: `selfIntersects`
+//! - `simple`: `selfIntersects`; `leaves`: `Leaves`, `leavesInto`, near segments and points filed together
 //! - `store`: `GeometryStore`, `GeometryStoreBuilder`
 //! - `view`: `ValidatedLayer`, `Polygon`, `validateLayer`, `ringDefect`
 //! - `index`: `SpatialIndex`, `candidatePairsInto`, `crossLayerPairsInto`
@@ -51,6 +51,7 @@ pub const linalg = @import("linalg.zig");
 pub const connectivity = @import("connectivity.zig");
 pub const ops = @import("ops.zig");
 pub const simple = @import("simple.zig");
+pub const leaves = @import("leaves.zig");
 pub const store = @import("store.zig");
 pub const view = @import("view.zig");
 pub const index = @import("index.zig");
@@ -117,6 +118,7 @@ test {
     _ = connectivity;
     _ = ops;
     _ = simple;
+    _ = leaves;
     _ = store;
     _ = view;
     _ = index;

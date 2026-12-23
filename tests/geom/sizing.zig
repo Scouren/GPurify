@@ -1,8 +1,9 @@
 //! Sizing a rectilinear layer against the form it replaced: every rectangle
 //! of the slab decomposition grown, then merged. In: random figures with
 //! holes, islands and pinches, half of them a filled frame with shapes cut
-//! out, as an erosion's complement is. Also the memory an erosion holds as
-//! the shapes in its frame multiply.
+//! out, as an erosion's complement is. The figures a box fits in, against a
+//! painted grid. Also the memory an erosion holds as the shapes in its frame
+//! multiply.
 //!
 //! Contents: tests only.
 
@@ -16,6 +17,9 @@ const Rng = testgen.Rng;
 const LayerRect = prop.LayerRect;
 const fx = @import("fixture.zig");
 const ValidatedLayer = geom.ValidatedLayer;
+
+/// An operation that reads a layer's complement.
+const Eroding = enum { sized, with_rect };
 
 // ---- private ----
 
@@ -37,7 +41,8 @@ fn generate(arena: Allocator, rng: *Rng) Allocator.Error![]const LayerRect {
     return rects.items;
 }
 
-fn property(arena: Allocator, rects: []const LayerRect, why: *prop.Why) anyerror!void {
+/// The drawn rectangles less the cuts, merged.
+fn figureOf(arena: Allocator, rects: []const LayerRect) !ValidatedLayer {
     var lb: testgen.shapes.LayoutBuilder = .init(2);
     for (rects) |r| _ = try lb.rect(arena, r.layer, r.box[0], r.box[1], r.box[2], r.box[3]);
     var store: geom.GeometryStore = .empty;
@@ -49,6 +54,11 @@ fn property(arena: Allocator, rects: []const LayerRect, why: *prop.Why) anyerror
     try testing.expectEqual(null, try geom.view.validateLayer(arena, &store, @fromBackingInt(@as(u16, 1)), .rectilinear, &cuts));
     var figure: ValidatedLayer = .empty;
     try geom.boolean.subtractionInto(arena, &drawn, &cuts, &figure);
+    return figure;
+}
+
+fn sizes(arena: Allocator, rects: []const LayerRect, why: *prop.Why) anyerror!void {
+    const figure = try figureOf(arena, rects);
     for ([_][2]i64{ .{ 0, 0 }, .{ 1, 1 }, .{ 2, 1 }, .{ 0, 3 }, .{ 3, 0 }, .{ 4, 4 }, .{ -1, -1 }, .{ -1, -2 }, .{ 0, -1 }, .{ -3, 0 } }) |d| {
         var got: ValidatedLayer = .empty;
         try geom.derive.sizedInto(arena, &figure, d[0], d[1], &got);
@@ -63,6 +73,59 @@ fn property(arena: Allocator, rects: []const LayerRect, why: *prop.Why) anyerror
             if (!std.mem.eql(@TypeOf(h[0]), h, n)) return why.fail("sized({d}, {d}): {s} is {any}, wanted {any}", .{ d[0], d[1], column, h, n });
         }
     }
+}
+
+fn fits(arena: Allocator, rects: []const LayerRect, why: *prop.Why) anyerror!void {
+    const figure = try figureOf(arena, rects);
+    const flags = try arena.alloc(bool, figure.len());
+    for ([_][2]i64{ .{ 1, 1 }, .{ 2, 1 }, .{ 2, 2 }, .{ 1, 4 }, .{ 3, 5 }, .{ 7, 3 } }) |box| {
+        for (flags, 0..) |*f, i| f.* = try holdsBox(arena, figure.get(@intCast(i)), box) or try holdsBox(arena, figure.get(@intCast(i)), .{ box[1], box[0] });
+        for ([_]bool{ true, false }) |keep| {
+            var got: ValidatedLayer = .empty;
+            try geom.derive.withRectInto(arena, &figure, box[0], box[1], keep, &got);
+            var want: ValidatedLayer = .empty;
+            const chosen = try arena.alloc(bool, flags.len);
+            for (chosen, flags) |*c, f| c.* = f == keep;
+            try figure.selectInto(arena, chosen, &want);
+            const have = try fx.ringsOf(arena, &got);
+            const need = try fx.ringsOf(arena, &want);
+            if (!std.mem.eql(i64, have.xs.items, need.xs.items) or !std.mem.eql(i64, have.ys.items, need.ys.items))
+                return why.fail("with_rect({d} x {d}), keep {}: {d} figures, wanted {d}", .{ box[0], box[1], keep, got.len(), want.len() });
+        }
+    }
+}
+
+/// Whether some whole-unit place puts every unit cell of the box in `p`,
+/// each cell read by even-odd crossings of `p`'s vertical edges.
+fn holdsBox(arena: Allocator, p: geom.Polygon, box: [2]i64) !bool {
+    const b = p.bbox();
+    const w: usize = @intCast(b.width());
+    const h: usize = @intCast(b.height());
+    const cells = try arena.alloc(bool, w * h);
+    @memset(cells, false);
+    for (0..p.ringCount()) |k| {
+        const r = p.ring(@intCast(k));
+        for (r.xs, r.ys, 0..) |x, y, i| {
+            const j = (i + 1) % r.xs.len;
+            if (r.xs[j] != x) continue;
+            // Every cell right of the edge, in the rows it spans.
+            var row = @min(y, r.ys[j]);
+            while (row < @max(y, r.ys[j])) : (row += 1) {
+                const at: usize = @intCast(row - b.ylo);
+                for (cells[at * w ..][@intCast(x - b.xlo)..w]) |*c| c.* = !c.*;
+            }
+        }
+    }
+    const bw: usize = @intCast(box[0]);
+    const bh: usize = @intCast(box[1]);
+    if (bw > w or bh > h) return false;
+    for (0..h - bh + 1) |y0| for (0..w - bw + 1) |x0| {
+        const full = for (y0..y0 + bh) |y| {
+            if (std.mem.indexOfScalar(bool, cells[y * w ..][x0 .. x0 + bw], false) != null) break false;
+        } else true;
+        if (full) return true;
+    };
+    return false;
 }
 
 /// `geom.derive.sizedInto` as it was.
@@ -91,10 +154,10 @@ fn grownByRectangles(gpa: Allocator, a: *const ValidatedLayer, dx: i64, dy: i64,
     try geom.derive.mergeInto(gpa, &raw, out);
 }
 
-/// Bytes live at once at most while `side x side` bars are eroded, over the
+/// Bytes live at once at most while `op` reads `side x side` bars, over the
 /// bars: `side` columns of them, each bar one unit right of the one below, so
 /// a column's bars all lie over one x and have no edge at the same one.
-fn erosionBytesPerBar(side: usize) !usize {
+fn erosionBytesPerBar(op: Eroding, side: usize) !usize {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const boxes = try arena_state.allocator().alloc(geom.Bbox, side * side);
@@ -110,9 +173,17 @@ fn erosionBytesPerBar(side: usize) !usize {
     const gpa = counting.allocator();
     var out: ValidatedLayer = .empty;
     defer out.deinit(gpa);
-    try geom.derive.sizedInto(gpa, &bars, -5, -5, &out);
+    switch (op) {
+        .sized => try geom.derive.sizedInto(gpa, &bars, -5, -5, &out),
+        // It fits lying down and not standing up.
+        .with_rect => try geom.derive.withRectInto(gpa, &bars, width, 20, true, &out),
+    }
     try testing.expectEqual(@as(usize, side * side), out.len());
-    try testing.expectEqual(@as(i128, 10 * (width - 10)) * @as(i128, @intCast(side * side)), fx.totalArea(&out));
+    const area: i64 = switch (op) {
+        .sized => 10 * (width - 10),
+        .with_rect => 20 * width,
+    };
+    try testing.expectEqual(@as(i128, area) * @as(i128, @intCast(side * side)), fx.totalArea(&out));
     return counting.peak / (side * side);
 }
 
@@ -121,7 +192,14 @@ fn erosionBytesPerBar(side: usize) !usize {
 test "sizing gives the rings of its rectangles grown one by one" {
     // Oracle: reference implementation, the former one: the figure's slab
     // rectangles, each grown, merged; an erosion by way of the complement.
-    try prop.check(fx.gpa, []const LayerRect, "sizing_rectilinear", 400, &.{}, generate, prop.shrinkRects, property);
+    try prop.check(fx.gpa, []const LayerRect, "sizing_rectilinear", 400, &.{}, generate, prop.shrinkRects, sizes);
+}
+
+test "a box fits where a painted grid has room for it" {
+    // Oracle: brute force on another representation. Each figure painted as
+    // unit cells by even-odd crossings, and the box tried at every place,
+    // either way round.
+    try prop.check(fx.gpa, []const LayerRect, "with_rect", 300, &.{}, generate, prop.shrinkRects, fits);
 }
 
 test "an erosion's memory grows as its shapes" {
@@ -129,7 +207,9 @@ test "an erosion's memory grows as its shapes" {
     // bars and then 64 x 64. A table with a row per boundary edge keeps its
     // bytes per bar. One with a row per slab rectangle of the complement has
     // two slabs a bar, each cut by a column's bars: 8 times the bytes a bar.
-    const few = try erosionBytesPerBar(8);
-    const many = try erosionBytesPerBar(64);
-    try testing.expect(many <= 2 * few);
+    for (std.enums.values(Eroding)) |op| {
+        const few = try erosionBytesPerBar(op, 8);
+        const many = try erosionBytesPerBar(op, 64);
+        try testing.expect(many <= 2 * few);
+    }
 }

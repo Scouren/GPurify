@@ -168,6 +168,49 @@ pub const Ctx = struct {
     }
 };
 
+/// `fitRectsInto`'s buffers, for one merged figure at a time.
+const Fit = struct {
+    figure: ValidatedLayer = .empty,
+    frame: ValidatedLayer = .empty,
+    layer: ValidatedLayer = .empty,
+    scratch: ValidatedLayer = .empty,
+    boxes: std.ArrayList(Bbox) = .empty,
+    start: std.ArrayList(u32) = .empty,
+
+    fn deinit(f: *Fit, gpa: Allocator) void {
+        inline for (.{ &f.figure, &f.frame, &f.layer, &f.scratch, &f.boxes, &f.start }) |x| x.deinit(gpa);
+    }
+
+    /// The boxes inside `figure`, whose bounding box is `extent`, into
+    /// `boxes`.
+    fn figureInto(f: *Fit, gpa: Allocator, extent: Bbox, w: Dbu, h: Dbu) Error!void {
+        const kx = w - 1;
+        const ky = h - 1;
+        if (kx == 0 and ky == 0) return geom.rects.decomposeInto(gpa, &f.figure, &f.boxes, &f.start);
+        // ponytail: a frame clamped at the coordinate domain's edge erodes shapes
+        // touching it; layouts never reach 2^40.
+        try boxesLayer(gpa, &.{.{ .xlo = clamped(extent.xlo - kx), .ylo = clamped(extent.ylo - ky), .xhi = clamped(extent.xhi + kx), .yhi = clamped(extent.yhi + ky) }}, &f.frame);
+        // Anchors p where p + [0, kx] x [0, ky] leaves the figure: the
+        // complement dragged left by kx and down by ky.
+        try geom.boolean.subtractionInto(gpa, &f.frame, &f.figure, &f.scratch);
+        try geom.rects.decomposeInto(gpa, &f.scratch, &f.boxes, &f.start);
+        for (f.boxes.items) |*r| {
+            r.xlo = clamped(r.xlo - kx);
+            r.ylo = clamped(r.ylo - ky);
+        }
+        try boxesLayer(gpa, f.boxes.items, &f.layer);
+        try geom.boolean.subtractionInto(gpa, &f.frame, &f.layer, &f.scratch);
+        try geom.rects.decomposeInto(gpa, &f.scratch, &f.boxes, &f.start);
+        for (f.boxes.items) |*r| {
+            r.xhi = clamped(r.xhi + kx);
+            r.yhi = clamped(r.yhi + ky);
+        }
+        try boxesLayer(gpa, f.boxes.items, &f.layer);
+        try geom.derive.mergeInto(gpa, &f.layer, &f.scratch);
+        try geom.rects.decomposeInto(gpa, &f.scratch, &f.boxes, &f.start);
+    }
+};
+
 /// A run that examined `examined` items.
 pub fn ran(examined: u64) report.Verdict {
     return .{ .outcome = .ran, .examined = examined };
@@ -197,47 +240,29 @@ pub fn wideRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, out: 
 /// The union of every axis-aligned `w` by `h` box (`w` along x) inside the
 /// merged rectilinear layer, as disjoint rectangles; empty where none fits.
 /// `wideRectsInto` is the square case (LEF58_AREA `EXCEPTMINSIZE` reads the
-/// rest).
+/// rest). A box lies inside one merged figure, so each figure is read alone:
+/// one too small to hold a box costs nothing, a rectangle is its own answer,
+/// and the working memory is the largest figure's, not the layer's.
 pub fn fitRectsInto(gpa: Allocator, drawn: *const ValidatedLayer, w: Dbu, h: Dbu, out: *std.ArrayList(Bbox)) Error!void {
+    assert(w > 0);
+    assert(h > 0);
     out.clearRetainingCapacity();
-    var extent = Bbox.empty;
-    for (drawn.bboxes()) |b| extent = extent.merge(b);
-    if (extent.isEmpty()) return;
-    const kx = w - 1;
-    const ky = h - 1;
-    var start: std.ArrayList(u32) = .empty;
-    defer start.deinit(gpa);
-    var scratch: ValidatedLayer = .empty;
-    defer scratch.deinit(gpa);
-    if (kx == 0 and ky == 0) {
-        try geom.derive.mergeInto(gpa, drawn, &scratch);
-        return geom.rects.decomposeInto(gpa, &scratch, out, &start);
+    var figures: ValidatedLayer = .empty;
+    defer figures.deinit(gpa);
+    try geom.derive.mergeInto(gpa, drawn, &figures);
+    var fit: Fit = .{};
+    defer fit.deinit(gpa);
+    for (figures.bboxes(), 0..) |b, k| {
+        if (b.xhi - b.xlo < w or b.yhi - b.ylo < h) continue;
+        const figure = figures.get(@intCast(k));
+        if (figure.ringCount() == 1 and figure.outer().xs.len == 4) {
+            try out.append(gpa, b);
+            continue;
+        }
+        try figures.copyPolygonInto(gpa, @intCast(k), &fit.figure);
+        try fit.figureInto(gpa, b, w, h);
+        try out.appendSlice(gpa, fit.boxes.items);
     }
-    // ponytail: a frame clamped at the coordinate domain's edge erodes shapes
-    // touching it; layouts never reach 2^40.
-    var frame: ValidatedLayer = .empty;
-    defer frame.deinit(gpa);
-    try boxesLayer(gpa, &.{.{ .xlo = clamped(extent.xlo - kx), .ylo = clamped(extent.ylo - ky), .xhi = clamped(extent.xhi + kx), .yhi = clamped(extent.yhi + ky) }}, &frame);
-    var layer: ValidatedLayer = .empty;
-    defer layer.deinit(gpa);
-    // Anchors p where p + [0, kx] x [0, ky] leaves the layer: the
-    // complement dragged left by kx and down by ky.
-    try geom.boolean.subtractionInto(gpa, &frame, drawn, &scratch);
-    try geom.rects.decomposeInto(gpa, &scratch, out, &start);
-    for (out.items) |*r| {
-        r.xlo = clamped(r.xlo - kx);
-        r.ylo = clamped(r.ylo - ky);
-    }
-    try boxesLayer(gpa, out.items, &layer);
-    try geom.boolean.subtractionInto(gpa, &frame, &layer, &scratch);
-    try geom.rects.decomposeInto(gpa, &scratch, out, &start);
-    for (out.items) |*r| {
-        r.xhi = clamped(r.xhi + kx);
-        r.yhi = clamped(r.yhi + ky);
-    }
-    try boxesLayer(gpa, out.items, &layer);
-    try geom.derive.mergeInto(gpa, &layer, &scratch);
-    try geom.rects.decomposeInto(gpa, &scratch, out, &start);
 }
 
 /// Boxes, possibly overlapping, as one validated layer; no boxes, an empty
@@ -254,4 +279,59 @@ pub fn boxesLayer(gpa: Allocator, boxes: []const Bbox, out: *ValidatedLayer) Err
 
 fn clamped(v: i64) Dbu {
     return std.math.clamp(v, -geom.max_abs_dbu, geom.max_abs_dbu);
+}
+
+// ---- tests ----
+
+test "the boxes a layer holds are found cell by cell" {
+    // Oracle: brute force on a grid of unit cells: a cell is wanted exactly
+    // when some `w` by `h` box of drawn cells covers it. Random layers of 14
+    // boxes, abutting, overlapping, meeting at corners and holding holes;
+    // and first a ring 4 wide round a hole of 12 with an 8 square in it: of
+    // these the square alone holds the 5 box.
+    const gpa = std.testing.allocator;
+    const n = 20;
+    var random: std.Random.DefaultPrng = .init(11);
+    const r = random.random();
+    var drawn: ValidatedLayer = .empty;
+    defer drawn.deinit(gpa);
+    var got: std.ArrayList(Bbox) = .empty;
+    defer got.deinit(gpa);
+    var held: u32 = 0;
+    const ring = [_]Bbox{ cells(0, 0, 20, 4), cells(0, 16, 20, 20), cells(0, 4, 4, 16), cells(16, 4, 20, 16), cells(6, 6, 14, 14) };
+    for (0..61) |round| {
+        var on: [n][n]bool = @splat(@splat(false));
+        var boxes: [14]Bbox = undefined;
+        for (&boxes, 0..) |*b, i| {
+            const x = r.intRangeLessThan(i64, 0, n - 7);
+            const y = r.intRangeLessThan(i64, 0, n - 7);
+            b.* = if (round == 0) ring[i % ring.len] else cells(x, y, x + r.intRangeAtMost(i64, 1, 7), y + r.intRangeAtMost(i64, 1, 7));
+            for (@intCast(b.ylo)..@intCast(b.yhi)) |cy| for (@intCast(b.xlo)..@intCast(b.xhi)) |cx| {
+                on[cy][cx] = true;
+            };
+        }
+        try boxesLayer(gpa, &boxes, &drawn);
+        for ([_][2]usize{ .{ 1, 1 }, .{ 2, 2 }, .{ 3, 3 }, .{ 5, 5 }, .{ 4, 2 }, .{ 1, 6 } }) |size| {
+            var want: [n][n]u8 = @splat(@splat(0));
+            for (0..n + 1 - size[1]) |y| for (0..n + 1 - size[0]) |x| {
+                const full = for (y..y + size[1]) |cy| {
+                    if (std.mem.findScalar(bool, on[cy][x..][0..size[0]], false) != null) break false;
+                } else true;
+                if (full) for (y..y + size[1]) |cy| @memset(want[cy][x..][0..size[0]], 1);
+            };
+            var count: [n][n]u8 = @splat(@splat(0));
+            try fitRectsInto(gpa, &drawn, @intCast(size[0]), @intCast(size[1]), &got);
+            for (got.items) |b| for (@intCast(b.ylo)..@intCast(b.yhi)) |cy| for (@intCast(b.xlo)..@intCast(b.xhi)) |cx| {
+                count[cy][cx] += 1;
+            };
+            // Equal counts: the same cells, and no two rectangles overlap.
+            try std.testing.expectEqualDeep(want, count);
+            held += @intCast(got.items.len);
+        }
+    }
+    try std.testing.expect(held > 0);
+}
+
+fn cells(xlo: i64, ylo: i64, xhi: i64, yhi: i64) Bbox {
+    return .{ .xlo = xlo, .ylo = ylo, .xhi = xhi, .yhi = yhi };
 }

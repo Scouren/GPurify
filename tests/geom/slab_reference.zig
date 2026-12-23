@@ -7,7 +7,7 @@
 //! layouts it is run on stay small.
 //!
 //! Contents:
-//! - `pub const Op = enum { unite, intersect, subtract }`
+//! - `pub const Op = enum { unite, intersect, subtract }`, `Op.apply(op: Op, in_a: bool, in_b: bool) bool`
 //! - `pub fn combineInto(gpa: Allocator, a: *const Rings, b: *const Rings, op: Op, out: *Rings) Allocator.Error!void`
 
 const std = @import("std");
@@ -21,7 +21,7 @@ pub const Op = enum {
     intersect,
     subtract,
 
-    fn apply(op: Op, in_a: bool, in_b: bool) bool {
+    pub fn apply(op: Op, in_a: bool, in_b: bool) bool {
         return switch (op) {
             .unite => in_a or in_b,
             .intersect => in_a and in_b,

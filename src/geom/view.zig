@@ -420,12 +420,17 @@ fn bindHoles(gpa: Allocator, store: *const GeometryStore, layer: LayerId, outers
     defer gpa.free(own_slot);
     @memset(own_slot, not_outer);
     var before: u32 = not_outer;
+    var unowned: usize = 0;
     for (outer_slot, 0..) |slot, r| {
         if (slot != not_outer) {
             before = slot;
         } else if (before != not_outer and contains(store, outers[before], @fromBackingInt(@intCast(first + r)))) {
             own_slot[r] = before;
-        }
+        } else unowned += 1;
+    }
+    if (unowned == 0) {
+        for (holes, owned) |hole, *o| o.* = .{ .slot = own_slot[@backingInt(hole) - first], .hole = hole };
+        return null;
     }
 
     // Distance-zero candidates are every touching pair, and containment

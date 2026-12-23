@@ -22,6 +22,7 @@ test {
     _ = @import("geom/boolean_laws.zig");
     _ = @import("geom/boolean_random.zig");
     _ = @import("geom/boolean_rectilinear.zig");
+    _ = @import("geom/boolean_skew.zig");
     _ = @import("geom/boolean_octilinear.zig");
     _ = @import("geom/boolean_anyangle.zig");
     _ = @import("geom/boolean_memory.zig");

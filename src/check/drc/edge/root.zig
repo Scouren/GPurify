@@ -19,6 +19,7 @@
 //! - `pub const round` (round.zig): `enclosureRound`, the outside covered round past the ends (D04)
 
 const std = @import("std");
+const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
@@ -208,41 +209,42 @@ fn horizontal(e: Seg) bool {
 }
 
 /// Edge pairs `(i into a, j into b)` whose boxes come within `limit` on
-/// both axes, sorted; `i < j` when `b` is `a` itself.
+/// both axes, sorted; `i < j` when `b` is `a` itself. Looked up in a box
+/// tree, so one edge as long as the die costs its own pairs only. Asserts a
+/// limit above 0, as validation holds every caller's kind to
+/// (`edge_spacing`, `edge_width`, `edge_facing_space`).
 fn nearPairsInto(gpa: Allocator, a: []const Seg, b: []const Seg, same: bool, limit: Dbu, out: *std.ArrayList([2]u32)) Allocator.Error!void {
+    assert(limit > 0);
     out.clearRetainingCapacity();
-    var by_xlo: std.ArrayList(struct { box: Bbox, j: u32 }) = .empty;
-    defer by_xlo.deinit(gpa);
-    var reach: i64 = 0;
-    for (b, 0..) |e, j| {
-        const box = segBbox(e);
-        reach = @max(reach, box.xhi - box.xlo);
-        try by_xlo.append(gpa, .{ .box = box, .j = @intCast(j) });
+    // Coordinates doubled, `b` grown by `2 limit - 1` and the query by 1:
+    // boxes that overlap by a positive area are exactly those less than
+    // `limit` apart, and none is flat.
+    const boxes = try gpa.alloc(Bbox, b.len);
+    defer gpa.free(boxes);
+    const labels = try gpa.alloc(u32, b.len);
+    defer gpa.free(labels);
+    for (b, boxes, labels, 0..) |e, *box, *label, j| {
+        box.* = doubled(e, 2 * limit - 1);
+        label.* = @intCast(j);
     }
-    const Entry = @TypeOf(by_xlo.items[0]);
-    std.mem.sort(Entry, by_xlo.items, {}, struct {
-        fn less(_: void, x: Entry, y: Entry) bool {
-            return x.box.xlo < y.box.xlo;
-        }
-    }.less);
+    var tree: rects.SortedRects = .{};
+    defer tree.deinit(gpa);
+    try tree.build(gpa, boxes, labels);
     for (a, 0..) |e, i| {
-        const r = segBbox(e);
-        const lo = std.sort.partitionPoint(Entry, by_xlo.items, r.xlo - reach - limit, struct {
-            fn before(bound: i64, q: Entry) bool {
-                return q.box.xlo < bound;
-            }
-        }.before);
-        for (by_xlo.items[lo..]) |q| {
-            if (q.box.xlo > r.xhi + limit) break;
-            const near = q.box.xlo - r.xhi < limit and r.xlo - q.box.xhi < limit and q.box.ylo - r.yhi < limit and r.ylo - q.box.yhi < limit;
-            if (near and (!same or i < q.j)) try out.append(gpa, .{ @intCast(i), q.j });
-        }
+        var hits = tree.overlapping(doubled(e, 1));
+        while (hits.next()) |h| if (!same or i < h.label) try out.append(gpa, .{ @intCast(i), h.label });
     }
     std.mem.sortUnstable([2]u32, out.items, {}, struct {
         fn less(_: void, x: [2]u32, y: [2]u32) bool {
             return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]);
         }
     }.less);
+}
+
+/// `e`'s box in half grid steps, grown by `by` of them.
+fn doubled(e: Seg, by: i64) Bbox {
+    const r = segBbox(e);
+    return .{ .xlo = 2 * r.xlo - by, .ylo = 2 * r.ylo - by, .xhi = 2 * r.xhi + by, .yhi = 2 * r.yhi + by };
 }
 
 /// The sign of the normal into an axis edge's shape (its left side).
@@ -340,4 +342,44 @@ fn coveredDepth(gpa: Allocator, e: Seg, depth: Dbu, outer: *const rects.SortedRe
 
 fn clamped(v: i64) i64 {
     return std.math.clamp(v, -geom.max_abs_dbu, geom.max_abs_dbu);
+}
+
+// ---- tests ----
+
+test "near pairs are every pair closer than the limit on both axes" {
+    // Oracle: the definition, by brute force over all pairs, on random axis
+    // and 45-degree edges among a few as long as the field; limits of one
+    // grid step and more.
+    const gpa = std.testing.allocator;
+    var random: std.Random.DefaultPrng = .init(7);
+    const r = random.random();
+    var edges: [120]Seg = undefined;
+    for (&edges, 0..) |*e, i| {
+        const a: geom.Point = .{ .x = r.intRangeAtMost(i64, -60, 60), .y = r.intRangeAtMost(i64, -60, 60) };
+        const n = if (i % 20 == 0) 150 else r.intRangeAtMost(i64, 0, 9);
+        const d: [2]i64 = switch (i % 4) {
+            0 => .{ n, 0 },
+            1 => .{ 0, -n },
+            2 => .{ -n, n },
+            else => .{ 0, n },
+        };
+        e.* = .{ .a = a, .b = .{ .x = a.x + d[0], .y = a.y + d[1] } };
+    }
+    var got: std.ArrayList([2]u32) = .empty;
+    defer got.deinit(gpa);
+    var want: std.ArrayList([2]u32) = .empty;
+    defer want.deinit(gpa);
+    for ([_]Dbu{ 1, 2, 7 }) |limit| for ([_]bool{ false, true }) |same| {
+        const b: []const Seg = if (same) &edges else edges[0..50];
+        want.clearRetainingCapacity();
+        for (edges, 0..) |e, i| for (b, 0..) |f, j| {
+            const p = segBbox(e);
+            const q = segBbox(f);
+            const near = q.xlo - p.xhi < limit and p.xlo - q.xhi < limit and q.ylo - p.yhi < limit and p.ylo - q.yhi < limit;
+            if (near and (!same or i < j)) try want.append(gpa, .{ @intCast(i), @intCast(j) });
+        };
+        try std.testing.expect(want.items.len > 0);
+        try nearPairsInto(gpa, &edges, b, same, limit, &got);
+        try std.testing.expectEqualSlices([2]u32, want.items, got.items);
+    };
 }
