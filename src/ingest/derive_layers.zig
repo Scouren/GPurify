@@ -36,6 +36,7 @@ const layers_mod = @import("deck/layers.zig");
 const LayerTable = layers_mod.LayerTable;
 const DerivedOp = layers_mod.DerivedOp;
 const Provenance = @import("provenance.zig").Provenance;
+const LayerForms = @import("layer_forms.zig").LayerForms;
 const reads = @import("selection_texts.zig").reads;
 
 /// What each selection by net keeps, from the extracted nets: for the
@@ -61,10 +62,10 @@ const Pass = struct {
     strings: *const StrTable,
     /// The derived layer being computed.
     at: LayerId = @fromBackingInt(0),
+    forms: LayerForms,
     folded: ValidatedLayer = .empty,
     operand: ValidatedLayer = .empty,
     combined: ValidatedLayer = .empty,
-    raw: ValidatedLayer = .empty,
     edges: std.ArrayList(Seg) = .empty,
     edges_out: std.ArrayList(Seg) = .empty,
     /// The rings appended for the current layer, as CSR.
@@ -74,7 +75,8 @@ const Pass = struct {
     len: std.ArrayList(u32) = .empty,
 
     fn deinit(d: *Pass) void {
-        inline for (.{ &d.folded, &d.operand, &d.combined, &d.raw, &d.edges, &d.edges_out, &d.xs, &d.ys, &d.start, &d.len }) |t| t.deinit(d.gpa);
+        inline for (.{ &d.folded, &d.operand, &d.combined, &d.edges, &d.edges_out, &d.xs, &d.ys, &d.start, &d.len }) |t| t.deinit(d.gpa);
+        d.forms.deinit(d.gpa);
     }
 
     fn clearRings(d: *Pass) void {
@@ -95,7 +97,6 @@ const Pass = struct {
         d.at = layer;
         const operands = d.layers.operands(layer);
         assert(op != .in_cells and op != .placements and !op.selectsByNet());
-        d.clearRings();
         const edge_layer = d.layers.isEdges(layer);
         const computed = if (edge_layer) d.edgeLayer(op, operands) else d.polygonLayer(op, operands);
         computed catch |err| switch (err) {
@@ -107,24 +108,23 @@ const Pass = struct {
             },
         };
         if (edge_layer) return d.store.appendEdges(d.gpa, layer, d.edges.items);
-        // Outer first, then its holes: validation's ring order.
-        for (0..d.folded.len()) |p| {
-            const polygon = d.folded.get(@intCast(p));
-            for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));
-        }
-        try d.store.appendLayer(d.gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
+        // Its rings lie as the store holds them: each outer, then its holes.
+        const f = &d.folded;
+        try d.store.appendLayer(d.gpa, layer, f.verts_x.items, f.verts_y.items, f.ring_vert_start.items, f.ring_vert_len.items);
+        // At other angles a merge depends on where the operands were cut.
+        if (!d.store.isUncomputed(layer)) d.forms.keep(layer, f, f.isRectilinear() and givesMerged(op));
     }
 
-    /// Layer `id` validated at any angle into `out`; a defect (an
-    /// uncomputed layer among them) makes the derived layer uncomputed.
-    fn validated(d: *Pass, id: LayerId, out: *ValidatedLayer) Fail!void {
-        if (try geom.view.validateLayer(d.gpa, d.store, id, .any, out) != null) return error.Uncomputed;
+    /// Layer `id` validated at any angle, in `scratch` unless a later layer
+    /// reads it too; a defect (an uncomputed layer among them) makes the
+    /// derived layer uncomputed.
+    fn validated(d: *Pass, id: LayerId, scratch: *ValidatedLayer) Fail!*const ValidatedLayer {
+        return try d.forms.validated(d.gpa, id, d.at, scratch) orelse error.Uncomputed;
     }
 
     /// An operand's polygons, merged: selections and sizing read whole shapes.
-    fn merged(d: *Pass, id: LayerId, out: *ValidatedLayer) Fail!void {
-        try d.validated(id, &d.raw);
-        try derive.mergeInto(d.gpa, &d.raw, out);
+    fn merged(d: *Pass, id: LayerId, scratch: *ValidatedLayer) Fail!*const ValidatedLayer {
+        return try d.forms.merged(d.gpa, id, d.at, scratch) orelse error.Uncomputed;
     }
 
     /// An edge layer's result into `edges`.
@@ -136,8 +136,7 @@ const Pass = struct {
         const receiver = d.store.edgesOnLayer(operands[0]);
         switch (op) {
             .edges => {
-                try d.merged(operands[0], &d.folded);
-                try derive.edgesInto(gpa, &d.folded, &d.edges);
+                try derive.edgesInto(gpa, try d.merged(operands[0], &d.operand), &d.edges);
             },
             .@"and", .@"or", .not => {
                 const how: derive.EdgeOp = switch (op) {
@@ -153,12 +152,10 @@ const Pass = struct {
                 }
             },
             .interacting => |keep| {
-                try d.merged(operands[1], &d.operand);
-                try derive.edgeInteractingInto(gpa, receiver, &d.operand, keep, &d.edges);
+                try derive.edgeInteractingInto(gpa, receiver, try d.merged(operands[1], &d.operand), keep, &d.edges);
             },
             .part => |inside| {
-                try d.merged(operands[1], &d.operand);
-                try derive.edgePartInto(gpa, receiver, &d.operand, inside, &d.edges);
+                try derive.edgePartInto(gpa, receiver, try d.merged(operands[1], &d.operand), inside, &d.edges);
             },
             .with_length => |r| try derive.withLengthInto(gpa, receiver, r.lo, r.hi, &d.edges),
             .oriented => |vertical| {
@@ -178,15 +175,17 @@ const Pass = struct {
         const gpa = d.gpa;
         switch (op) {
             .@"and", .@"or", .not => {
-                try d.validated(operands[0], &d.folded);
+                assert(operands.len >= 2);
+                var left = try d.validated(operands[0], &d.folded);
                 for (operands[1..]) |next| {
-                    try d.validated(next, &d.operand);
+                    const right = try d.validated(next, &d.operand);
                     switch (op) {
-                        .@"and" => try boolean.intersectionInto(gpa, &d.folded, &d.operand, &d.combined),
-                        .@"or" => try boolean.unionInto(gpa, &d.folded, &d.operand, &d.combined),
-                        else => try boolean.subtractionInto(gpa, &d.folded, &d.operand, &d.combined), // `.not`: the enclosing prong is these three
+                        .@"and" => try boolean.intersectionInto(gpa, left, right, &d.combined),
+                        .@"or" => try boolean.unionInto(gpa, left, right, &d.combined),
+                        else => try boolean.subtractionInto(gpa, left, right, &d.combined), // `.not`: the enclosing prong is these three
                     }
                     std.mem.swap(ValidatedLayer, &d.folded, &d.combined);
+                    left = &d.folded;
                 }
             },
             .extended => |e| {
@@ -212,11 +211,10 @@ const Pass = struct {
     /// An operation over its operands merged, into `folded`.
     fn selection(d: *Pass, op: DerivedOp, operands: []const LayerId) Fail!void {
         const gpa = d.gpa;
-        try d.merged(operands[0], &d.operand);
-        // `with_text` reads the texts on its layer argument, not its shapes.
-        if (operands.len > 1 and op != .with_text) try d.merged(operands[1], &d.combined);
-        const a = &d.operand;
-        const b = &d.combined;
+        const a = try d.merged(operands[0], &d.operand);
+        // `with_text` reads the texts on its layer argument, not its shapes;
+        // an operation of one operand reads no `b`.
+        const b = if (operands.len > 1 and op != .with_text) try d.merged(operands[1], &d.combined) else &ValidatedLayer.empty;
         const out = &d.folded;
         switch (op) {
             .sized => |s| try derive.sizedInto(gpa, a, s.dx, s.dy, out),
@@ -236,7 +234,7 @@ const Pass = struct {
             .with_holes => |r| try derive.withHolesInto(gpa, a, r.lo, r.hi, out),
             .with_rect => |r| try derive.withRectInto(gpa, a, r.w, r.h, r.keep, out),
             .texts_outside => try d.textsOutside(b),
-            .with_text => |t| try d.withText(t.keep),
+            .with_text => |t| try d.withText(a, t.keep),
             .decompose => |m| switch (m) {
                 .lele => |x| try derive.leleMaskInto(gpa, a, x.space, x.mask, out),
                 .sadp => |x| try derive.sadpInto(gpa, a, x.part, x.different, x.same, x.spacer, x.overlay, out),
@@ -274,13 +272,12 @@ const Pass = struct {
         try derive.boxesInto(d.gpa, boxes.items, &d.folded);
     }
 
-    /// The polygons of `operand` holding (`keep`) or not holding a text
+    /// The polygons of `a` holding (`keep`) or not holding a text
     /// the `with_text` layer `at` reads.
-    fn withText(d: *Pass, keep: bool) Fail!void {
+    fn withText(d: *Pass, a: *const ValidatedLayer, keep: bool) Fail!void {
         var points = try d.pointsOf();
         defer points.deinit(d.gpa);
         const xs = points.items(.x);
-        const a = &d.operand;
         const flags = try d.gpa.alloc(bool, a.len());
         defer d.gpa.free(flags);
         for (flags, 0..) |*f, i| {
@@ -329,7 +326,7 @@ const TextPoint = struct { x: Dbu, y: Dbu, row: u32 };
 /// (`GeometryStore.markUncomputed`), never an error.
 pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void {
     assert(store.layerCount() == layers.len());
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings };
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings, .forms = try .init(gpa, store, layers, layers.derived_start, layers.netStart()) };
     defer d.deinit();
     var selection: u6 = 0;
     var placement: u6 = 0;
@@ -337,6 +334,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
     assert(first_net >= layers.derived_start and first_net <= layers.len());
     for (layers.derived_start..first_net) |i| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+        defer d.forms.release(gpa, layers, layer);
         const op = layers.op(layer).?;
         d.clearRings();
         // The receiver's rows as drawn, unmerged: a tag belongs to a drawn ring.
@@ -380,10 +378,11 @@ pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const
     assert(store.layerCount() == layers.len());
     assert(picks.start.len == layers.len() - first + 1);
     assert(picks.start[picks.start.len - 1] == picks.rows.len);
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings };
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = provenance.selection_texts.slice(), .strings = strings, .forms = try .init(gpa, store, layers, first, layers.len()) };
     defer d.deinit();
     for (first..layers.len(), picks.start[0 .. picks.start.len - 1], picks.start[1..]) |i, lo, hi| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+        defer d.forms.release(gpa, layers, layer);
         assert(store.isUncomputed(layer) and store.polysOnLayer(layer).len() == 0);
         store.clearUncomputed(layer);
         const op = layers.op(layer).?;
@@ -437,25 +436,20 @@ pub fn deriveTextLayerInto(gpa: Allocator, store: *GeometryStore, layers: *const
 /// One derived layer computed and appended (`deriveLayerInto`), its
 /// texts `placed`.
 fn deriveOneInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, layer: LayerId, placed: PlacedSlice, strings: *const StrTable) Allocator.Error!void {
-    const op = layers.op(layer).?;
-    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = placed, .strings = strings, .at = layer };
+    var d: Pass = .{ .gpa = gpa, .store = store, .layers = layers, .placed = placed, .strings = strings, .forms = .once(store) };
     defer d.deinit();
-    const edge_layer = layers.isEdges(layer);
-    const computed = if (edge_layer) d.edgeLayer(op, layers.operands(layer)) else d.polygonLayer(op, layers.operands(layer));
-    computed catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.Uncomputed, error.NotRectilinear, error.OutOfRange, error.Invalid => {
-            try store.markUncomputed(gpa, layer);
-            d.folded.clear();
-            d.edges.clearRetainingCapacity();
-        },
+    return d.computedInto(layer);
+}
+
+/// Whether an operation's result is merged whatever its operands are: no
+/// two of its polygons touch.
+fn givesMerged(op: DerivedOp) bool {
+    return switch (op) {
+        .@"and", .@"or", .not, .sized, .holes => true,
+        // Selections of whole polygons out of a merged operand.
+        .interacting, .touching, .inside, .outside, .overlapping, .covering, .with_area, .with_width, .rectangles, .with_bbox, .with_holes, .with_rect, .with_text => true,
+        .gaps, .extents, .texts_outside, .decompose, .extended, .extent, .edges, .part, .with_length, .oriented, .in_cells, .placements, .nets, .nets_touching, .supply_nets => false,
     };
-    if (edge_layer) return store.appendEdges(gpa, layer, d.edges.items);
-    for (0..d.folded.len()) |p| {
-        const polygon = d.folded.get(@intCast(p));
-        for (0..polygon.ringCount()) |k| try d.pushRing(polygon.ring(@intCast(k)));
-    }
-    try store.appendLayer(gpa, layer, d.xs.items, d.ys.items, d.start.items, d.len.items);
 }
 
 /// Whether `p` lies on the polygon's material, its boundary included.

@@ -520,3 +520,98 @@ test "extent() is one box around every drawn layer's shapes in the top cell" {
     try testing.expectEqual(0, empty.store.polysOnLayer(d.id("all")).len());
     try testing.expect(!empty.store.isUncomputed(d.id("all")));
 }
+
+/// A deck whose layers are each read by several later ones, at both ends of
+/// the forms a pass keeps: as drawn, merged, and of another layer's result.
+const shared_deck =
+    \\grid 1nm
+    \\layer a = gds(2, 0)
+    \\layer b = gds(3, 0)
+    \\layer c = gds(4, 0)
+    \\layer slant = gds(5, 0)
+    \\layer crossed = gds(6, 0)
+    \\layer ab = a or b
+    \\layer a_not_b = a not b
+    \\layer a_big = a.sized(7nm)
+    \\layer a_on_c = a.interacting(c)
+    \\layer ab_and_c = ab and c
+    \\layer ab_small = ab.sized(-5nm)
+    \\layer ab_holes = ab.holes()
+    \\layer ab_boxes = ab.extents()
+    \\layer boxes_or_c = ab_boxes or c
+    \\layer boxes_in_b = ab_boxes.interacting(b)
+    \\layer c_not_boxes = c not ab_boxes
+    \\layer cut = a_not_b.inside(ab_boxes)
+    \\layer slant_or_a = slant or a
+    \\layer slant_on_a = slant.interacting(a)
+    \\layer slanted_or_b = slant_or_a or b
+    \\layer slanted_on_b = slant_or_a.interacting(b)
+    \\layer slanted_small = slant_or_a.sized(-3nm)
+    \\layer refused = slant.edges().extended(begin: 0nm, end: 0nm, out: 9nm, in: 0nm)
+    \\layer refused_or_a = refused or a
+    \\layer refused_and_b = refused and b
+    \\layer a_not_refused = a not refused
+    \\layer refused_on_a = refused.interacting(a)
+    \\layer a_on_refused = a.interacting(refused)
+    \\layer crossed_or_a = crossed or a
+    \\layer crossed_and_b = crossed and b
+    \\layer a_not_crossed = a not crossed
+    \\layer crossed_on_a = crossed.interacting(a)
+    \\layer a_on_crossed = a.interacting(crossed)
+    \\
+;
+
+test "a pass that keeps its layers' forms gives what each layer gives alone" {
+    // Oracle: the same layers derived one at a time (`deriveLayerInto`),
+    // which reads every operand anew: ring for ring, and the same layers
+    // uncomputed. Two layers refuse every layer over them, the later as the
+    // first: `refused`, which cannot be computed where `slant` holds a slanted
+    // edge and is marked, and `crossed`, a drawn ring that crosses itself,
+    // which only its own validation finds.
+    var d: Deck = try .init(shared_deck);
+    defer d.deinit();
+    const layers = &d.deck.layers;
+    for (0..60) |seed| {
+        var rng: testgen.Rng = .init(seed);
+        var stores: [2]GeometryStore = .{ .empty, .empty };
+        defer for (&stores) |*s| s.deinit(gpa);
+        for (&stores) |*store| {
+            rng = .init(seed);
+            var builder: geom.GeometryStoreBuilder = .empty;
+            defer builder.deinit(gpa);
+            for ([_][]const u8{ "a", "b", "c", "slant" }) |name| for (0..12) |_| {
+                const x: i64 = @intCast(10 * rng.below(20));
+                const y: i64 = @intCast(10 * rng.below(20));
+                const w: i64 = @intCast(10 * (1 + rng.below(6)));
+                const h: i64 = @intCast(10 * (1 + rng.below(6)));
+                const cut: i64 = if (name.len > 1) 10 else 0;
+                if (cut == 0) {
+                    _ = try builder.push(gpa, d.id(name), &.{ x, x + w, x + w, x }, &.{ y, y, y + h, y + h });
+                } else _ = try builder.push(gpa, d.id(name), &.{ x, x + w, x + w + cut, x + cut }, &.{ y, y, y + cut, y + cut });
+            };
+            _ = try builder.push(gpa, d.id("crossed"), &.{ 0, 90, 90, 0 }, &.{ 0, 90, 0, 80 });
+            var perm: std.ArrayList(u32) = .empty;
+            defer perm.deinit(gpa);
+            try builder.finish(gpa, @intCast(layers.len()), store, &perm);
+        }
+        try ingest.layout.deriveLayersInto(gpa, &stores[0], layers, &.{}, &d.strings, &.{});
+        for (layers.derived_start..layers.len()) |i| {
+            const id = lid(@intCast(i));
+            try ingest.layout.deriveLayerInto(gpa, &stores[1], layers, id);
+            errdefer std.debug.print("seed {d}, layer {s}\n", .{ seed, d.strings.resolve(layers.name(id)) });
+            try testing.expectEqual(stores[1].isUncomputed(id), stores[0].isUncomputed(id));
+            const rows = stores[1].polysOnLayer(id);
+            try testing.expectEqual(rows, stores[0].polysOnLayer(id));
+            for (rows.start..rows.end) |row| {
+                const want = stores[1].polyVerts(@fromBackingInt(@intCast(row)));
+                const got = stores[0].polyVerts(@fromBackingInt(@intCast(row)));
+                try testing.expectEqualSlices(i64, want.xs, got.xs);
+                try testing.expectEqualSlices(i64, want.ys, got.ys);
+            }
+        }
+        for ([_][]const u8{ "refused", "refused_or_a", "refused_and_b", "a_not_refused", "refused_on_a", "a_on_refused", "crossed_or_a", "crossed_and_b", "a_not_crossed", "crossed_on_a", "a_on_crossed" }) |name| {
+            try testing.expect(stores[0].isUncomputed(d.id(name)));
+        }
+        try testing.expect(!stores[0].isUncomputed(d.id("slanted_small")));
+    }
+}

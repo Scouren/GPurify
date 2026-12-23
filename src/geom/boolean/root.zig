@@ -5,7 +5,7 @@
 //! holes CW, whose rows are a scratch store's, not the operands'. Ported
 //! from crates/geom/src/boolean.rs.
 //!
-//! Rectilinear operands take the slab sweep (`slab.zig`); operands
+//! Rectilinear operands take the cut sweep (`rectilinear.zig`); operands
 //! with a 45-degree edge the trapezoid sweep at doubled scale
 //! (`octilinear.zig`), then a snap of any vertex between grid
 //! points; operands at any other angle the snap-rounded sweep
@@ -27,7 +27,7 @@ const Op = flat.Op;
 const store_mod = @import("../store.zig");
 const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
-const slab = @import("slab.zig");
+const rectilinear = @import("rectilinear.zig");
 const octilinear = @import("octilinear.zig");
 const anyangle = @import("anyangle.zig");
 
@@ -111,7 +111,7 @@ pub fn canonicalRingsInto(gpa: Allocator, xs: []const i64, ys: []const i64, out:
         ring.scale(2);
         return octilinearRings(gpa, &ring, &none, .unite, out);
     }
-    return slab.combineInto(gpa, &ring, &none, .unite, out);
+    return rectilinear.combineInto(gpa, &ring, &none, .unite, out);
 }
 
 // ---- private ----
@@ -137,7 +137,7 @@ fn combineInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLaye
             rb.scale(2);
             try octilinearRings(gpa, &ra, &rb, op, &result);
         } else {
-            try slab.combineInto(gpa, &ra, &rb, op, &result);
+            try rectilinear.combineInto(gpa, &ra, &rb, op, &result);
         }
     }
     try emitRings(gpa, &result, out);
@@ -208,7 +208,7 @@ fn emitRings(gpa: Allocator, rings: *Rings, out: *ValidatedLayer) Allocator.Erro
 // ---- tests ----
 
 test {
-    _ = slab;
+    _ = rectilinear;
     _ = octilinear;
     _ = anyangle;
 }
