@@ -10,6 +10,8 @@ These checks read the layout alone: its labels, its nets and its device markers.
 
 **How GPurify measures it.** GPurify binds each text label to the net of the shape it sits on. One label text on two or more nets is `lvs.label_conflict`, one row for each pair of nets, placed on the lowest shape carrying the label. Two or more label texts on one net is `lvs.net_seed_conflict`, described under [LVS-005](#lvs-005-short-isolation-and-localisation). With `lvs ports_by_name`, each port of the reference's top subcircuit pairs only with the layout net its label names; a port with no such net, or whose net is wired otherwise, is reported as `lvs.unpaired_net`.
 
+A label that lies on no shape of the layer it names binds to nothing. Every run, whatever it checks, reports each one as `lvs.unplaced_label`: a warning, which changes no exit code, at the label's place, with its text, its layer and the cell that draws it, measured as the nets that carry the same name through other labels, 0 when the layout has lost the name. LVS lists the lost names under its verdict with what the reference calls them, the `--lvs-report` file too, so that an unpaired port or net is read beside the label that should have named it. Without `lvs ports_by_name` a port may still pair by its wiring, and the list is then the only sign. A check that needs a lost name refuses and says where its label lies: ERC rules that read the design intent when the intent names it, a `--quasistatic` or `--loop` net, a `--currents` pin, a rule on a layer picked by net name, `gpurify fill`'s ground and critical nets, a system's ESD rows.
+
 A label's text is read as written unless the deck states a text policy ([Layout reading](../deck/layout.md#text-policy)): `layout text_cut` ends it before the first of some characters, `layout text_replace` swaps characters, and `layout text_numeric ignore` drops an all-digit text, so a pin text `n1;pin` names `n1` and a bus bit `d<2>` names `d_2_`, and a stray `42` on a net is no second name.
 
 `lvs open_names keep_one` leaves a label that two or more pieces of an open share on the piece holding the lowest-numbered shape alone; the other pieces compare unnamed, so under `ports_by_name` the reference port pairs with that piece. The open is still reported. To compare the pieces as one net instead, use `lvs connect_implicit` ([LVS-002](#lvs-002-implicit-joins)).
@@ -381,9 +383,9 @@ See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
 
 ### LVS-006: Floating nets
 
-**What it catches.** A net that no device terminal reaches and no label names: a stray piece of metal, or a well with no tap. It does nothing electrically, so it usually marks a forgotten connection or a leftover shape.
+**What it catches.** A net that no device terminal reaches and no label names: a stray piece of metal, or a well with no tap. It does nothing electrically: a leftover shape, or the dummy poly and diffusion of a fill cell. A connection forgotten from a device is a mismatch of its own.
 
-**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1.
+**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1. It is a warning: the comparison decides the exit code, so a layout that matches exits 0 with its floating nets listed, and one that does not match exits 1.
 
 ![The example inverter beside an unlabelled met1 square that touches nothing, flagged as a floating net](../../diagrams/lvs-006.svg)
 
@@ -400,11 +402,11 @@ rules:
   lvs.floating_net: ran, examined 6 shapes, found 1 violations
 ...
 violations: 1
-  lvs.floating_net error layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 34
+  lvs.floating_net warning layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 34
 lvs: Match
 ```
 
-The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no label. The circuits still match, since the comparison skips a net with nothing on it.
+The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no label. The circuits still match, since the comparison skips a net with nothing on it, and the run exits 0.
 
 **Status and limits.** Implemented. No known limits.
 

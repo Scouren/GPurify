@@ -31,7 +31,6 @@ const GeometryStoreBuilder = store_mod.GeometryStoreBuilder;
 const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
 const boolean = @import("../boolean/root.zig");
-const rects = @import("../rects.zig");
 const width = @import("../width.zig");
 
 /// Why a derived layer could not be computed.
@@ -193,40 +192,36 @@ fn at(v: i64) Error!Dbu {
 }
 
 /// `a` grown by the box `[-dx, dx] x [-dy, dy]`, `dx, dy >= 0`: exact, since
-/// the Minkowski sum distributes over union. A rectilinear layer is the union
-/// of its rectangles grown; any other is itself together with each boundary
-/// edge swept by the box, since a point the sum adds lies within the box of
-/// some boundary point.
+/// a point the sum adds lies within the box of some boundary point, so the
+/// result is `a` itself together with each boundary edge swept by the box. A
+/// rectangle is one grown rectangle. Rows follow the boundary: rectangles cut
+/// from the whole figure would grow with its vertices times its height, and
+/// an erosion grows a complement, one figure with a hole per shape.
 fn growInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void {
     var builder: GeometryStoreBuilder = .empty;
     defer builder.deinit(gpa);
-    if (!a.isRectilinear()) {
-        for (0..a.len()) |i| {
-            const p = a.get(@intCast(i));
-            // Outer and holes as rows: every ring adds its winding.
-            for (0..p.ringCount()) |k| {
-                const r = p.ring(@intCast(k));
-                _ = try builder.push(gpa, only, r.xs, r.ys);
-            }
-            if (dx == 0 and dy == 0) continue;
-            var it = width.polyEdges(p);
-            while (it.next()) |s| {
-                var xs: [6]Dbu = undefined;
-                var ys: [6]Dbu = undefined;
-                const n = try sweptBox(s.a, s.b, dx, dy, &xs, &ys);
-                if (n < 3) continue;
-                _ = try builder.push(gpa, only, xs[0..n], ys[0..n]);
-            }
+    const straight = a.isRectilinear();
+    for (0..a.len()) |i| {
+        const p = a.get(@intCast(i));
+        if (straight and p.ringCount() == 1 and p.outer().xs.len == 4) {
+            try pushRect(gpa, &builder, try grown(p.bbox(), dx, dy));
+            continue;
         }
-        return mergedInto(gpa, &builder, out);
+        // Outer and holes as rows: every ring adds its winding.
+        for (0..p.ringCount()) |k| {
+            const r = p.ring(@intCast(k));
+            _ = try builder.push(gpa, only, r.xs, r.ys);
+        }
+        if (dx == 0 and dy == 0) continue;
+        var it = width.polyEdges(p);
+        while (it.next()) |s| {
+            var xs: [6]Dbu = undefined;
+            var ys: [6]Dbu = undefined;
+            const n = try sweptBox(s.a, s.b, dx, dy, &xs, &ys);
+            if (n < 3) continue;
+            _ = try builder.push(gpa, only, xs[0..n], ys[0..n]);
+        }
     }
-    var boxes: std.ArrayList(Bbox) = .empty;
-    defer boxes.deinit(gpa);
-    var start: std.ArrayList(u32) = .empty;
-    defer start.deinit(gpa);
-    try rects.decomposeInto(gpa, a, &boxes, &start);
-    try builder.ensureUnusedCapacity(gpa, boxes.items.len, 4 * boxes.items.len);
-    for (boxes.items) |r| try pushRect(gpa, &builder, try grown(r, dx, dy));
     try mergedInto(gpa, &builder, out);
 }
 

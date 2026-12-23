@@ -19,6 +19,7 @@ const LayerId = geom.LayerId;
 const Options = @import("extract").resist.spine.Options;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
+const unplaced = @import("unplaced.zig");
 
 /// The options for the deck's `resistance` line, in `arena`; the default
 /// (`region`) with none. Null with `why` set when a meshed net's name
@@ -36,7 +37,7 @@ pub fn optionsOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extr
     for (line.mesh_nets) |name| {
         const nets = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
         if (nets.len == 0) {
-            why.* = try std.fmt.allocPrint(arena, "resistance: no net is named {s}, so it cannot be meshed", .{name});
+            why.* = try std.fmt.allocPrint(arena, "resistance: no net is named {s}, so it cannot be meshed{s}", .{ name, try unplaced.clause(arena, loaded, name) });
             return null;
         }
         for (nets) |n| mesh_net[@backingInt(n)] = true;

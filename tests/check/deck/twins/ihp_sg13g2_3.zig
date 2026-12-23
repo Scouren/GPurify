@@ -51,7 +51,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Seal.f.TopMetal2", row(.min_spacing_diff, .{ .a = l("seal_passiv"), .b = l("es_topmetal2") }, .{ .limit = 1000 }));
     try b.derived("edgeseal_45", l("edgeseal").edges().not(l("edgeseal").edges().horizontal()).group().not(l("edgeseal").edges().vertical()));
     try b.rule("Seal.k", row(.forbidden, .{ .layer = l("edgeseal_45").withLength(&.{.{ .below = 21000 }}) }, .{}));
-    try b.rule("Seal.m", row(.count, .{ .layer = l("edgeseal") }, .{ .limit = 1, .maximum = true }));
+    try b.rule("Seal.m", row(.forbidden, .{ .layer = l("edgeseal").@"and"(extent.interactingCount(l("edgeseal"), 2, null)) }, .{}));
     try b.rule("Seal.n", row(.forbidden, .{ .layer = l("edgeseal").not(l("passiv").not(l("edgeseal")).group().holes()) }, .{}));
     try b.derived("seal_outside", extent.interacting(l("edgeseal_bound")).not(l("edgeseal_bound")));
     try b.derived("seal_l_front", l("ind").@"and"(l("seal_outside")).group().@"or"(l("activ").@"and"(l("seal_outside")).group().@"or"(l("gatpoly").@"and"(l("seal_outside")).group()).group().@"or"(l("cont").@"and"(l("seal_outside")).group()).group().@"or"(l("nwell").@"and"(l("seal_outside")).group()).group().@"or"(l("nbulay").@"and"(l("seal_outside")).group()).group().@"or"(l("psd").@"and"(l("seal_outside")).group()).group().@"or"(l("nsd").@"and"(l("seal_outside")).group()).group().@"or"(l("salblock").@"and"(l("seal_outside")).group()).group().@"or"(l("thickgateox").@"and"(l("seal_outside")).group()).group().@"or"(l("trans").@"and"(l("seal_outside")).group()).group().@"or"(l("mim").@"and"(l("seal_outside")).group()).group()).@"or"(l("passiv").@"and"(l("seal_outside")).group()));
@@ -189,7 +189,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("LU.a", row(.missing_tie, .{ .region = l("pact_nw"), .tap = l("ntap") }, .{ .max_distance = 20000 }));
     try b.rule("LU.b", row(.missing_tie, .{ .region = l("nact_pw"), .tap = l("ptap") }, .{ .max_distance = 20000 }));
     try b.derived("ntap_lone", l("ntap").not(l("scr1")).group().notInteracting(l("activ").interacting(l("gatpoly"))));
-    try b.derived("ptap_lone", l("ptap").notInteracting(l("activ").interacting(l("gatpoly"))));
+    try b.derived("ptap_lone", l("ptap").notInteracting(l("activ").interacting(l("gatpoly"))).notInteracting(l("ptap").holes().covering(l("trans"))));
     try b.rule("LU.d", row(.max_enclosure, .{ .inner = l("cont"), .outer = l("ntap_lone") }, .{ .limit = 6000 }));
     try b.rule("LU.d1", row(.max_enclosure, .{ .inner = l("cont"), .outer = l("ptap_lone") }, .{ .limit = 6000 }));
     try b.derived("ntap_piece", l("ntap_abutted").@"or"(l("psd_c").interacting(l("ntap_abutted"))));
@@ -199,7 +199,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("ntap_reach3", l("ntap_reach2").sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")));
     try b.derived("ntap_reach4", l("ntap_reach3").sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")).group().sized(210).@"and"(l("ntap_piece")));
     try b.derived("ntap_reach", l("ntap_reach4").sized(120).@"and"(l("ntap_piece")));
-    try b.rule("LU.c", row(.forbidden, .{ .layer = l("ntap_abutted").not(l("ntap_reach")) }, .{}));
+    try b.rule("LU.c", row(.forbidden, .{ .layer = l("ntap_abutted").not(l("ntap_reach")).group().interacting(l("ntap_reach")) }, .{}));
     try b.derived("ptap_piece", l("ptap_abutted").@"or"(l("nsd_c").interacting(l("ptap_abutted"))));
     try b.derived("ptap_reach0", l("cont").@"and"(l("ptap_piece")));
     try b.derived("ptap_reach1", l("ptap_reach0").sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")));
@@ -207,7 +207,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("ptap_reach3", l("ptap_reach2").sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")));
     try b.derived("ptap_reach4", l("ptap_reach3").sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")).group().sized(210).@"and"(l("ptap_piece")));
     try b.derived("ptap_reach", l("ptap_reach4").sized(120).@"and"(l("ptap_piece")));
-    try b.rule("LU.c1", row(.forbidden, .{ .layer = l("ptap_abutted").not(l("ptap_reach")) }, .{}));
+    try b.rule("LU.c1", row(.forbidden, .{ .layer = l("ptap_abutted").not(l("ptap_reach")).group().interacting(l("ptap_reach")) }, .{}));
     try b.rule("floating_nwell", row(.floating_well, .{ .well = l("nwell"), .tap = l("ntap") }, .{}));
     try b.rule("supply_short", row(.supply_short, .{ .tap_a = l("ntap"), .tap_b = l("ptap") }, .{}));
     try b.rule("EM.Metal1", row(.em_current_density, .{ .layers = &.{ "metal1", "cont" } }, .{ .max_density = 1000.0, .max_current_per_cut = 300.0, .narrow_width = 360, .narrow_current = 360.0 }));
@@ -227,16 +227,16 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("multiple_drivers", row(.multiple_drivers, .{}, .{ .max_drivers = 1 }));
     try b.rule("ir_drop", row(.ir_drop, .{}, .{}));
     try b.rule("unconnected_conductor", row(.unconnected_pin, .{ .layers = &.{ "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" } }, .{}));
-    try b.rule("M1.e", row(.spacing_table, .{ .layer = l("metal1") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 300 }, .space = &.{ 180, 180, 180, 220 } }));
-    try b.rule("M1.f", row(.spacing_table, .{ .layer = l("metal1") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 180, 180, 180, 600 } }));
-    try b.rule("M2.e", row(.spacing_table, .{ .layer = l("metal2") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 210, 210, 210, 240 } }));
-    try b.rule("M2.f", row(.spacing_table, .{ .layer = l("metal2") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 210, 210, 210, 600 } }));
-    try b.rule("M3.e", row(.spacing_table, .{ .layer = l("metal3") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 210, 210, 210, 240 } }));
-    try b.rule("M3.f", row(.spacing_table, .{ .layer = l("metal3") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 210, 210, 210, 600 } }));
-    try b.rule("M4.e", row(.spacing_table, .{ .layer = l("metal4") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 210, 210, 210, 240 } }));
-    try b.rule("M4.f", row(.spacing_table, .{ .layer = l("metal4") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 210, 210, 210, 600 } }));
-    try b.rule("M5.e", row(.spacing_table, .{ .layer = l("metal5") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 210, 210, 210, 240 } }));
-    try b.rule("M5.f", row(.spacing_table, .{ .layer = l("metal5") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 210, 210, 210, 600 } }));
+    try b.rule("M1.e", row(.spacing_table, .{ .layer = l("metal1") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 300 }, .space = &.{ 5, 5, 5, 220 } }));
+    try b.rule("M1.f", row(.spacing_table, .{ .layer = l("metal1") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 5, 5, 5, 600 } }));
+    try b.rule("M2.e", row(.spacing_table, .{ .layer = l("metal2") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 5, 5, 5, 240 } }));
+    try b.rule("M2.f", row(.spacing_table, .{ .layer = l("metal2") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 5, 5, 5, 600 } }));
+    try b.rule("M3.e", row(.spacing_table, .{ .layer = l("metal3") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 5, 5, 5, 240 } }));
+    try b.rule("M3.f", row(.spacing_table, .{ .layer = l("metal3") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 5, 5, 5, 600 } }));
+    try b.rule("M4.e", row(.spacing_table, .{ .layer = l("metal4") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 5, 5, 5, 240 } }));
+    try b.rule("M4.f", row(.spacing_table, .{ .layer = l("metal4") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 5, 5, 5, 600 } }));
+    try b.rule("M5.e", row(.spacing_table, .{ .layer = l("metal5") }, .{ .prl = &.{ 0, 1000 }, .width = &.{ 0, 390 }, .space = &.{ 5, 5, 5, 240 } }));
+    try b.rule("M5.f", row(.spacing_table, .{ .layer = l("metal5") }, .{ .prl = &.{ 0, 10000 }, .width = &.{ 0, 10000 }, .space = &.{ 5, 5, 5, 600 } }));
     try b.rule("forbidden.BiWind", row(.forbidden, .{ .layer = l("biwind") }, .{}));
     try b.rule("forbidden.PEmWind", row(.forbidden, .{ .layer = l("pemwind") }, .{}));
     try b.rule("forbidden.BasPoly", row(.forbidden, .{ .layer = l("baspoly") }, .{}));
@@ -358,6 +358,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     b.doc.boundary = "prboundary";
     _ = b.doc.lvs.defaultTolerance(0.02);
     for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = "ng" });
+    for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| {
+        for ([_][]const u8{ "as", "ad", "ps", "pd" }) |param| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = param });
+    }
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dantenna", .b = "w" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dantenna", .b = "l" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "w" });

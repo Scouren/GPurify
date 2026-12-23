@@ -30,6 +30,7 @@ const Table = pattern.Table;
 const Flag = pattern.pieces.Flag;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
+const unplaced = @import("unplaced.zig");
 
 /// The deck's tables, validated, and their provenance.
 pub const Tables = struct {
@@ -170,7 +171,7 @@ pub fn engineInto(scratch: Allocator, arena: Allocator, loaded: *const Loaded, e
     for (policy.nets.items) |name| {
         const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
         if (pieces.len != 1) {
-            why.* = try std.fmt.allocPrint(arena, "pex_field nets: {s} {s}", .{ name, if (pieces.len == 0) "names no extracted net" else "labels disconnected nets, an open" });
+            why.* = try std.fmt.allocPrint(arena, "pex_field nets: {s} {s}{s}", .{ name, if (pieces.len == 0) "names no extracted net" else "labels disconnected nets, an open", if (pieces.len == 0) try unplaced.clause(arena, loaded, name) else "" });
             return false;
         }
         const n = @backingInt(pieces[0]);

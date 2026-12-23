@@ -20,7 +20,6 @@ const flatten = @import("../flatten.zig");
 const derive_layers = @import("../derive_layers.zig");
 const label_bind = @import("../label_bind.zig");
 const Provenance = @import("../provenance.zig").Provenance;
-const PlacedLabel = @import("../provenance.zig").PlacedLabel;
 const gpa = testing.allocator;
 
 // ---- tests ----
@@ -401,8 +400,8 @@ test "the written stream reads back shape for shape" {
     defer tags.deinit(gpa);
     try flatten.flattenInto(gpa, &library, &parsed.layers, &strings, .reject, .top, &store, &provenance, &tags, &gds_diag);
     try derive_layers.deriveLayersInto(gpa, &store, &parsed.layers, &provenance, &strings, tags.items);
-    var unplaced: PlacedLabel = undefined;
-    try label_bind.resolveLabels(gpa, &provenance, &store, &parsed.connectivity, &unplaced);
+    try label_bind.resolveLabels(gpa, &provenance, &store, &parsed.connectivity);
+    try testing.expectEqual(0, provenance.unplaced.items.len);
     // Every row back, as `layer xlo ylo xhi yhi`, sorted.
     var read: std.ArrayList([]const u8) = .empty;
     for (0..store.polyCount()) |row| {

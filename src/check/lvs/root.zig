@@ -24,7 +24,7 @@
 //!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs
 //!    split_gates`, `reduceWith` (with gates.zig and stacks.zig under `lvs
 //!    recognize_gates`), `stateCount`, `portSeedsInto`, `userNamesInto`
-//!    and `equivalenceSeedsInto` (names.zig), `refineInto`,
+//!    `equivalenceSeedsInto` and `idleSeedsInto` (names.zig), `refineInto`,
 //!    `interpretInto`, models aside, `reportRoles`;
 //! 8. on a mismatch, `unpairedInstancesInto` and `recordUnpairedInstances`,
 //!    then `recordDiscrepancies` (records.zig).
@@ -45,7 +45,7 @@
 //! - conventions.zig: `readsConventions`, `applyConventions`, `dropIgnoredPins`
 //! - controls.zig, retain.zig, prepare.zig, lde.zig, blackbox/root.zig, blackbox/member.zig, blackbox/pins.zig, checks.zig, records.zig, gates.zig
 //! - swappable.zig `swapCellPins`, `rootsInto`: `lvs swappable` pins of a cell
-//! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`; names.zig `userNamesInto`, `equivalenceSeedsInto`
+//! - filter.zig `filterDevices`; trace.zig `renameTraced`; stacks.zig `orderStacks`; names.zig `userNamesInto`, `equivalenceSeedsInto`, `idleSeedsInto`
 pub const graph = @import("graph.zig");
 pub const project = @import("project.zig");
 pub const verdict = @import("verdict.zig");

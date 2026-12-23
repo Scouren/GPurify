@@ -340,7 +340,7 @@ is analysed on: the named nets, the shapes meeting the window, and the layers no
 `--short-labels FILE` adds labels for this run's short analysis alone. No port, net name, open or
 comparison sees them. Each line is `NAME LAYER X Y`, with the point in um and the layer named as
 the deck names it; `#` starts a comment. A malformed line is refused with its line number. So is
-a point on no shape of its layer.
+a point on no shape of its layer, where a layout's own text would be a warning.
 
 To find a short, move a temporary label along a suspect route and run again. A label placed on
 one side of the culprit splits the short's routes in two. The analysis keeps no cache between

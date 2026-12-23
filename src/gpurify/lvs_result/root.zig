@@ -31,6 +31,7 @@ const ingest = @import("ingest");
 const Netlist = ingest.netlist.Netlist;
 const SubcktId = ingest.netlist.SubcktId;
 const Loaded = @import("../load.zig").Loaded;
+const Lost = @import("../unplaced.zig").Lost;
 const Extracted = @import("../extracted.zig").Extracted;
 
 pub const pairs = @import("pairs.zig");
@@ -104,6 +105,8 @@ pub const Report = struct {
     /// A comparison made cell pair by cell pair (`lvs hierarchical`): one
     /// row per pair; empty for a flat one, whose sections it replaces.
     cell_pairs: cell_pairs.CellPairs = .{},
+    /// The names only labels on no shape carry (unplaced.zig).
+    lost: []const Lost = &.{},
     /// Why a deck stating `lvs hierarchical` was compared flat.
     flat_because: ?[]const u8 = null,
 };

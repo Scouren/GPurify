@@ -5,7 +5,8 @@
 //! error, the flat discrepancies one per flat placement of each cell's.
 //!
 //! Contents:
-//! - the verdict differential, clean and planted
+//! - the verdict differential, clean and planted, and with the top's
+//!   ports unlabelled; a port of the top inside a placed cell's chain
 //! - `lvs flatten_small`: the compared pairs by name against the threshold
 //! - the report's cell pair table and its flat fallback
 //! - nested arrays past the flat reader's 2^28 cap, compared in bounded memory
@@ -191,6 +192,94 @@ test "a child whose ports every placement joins compares as flat does; one place
         try testing.expectEqual(want, @as(std.meta.Tag(lvs.Verdict), c.verdict));
         try testing.expectEqual(2, c.traced.len);
     }
+}
+
+test "a port of the top no label names compares as the flat run does" {
+    // Oracle: the flat comparison of the same layout and reference, and
+    // the generator, whose reference describes the layout with or without
+    // its labels: each label taken off in turn, then all of them, on clean
+    // designs and on a planted width. KLayout's verdicts on the same
+    // designs: hier_lvs_klayout.zig.
+    var matched: u32 = 0;
+    var failed: u32 = 0;
+    var kept: usize = 0;
+    for (0..12) |seed| for ([_]?gen.Planted{ null, .{ .leaf = 0, .what = .width } }) |planted| {
+        var drop: usize = 0;
+        while (true) : (drop += 1) {
+            var arena_state: std.heap.ArenaAllocator = .init(gpa);
+            defer arena_state.deinit();
+            const arena = arena_state.allocator();
+            var d = try gen.generate(arena, .{ .seed = seed, .overlaps = false, .planted = planted });
+            const texts = &d.cells[d.cells.len - 1].texts;
+            const labels = texts.items.len;
+            if (drop > labels) break;
+            if (drop == labels) texts.clearRetainingCapacity() else _ = texts.orderedRemove(drop);
+            var b = try extract_test.loadParts(arena, try gen.layout(arena, &d), try gen.spice(arena, &d), "");
+            b.design = d;
+            const flat = try flatVerdict(arena, &b);
+            const c = try compareBoth(arena, &b);
+            errdefer std.debug.print("seed {d}, label {d} of {d}, planted {}\n", .{ seed, drop, labels, planted != null });
+            try testing.expectEqual(flat.verdict, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+            if (planted == null) try testing.expectEqual(.match, flat.verdict);
+            matched += @intFromBool(flat.verdict == .match);
+            failed += @intFromBool(flat.verdict == .mismatch);
+            for (c.layout) |lg| kept += lg.cellCount();
+        }
+    };
+    try testing.expect(matched >= 24 and failed >= 12);
+    try testing.expect(kept >= 48);
+}
+
+test "a port of the top inside a placed cell's series chain stops the merge there, as flat" {
+    // Oracle: the flat comparison, and by hand: three resistors in series
+    // in one cell, 100, 300 and 300 ohm. Whole, the chain is 700 ohm in any
+    // order. A port between the first two leaves 100 and 600, or 300 and
+    // 400 with the first two swapped, so the order then shows. A layout
+    // label makes the reference's net of its name a port too; a port on
+    // one side alone leaves two resistors against one.
+    const extra =
+        \\layer rp = gds(20, 0)
+        \\layer rm = gds(21, 0)
+        \\layer rbody = rp and rm
+        \\layer rend = rp not rm
+        \\connect conductors [rend]
+        \\connect via cont [rend, met1]
+        \\device resistor rbody model "rr" terminals [rend, rend] sheet 100ohm
+        \\lvs topology relaxed
+        \\
+    ;
+    const chain = [_]struct { u16, u16, [4]i32 }{
+        .{ 20, 0, .{ 0, 0, 11_000, 1000 } },    .{ 21, 0, .{ 1000, 0, 2000, 1000 } }, .{ 21, 0, .{ 3000, 0, 6000, 1000 } },
+        .{ 21, 0, .{ 7000, 0, 10_000, 1000 } }, .{ 8, 0, .{ 2400, 400, 2600, 600 } }, .{ 10, 0, .{ 2300, 300, 2700, 700 } },
+    };
+    var matched: u32 = 0;
+    for ([_][2]u32{ .{ 100, 300 }, .{ 300, 100 } }) |r| for ([_]?[]const u8{ "M", "Q", null }) |label| for ([_]bool{ true, false }) |port| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        const cells = [_]gds.Structure{
+            .{ .name = "RR", .rects = &chain },
+            .{
+                .name = "TOP",
+                .rects = &.{ .{ 11, 0, .{ 2400, 400, 2600, 600 } }, .{ 12, 0, .{ 2300, 300, 2700, 700 } } },
+                .texts = if (label) |t| &.{.{ 12, 5, 2500, 500, t }} else &.{},
+                .refs = &.{.{ .cell = "RR" }},
+            },
+        };
+        var bytes: std.ArrayList(u8) = .empty;
+        try gds.writeLibrary(arena, &cells, &bytes);
+        const spice = try std.fmt.allocPrint(arena, ".subckt RR a m b\nR0 a m rr r={d}\nR1 m k rr r={d}\nR2 k b rr r=300\n.ends\n.subckt TOP{s}\nX0 n0 M n1 RR\n.ends\n", .{ r[0], r[1], if (port) " M" else "" });
+        const b = try extract_test.loadParts(arena, bytes.items, spice, extra);
+        const c = try compareBoth(arena, &b);
+        errdefer std.debug.print("first {d} ohm, label {s}, port {}\n", .{ r[0], label orelse "none", port });
+        const named = label != null and label.?[0] == 'M';
+        const want: std.meta.Tag(lvs.Verdict) = if (named) (if (r[0] == 100) .match else .mismatch) else if (label == null and !port) .match else if (label != null and port and r[0] == 100) .match else .mismatch;
+        try testing.expectEqual(want, (try flatVerdict(arena, &b)).verdict);
+        try testing.expectEqual(want, @as(std.meta.Tag(lvs.Verdict), c.verdict));
+        try testing.expectEqual(2, c.traced.len);
+        matched += @intFromBool(want == .match);
+    };
+    try testing.expectEqual(5, matched);
 }
 
 test "the report lists every pair parents first, the planted leaf failing, and says why a run compared flat" {

@@ -304,3 +304,37 @@ test "ESD rows agree with a search of the circuits" {
         try testing.expectEqual(@as(u64, pins.items.len), (try r.runOf("system.esd_package")).examined);
     }
 }
+
+test "a die's label on no shape is a row at its place in the assembly, and a lost supply refuses the ESD rows" {
+    // Oracle: by hand: `vdd` of XT is drawn at (-50, -40) um of the
+    // assembly, over nothing, so XT's rail has no name: one warning there,
+    // whichever way the die is placed (its own frame is `sys.unplaced`'s),
+    // and no `system.esd_*` answer. XB's `vdd` also names a net with the
+    // stray text beside it: the warning alone, the ESD rows asked.
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    const a = state.allocator();
+    const place: sys.Place = .{ .mirror = true, .turns = 1, .dx = 7000, .dy = -3000 };
+    for ([_]bool{ true, false }) |lost| for ([_]sys.Place{ .{}, place }) |p| {
+        const dies, _, const reference = try esdStack(a, full, full, esd);
+        const die = &dies[if (lost) 0 else 1];
+        if (lost) {
+            for (die.layout.labels.items) |*l| if (std.mem.eql(u8, l.text, "vdd")) {
+                l.* = .{ .layer = l.layer, .x = -50_000, .y = -40_000, .text = l.text };
+            };
+        } else try die.layout.label(a, die.layout.labels.items[0].layer, -50_000, -40_000, "vdd");
+        die.layout = try sys.unplaced(a, &die.layout, p);
+        die.place = p;
+        const system = try sys.systemJson(a, dies, &.{.{ .{ "XT", "bump" }, .{ "XB", "bump" } }}, .{ "XB", "c4" }, esd);
+        const got = try sys.ran(a, dies, system, reference);
+        try sys.expectRows(try got.of("lvs.unplaced_label"), &.{.{ .rule = "lvs.unplaced_label", .at = .{ -50_000, -40_000 }, .measured = .count(if (lost) 0 else 1) }});
+        const subject = for (got.outputs.violations.rule.items, 0..) |rule, row| {
+            if (std.mem.eql(u8, got.strings.resolve(rule), "lvs.unplaced_label")) break got.outputs.violations.subjectOf(@intCast(row)).?;
+        } else return error.TestNoRow;
+        try testing.expectEqualStrings(if (lost) "XT.vdd" else "XB.vdd", got.strings.resolve(subject.name));
+        try testing.expectEqualStrings("met2_label", got.strings.resolve(subject.layer.?));
+        for (got.outputs.runs.items) |run| if (std.mem.startsWith(u8, got.strings.resolve(run.rule), "system.esd_")) {
+            try testing.expectEqual(@as(@TypeOf(run.outcome), if (lost) .refused else .ran), run.outcome);
+        };
+    };
+}

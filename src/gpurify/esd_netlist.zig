@@ -29,6 +29,7 @@ const erc = check.erc;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const Header = @import("export/header.zig").Header;
+const unplaced = @import("unplaced.zig");
 
 /// `Refused`: `why` says why, in the caller's allocator.
 pub const Error = error{Refused} || Allocator.Error || Writer.Error;
@@ -44,6 +45,8 @@ pub fn write(gpa: Allocator, w: *Writer, loaded: *const Loaded, extracted: *cons
     var intent: erc.facts.IntentMap = .{};
     defer intent.deinit(gpa);
     try erc.facts.resolveIntentInto(gpa, intent_doc, &extracted.ports, &extracted.nets, &intent);
+    const missing = try unplaced.clauseOfAny(gpa, loaded, &extracted.ports, intent_doc.supply_net);
+    if (missing.len > 0) return refuse(gpa, why, "--esd-netlist: the layout has no net for a supply of the intent{s}", .{missing});
     if (!intent.isUsable()) return refuse(gpa, why, "--esd-netlist: the intent names no supply this layout has", .{});
     const unit_nm = deck.devices.netlist_scale_nm orelse 1e9;
     const naming: erc.esd.netlist.Naming = .{

@@ -37,6 +37,7 @@ const run_ = @import("run.zig");
 const Outputs = run_.Outputs;
 const StageStatus = run_.StageStatus;
 const shorts = @import("shorts.zig");
+const unplaced = @import("unplaced.zig");
 const must_join = @import("must_join.zig");
 const lvs_result = @import("lvs_result/root.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
@@ -74,7 +75,8 @@ pub fn runLvs(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     if (deck.lvs.abort_on_supply_error) {
         const supply_error = report.ruleId(strings, "lvs.supply_error");
         if (std.mem.indexOfScalar(StrId, violations.rule.items, supply_error) != null) {
-            return .{ .refused = "a supply error, and the deck aborts on one (lvs abort_on_supply_error)" };
+            const named = try std.mem.concat(scratch, StrId, &.{ deck.lvs.power, deck.lvs.ground });
+            return .{ .refused = try std.fmt.allocPrint(run_arena, "a supply error, and the deck aborts on one (lvs abort_on_supply_error){s}", .{try unplaced.clauseOfAny(run_arena, loaded, &extracted.ports, named)}) };
         }
     }
 

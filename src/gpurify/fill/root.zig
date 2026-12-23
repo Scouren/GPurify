@@ -61,6 +61,7 @@ const Windows = windows.Windows;
 const sites = @import("sites.zig");
 const near = @import("near.zig");
 const eco = @import("eco.zig");
+const unplaced = @import("../unplaced.zig");
 const pack = @import("pack.zig");
 const Selection = @import("select.zig").Selection;
 const setup = @import("setup.zig");
@@ -113,16 +114,18 @@ pub const NetCoupling = struct { net: []const u8, added_ff: f64 };
 /// layer or was not computed (fill places rectangles against rectangles);
 /// `NoDensityRule`: no density rule measures the line's density layer;
 /// `NoGroundNet`: no net the line's `ground` matches has a shape on the
-/// conductor its cuts land on; `TooManySites`: a size's sites over the die
+/// conductor its cuts land on; `UnplacedNet`: a label on no shape names a
+/// net the line's `ground` or `critical` matches, so which shapes are that
+/// net's is not known (`Diagnostic.net` says which label); `TooManySites`: a size's sites over the die
 /// pass `sites.max_sites`; an extraction error: the critical nets or the
 /// ground net could not be traced.
-pub const Error = error{ NotRectilinear, NoDensityRule, NoGroundNet } || sites.Error || extracted_.Error;
+pub const Error = error{ NotRectilinear, NoDensityRule, NoGroundNet, UnplacedNet } || sites.Error || extracted_.Error;
 
 /// What `fillGds` adds: a layout that does not load, and ECO fill's refusals.
 pub const EditError = Error || load_.Error || eco.Error;
 
 /// The line (its fill layer's name), the layer at fault, the ground net's
-/// pattern for `NoGroundNet`, and the load or extraction detail.
+/// pattern for `NoGroundNet`, the label and its place for `UnplacedNet`, and the load or extraction detail.
 pub const Diagnostic = struct { fill: []const u8 = "", layer: []const u8 = "", net: []const u8 = "", load: load_.Diagnostic = .{}, extract: extracted_.Diagnostic = .none };
 
 /// The fill each of the deck's `fill` lines draws, in deck order, into
@@ -195,6 +198,8 @@ fn fillOne(scratch: Allocator, arena: Allocator, loaded: *const Loaded, extracte
     var piece: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
     defer piece.deinit();
     var keeps: std.ArrayList(sites.Keep) = .empty;
+    if (spec.critical) |c| try requirePlaced(arena, loaded, extracted.?, c.net, diag);
+    if (spec.ground) |g| try requirePlaced(arena, loaded, extracted.?, g.net, diag);
     var state = try setup.selection(scratch, loaded, extracted, spec, rules.items, covered, die, old, &piece, &keeps, diag);
     if (!die.isEmpty()) {
         try takeBack(&state, old, die);
@@ -266,6 +271,17 @@ fn takeSites(state: *Selection, scratch: Allocator, lattice: sites.Lattice, keep
             took = true;
         };
         if (!linked or !took) break;
+    }
+}
+
+/// Refuses a net pattern that matches a name only a label on no shape
+/// carries: fill would treat that net's shapes as any other's.
+fn requirePlaced(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, pattern: []const u8, diag: *Diagnostic) Error!void {
+    for (try unplaced.lostOf(arena, &loaded.provenance, &extracted.ports)) |l| {
+        const name = loaded.strings.resolve(l.name);
+        if (!ingest.globMatches(pattern, name)) continue;
+        diag.net = try std.fmt.allocPrint(arena, "{s} {s}", .{ name, try unplaced.whereOf(arena, loaded, l) });
+        return error.UnplacedNet;
     }
 }
 

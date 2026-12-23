@@ -115,7 +115,9 @@ neither way is not drawn, so without `link` grounded fill stays under and over t
 shapes. A chain of bars stops where windows reach their targets: a short window with no ground shape
 of its own stays short, and its rule reports it, when the squares that would join it to one lie in a
 window that needs no more fill. Bars count towards density and coupling. The ground net is grounded fill in the coupling
-estimate. A layout with no net of that name on the conductor the cuts land on is refused.
+estimate. A layout with no net of that name on the conductor the cuts land on is refused, and so is
+one where a label that names the ground net, or a `critical` net, lies on no shape and no other label
+carries the name.
 
 ```text
 connect via via1 [met1_all, met2]

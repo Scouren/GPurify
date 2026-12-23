@@ -16,6 +16,7 @@
 //! - `integration`: the DEF integration checks (integration.zig)
 //! - `waiver_keys`: `Keys`, `writeLines`, `lineOf` (waiver_keys.zig: keyed and stale waivers, E41)
 //! - `whatif`: `parseEdits`, `editedRun`, `compareInto`, `writeText` (whatif.zig); `floorplan`: `refuseMissingInto` (floorplan.zig) (E42)
+//! - `unplaced`: `rule_id`, `Lost`, `whereOf`, labels on no shape (unplaced.zig);
 //! - `triage`: `Clusters`, `clusterInto` (triage.zig); `p2p`: `resistanceInto`, `coupling` (p2p.zig);
 //!   `xor`: `Xor`, `run` (xor.zig)
 //! - `fill`: `fillInto`, `fillGds` (fill/root.zig); `enhance`: `enhanceGds` (enhance.zig);
@@ -86,6 +87,7 @@ pub const calibrate = @import("calibrate.zig");
 pub const characterise = @import("characterise.zig");
 pub const integration = @import("integration.zig");
 pub const triage = @import("triage.zig");
+pub const unplaced = @import("unplaced.zig");
 pub const p2p = @import("p2p.zig");
 pub const waiver_keys = @import("waiver_keys.zig");
 pub const whatif = @import("whatif.zig");
@@ -270,5 +272,5 @@ fn refAll(comptime T: type) void {
 
 test {
     refAll(@This());
-    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("must_join.zig"), @import("drc_lef.zig"), @import("early/classes.zig") }) |file| refAll(file);
+    inline for (.{ @import("checks_drc.zig"), @import("checks_erc.zig"), @import("checks_lvs.zig"), @import("checks_pex.zig"), @import("pex_corners.zig"), @import("pex_patterns.zig"), @import("checks_after.zig"), @import("currents.zig"), @import("shorts.zig"), @import("short_labels.zig"), @import("erc_lost.zig"), @import("must_join.zig"), @import("drc_lef.zig"), @import("early/classes.zig") }) |file| refAll(file);
 }

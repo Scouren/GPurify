@@ -87,7 +87,8 @@ pub const Keys = struct {
 
     /// The name a waiver file keys finding `row` by, or null.
     fn nameOf(k: *Keys, gpa: Allocator, v: *const Violations, row: u32) Allocator.Error!?Named {
-        if (v.subjectOf(row)) |s| return .{ .what = s.what, .name = k.loaded.strings.resolve(s.name) };
+        // A label on no shape is on no net a waiver could name.
+        if (v.subjectOf(row)) |s| return if (s.what == .label) null else .{ .what = s.what, .name = k.loaded.strings.resolve(s.name) };
         const nets = &k.extracted.nets;
         const a = v.shape_a.items[row];
         if (@backingInt(a) < nets.poly_net.items.len) {

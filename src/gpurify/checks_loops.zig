@@ -22,6 +22,7 @@ const henry = extract.henry;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
 const run_ = @import("run.zig");
+const unplaced = @import("unplaced.zig");
 const LoopOptions = run_.LoopOptions;
 const Loops = run_.Loops;
 
@@ -109,7 +110,7 @@ fn netNamed(run_arena: Allocator, loaded: *const Loaded, extracted: *const Extra
     const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
     switch (pieces.len) {
         1 => return @backingInt(pieces[0]),
-        0 => why.* = try std.fmt.allocPrint(run_arena, "{s} {s}: no extracted net is named {s}", .{ flag, name, name }),
+        0 => why.* = try std.fmt.allocPrint(run_arena, "{s} {s}: no extracted net is named {s}{s}", .{ flag, name, name, try unplaced.clause(run_arena, loaded, name) }),
         else => why.* = try std.fmt.allocPrint(run_arena, "{s} {s}: {s} labels {d} disconnected nets, an open, so no one net of that name carries a loop", .{ flag, name, name, pieces.len }),
     }
     assert(why.len > 0);

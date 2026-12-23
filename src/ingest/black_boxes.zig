@@ -64,7 +64,7 @@ const Walk = struct {
             const text = w.lib.texts.get(t);
             const layer = w.layers.ofStream(text.layer, text.texttype) orelse continue;
             const pt = at.apply(text.x, text.y) orelse return error.UnsupportedTransform;
-            try p.box_pins_placed.append(w.gpa, .{ .x = try inDomain(pt[0], w.diag), .y = try inDomain(pt[1], w.diag), .layer = layer, .name = text.string });
+            try p.box_pins_placed.append(w.gpa, .{ .x = try inDomain(pt[0], w.diag), .y = try inDomain(pt[1], w.diag), .layer = layer, .name = text.string, .cell = entry.name });
         }
         try p.box_cell.append(w.gpa, entry.name);
         try p.box_extent.append(w.gpa, extent);

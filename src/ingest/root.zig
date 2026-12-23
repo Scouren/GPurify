@@ -25,7 +25,7 @@
 //! - `vcd` (vcd.zig): `parseDump`, `Dump`; `windows` (windows.zig): `parseWindows`, `Windows`: switching activity and timing windows
 //! - `system` (system.zig): `parseSystem`, `readSystem`, `System`
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
-//! - `provenance` (provenance.zig), `Provenance`; `resolveLabels`, `LabelError` (label_bind.zig);
+//! - `provenance` (provenance.zig), `Provenance`; `resolveLabels` (label_bind.zig);
 //!   `stripColons` (virtual_colon.zig); `portNames` (port_text.zig);
 //!   `TextPolicy`, `applyTextPolicy` (text_policy.zig)
 //! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
@@ -61,7 +61,6 @@ pub const techfile = @import("techfile/root.zig");
 pub const provenance = @import("provenance.zig");
 pub const globMatches = @import("glob.zig").globMatches;
 pub const resolveLabels = @import("label_bind.zig").resolveLabels;
-pub const LabelError = @import("label_bind.zig").Error;
 pub const stripColons = @import("virtual_colon.zig").stripColons;
 pub const portNames = @import("port_text.zig").portNames;
 pub const TextPolicy = @import("text_policy.zig").TextPolicy;

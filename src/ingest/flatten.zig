@@ -124,11 +124,11 @@ const Walk = struct {
             for (entry.elem_start..entry.elem_end) |e| try w.emit(@intCast(e), at);
         }
         if (root or w.depth == .all) {
-            for (entry.text_start..entry.text_end) |t| try w.place(@intCast(t), at);
+            for (entry.text_start..entry.text_end) |t| try w.place(@intCast(t), entry.name, at);
         }
         const select = w.chosen.items.len != 0 and (root or w.layers.select_text_depth == .all);
         if (select) for (entry.text_start..entry.text_end) |t| {
-            if (w.chosen.items[t]) try w.provenance.selection_texts.append(w.out, (try w.textAt(@intCast(t), at)).?);
+            if (w.chosen.items[t]) try w.provenance.selection_texts.append(w.out, (try w.textAt(@intCast(t), entry.name, at)).?);
         };
         const refs = w.lib.refs.slice();
         for (entry.ref_start..entry.ref_end) |i| {
@@ -182,17 +182,17 @@ const Walk = struct {
         }
     }
 
-    /// Records text `t` as a label, its point in the root frame.
-    fn place(w: *Walk, t: u32, at: Xform) Error!void {
-        try w.provenance.placeLabel(w.out, try w.textAt(t, at) orelse return);
+    /// Records text `t` of `cell` as a label, its point in the root frame.
+    fn place(w: *Walk, t: u32, cell: geom.StrId, at: Xform) Error!void {
+        try w.provenance.placeLabel(w.out, try w.textAt(t, cell, at) orelse return);
     }
 
-    /// Text `t` with its point in the root frame; null on a dropped pair.
-    fn textAt(w: *const Walk, t: u32, at: Xform) Error!?PlacedLabel {
+    /// Text `t` of `cell` with its point in the root frame; null on a dropped pair.
+    fn textAt(w: *const Walk, t: u32, cell: geom.StrId, at: Xform) Error!?PlacedLabel {
         const text = w.lib.texts.get(t);
         const id = try w.layer(text.layer, text.texttype) orelse return null;
         const p = at.apply(text.x, text.y) orelse return error.UnsupportedTransform;
-        return .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string };
+        return .{ .x = try inDomain(p[0], w.diag), .y = try inDomain(p[1], w.diag), .layer = id, .name = text.string, .cell = cell };
     }
 
     /// One placement's elements `first..past` at once: their vertex runs are
@@ -336,7 +336,7 @@ pub fn layoutInto(
     defer tags.deinit(scratch);
     try walkInto(scratch, gpa, lib, layers, strings, unknown, depth, &work, provenance, &tags, diag);
     try deriveLayersInto(scratch, &work, layers, provenance, strings, tags.items);
-    const exact = try work.cloneExact(gpa);
+    const exact = try work.moveExact(scratch, gpa);
     store.deinit(gpa);
     store.* = exact;
 }

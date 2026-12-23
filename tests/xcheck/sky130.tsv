@@ -27,9 +27,9 @@
 # findings), on tests/foundry/sky130_rules.txt's structures (a pass at each
 # limit, a fail one grid step past it) and on every sky130_fd_sc_hd cell (held
 # clean).
-# What the 181 rules of the theirs_missing rows rest on, sources as
+# What the 182 rules of the theirs_missing rows rest on, sources as
 # pdks/sky130.deck's header names them:
-#   126  the periphery manual [S1], a rule of the same id each: wells, implants,
+#   127  the periphery manual [S1], a rule of the same id each: wells, implants,
 #        diffusion, poly, resistors, varactors, contacts, high voltage, presence
 #        and butting edges (sky130A_mr.drc states the current required rules, a
 #        shorter list). `.cross` is a P rule's number on a gap over the core's edge
@@ -48,7 +48,7 @@ dnwell.3 dnwell.3.notch	dnwell.3	MRW_dnwell.SP.1	agrees
 nwell.1	nwell.1	MR_nwell.WID.1	agrees	
 nwell.2a nwell.2a.notch	nwell.2a	MR_nwell.SP.1	agrees	
 nwell.6	nwell.6	MR_nwell.ENC.1	agrees	
-nwell.9	nwell.9	MR_nwell.CON.1	differs	on structures of other checks only (cross.tsv)
+nwell.9 MR_nwell.CON.1	nwell.9	MR_nwell.CON.1	agrees	
 hvtp.1	hvtp.1	MR_hvtp.WID.1	agrees	
 hvtp.2 hvtp.2.notch	hvtp.2	MR_hvtp.SP.1	agrees	
 hvtr.1	hvtr.1	hvtr.1	agrees	
@@ -98,19 +98,19 @@ m1.6	m1.6	MR_met1.AR.1	differs	both decks flag the 0.29 x 0.23 um met1 pad of ta
 m1.7	m1.7	MR_met1.AR.2	agrees	
 via.1a	via.1a	via.1a via.1a_a via.1a_b	agrees	
 via.2	via.2	via.2	agrees	
-via.4a	via.4a	MR_via1.ENC.1 MR_via1.CON.1	differs	on structures of other checks only (cross.tsv)
-via.5a	via.5a	via.5a	differs	on structures of other checks only (cross.tsv)
+via.4a	via.4a	MR_via1.ENC.1 MR_via1.CON.1	agrees	
+via.5a	via.5a	via.5a MR_via1.CON.1	agrees	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under MR_via1.CON.1
 m2.1	m2.1	MR_met2.WID.1	agrees	
 m2.2 m2.2.notch	m2.2	m2.2	agrees	
 m2.3a m2.3b	m2.3a m2.3b	MRW_met2.SP.2	agrees	
 m2.4	m2.4	m2.4 m2.4_a	agrees	
-m2.5	m2.5	m2.5	differs	on structures of other checks only (cross.tsv)
+m2.5	m2.5	m2.5 m2.4_a	agrees	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under m2.4_a
 m2.6	m2.6	MR_met2.AR.1	agrees	
 m2.7	m2.7	MR_met2.AR.2	agrees	
 via2.1a	via2.1a	via2.1a via2.1a_a MR_via2.LEN.1	agrees	
 via2.2	via2.2	via2.2	agrees	
 via2.4	via2.4	via2.4 MR_via2.CON.1	agrees	
-via2.5	via2.5	via2.5	differs	on structures of other checks only (cross.tsv)
+via2.5	via2.5	via2.5 MR_via2.CON.1	agrees	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under MR_via2.CON.1
 m3.1	m3.1	MR_met3.WID.1	agrees	
 m3.2 m3.2.notch	m3.2	m3.2	agrees	
 m3.3c m3.3d	m3.3c m3.3d	MRW_met3.SP.2	agrees	
@@ -119,7 +119,7 @@ m3.6	m3.6	MR_met3.AR.1	agrees
 via3.1	via3.1	via3.1 via3.1_a MR_via3.LEN.1	agrees	
 via3.2	via3.2	via3.2	agrees	
 via3.4	via3.4	via3.4 via3.4_a	differs	on structures of other checks only (cross.tsv)
-via3.5	via3.5	via3.5	differs	on structures of other checks only (cross.tsv)
+via3.5	via3.5	via3.5 via3.4_a	differs	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under via3.4_a
 m4.1	m4.1	MR_met4.WID.1	agrees	
 m4.2 m4.2.notch	m4.2	m4.2	agrees	
 m4.3	m4.3	m4.3 MR_met4.CON.1	agrees	
@@ -150,7 +150,8 @@ hvi.2a hvi.2a.notch	hvi.2a	hvi.2a	agrees
 hvntm.1	hvntm.1	hvntm.1	agrees	
 hvntm.2 hvntm.2.notch	hvntm.2	hvntm.2	agrees	
 x.1b	x.1b	dnwell_OFFGRID nwell_OFFGRID pwbm_OFFGRID pwde_OFFGRID hvtp_OFFGRID hvtr_OFFGRID lvtn_OFFGRID ncm_OFFGRID diff_OFFGRID tap_OFFGRID tunm_OFFGRID poly_OFFGRID rpm_OFFGRID npc_OFFGRID nsdm_OFFGRID psdm_OFFGRID licon_OFFGRID li_OFFGRID ct_OFFGRID vpp_OFFGRID m1_OFFGRID via_OFFGRID m2_OFFGRID via2_OFFGRID m3_OFFGRID via3_OFFGRID nsm_OFFGRID m4_OFFGRID via4_OFFGRID m5_OFFGRID pad_OFFGRID mf_OFFGRID hvi_OFFGRID hvntm_OFFGRID vhvi_OFFGRID uhvi_OFFGRID pwell_rs_OFFGRID areaid_re_OFFGRID	agrees	
-x.3a	x.3a	dnwell_angle nwell_angle pwbm_angle pwde_angle hvtp_angle hvtr_angle lvtn_angle ncm_angle diff_angle tap_angle tunm_angle poly_angle rpm_angle npc_angle nsdm_angle psdm_angle licon_angle li_angle ct_angle vpp_angle m1_angle via_angle m2_angle via2_angle m3_angle via3_angle nsm_angle m4_angle via4_angle m5_angle pad_angle mf_angle hvi_angle hvntm_angle vhvi_angle uhvi_angle pwell_rs_angle	differs	on structures of other checks only (cross.tsv)
+x.2 x.2.tap x.2.poly	x.2	diff_angle tap_angle poly_angle licon_angle	differs	the foundry marks corners under 90 degrees, ours edges off the axes: a 135-degree corner alone is ours only; on structures of other checks only (cross.tsv)
+x.3a	x.3a	dnwell_angle nwell_angle pwbm_angle pwde_angle hvtp_angle hvtr_angle lvtn_angle ncm_angle tunm_angle rpm_angle npc_angle nsdm_angle psdm_angle li_angle ct_angle vpp_angle m1_angle via_angle m2_angle via2_angle m3_angle via3_angle nsm_angle m4_angle via4_angle m5_angle pad_angle mf_angle hvi_angle hvntm_angle vhvi_angle uhvi_angle pwell_rs_angle	agrees	
 pwde.1	pwde.1	pwde.1	agrees	
 pwde.2 pwde.2.notch	pwde.2	MR_pwde.SP.1	agrees	
 hvtr.4	hvtr.4	MR_hvtr.CON.1	agrees	
@@ -307,6 +308,7 @@ ar.via3.1	ar.via3.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc ha
 ar.met4.1	ar.met4.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 ar.via4.1	ar.via4.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 ar.met5.1	ar.met5.1	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
+x.2.capm	x.2.capm	-	theirs_missing	sky130A_mr.drc has no check for it
 x.22 x.22.metal	x.22	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check
 x.25	x.25	-	theirs_missing	sky130A_mr.drc has no check for it
 nwell.4	nwell.4	-	theirs_missing	an electrical (ERC) rule; sky130A_mr.drc has no electrical check

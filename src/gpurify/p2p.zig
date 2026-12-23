@@ -39,6 +39,7 @@ const Extracted = @import("extracted.zig").Extracted;
 const extract = @import("extract");
 const pex_resistance = @import("pex_resistance.zig");
 const pexRefusal = @import("checks_pex.zig").pexRefusal;
+const unplaced = @import("unplaced.zig");
 const pex_unstated = @import("pex_unstated.zig");
 
 /// The resistance between points `i < j`, in the order given.
@@ -137,7 +138,7 @@ fn netNamed(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted
     const pieces = if (loaded.strings.get(name)) |id| extracted.ports.netsOf(id) else &.{};
     switch (pieces.len) {
         1 => return pieces[0],
-        0 => why.* = try std.fmt.allocPrint(arena, "no net is named {s}", .{name}),
+        0 => why.* = try std.fmt.allocPrint(arena, "no net is named {s}{s}", .{ name, try unplaced.clause(arena, loaded, name) }),
         else => why.* = try std.fmt.allocPrint(arena, "{s} labels {d} disconnected nets, an open", .{ name, pieces.len }),
     }
     return error.Refused;

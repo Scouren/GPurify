@@ -8,7 +8,10 @@
 //! with no port, on either side, takes one role shared by all such pins
 //! (context.zig), so a parent compares a failing child as a black box by
 //! its pins. Pins every parent joins outside share a net in the child's
-//! own graphs, as the flat comparison sees them.
+//! own graphs, as the flat comparison sees them. A pin only a port of the
+//! top reaches pairs nothing: the layout has that port only where a label
+//! names it, the reference always, and the flat comparison pairs nets by
+//! what is on them.
 //!
 //! Six questions:
 //! 1. In/out: the per-cell extraction, the reference, the deck's controls
@@ -51,6 +54,8 @@ const Plan = plan_.Plan;
 const cellgraph = @import("cellgraph.zig");
 const CellGraph = cellgraph.CellGraph;
 const none = cellgraph.none;
+const Use = cellgraph.Use;
+const Port = cellgraph.Port;
 const layout_graph = @import("layout_graph.zig");
 const reference_graph = @import("reference_graph.zig");
 const context = @import("context.zig");
@@ -98,8 +103,8 @@ pub const Compared = struct {
     }
 };
 
-/// Per pair and side, which of its pins its parents keep.
-const Marks = struct { layout: [][]bool, reference: [][]bool };
+/// Per pair and side, what its parents put on each of its pins.
+const Marks = struct { layout: [][]Use, reference: [][]Use };
 
 /// A cell graph's own devices, each in the circuit of the cell that drew it
 /// (`lvs.records.markBentGates`).
@@ -145,12 +150,12 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
     const models = try arena.alloc(StrId, n);
     for (models, pairs.reference.items) |*m, s| m.* = in.netlist.subckt_name.items[@backingInt(s)];
     const swap = try swapRoots(arena, in.netlist, pairs.reference.items, models, in.controls.swappable);
-    var marks: Marks = .{ .layout = try arena.alloc([]bool, n), .reference = try arena.alloc([]bool, n) };
+    var marks: Marks = .{ .layout = try arena.alloc([]Use, n), .reference = try arena.alloc([]Use, n) };
     for (0..n) |q| {
-        marks.layout[q] = try arena.alloc(bool, in.circuits[@backingInt(pairs.layout.items[q])].netCount());
-        marks.reference[q] = try arena.alloc(bool, in.netlist.portsOf(pairs.reference.items[q]).len);
-        @memset(marks.layout[q], false);
-        @memset(marks.reference[q], false);
+        marks.layout[q] = try arena.alloc(Use, in.circuits[@backingInt(pairs.layout.items[q])].netCount());
+        marks.reference[q] = try arena.alloc(Use, in.netlist.portsOf(pairs.reference.items[q]).len);
+        @memset(marks.layout[q], .unused);
+        @memset(marks.reference[q], .unused);
     }
     out.row_of = try arena.alloc(u32, n);
     @memset(out.row_of, none);
@@ -180,10 +185,12 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
         try layout_graph.layoutInto(arena, plan, in.circuits, &cache, p, models, in.strings, in.grid, joined[p].layout, &lb[row]);
         try reference_graph.referenceInto(arena, plan, ref_cache, p, models, joined[p].reference, &rb[row]);
     }
+    const top_layout = try topPortsOf(arena, &lb[0], &rb[0], in.controls.equivalence_points);
+    const top_reference = try topPortsOf(arena, &rb[0], &lb[0], in.controls.equivalence_points);
     for (order, lb, rb, out.layout, out.reference) |p, *l, *r, *lg, *rg| {
         const pins_model: ?StrId = if (p == 0) null else models[p];
-        lg.* = try l.finish(arena, try portsOf(arena, l, marks.layout[p], p), marks.layout, pins_model, joined_layout);
-        rg.* = try r.finish(arena, try portsOf(arena, r, marks.reference[p], p), marks.reference, pins_model, joined_reference);
+        lg.* = try l.finish(arena, if (p == 0) top_layout else try pinPortsOf(arena, l, marks.layout[p]), marks.layout, pins_model, joined_layout);
+        rg.* = try r.finish(arena, if (p == 0) top_reference else try pinPortsOf(arena, r, marks.reference[p]), marks.reference, pins_model, joined_reference);
     }
 
     // Bottom up: each kept child's pins in its reference ports' order.
@@ -219,13 +226,63 @@ pub fn compareInto(arena: Allocator, in: Inputs, out: *Compared) Error!void {
 
 // ---- private ----
 
-/// A built side's port nets: the top's, else its pins its parents keep.
-fn portsOf(arena: Allocator, b: *const cellgraph.Builder, used: []const bool, p: u32) Allocator.Error![]const u32 {
-    if (p == 0) return b.top_ports;
+/// A pair's pins below the top as its graph's ports.
+fn pinPortsOf(arena: Allocator, b: *const cellgraph.Builder, used: []const Use) Allocator.Error![]const Port {
     assert(used.len == b.pin_net.len);
-    var ports: std.ArrayList(u32) = .empty;
-    for (used, b.pin_net) |u, net| if (u) try ports.append(arena, net);
+    var ports: std.ArrayList(Port) = .empty;
+    for (used, b.pin_net) |u, net| if (u != .unused) try ports.append(arena, .{ .net = net, .use = u });
     return ports.items;
+}
+
+/// The top's ports on side `b`: its own, and a net a port of `other` is
+/// named after, as the flat comparison protects one (`lvs.compareTraced`).
+/// Each is a `.top_port`, unless `decisive` names pair nets (`lvs
+/// equivalence_points`) and `other` has its name: that one pairs.
+fn topPortsOf(arena: Allocator, b: *const cellgraph.Builder, other: *const cellgraph.Builder, decisive: bool) Allocator.Error![]const Port {
+    const theirs = try arena.alloc(StrId, other.nets);
+    const port_row = try arena.alloc(StrId, other.top_ports.len);
+    const named = namesInto(theirs, other.net_name.items);
+    var k: usize = 0;
+    for (other.top_ports) |net| if (other.net_name.items[net]) |name| {
+        port_row[k] = name;
+        k += 1;
+    };
+    const port_names = port_row[0..k];
+    std.mem.sortUnstable(StrId, port_names, {}, lessId);
+    var ports: std.ArrayList(Port) = .empty;
+    for (b.top_ports) |net| {
+        const name = b.net_name.items[net];
+        const pairs = decisive and name != null and contains(named, name.?);
+        try ports.append(arena, .{ .net = net, .use = if (pairs) .joined else .top_port });
+    }
+    for (b.net_name.items, 0..) |name, net| if (name) |id| {
+        if (contains(port_names, id)) try ports.append(arena, .{ .net = @intCast(net), .use = if (decisive) .joined else .top_port });
+    };
+    return ports.items;
+}
+
+/// The names of `from`, ascending, at the head of `into`.
+fn namesInto(into: []StrId, from: []const ?StrId) []const StrId {
+    assert(into.len == from.len);
+    var k: usize = 0;
+    for (from) |name| if (name) |id| {
+        into[k] = id;
+        k += 1;
+    };
+    std.mem.sortUnstable(StrId, into[0..k], {}, lessId);
+    return into[0..k];
+}
+
+fn lessId(_: void, a: StrId, b: StrId) bool {
+    return @backingInt(a) < @backingInt(b);
+}
+
+fn contains(sorted: []const StrId, id: StrId) bool {
+    return std.sort.binarySearch(StrId, sorted, id, struct {
+        fn order(want: StrId, item: StrId) std.math.Order {
+            return std.math.order(@backingInt(want), @backingInt(item));
+        }
+    }.order) != null;
 }
 
 /// Sets each cell device's pin roles on `side` from its pair's

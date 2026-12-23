@@ -1,14 +1,14 @@
 //! Label binding: placed `TEXT`s, a finished `GeometryStore` and the deck's
 //! label pairing → each label bound to the polygon it sits on, written into
 //! the `Provenance`'s `(PolyId, StrId)` rows (ascending by `PolyId`) and its
-//! black-box pins. One sweep in x per label row: each text tests only the
-//! shapes whose box spans its x. Ported from crates/ingest/src/provenance.rs
+//! black-box pins, and those on no shape listed apart (`unplaced`). One
+//! sweep in x per label row: each text tests only the shapes whose box
+//! spans its x. Ported from crates/ingest/src/provenance.rs
 //! (`resolve_labels`, `bind_all`, `claimed`, `bind_on_layer`, `in_hole_of`,
 //! `on_ring`).
 //!
 //! Contents:
-//! - `pub const Error = error{Unplaced} || Allocator.Error`
-//! - `pub fn resolveLabels(gpa: Allocator, p: *Provenance, store: *const GeometryStore, connectivity: *const Connectivity, unplaced: *PlacedLabel) Error!void`
+//! - `pub fn resolveLabels(gpa: Allocator, p: *Provenance, store: *const GeometryStore, connectivity: *const Connectivity) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -25,13 +25,6 @@ const Provenance = provenance.Provenance;
 const PlacedLabel = provenance.PlacedLabel;
 const Connectivity = @import("deck/tables.zig").Connectivity;
 
-/// `Unplaced`: a `TEXT` on a deck label layer, or a black-box pin on one,
-/// lies on no shape of any conductor its label rows name, holes counting as
-/// no shape, and no row of its names a global layer that has a shape;
-/// `unplaced` is that label. A dropped label would leave its net without
-/// its name.
-pub const Error = error{Unplaced} || Allocator.Error;
-
 /// The label columns binding reads.
 const Points = struct { xs: []const Dbu, ys: []const Dbu, layers: []const LayerId };
 
@@ -43,16 +36,22 @@ const Points = struct { xs: []const Dbu, ys: []const Dbu, layers: []const LayerI
 /// net everywhere (`connect global`), whether or not a shape is drawn under
 /// the text: a text no row finds a shape for binds that layer's lowest
 /// shape. A text on a layer no pairing row names binds nothing.
-pub fn resolveLabels(gpa: Allocator, p: *Provenance, store: *const GeometryStore, connectivity: *const Connectivity, unplaced: *PlacedLabel) Error!void {
+///
+/// A label, or a black-box pin, on a deck label layer that lies on no shape
+/// of any conductor its label rows name, holes counting as no shape, and
+/// that no row binds to a global layer, joins `p.unplaced`: its net is then
+/// without that name, so a caller that needs every label reads the list.
+pub fn resolveLabels(gpa: Allocator, p: *Provenance, store: *const GeometryStore, connectivity: *const Connectivity) Allocator.Error!void {
     assert(connectivity.label_layer.len == connectivity.label_names.len);
     const placed = p.placed.slice();
     const bound = try gpa.alloc(?PolyId, placed.len);
     defer gpa.free(bound);
     try bindAll(gpa, store, connectivity, .{ .xs = placed.items(.x), .ys = placed.items(.y), .layers = placed.items(.layer) }, bound);
+    p.unplaced.clearRetainingCapacity();
     p.labelled.clearRetainingCapacity();
     try p.labelled.appendSlice(gpa, p.attached.items);
     for (bound, 0..) |poly, i| {
-        if (try claimed(placed.get(i), poly, connectivity, unplaced)) |hit| try p.labelled.append(gpa, .{ .poly = hit, .name = placed.items(.name)[i] });
+        if (try claimed(gpa, placed.get(i), poly, connectivity, &p.unplaced)) |hit| try p.labelled.append(gpa, .{ .poly = hit, .name = placed.items(.name)[i] });
     }
     // Stable: equal ids keep arrival order, as `label` would have.
     std.mem.sort(provenance.Label, p.labelled.items, {}, lessPoly);
@@ -67,10 +66,17 @@ pub fn resolveLabels(gpa: Allocator, p: *Provenance, store: *const GeometryStore
     defer gpa.free(pin_bound);
     try bindAll(gpa, store, connectivity, .{ .xs = columns.items(.x), .ys = columns.items(.y), .layers = columns.items(.layer) }, pin_bound);
     p.box_pins.clearRetainingCapacity();
+    // A text both a label and a pin of its box (`text_depth all`) is one
+    // unplaced label.
+    const texts: u32 = @intCast(p.unplaced.items.len);
+    var listed: std.AutoHashMapUnmanaged(PlacedLabel, void) = .empty;
+    defer listed.deinit(gpa);
+    if (pins.len > 0) for (p.unplaced.items[0..texts]) |l| try listed.put(gpa, l, {});
     for (0..p.box_cell.items.len) |box| {
         const span = p.box_pin_start.items[box..][0..2];
         for (span[0]..span[1]) |i| {
-            if (try claimed(pins[i], pin_bound[i], connectivity, unplaced)) |hit| try p.box_pins.append(gpa, .{ .box = @intCast(box), .poly = hit, .name = pins[i].name });
+            if (pin_bound[i] == null and listed.contains(pins[i])) continue;
+            if (try claimed(gpa, pins[i], pin_bound[i], connectivity, &p.unplaced)) |hit| try p.box_pins.append(gpa, .{ .box = @intCast(box), .poly = hit, .name = pins[i].name });
         }
     }
 }
@@ -109,13 +115,12 @@ fn bindAll(gpa: Allocator, store: *const GeometryStore, connectivity: *const Con
     }
 }
 
-/// `poly`, the binding of `label`; `Unplaced` when `label` is on a label
-/// layer and bound nothing, null when it is on no label layer.
-fn claimed(label: PlacedLabel, poly: ?PolyId, connectivity: *const Connectivity, unplaced: *PlacedLabel) error{Unplaced}!?PolyId {
+/// `poly`, the binding of `label`; null when it bound nothing, `label` then
+/// in `unplaced` if it is on a label layer.
+fn claimed(gpa: Allocator, label: PlacedLabel, poly: ?PolyId, connectivity: *const Connectivity, unplaced: *std.ArrayList(PlacedLabel)) Allocator.Error!?PolyId {
     if (poly) |hit| return hit;
-    if (std.mem.indexOfScalar(LayerId, connectivity.label_layer, label.layer) == null) return null;
-    unplaced.* = label;
-    return error.Unplaced;
+    if (std.mem.indexOfScalar(LayerId, connectivity.label_layer, label.layer) != null) try unplaced.append(gpa, label);
+    return null;
 }
 
 /// For each label in `pending`, the lowest-id polygon on `layer` holding it
