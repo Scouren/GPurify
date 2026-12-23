@@ -18,6 +18,7 @@
 //! Contents:
 //! - `pub const Expr = struct`, `pub const Node = union(enum)`, `pub const Bound = union(enum)`
 //! - `pub inline fn layer(comptime name: []const u8) Expr`
+//! - `pub inline fn extent() Expr`
 //! - `pub inline fn placements(comptime patterns: []const []const u8) Expr`
 //! - `Expr.@"and"`, `@"or"`, `not`, `group`, `sized`, `sizedXy`, `gaps`, `gapsTo`, `overlapping`, `covering`,
 //!   `notCovering`, `extended`, `interacting`, `notInteracting`, `interactingCount`, `notInteractingCount`, `inside`, `outside`, `insidePart`,
@@ -323,6 +324,11 @@ const Range = struct { lo: i128, hi: i128, fault: ?[]const u8 };
 /// The plain layer `name`.
 pub inline fn layer(comptime name: []const u8) Expr {
     return .{ .node = .{ .layer = name } };
+}
+
+/// `extent()`: the box round every drawn shape. It names no layer.
+pub inline fn extent() Expr {
+    return .{ .node = .{ .op = .{ .op = .extent, .operands = &.{}, .chain = false } } };
 }
 
 /// `placements("pattern", ..)`: one box per placement of a matching cell.

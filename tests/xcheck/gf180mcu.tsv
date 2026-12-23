@@ -8,9 +8,11 @@
 #   check    the foundry deck's report categories for it
 #   status   one of (tests/foundry/ledger.zig `Status`):
 #     agrees          both sides have the rule, and on every structure compared
-#                     each gives the structure's verdict
+#                     each gives the structure's verdict; on a structure drawn
+#                     for another check both flag or neither does
 #     differs         both sides have the rule, and on some structure a side
-#                     does not; tests/xcheck/gf180mcu.differences.tsv names each
+#                     does not: tests/xcheck/gf180mcu.differences.tsv names each,
+#                     tests/xcheck/gf180mcu.cross.tsv those drawn for other checks
 #     ours_missing    the foundry deck reports `check`, pdks/gf180mcu.deck has
 #                     no rule for it (ours is -): GPurify is the side missing
 #     theirs_missing  pdks/gf180mcu.deck has the rule, the foundry deck reports
@@ -26,12 +28,12 @@
 # on 2/222 must stay clean, fail boxes on 3/222 must be flagged) and on every
 # gf180mcu_fd_sc_mcu7t5v0 cell (held clean).
 ours	foundry	check	status	note
-LPW.2b LPW.2b.notch	LPW.2b_LV LPW.2b_MV	LPW.2b_LV LPW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-NW.1a	NW.1a_LV NW.1a_MV	NW.1a_LV NW.1a_MV	agrees	
+LPW.2b LPW.2b.notch LPW.2b.corner	LPW.2b_LV LPW.2b_MV	LPW.2b_LV LPW.2b_MV	differs	on structures of other checks only (cross.tsv)
+NW.1a	NW.1a_LV NW.1a_MV	NW.1a_LV NW.1a_MV	differs	on structures of other checks only (cross.tsv)
 NW.1b	NW.1b_LV NW.1b_MV	NW.1b_LV NW.1b_MV	agrees	
-NW.5	NW.5_LV NW.5_MV	NW.5_LV NW.5_MV	agrees	
-PL.2_5V_n PL.2_5V_p	PL.2_MV	PL.2_MV	differs	The deck reads L from the gate's edges on COMP's edges; bent gates (SideEdge90) and a poly narrowed inside the channel are missed. Needs channel length (H).
-PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	agrees	
+NW.5	NW.5_LV NW.5_MV	NW.5_LV NW.5_MV	differs	on structures of other checks only (cross.tsv)
+PL.2_5V_n PL.2_5V_p PL.2_6V_n PL.2_6V_p	PL.2_MV	PL.2_MV	differs	on structures of other checks only (cross.tsv)
+PL.4	PL.4_LV PL.4_MV	PL.4_LV PL.4_MV	differs	on structures of other checks only (cross.tsv)
 OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	cap_mk_OFFGRID comp_OFFGRID comp_label_OFFGRID contact_OFFGRID dnwell_OFFGRID drc_bjt_OFFGRID dualgate_OFFGRID esd_OFFGRID esd_mk_OFFGRID fusetop_OFFGRID ldmos_xtor_OFFGRID lvpwell_OFFGRID metal1_OFFGRID metal1_label_OFFGRID metal1_res_OFFGRID metal2_OFFGRID metal2_label_OFFGRID metal2_res_OFFGRID metal3_OFFGRID metal3_dummy_OFFGRID metal3_label_OFFGRID metal3_res_OFFGRID metal4_OFFGRID metal4_dummy_OFFGRID metal4_label_OFFGRID metal5_OFFGRID metal5_dummy_OFFGRID metal5_label_OFFGRID metal6_res_OFFGRID metaltop_OFFGRID metaltop_dummy_OFFGRID metaltop_label_OFFGRID mos_cap_mk_OFFGRID mvpsd_OFFGRID mvsd_OFFGRID nat_OFFGRID nplus_OFFGRID nwell_OFFGRID otp_mk_OFFGRID pad_OFFGRID plfuse_OFFGRID poly2_OFFGRID poly2_dummy_OFFGRID poly2_label_OFFGRID pplus_OFFGRID res_mk_OFFGRID resistor_OFFGRID sab_OFFGRID v5_xtor_OFFGRID via1_OFFGRID via2_OFFGRID via3_OFFGRID via4_OFFGRID via5_OFFGRID border_OFFGRID comp_dummy_OFFGRID dev_wf_mk_OFFGRID diode_mk_OFFGRID efuse_mk_OFFGRID fhres_OFFGRID fusewindow_d_OFFGRID guard_ring_mk_OFFGRID hvpolyrs_OFFGRID ind_mk_OFFGRID latchup_mk_OFFGRID lvs_bjt_OFFGRID lvs_drain_OFFGRID lvs_io_OFFGRID lvs_rf_OFFGRID lvs_source_OFFGRID mcell_feol_mk_OFFGRID mdiode_OFFGRID metal1_blk_OFFGRID metal1_slot_OFFGRID metal2_blk_OFFGRID metal2_slot_OFFGRID metal3_blk_OFFGRID metal4_blk_OFFGRID metal4_res_OFFGRID metal5_blk_OFFGRID metal5_res_OFFGRID metaltop_blk_OFFGRID mim_l_mk_OFFGRID mtpmark_OFFGRID ndmy_OFFGRID neo_ee_mk_OFFGRID opc_drc_OFFGRID pmndmy_OFFGRID polyfuse_OFFGRID pr_bndry_OFFGRID probe_mk_OFFGRID schottky_diode_OFFGRID sramcore_OFFGRID ubmeplate_OFFGRID ubmparray_OFFGRID ubmpperi_OFFGRID well_diode_mk_OFFGRID ymtp_mk_OFFGRID zener_OFFGRID	agrees	
 ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	cap_mk_ACUTE comp_ACUTE comp_label_ACUTE contact_ACUTE dnwell_ACUTE drc_bjt_ACUTE dualgate_ACUTE esd_ACUTE esd_mk_ACUTE fusetop_ACUTE ldmos_xtor_ACUTE lvpwell_ACUTE metal1_ACUTE metal1_label_ACUTE metal1_res_ACUTE metal2_ACUTE metal2_label_ACUTE metal2_res_ACUTE metal3_ACUTE metal3_dummy_ACUTE metal3_label_ACUTE metal3_res_ACUTE metal4_ACUTE metal4_dummy_ACUTE metal4_label_ACUTE metal5_ACUTE metal5_dummy_ACUTE metal5_label_ACUTE metal6_res_ACUTE metaltop_ACUTE metaltop_dummy_ACUTE metaltop_label_ACUTE mos_cap_mk_ACUTE mvpsd_ACUTE mvsd_ACUTE nat_ACUTE nplus_ACUTE nwell_ACUTE otp_mk_ACUTE pad_ACUTE plfuse_ACUTE poly2_ACUTE poly2_dummy_ACUTE poly2_label_ACUTE pplus_ACUTE res_mk_ACUTE resistor_ACUTE sab_ACUTE v5_xtor_ACUTE via1_ACUTE via2_ACUTE via3_ACUTE via4_ACUTE via5_ACUTE border_ACUTE comp_dummy_ACUTE dev_wf_mk_ACUTE diode_mk_ACUTE efuse_mk_ACUTE fhres_ACUTE fusewindow_d_ACUTE guard_ring_mk_ACUTE hvpolyrs_ACUTE ind_mk_ACUTE latchup_mk_ACUTE lvs_bjt_ACUTE lvs_drain_ACUTE lvs_io_ACUTE lvs_rf_ACUTE lvs_source_ACUTE mcell_feol_mk_ACUTE mdiode_ACUTE metal1_blk_ACUTE metal1_slot_ACUTE metal2_blk_ACUTE metal2_slot_ACUTE metal3_blk_ACUTE metal4_blk_ACUTE metal4_res_ACUTE metal5_blk_ACUTE metal5_res_ACUTE metaltop_blk_ACUTE mim_l_mk_ACUTE mtpmark_ACUTE ndmy_ACUTE neo_ee_mk_ACUTE opc_drc_ACUTE pmndmy_ACUTE polyfuse_ACUTE pr_bndry_ACUTE probe_mk_ACUTE schottky_diode_ACUTE sramcore_ACUTE ubmeplate_ACUTE ubmparray_ACUTE ubmpperi_ACUTE well_diode_mk_ACUTE ymtp_mk_ACUTE zener_ACUTE	agrees	
 ANT.2 ANT.2.DG	ANT.16_i_ANT.2 ANT.16_ii_ANT.2	ANT.16_i_ANT.2 ANT.16_ii_ANT.2	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
@@ -46,155 +48,155 @@ ANT.11 ANT.11.DG	ANT.16_i_ANT.11 ANT.16_ii_ANT.11	ANT.16_i_ANT.11 ANT.16_ii_ANT.
 ANT.12 ANT.12.DG	ANT.16_i_ANT.12 ANT.16_ii_ANT.12	ANT.16_i_ANT.12 ANT.16_ii_ANT.12	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 ANT.13 ANT.13.DG	ANT.16_i_ANT.13 ANT.16_ii_ANT.13	ANT.16_i_ANT.13 ANT.16_ii_ANT.13	not_comparable	an ERC antenna rule: the cross-check runs GPurify's DRC only
 DN.1	DN.1	DN.1	agrees	
-DN.2a DN.2a.notch	DN.2a	DN.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-LPW.1_3.3V	LPW.1_LV	LPW.1_LV	agrees	
+DN.2a DN.2a.notch DN.2a.corner	DN.2a	DN.2a	differs	on structures of other checks only (cross.tsv)
+LPW.1_3.3V	LPW.1_LV	LPW.1_LV	differs	on structures of other checks only (cross.tsv)
 LPW.1_5V	LPW.1_MV	LPW.1_MV	agrees	
 LPW.3	LPW.3	LPW.3	agrees	
 LPW.11	LPW.11	LPW.11	agrees	
-NW.2a_3.3V NW.2a_3.3V.notch	NW.2a_LV	NW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-NW.2a_5V NW.2a_5V.notch	NW.2a_MV	NW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+NW.2a_3.3V NW.2a_3.3V.notch NW.2a_3.3V.corner	NW.2a_LV	NW.2a_LV	differs	on structures of other checks only (cross.tsv)
+NW.2a_5V NW.2a_5V.notch NW.2a_5V.corner	NW.2a_MV	NW.2a_MV	differs	on structures of other checks only (cross.tsv)
 NW.3	NW.3	NW.3	agrees	
-DF.1a_3.3V	DF.1a_LV	DF.1a_LV	agrees	
-DF.1a_5V	DF.1a_MV	DF.1a_MV	agrees	
+DF.1a_3.3V	DF.1a_LV	DF.1a_LV	differs	on structures of other checks only (cross.tsv)
+DF.1a_5V	DF.1a_MV	DF.1a_MV	differs	on structures of other checks only (cross.tsv)
 DF.1c	DF.1c	DF.1c	agrees	
-DF.2a_3.3V	DF.2a_LV	DF.2a_LV	agrees	
+DF.2a_3.3V	DF.2a_LV	DF.2a_LV	differs	on structures of other checks only (cross.tsv)
 DF.2a_5V	DF.2a_MV	DF.2a_MV	agrees	
 DF.2b	DF.2b	DF.2b	agrees	
-DF.3a_3.3V DF.3a_3.3V.notch	DF.3a_LV	DF.3a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DF.3a_5V DF.3a_5V.notch	DF.3a_MV	DF.3a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DF.3c_3.3V DF.3c_3.3V.notch	DF.3c_LV	DF.3c_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DF.4a_3.3V	DF.4a_LV	DF.4a_LV	agrees	
-DF.4a_5V	DF.4a_MV	DF.4a_MV	agrees	
-DF.4b_3.3V	DF.4b_LV	DF.4b_LV	agrees	
-DF.4b_5V	DF.4b_MV	DF.4b_MV	agrees	
-DF.4c_3.3V	DF.4c_LV	DF.4c_LV	agrees	
-DF.4c_5V	DF.4c_MV	DF.4c_MV	agrees	
-DF.4d_3.3V	DF.4d_LV	DF.4d_LV	agrees	
-DF.4d_5V	DF.4d_MV	DF.4d_MV	agrees	
-DF.4e_3.3V	DF.4e_LV	DF.4e_LV	agrees	
-DF.4e_5V	DF.4e_MV	DF.4e_MV	agrees	
-DF.5_3.3V	DF.5_LV	DF.5_LV	agrees	
-DF.5_5V	DF.5_MV	DF.5_MV	agrees	
-DF.6_3.3V	DF.6_LV	DF.6_LV	agrees	
-DF.6_5V	DF.6_MV	DF.6_MV	agrees	
-DF.7_3.3V	DF.7_LV	DF.7_LV	agrees	
+DF.3a_3.3V DF.3a_3.3V.notch DF.3a_3.3V.corner	DF.3a_LV	DF.3a_LV	differs	on structures of other checks only (cross.tsv)
+DF.3a_5V DF.3a_5V.notch DF.3a_5V.corner	DF.3a_MV	DF.3a_MV	agrees	
+DF.3c_3.3V DF.3c_3.3V.notch DF.3c_3.3V.corner	DF.3c_LV	DF.3c_LV	differs	on structures of other checks only (cross.tsv)
+DF.4a_3.3V	DF.4a_LV	DF.4a_LV	differs	on structures of other checks only (cross.tsv)
+DF.4a_5V	DF.4a_MV	DF.4a_MV	differs	on structures of other checks only (cross.tsv)
+DF.4b_3.3V	DF.4b_LV	DF.4b_LV	differs	on structures of other checks only (cross.tsv)
+DF.4b_5V	DF.4b_MV	DF.4b_MV	differs	on structures of other checks only (cross.tsv)
+DF.4c_3.3V	DF.4c_LV	DF.4c_LV	differs	on structures of other checks only (cross.tsv)
+DF.4c_5V	DF.4c_MV	DF.4c_MV	differs	on structures of other checks only (cross.tsv)
+DF.4d_3.3V	DF.4d_LV	DF.4d_LV	differs	on structures of other checks only (cross.tsv)
+DF.4d_5V	DF.4d_MV	DF.4d_MV	differs	on structures of other checks only (cross.tsv)
+DF.4e_3.3V	DF.4e_LV	DF.4e_LV	differs	on structures of other checks only (cross.tsv)
+DF.4e_5V	DF.4e_MV	DF.4e_MV	differs	on structures of other checks only (cross.tsv)
+DF.5_3.3V	DF.5_LV	DF.5_LV	differs	on structures of other checks only (cross.tsv)
+DF.5_5V	DF.5_MV	DF.5_MV	differs	on structures of other checks only (cross.tsv)
+DF.6_3.3V	DF.6_LV	DF.6_LV	differs	on structures of other checks only (cross.tsv)
+DF.6_5V	DF.6_MV	DF.6_MV	differs	on structures of other checks only (cross.tsv)
+DF.7_3.3V	DF.7_LV	DF.7_LV	differs	on structures of other checks only (cross.tsv)
 DF.7_5V	DF.7_MV	DF.7_MV	agrees	
-DF.8_3.3V	DF.8_LV	DF.8_LV	agrees	
-DF.8_5V	DF.8_MV	DF.8_MV	agrees	
-DF.9	DF.9	DF.9	agrees	
+DF.8_3.3V	DF.8_LV	DF.8_LV	differs	on structures of other checks only (cross.tsv)
+DF.8_5V	DF.8_MV	DF.8_MV	differs	on structures of other checks only (cross.tsv)
+DF.9	DF.9	DF.9	differs	on structures of other checks only (cross.tsv)
 DF.10	DF.10	DF.10	agrees	
 DF.13_3.3V	DF.13_LV	DF.13_LV	differs	The deck holds every point of the PCOMP within 20 um of a tap (tap_distance); the foundry grows the tap 20 um inside the Nwell and holds the PCOMP's nearest point, so a PCOMP whose near edge is 19.96 um away passes there. The deck applies 3.3 V rows to 5 V shapes too, and the mcu7t5v0 cells, tapless by design (taps are in the filltie cells), fail both decks' 5 V rows.
 DF.13_5V	DF.13_MV	DF.13_MV	differs	As DF.13_3.3V (nearest point against every point); the tapless mcu7t5v0 cells fail both decks: they are clean only in a row with filltie cells.
 DF.14_3.3V	DF.14_LV	DF.14_LV	differs	As DF.13_3.3V, for NCOMP to a substrate tap.
 DF.14_5V	DF.14_MV	DF.14_MV	differs	As DF.13_5V, for NCOMP to a substrate tap.
-DF.16_3.3V	DF.16_LV	DF.16_LV	agrees	
-DF.16_5V	DF.16_MV	DF.16_MV	agrees	
-DF.17_3.3V	DF.17_LV	DF.17_LV	agrees	
-DF.17_5V	DF.17_MV	DF.17_MV	agrees	
-DF.18	DF.18	DF.18	agrees	
-DF.19_3.3V	DF.19_LV	DF.19_LV	agrees	
-DF.19_5V	DF.19_MV	DF.19_MV	agrees	
+DF.16_3.3V	DF.16_LV	DF.16_LV	differs	on structures of other checks only (cross.tsv)
+DF.16_5V	DF.16_MV	DF.16_MV	differs	on structures of other checks only (cross.tsv)
+DF.17_3.3V	DF.17_LV	DF.17_LV	differs	on structures of other checks only (cross.tsv)
+DF.17_5V	DF.17_MV	DF.17_MV	differs	on structures of other checks only (cross.tsv)
+DF.18	DF.18	DF.18	differs	on structures of other checks only (cross.tsv)
+DF.19_3.3V	DF.19_LV	DF.19_LV	differs	on structures of other checks only (cross.tsv)
+DF.19_5V	DF.19_MV	DF.19_MV	differs	on structures of other checks only (cross.tsv)
 DV.1	DV.1	DV.1	agrees	
 DV.2 DV.2.notch	DV.2	DV.2	agrees	
 DV.3	DV.3	DV.3	agrees	
 DV.5	DV.5	DV.5	agrees	
-DV.6	DV.6	DV.6	agrees	
+DV.6	DV.6	DV.6	differs	on structures of other checks only (cross.tsv)
 DV.8	DV.8	DV.8	agrees	
-PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	agrees	
-PL.1_5V	PL.1_MV	PL.1_MV	agrees	
-PL.2_3.3V	PL.2_LV	PL.2_LV	differs	The deck reads L from the gate's edges on COMP's edges; a poly that narrows inside the channel (275 nm mid-gate) is missed. Needs channel length (H).
-PL.3a PL.3a.notch	PL.3a	PL.3a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-PL.5a_3.3V	PL.5a_LV	PL.5a_LV	agrees	
-PL.5a_5V	PL.5a_MV	PL.5a_MV	agrees	
+PL.1_3.3V	PL.1_LV PL.1a_LV PL.1a_MV	PL.1_LV PL.1a_LV PL.1a_MV	differs	on structures of other checks only (cross.tsv)
+PL.1_5V	PL.1_MV	PL.1_MV	differs	on structures of other checks only (cross.tsv)
+PL.2_3.3V	PL.2_LV	PL.2_LV	differs	on structures of other checks only (cross.tsv)
+PL.3a PL.3a.notch PL.3a.corner	PL.3a	PL.3a	differs	on structures of other checks only (cross.tsv)
+PL.5a_3.3V	PL.5a_LV	PL.5a_LV	differs	on structures of other checks only (cross.tsv)
+PL.5a_5V	PL.5a_MV	PL.5a_MV	differs	on structures of other checks only (cross.tsv)
 PL.8	PL.8	PL.8	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
-NP.1	NP.1	NP.1	agrees	
-NP.2 NP.2.notch	NP.2	NP.2	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-NP.5a	NP.5a	NP.5a	agrees	
+NP.1	NP.1	NP.1	differs	on structures of other checks only (cross.tsv)
+NP.2 NP.2.notch NP.2.corner	NP.2	NP.2	agrees	
+NP.5a	NP.5a	NP.5a	differs	on structures of other checks only (cross.tsv)
 NP.7	NP.7	NP.7	agrees	
 NP.8a	NP.8a	NP.8a	agrees	
 NP.8b	NP.8b	NP.8b	agrees	
-NP.9	NP.9	NP.9	agrees	
-NP.10	NP.10	NP.10	agrees	
-PP.1	PP.1	PP.1	agrees	
-PP.2 PP.2.notch	PP.2	PP.2	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-PP.5a	PP.5a	PP.5a	agrees	
+NP.9	NP.9	NP.9	differs	on structures of other checks only (cross.tsv)
+NP.10	NP.10	NP.10	differs	on structures of other checks only (cross.tsv)
+PP.1	PP.1	PP.1	differs	on structures of other checks only (cross.tsv)
+PP.2 PP.2.notch PP.2.corner	PP.2	PP.2	agrees	
+PP.5a	PP.5a	PP.5a	differs	on structures of other checks only (cross.tsv)
 PP.7	PP.7	PP.7	agrees	
 PP.8a	PP.8a	PP.8a	agrees	
 PP.8b	PP.8b	PP.8b	agrees	
-PP.9	PP.9	PP.9	agrees	
+PP.9	PP.9	PP.9	differs	on structures of other checks only (cross.tsv)
 PP.10	PP.10	PP.10	agrees	
 SB.1	SB.1	SB.1	agrees	
-SB.2 SB.2.notch	SB.2	SB.2	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+SB.2 SB.2.notch SB.2.corner	SB.2	SB.2	agrees	
 SB.3	SB.3	SB.3	agrees	
 SB.4	SB.4	SB.4	agrees	
-SB.5a	SB.5a	SB.5a	agrees	
+SB.5a	SB.5a	SB.5a	differs	on structures of other checks only (cross.tsv)
 SB.5b	SB.5b	SB.5b	agrees	
 SB.6	SB.6	SB.6	agrees	
-SB.7	SB.7	SB.7	differs	COMP flush with the SAB on two sides: KLayout's enclosed(euclidian) pairs the flush sides at 0 and so does GPurify, but the foundry deck turns its pairs into polygons (`.polygons`), where a pair at 0 has no area and vanishes, so its SB.7 passes the structure (GPurify fails closed).
+SB.7	SB.7	SB.7	differs	The foundry deck misses it: COMP flush with the SAB on two sides: KLayout's enclosed(euclidian) pairs the flush sides at 0 and so does GPurify, but the foundry deck turns its pairs into polygons (`.polygons`), where a pair at 0 has no area and vanishes, so its SB.7 passes the structure (GPurify fails closed).
 SB.9	SB.9	SB.9	differs	SAB flush with the Poly2 on two sides: GPurify's extension flags the flush sides (fails closed); the foundry's enclosed check passes it (catalog DRC-045 partial).
-SB.10	SB.10	SB.10	agrees	
-SB.11	SB.11	SB.11	agrees	
-SB.12	SB.12	SB.12	agrees	
+SB.10	SB.10	SB.10	differs	on structures of other checks only (cross.tsv)
+SB.11	SB.11	SB.11	differs	on structures of other checks only (cross.tsv)
+SB.12	SB.12	SB.12	differs	on structures of other checks only (cross.tsv)
 SB.13	SB.13	SB.13	agrees	
 ESD.1	ESD.1	ESD.1	agrees	
 ESD.2 ESD.2.notch	ESD.2	ESD.2	agrees	
 ESD.3a	ESD.3a	ESD.3a	agrees	
-ESD.4b	ESD.4b	ESD.4b	agrees	
+ESD.4b	ESD.4b	ESD.4b	differs	on structures of other checks only (cross.tsv)
 ESD.5a	ESD.5a	ESD.5a	agrees	
 ESD.5b	ESD.5b	ESD.5b	agrees	
 ESD.8	ESD.8	ESD.8	agrees	
 CO.1	CO.1	CO.1	agrees	
 CO.2a	CO.2a	CO.2a	agrees	
-CO.2b	CO.2b	CO.2b	differs	The deck reads 4x4 or larger as a cluster of more than 15 cuts (deck note): a 4-row by 2-column cluster at 0.22 um beside a 4x4 array is missed, and the long contact clusters of the 16x and 20x mcu7t5v0 buffers and inverters, which are not 4x4 arrays, are flagged.
-CO.3	CO.3	CO.3	agrees	
-CO.4	CO.4	CO.4	agrees	
+CO.2b	CO.2b	CO.2b	agrees	
+CO.3	CO.3	CO.3	differs	on structures of other checks only (cross.tsv)
+CO.4	CO.4	CO.4	differs	on structures of other checks only (cross.tsv)
 CO.6	CO.6	CO.6	agrees	
-CO.7	CO.7	CO.7	agrees	
-CO.8	CO.8	CO.8	agrees	
-M1.1	M1.1	M1.1	agrees	
-M1.2a M1.2a.notch	M1.2a	M1.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M1.2b	M1.2b	M1.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+CO.7	CO.7	CO.7	differs	on structures of other checks only (cross.tsv)
+CO.8	CO.8	CO.8	differs	on structures of other checks only (cross.tsv)
+M1.1	M1.1	M1.1	differs	on structures of other checks only (cross.tsv)
+M1.2a M1.2a.notch M1.2a.corner	M1.2a	M1.2a	agrees	
+M1.2b M1.2b.diag M1.2b.diag2	M1.2b	M1.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M1.2b.diag).
 M1.3	M1.3	M1.3	agrees	
 M1.4	M1.4	M1.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M2.1	M2.1	M2.1	agrees	
-M2.2a M2.2a.notch	M2.2a	M2.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M2.2b	M2.2b	M2.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M2.2a M2.2a.notch M2.2a.corner	M2.2a	M2.2a	agrees	
+M2.2b M2.2b.diag M2.2b.diag2	M2.2b	M2.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M2.2b.diag).
 M2.3	M2.3	M2.3	agrees	
 M2.4	M2.4	M2.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M3.1	M3.1	M3.1	agrees	
-M3.2a M3.2a.notch	M3.2a	M3.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M3.2b	M3.2b	M3.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M3.2a M3.2a.notch M3.2a.corner	M3.2a	M3.2a	agrees	
+M3.2b M3.2b.diag M3.2b.diag2	M3.2b	M3.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M3.2b.diag).
 M3.3	M3.3	M3.3	agrees	
 M3.4	M3.4	M3.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M4.1	M4.1	M4.1	agrees	
-M4.2a M4.2a.notch	M4.2a	M4.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M4.2b	M4.2b	M4.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M4.2a M4.2a.notch M4.2a.corner	M4.2a	M4.2a	agrees	
+M4.2b M4.2b.diag M4.2b.diag2	M4.2b	M4.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M4.2b.diag).
 M4.3	M4.3	M4.3	agrees	
 M4.4	M4.4	M4.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M5.1	M5.1	M5.1	agrees	
-M5.2a M5.2a.notch	M5.2a	M5.2a	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-M5.2b	M5.2b	M5.2b	differs	Both sides miss the two fail structures: each puts a 45-degree square 10.05 um across, wide under the rule text's "length & width > 10um", beside a small shape. The foundry deck takes wide metal as sized(-5um, 0).sized(0, -5um).sized(5um, 0).sized(0, 5um) & metal, and KLayout's one-axis sizing moves a 45-degree edge 5 um along x, then along y: |x| + |y| <= 7107 becomes <= 2107, then nothing, so it finds no wide metal there; GPurify takes the same chain on a layer with a 45-degree edge (DRC-037) and misses with it
+M5.2a M5.2a.notch M5.2a.corner	M5.2a	M5.2a	agrees	
+M5.2b M5.2b.diag M5.2b.diag2	M5.2b	M5.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M5.2b.diag).
 M5.3	M5.3	M5.3	agrees	
 M5.4	M5.4	M5.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
-V1.1	V1.1	V1.1	agrees	
-V1.2a	V1.2a	V1.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V1.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V1.2b	V1.2b	V1.2b	differs	The deck reads 4x4 or larger as a cluster of more than 15 cuts (deck note): a 4x4 array less one corner plus one cut at 0.26 um is held to 0.36 um.
+V1.1	V1.1	V1.1	differs	on structures of other checks only (cross.tsv)
+V1.2a V1.2a.corner	V1.2a	V1.2a	agrees	
+V1.2b	V1.2b	V1.2b	differs	on structures of other checks only (cross.tsv)
 V1.4a	V1.4a	V1.4a	agrees	
-V2.1	V2.1	V2.1	agrees	
-V2.2a	V2.2a	V2.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V2.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V2.2b	V2.2b	V2.2b	differs	As V1.2b.
+V2.1	V2.1	V2.1	differs	on structures of other checks only (cross.tsv)
+V2.2a V2.2a.corner	V2.2a	V2.2a	agrees	
+V2.2b	V2.2b	V2.2b	differs	on structures of other checks only (cross.tsv)
 V2.4a	V2.4a	V2.4a	agrees	
-V3.1	V3.1	V3.1	agrees	
-V3.2a	V3.2a	V3.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V3.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V3.2b	V3.2b	V3.2b	differs	As V1.2b.
+V3.1	V3.1	V3.1	differs	on structures of other checks only (cross.tsv)
+V3.2a V3.2a.corner	V3.2a	V3.2a	agrees	
+V3.2b	V3.2b	V3.2b	differs	on structures of other checks only (cross.tsv)
 V3.4a	V3.4a	V3.4a	agrees	
-V4.1	V4.1	V4.1	agrees	
-V4.2a	V4.2a	V4.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V4.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V4.2b	V4.2b	V4.2b	differs	As V1.2b.
+V4.1	V4.1	V4.1	differs	on structures of other checks only (cross.tsv)
+V4.2a V4.2a.corner	V4.2a	V4.2a	agrees	
+V4.2b	V4.2b	V4.2b	differs	on structures of other checks only (cross.tsv)
 V4.4a	V4.4a	V4.4a	agrees	
-V5.1	V5.1	V5.1	agrees	
-V5.2a	V5.2a	V5.2a	differs	The fd_pv Singular fail (two vias meeting only at a corner): GPurify reads them as one figure (the connected corner model), which V5.1 flags as not 260 x 260 nm; the foundry's KLayout space flags it as 0 spacing. Compared since H12: the unit layout's 45-degree metal no longer refuses the run.
-V5.2b	V5.2b	V5.2b	differs	As V1.2b.
+V5.1	V5.1	V5.1	differs	on structures of other checks only (cross.tsv)
+V5.2a V5.2a.corner	V5.2a	V5.2a	agrees	
+V5.2b	V5.2b	V5.2b	differs	on structures of other checks only (cross.tsv)
 V5.4a	V5.4a	V5.4a	agrees	
 V2.3b	V2.3b	V2.3b	agrees	
 V3.3b	V3.3b	V3.3b	agrees	
@@ -215,7 +217,7 @@ MIMTM.8a	MIMTM.8a	MIMTM.8a	agrees
 MIMTM.9	MIMTM.9	MIMTM.9	agrees	
 NAT.1	NAT.1	NAT.1	agrees	
 NAT.2	NAT.2	NAT.2	agrees	
-NAT.3	NAT.3	NAT.3	agrees	
+NAT.3	NAT.3	NAT.3	differs	on structures of other checks only (cross.tsv)
 NAT.7 NAT.7.notch	NAT.7	NAT.7	agrees	
 PRES.1	PRES.1	PRES.1	agrees	
 PRES.2	PRES.2	PRES.2	agrees	
@@ -229,9 +231,9 @@ LRES.3	LRES.3	LRES.3	agrees
 LRES.4	LRES.4	LRES.4	agrees	
 LRES.5	LRES.5	LRES.5	agrees	
 LRES.7	LRES.7	LRES.7	agrees	
-HRES.1 HRES.1.notch	HRES.1	HRES.1	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+HRES.1 HRES.1.notch HRES.1.corner	HRES.1	HRES.1	agrees	
 HRES.2	HRES.2	HRES.2	agrees	
-HRES.3 HRES.3.notch	HRES.3	HRES.3	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
+HRES.3 HRES.3.notch HRES.3.corner	HRES.3	HRES.3	agrees	
 HRES.4	HRES.4	HRES.4	agrees	
 HRES.5	HRES.5	HRES.5	agrees	
 HRES.6	HRES.6	HRES.6	agrees	
@@ -259,11 +261,11 @@ DS.6v0	DS.6v0	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck ha
 LPW.12	LPW.12	LPW.12	agrees	
 NW.4	NW.4	NW.4	agrees	
 NW.6	NW.6	NW.6	agrees	
-DV.7	DV.7	DV.7	agrees	
+DV.7	DV.7	DV.7	differs	on structures of other checks only (cross.tsv)
 PL.9	PL.9	PL.9	agrees	
-PL.11	PL.11	PL.11	agrees	
+PL.11	PL.11	PL.11	differs	on structures of other checks only (cross.tsv)
 PL.12	PL.12	PL.12	agrees	
-SB.8	SB.8	SB.8	agrees	
+SB.8	SB.8	SB.8	differs	on structures of other checks only (cross.tsv)
 ESD.3b	ESD.3b	ESD.3b	agrees	
 ESD.7	ESD.7	ESD.7	agrees	
 ESD.9	ESD.9	ESD.9	agrees	
@@ -274,376 +276,375 @@ NAT.10	NAT.10	NAT.10	agrees
 NAT.11	NAT.11	NAT.11	agrees	
 NAT.12	NAT.12	NAT.12	agrees	
 V1.3a	V1.3a	V1.3a	agrees	
-DF.11	DF.11	DF.11	differs	The deck reads each straight butting edge (an L-shaped butt of 220 + 80 nm fails); the foundry reads the butted COMP's width (300 nm passes).
--	ANT.16_iii_ANT.14_M4_MIMB	ANT.16_iii_ANT.14_M4_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.14_M5_MIMB	ANT.16_iii_ANT.14_M5_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.14_MT_MIMB	ANT.16_iii_ANT.14_MT_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.15_V3_MIMB	ANT.16_iii_ANT.15_V3_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	ANT.14/ANT.15 MIM-area antenna: the gate is FuseTop, left out (deck note)
--	BJT.1	BJT.1	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
--	BJT.2	BJT.2	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
--	BJT.3	BJT.3	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
-CO.5a	CO.5a	CO.5a	agrees	
-CO.5b	CO.5b	CO.5b	agrees	
-CO.6a	CO.6a	CO.6a	differs	GPurify holds a contact on Metal1 narrower than 0.34 um to 0.06 um on both ends of one axis (enclosure opposite, below 0.34 um); the foundry reads only an end of line, an edge shorter than 0.34 um between two edges at least 0.24 um long. The contact at the narrow L-shaped Metal1 corner of gf180mcu_fd_sc_mcu7t5v0__oai33_2 (0.05 and 0.055 um on its short sides) is flagged by GPurify only.
--	CO.6b	CO.6b	ours_missing	contact implant overlap on butted COMP / end-of-line overlap: needs edge checks (deck: waiting)
--	CO.9	CO.9	ours_missing	contact straddling a butting edge: no forbidden row yet
--	CUP.2	CUP.2	ours_missing	circuit-under-pad option: left out
--	CUP.3	CUP.3	ours_missing	circuit-under-pad option: left out
--	DCF.11a	DCF.11a	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.12	DCF.12	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.1a	DCF.1a	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.1b	DCF.1b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.2b	DCF.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.4	DCF.4	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.5	DCF.5	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.6a	DCF.6a	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.6b	DCF.6b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.6c	DCF.6c	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.6d	DCF.6d	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DCF.8a	DCF.8a	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DE.2	DE.2	ours_missing	DE.* left out (deck note)
--	DE.3	DE.3	ours_missing	DE.* left out (deck note)
--	DE.4	DE.4	ours_missing	DE.* left out (deck note)
--	DF.12	DF.12	ours_missing	COMP outside both implants, but under the schottky marker: the rule is not written
--	DF.3b	DF.3b	ours_missing	butted COMP space: needs edge checks
--	DF.3c_MV	DF.3c_MV	ours_missing	the deck states DF.3c at 3.3 V only
--	DM1.2b	DM1.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM1.3	DM1.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM1.8	DM1.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM2.2b	DM2.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM2.3	DM2.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM2.8	DM2.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM3.2b	DM3.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM3.3	DM3.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM3.8	DM3.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM4.2b	DM4.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM4.3	DM4.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM4.8	DM4.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM5.2b	DM5.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM5.3	DM5.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM5.8	DM5.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM6.2b	DM6.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM6.3	DM6.3	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DM6.8	DM6.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
-DN.2b	DN.2b	DN.2b	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-DN.3	DN.3	DN.3	differs	The foundry counts a PCOMP ring only when its hole meets exactly one DNWELL (interacting(dnwell, 1..1)); GPurify reads any ring whose hole holds the DNWELL, so a DNWELL with no ring of its own inside a larger ring holding several (the unit structures' frame) passes here.
--	DPF.1	DPF.1	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.11	DPF.11	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.14	DPF.14	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.16	DPF.16	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.19	DPF.19	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.2b	DPF.2b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.4	DPF.4	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.5	DPF.5	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.6a	DPF.6a	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.6b	DPF.6b	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.6c	DPF.6c	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.6d	DPF.6d	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.8	DPF.8	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DPF.9	DPF.9	ours_missing	dummy-fill rules: left out (the deck checks fill only through density)
--	DV.9	DV.9	ours_missing	3.3 V and 5 V PMOS in one NWELL: left out (deck note)
--	EF.01	EF.01	ours_missing	eFuse section: left out
--	EF.02	EF.02	ours_missing	eFuse section: left out
--	EF.03	EF.03	ours_missing	eFuse section: left out
--	EF.04a	EF.04a	ours_missing	eFuse section: left out
--	EF.04b	EF.04b	ours_missing	eFuse section: left out
--	EF.04c	EF.04c	ours_missing	eFuse section: left out
--	EF.04d	EF.04d	ours_missing	eFuse section: left out
--	EF.05	EF.05	ours_missing	eFuse section: left out
--	EF.06	EF.06	ours_missing	eFuse section: left out
--	EF.07	EF.07	ours_missing	eFuse section: left out
--	EF.08	EF.08	ours_missing	eFuse section: left out
--	EF.09	EF.09	ours_missing	eFuse section: left out
--	EF.10	EF.10	ours_missing	eFuse section: left out
--	EF.11	EF.11	ours_missing	eFuse section: left out
--	EF.12	EF.12	ours_missing	eFuse section: left out
--	EF.13	EF.13	ours_missing	eFuse section: left out
--	EF.14	EF.14	ours_missing	eFuse section: left out
--	EF.15	EF.15	ours_missing	eFuse section: left out
--	EF.16a	EF.16a	ours_missing	eFuse section: left out
--	EF.16b	EF.16b	ours_missing	eFuse section: left out
--	EF.17	EF.17	ours_missing	eFuse section: left out
--	EF.18	EF.18	ours_missing	eFuse section: left out
--	EF.19	EF.19	ours_missing	eFuse section: left out
--	EF.20	EF.20	ours_missing	eFuse section: left out
--	EF.21	EF.21	ours_missing	eFuse section: left out
--	EF.22a	EF.22a	ours_missing	eFuse section: left out
--	EF.22b	EF.22b	ours_missing	eFuse section: left out
--	ESD.10	ESD.10	ours_missing	LVS_IO coverage of the I/O MOS active area: the rule is not written (deck: lvs_io.unwritten)
+DF.11	DF.11	DF.11	agrees	
+-	ANT.16_iii_ANT.14_M4_MIMB	ANT.16_iii_ANT.14_M4_MIMB	ours_missing	no such place in the stack: the deck is the 6-metal stack, whose MIM plate sits on Metal5 under Via5; Metal4 touches no plate (the foundry row is for the stack whose top metal it is)
+-	ANT.16_iii_ANT.14_M5_MIMB	ANT.16_iii_ANT.14_M5_MIMB	ours_missing	no such place in the stack: the MIM plate is above Metal5 and no cut joins the two (the foundry row is for the 5-metal stack, whose top metal Metal5 is)
+-	ANT.16_iii_ANT.14_MT_MIMB	ANT.16_iii_ANT.14_MT_MIMB	ours_missing	antenna_electrical measures it; FuseTop is no conductor yet: no pinned source states its sheet resistance or thickness, and a conductor without them has EM.14.* and ir_drop refused
+-	ANT.16_iii_ANT.15_V3_MIMB	ANT.16_iii_ANT.15_V3_MIMB	ours_missing	no such place in the stack: the deck is the 6-metal stack, whose MIM plate sits on Metal5 under Via5; Via3 touches no plate (the foundry row is for the stack whose top metal it is)
+-	ANT.16_iii_ANT.15_V4_MIMB	ANT.16_iii_ANT.15_V4_MIMB	ours_missing	no such place in the stack: Via4 is under Metal5, the MIM plate above it (the foundry row is for the 5-metal stack)
+-	ANT.16_iii_ANT.15_V5_MIMB	ANT.16_iii_ANT.15_V5_MIMB	ours_missing	cannot exceed its limit in this stack: before MetalTop is etched the Via5 cuts joined to a plate are those on it, at most its own area against a limit of 20 times (the foundry deck joins the plate to Metal5 through the same cut and counts the cuts beside it)
+BJT.1	BJT.1	BJT.1	agrees	
+BJT.2	BJT.2	BJT.2	differs	on structures of other checks only (cross.tsv)
+BJT.3	BJT.3	BJT.3	agrees	
+CO.5a	CO.5a	CO.5a	differs	on structures of other checks only (cross.tsv)
+CO.5b	CO.5b	CO.5b	differs	on structures of other checks only (cross.tsv)
+CO.6a	CO.6a	CO.6a	differs	on structures of other checks only (cross.tsv)
+CO.6b CO.6b.v	CO.6b	CO.6b	differs	on structures of other checks only (cross.tsv)
+CO.9	CO.9	CO.9	agrees	
+CUP.2_M1 CUP.2_M2 CUP.2_M3 CUP.2_M4 CUP.2_M5 CUP.2_M6	CUP.2	CUP.2	agrees	
+CUP.3_M1 CUP.3_M2 CUP.3_M3 CUP.3_M4 CUP.3_M5 CUP.3_M6	CUP.3	CUP.3	agrees	
+DCF.11a	DCF.11a	DCF.11a	agrees	
+DCF.12	DCF.12	DCF.12	agrees	
+DCF.1a	DCF.1a	DCF.1a	agrees	
+DCF.1b	DCF.1b	DCF.1b	agrees	
+DCF.1d	DCF.1d	DCF.1d	agrees	
+DCF.2b DCF.2b.notch DCF.2b.corner	DCF.2b	DCF.2b	agrees	
+DCF.4	DCF.4	DCF.4	agrees	
+DCF.5	DCF.5	DCF.5	agrees	
+DCF.6a	DCF.6a	DCF.6a	agrees	
+DCF.6b	DCF.6b	DCF.6b	agrees	
+DCF.6c	DCF.6c	DCF.6c	agrees	
+DCF.6d	DCF.6d	DCF.6d	agrees	
+DCF.8a	DCF.8a	DCF.8a	agrees	
+DE.2	DE.2	DE.2	agrees	
+DE.3	DE.3	DE.3	agrees	
+DE.4 DE.4.notch DE.4.corner	DE.4	DE.4	agrees	
+DF.12	DF.12	DF.12	agrees	
+DF.3b	DF.3b	DF.3b	agrees	
+DF.3c_5V	DF.3c_MV	DF.3c_MV	agrees	
+DM1.2b DM1.2b.notch DM1.2b.corner	DM1.2b	DM1.2b	agrees	
+DM1.3	DM1.3	DM1.3	agrees	
+DM1.8	DM1.8	DM1.8	agrees	
+DM2.2b DM2.2b.notch DM2.2b.corner	DM2.2b	DM2.2b	agrees	
+DM2.3	DM2.3	DM2.3	agrees	
+DM2.8	DM2.8	DM2.8	agrees	
+DM3.2b DM3.2b.notch DM3.2b.corner	DM3.2b	DM3.2b	agrees	
+DM3.3	DM3.3	DM3.3	agrees	
+DM3.8	DM3.8	DM3.8	agrees	
+DM4.2b DM4.2b.notch DM4.2b.corner	DM4.2b	DM4.2b	agrees	
+DM4.3	DM4.3	DM4.3	agrees	
+DM4.8	DM4.8	DM4.8	agrees	
+DM5.2b DM5.2b.notch DM5.2b.corner	DM5.2b	DM5.2b	agrees	
+DM5.3	DM5.3	DM5.3	agrees	
+DM5.8	DM5.8	DM5.8	agrees	
+DM6.2b DM6.2b.notch DM6.2b.corner	DM6.2b	DM6.2b	agrees	
+DM6.3	DM6.3	DM6.3	agrees	
+DM6.8	DM6.8	DM6.8	agrees	
+DN.2b	DN.2b	DN.2b	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by DN.2a.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+DN.3	DN.3	DN.3	differs	on structures of other checks only (cross.tsv)
+DPF.1	DPF.1	DPF.1	agrees	
+DPF.11	DPF.11	DPF.11	agrees	
+DPF.14	DPF.14	DPF.14	agrees	
+DPF.16	DPF.16	DPF.16	agrees	
+DPF.19	DPF.19	DPF.19	agrees	
+DPF.2b DPF.2b.notch DPF.2b.corner	DPF.2b	DPF.2b	agrees	
+DPF.4	DPF.4	DPF.4	agrees	
+DPF.5	DPF.5	DPF.5	agrees	
+DPF.6a	DPF.6a	DPF.6a	agrees	
+DPF.6b	DPF.6b	DPF.6b	agrees	
+DPF.6c	DPF.6c	DPF.6c	agrees	
+DPF.6d	DPF.6d	DPF.6d	agrees	
+DPF.8	DPF.8	DPF.8	agrees	
+DPF.9	DPF.9	DPF.9	agrees	
+DV.9	DV.9	DV.9	agrees	
+EF.01	EF.01	EF.01	agrees	
+EF.02 EF.02.max	EF.02	EF.02	agrees	
+EF.03	EF.03	EF.03	differs	on structures of other checks only (cross.tsv)
+EF.04a EF.04a.out	EF.04a	EF.04a	agrees	
+EF.04b	EF.04b	EF.04b	agrees	
+EF.04c	EF.04c	EF.04c	agrees	
+EF.04d	EF.04d	EF.04d	agrees	
+EF.05 EF.05.out	EF.05	EF.05	agrees	
+EF.06	EF.06	EF.06	differs	on structures of other checks only (cross.tsv)
+EF.07	EF.07	EF.07	differs	on structures of other checks only (cross.tsv)
+EF.08	EF.08	EF.08	differs	on structures of other checks only (cross.tsv)
+EF.09	EF.09	EF.09	agrees	
+EF.10 EF.10.notch EF.10.corner	EF.10	EF.10	differs	on structures of other checks only (cross.tsv)
+EF.11 EF.11.notch EF.11.corner	EF.11	EF.11	agrees	
+EF.12	EF.12	EF.12	differs	on structures of other checks only (cross.tsv)
+EF.13	EF.13	EF.13	differs	on structures of other checks only (cross.tsv)
+EF.14	EF.14	EF.14	agrees	
+EF.15	EF.15	EF.15	agrees	
+EF.16a	EF.16a	EF.16a	agrees	
+EF.16b	EF.16b	EF.16b	agrees	
+EF.17 EF.17.notch EF.17.corner	EF.17	EF.17	agrees	
+EF.18	EF.18	EF.18	agrees	
+EF.19	EF.19	EF.19	agrees	
+EF.20	EF.20	EF.20	differs	on structures of other checks only (cross.tsv)
+EF.21	EF.21	EF.21	differs	on structures of other checks only (cross.tsv)
+EF.22a	EF.22a	EF.22a	agrees	
+EF.22b	EF.22b	EF.22b	agrees	
+ESD.10	ESD.10	ESD.10	agrees	
 ESD.4a	ESD.4a	ESD.4a	agrees	
 ESD.6	ESD.6	ESD.6	agrees	
 ESD.pl	ESD.pl	ESD.pl	agrees	
--	GR.1	GR.1	ours_missing	guard-ring rules: left out
--	GR.11	GR.11	ours_missing	guard-ring rules: left out
--	GR.2	GR.2	ours_missing	guard-ring rules: left out
--	GR.3	GR.3	ours_missing	guard-ring rules: left out
--	GR.4	GR.4	ours_missing	guard-ring rules: left out
--	GR.6	GR.6	ours_missing	guard-ring rules: left out
--	HRES.10	HRES.10	ours_missing	RES_MK marking rules: left out
--	HRES.12a	HRES.12a	ours_missing	RES_MK marking rules: left out
--	HRES.12b	HRES.12b	ours_missing	RES_MK marking rules: left out
--	HRES.9	HRES.9	ours_missing	SAB overlap in the resistor's width direction: needs edge checks (deck: waiting)
-LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
--	LPW.5	LPW.5	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
+GR.1 GR.1.out	GR.1	GR.1	agrees	
+GR.11	GR.11	GR.11	agrees	
+GR.2	GR.2	GR.2	agrees	
+GR.3	GR.3	GR.3	agrees	
+GR.4_M1 GR.4_M2 GR.4_M3 GR.4_M4 GR.4_M5 GR.4_M6	GR.4	GR.4	agrees	
+GR.6	GR.6	GR.6	agrees	
+HRES.10 HRES.10.out	HRES.10	HRES.10	differs	on structures of other checks only (cross.tsv)
+HRES.12a	HRES.12a	HRES.12a	agrees	
+HRES.12b HRES.12b.big	HRES.12b	HRES.12b	agrees	
+HRES.9 HRES.9.on HRES.9.hole HRES.9.end	HRES.9	HRES.9	agrees	
+LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+LPW.2a_5V	LPW.2a_MV	LPW.2a_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+LPW.5	LPW.5	LPW.5	agrees	
 LRES.6	LRES.6	LRES.6	agrees	
--	LRES.9a	LRES.9a	ours_missing	RES_MK marking rules: left out
--	LRES.9b	LRES.9b	ours_missing	RES_MK marking rules: left out
--	LVS_BJT.1	LVS_BJT.1	ours_missing	vertical BJT rules: the BJTs are not recognised (deck note)
--	MC.1	MC.1	ours_missing	mcell rules: left out
--	MC.2	MC.2	ours_missing	mcell rules: left out
--	MC.3	MC.3	ours_missing	mcell rules: left out
--	MC.4	MC.4	ours_missing	mcell rules: left out
--	MDN.1	MDN.1	ours_missing	LDMOS section: left out
--	MDN.10a	MDN.10a	ours_missing	LDMOS section: left out
--	MDN.10b	MDN.10b	ours_missing	LDMOS section: left out
--	MDN.10c	MDN.10c	ours_missing	LDMOS section: left out
--	MDN.10d	MDN.10d	ours_missing	LDMOS section: left out
--	MDN.10ei	MDN.10ei	ours_missing	LDMOS section: left out
--	MDN.10eii	MDN.10eii	ours_missing	LDMOS section: left out
--	MDN.10f	MDN.10f	ours_missing	LDMOS section: left out
--	MDN.11	MDN.11	ours_missing	LDMOS section: left out
--	MDN.12	MDN.12	ours_missing	LDMOS section: left out
--	MDN.13a	MDN.13a	ours_missing	LDMOS section: left out
--	MDN.13b	MDN.13b	ours_missing	LDMOS section: left out
--	MDN.13c	MDN.13c	ours_missing	LDMOS section: left out
--	MDN.13d	MDN.13d	ours_missing	LDMOS section: left out
--	MDN.14	MDN.14	ours_missing	LDMOS section: left out
--	MDN.15a	MDN.15a	ours_missing	LDMOS section: left out
--	MDN.15b	MDN.15b	ours_missing	LDMOS section: left out
-MDN.17 MDN.17.pcomp	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning) and its second clause, a forbidden row: the cross-check runs GPurify's DRC only, and does not run the ldnmos unit cells (their other rows are ours_missing)
--	MDN.2a	MDN.2a	ours_missing	LDMOS section: left out
--	MDN.2b	MDN.2b	ours_missing	LDMOS section: left out
--	MDN.3a	MDN.3a	ours_missing	LDMOS section: left out
--	MDN.3b	MDN.3b	ours_missing	LDMOS section: left out
--	MDN.4a	MDN.4a	ours_missing	LDMOS section: left out
--	MDN.4b	MDN.4b	ours_missing	LDMOS section: left out
--	MDN.5ai	MDN.5ai	ours_missing	LDMOS section: left out
--	MDN.5aii	MDN.5aii	ours_missing	LDMOS section: left out
--	MDN.5b	MDN.5b	ours_missing	LDMOS section: left out
--	MDN.5c	MDN.5c	ours_missing	LDMOS section: left out
--	MDN.6	MDN.6	ours_missing	LDMOS section: left out
--	MDN.6a	MDN.6a	ours_missing	LDMOS section: left out
--	MDN.7	MDN.7	ours_missing	LDMOS section: left out
--	MDN.7a	MDN.7a	ours_missing	LDMOS section: left out
--	MDN.8a	MDN.8a	ours_missing	LDMOS section: left out
--	MDN.8b	MDN.8b	ours_missing	LDMOS section: left out
--	MDN.9	MDN.9	ours_missing	LDMOS section: left out
--	MDP.1	MDP.1	ours_missing	LDMOS section: left out
--	MDP.10	MDP.10	ours_missing	LDMOS section: left out
--	MDP.10a	MDP.10a	ours_missing	LDMOS section: left out
--	MDP.10b	MDP.10b	ours_missing	LDMOS section: left out
--	MDP.11	MDP.11	ours_missing	LDMOS section: left out
--	MDP.12	MDP.12	ours_missing	LDMOS section: left out
--	MDP.13a	MDP.13a	ours_missing	LDMOS section: left out
--	MDP.13b	MDP.13b	ours_missing	LDMOS section: left out
--	MDP.13c	MDP.13c	ours_missing	LDMOS section: left out
--	MDP.15	MDP.15	ours_missing	LDMOS section: left out
--	MDP.16a	MDP.16a	ours_missing	LDMOS section: left out
--	MDP.16b	MDP.16b	ours_missing	LDMOS section: left out
-MDP.17a	MDP.17a	MDP.17a	not_comparable	an ERC guard_ring row: the cross-check runs GPurify's DRC only, and does not run the ldpmos unit cells
-MDP.17c	MDP.17c	MDP.17c	not_comparable	the cross-check does not run the ldpmos unit cells (their other rows are ours_missing)
--	MDP.1a	MDP.1a	ours_missing	LDMOS section: left out
--	MDP.2	MDP.2	ours_missing	LDMOS section: left out
--	MDP.3	MDP.3	ours_missing	LDMOS section: left out
--	MDP.3ai	MDP.3ai	ours_missing	LDMOS section: left out
--	MDP.3aii	MDP.3aii	ours_missing	LDMOS section: left out
--	MDP.3b	MDP.3b	ours_missing	LDMOS section: left out
--	MDP.3c	MDP.3c	ours_missing	LDMOS section: left out
--	MDP.3d	MDP.3d	ours_missing	LDMOS section: left out
--	MDP.4	MDP.4	ours_missing	LDMOS section: left out
--	MDP.4a	MDP.4a	ours_missing	LDMOS section: left out
--	MDP.4b	MDP.4b	ours_missing	LDMOS section: left out
--	MDP.5	MDP.5	ours_missing	LDMOS section: left out
--	MDP.5a	MDP.5a	ours_missing	LDMOS section: left out
--	MDP.6	MDP.6	ours_missing	LDMOS section: left out
--	MDP.6a	MDP.6a	ours_missing	LDMOS section: left out
--	MDP.7	MDP.7	ours_missing	LDMOS section: left out
--	MDP.8	MDP.8	ours_missing	LDMOS section: left out
--	MDP.9a	MDP.9a	ours_missing	LDMOS section: left out
--	MDP.9b	MDP.9b	ours_missing	LDMOS section: left out
--	MDP.9c	MDP.9c	ours_missing	LDMOS section: left out
--	MDP.9d	MDP.9d	ours_missing	LDMOS section: left out
--	MDP.9ei	MDP.9ei	ours_missing	LDMOS section: left out
--	MDP.9eii	MDP.9eii	ours_missing	LDMOS section: left out
--	MDP.9f	MDP.9f	ours_missing	LDMOS section: left out
--	MIMTM.11	MIMTM.11	ours_missing	left out (deck note)
--	MIMTM.7	MIMTM.7	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
+LRES.9a	LRES.9a	LRES.9a	agrees	
+LRES.9b LRES.9b.big	LRES.9b	LRES.9b	agrees	
+LVS_BJT.1	LVS_BJT.1	LVS_BJT.1	agrees	
+MC.1	MC.1	MC.1	agrees	
+MC.2 MC.2.notch MC.2.corner	MC.2	MC.2	differs	on structures of other checks only (cross.tsv)
+MC.3	MC.3	MC.3	agrees	
+MC.4	MC.4	MC.4	agrees	
+MDN.1	MDN.1	MDN.1	agrees	
+MDN.10a	MDN.10a	MDN.10a	agrees	
+MDN.10b MDN.10b.on	MDN.10b	MDN.10b	agrees	
+MDN.10c MDN.10c.max	MDN.10c	MDN.10c	differs	on structures of other checks only (cross.tsv)
+MDN.10d MDN.10d.max	MDN.10d	MDN.10d	differs	on structures of other checks only (cross.tsv)
+MDN.10ei	MDN.10ei	MDN.10ei	agrees	
+MDN.10eii	MDN.10eii	MDN.10eii	differs	on structures of other checks only (cross.tsv)
+MDN.10f MDN.10f.out	MDN.10f	MDN.10f	agrees	
+MDN.11 MDN.11.max MDN.11.drain MDN.11.out	MDN.11	MDN.11	differs	on structures of other checks only (cross.tsv)
+MDN.12 MDN.12.out	MDN.12	MDN.12	differs	on structures of other checks only (cross.tsv)
+MDN.13a	MDN.13a	MDN.13a	agrees	
+MDN.13b	MDN.13b	MDN.13b	agrees	
+MDN.13c	MDN.13c	MDN.13c	agrees	
+MDN.13d MDN.13d.multi MDN.13d.butt	MDN.13d	MDN.13d	agrees	
+MDN.14	MDN.14	MDN.14	agrees	
+MDN.15a	MDN.15a	MDN.15a	agrees	
+MDN.15b	MDN.15b	MDN.15b	agrees	
+MDN.17 MDN.17.pcomp	MDN.17	MDN.17	not_comparable	an ERC guard_ring row (warning) and its second clause, a forbidden row: the cross-check runs GPurify's DRC only
+MDN.2a MDN.2a.notch	MDN.2a	MDN.2a	differs	A definition: two MVSD shapes meeting only at a corner (the fd_pv Singular fail) are one figure to GPurify, so no pair is left to measure; the structure is flagged by MDN.2b.corner, which cannot tell the two potentials apart. The foundry's KLayout space reads them as two shapes 0 apart, on one net.
+MDN.2b MDN.2b.own MDN.2b.owns MDN.2b.corner	MDN.2b	MDN.2b	agrees	
+MDN.3a	MDN.3a	MDN.3a	agrees	
+MDN.3b	MDN.3b	MDN.3b	differs	on structures of other checks only (cross.tsv)
+MDN.4a	MDN.4a	MDN.4a	differs	on structures of other checks only (cross.tsv)
+MDN.4b	MDN.4b	MDN.4b	agrees	
+MDN.5ai	MDN.5ai	MDN.5ai	agrees	
+MDN.5aii	MDN.5aii	MDN.5aii	agrees	
+MDN.5b MDN.5b.on MDN.5b.butt	MDN.5b	MDN.5b	differs	on structures of other checks only (cross.tsv)
+MDN.5c MDN.5c.v	MDN.5c	MDN.5c	agrees	
+MDN.6	MDN.6	MDN.6	agrees	
+MDN.6a	MDN.6a	MDN.6a	agrees	
+MDN.7	MDN.7	MDN.7	agrees	
+MDN.7a	MDN.7a	MDN.7a	agrees	
+MDN.8a	MDN.8a	MDN.8a	differs	on structures of other checks only (cross.tsv)
+MDN.8b MDN.8b.own	MDN.8b	MDN.8b	differs	on structures of other checks only (cross.tsv)
+MDN.9	MDN.9	MDN.9	agrees	
+MDP.1	MDP.1	MDP.1	agrees	
+MDP.10 MDP.10.max MDP.10.out	MDP.10	MDP.10	differs	on structures of other checks only (cross.tsv)
+MDP.10a MDP.10a.own MDP.10a.owns MDP.10a.corner	MDP.10a	MDP.10a	agrees	
+MDP.10b MDP.10b.notch	MDP.10b	MDP.10b	agrees	
+MDP.11 MDP.11.on	MDP.11	MDP.11	differs	on structures of other checks only (cross.tsv)
+MDP.12	MDP.12	MDP.12	agrees	
+MDP.13a	MDP.13a	MDP.13a	agrees	
+MDP.13b	MDP.13b	MDP.13b	agrees	
+MDP.13c	MDP.13c	MDP.13c	agrees	
+MDP.15	MDP.15	MDP.15	agrees	
+MDP.16a	MDP.16a	MDP.16a	agrees	
+MDP.16b	MDP.16b	MDP.16b	agrees	
+MDP.17a	MDP.17a	MDP.17a	not_comparable	an ERC guard_ring row: the cross-check runs GPurify's DRC only
+MDP.17c	MDP.17c	MDP.17c	agrees	
+MDP.1a	MDP.1a	MDP.1a	differs	on structures of other checks only (cross.tsv)
+MDP.2	MDP.2	MDP.2	differs	on structures of other checks only (cross.tsv)
+MDP.3 MDP.3.one	MDP.3	MDP.3	agrees	
+MDP.3ai	MDP.3ai	MDP.3ai	agrees	
+MDP.3aii	MDP.3aii	MDP.3aii	agrees	
+MDP.3b	MDP.3b	MDP.3b	agrees	
+MDP.3c MDP.3c.v	MDP.3c	MDP.3c	differs	on structures of other checks only (cross.tsv)
+MDP.3d	MDP.3d	MDP.3d	agrees	
+MDP.4 MDP.4.metal	MDP.4	MDP.4	agrees	
+MDP.4a	MDP.4a	MDP.4a	agrees	
+MDP.4b MDP.4b.v	MDP.4b	MDP.4b	agrees	
+MDP.5	MDP.5	MDP.5	agrees	
+MDP.5a	MDP.5a	MDP.5a	differs	on structures of other checks only (cross.tsv)
+MDP.6	MDP.6	MDP.6	agrees	
+MDP.6a	MDP.6a	MDP.6a	agrees	
+MDP.7	MDP.7	MDP.7	agrees	
+MDP.8	MDP.8	MDP.8	agrees	
+MDP.9a	MDP.9a	MDP.9a	agrees	
+MDP.9b MDP.9b.on	MDP.9b	MDP.9b	differs	on structures of other checks only (cross.tsv)
+MDP.9c MDP.9c.max	MDP.9c	MDP.9c	differs	on structures of other checks only (cross.tsv)
+MDP.9d MDP.9d.min	MDP.9d	MDP.9d	differs	on structures of other checks only (cross.tsv)
+MDP.9ei	MDP.9ei	MDP.9ei	agrees	
+MDP.9eii	MDP.9eii	MDP.9eii	agrees	
+MDP.9f	MDP.9f	MDP.9f	agrees	
+-	MIMTM.11	MIMTM.11	ours_missing	needs a kind: the total area of one layer inside each shape of another (FuseTop per Metal5 plate) against a maximum
+MIMTM.7	MIMTM.7	MIMTM.7	agrees	
 MIMTM.8b	MIMTM.8b	MIMTM.8b	agrees	
--	MSLOT1.0	MSLOT1.0	ours_missing	metal slot rules: left out
--	MSLOT1.1	MSLOT1.1	ours_missing	metal slot rules: left out
--	MSLOT1.2	MSLOT1.2	ours_missing	metal slot rules: left out
--	MSLOT1.3	MSLOT1.3	ours_missing	metal slot rules: left out
--	MSLOT1.4	MSLOT1.4	ours_missing	metal slot rules: left out
--	MSLOT1.5	MSLOT1.5	ours_missing	metal slot rules: left out
--	MSLOT1.7	MSLOT1.7	ours_missing	metal slot rules: left out
--	MSLOT1.8	MSLOT1.8	ours_missing	metal slot rules: left out
--	MSLOT1.9	MSLOT1.9	ours_missing	metal slot rules: left out
--	MSLOT2.0	MSLOT2.0	ours_missing	metal slot rules: left out
--	MSLOT2.1	MSLOT2.1	ours_missing	metal slot rules: left out
--	MSLOT2.2	MSLOT2.2	ours_missing	metal slot rules: left out
--	MSLOT2.3	MSLOT2.3	ours_missing	metal slot rules: left out
--	MSLOT2.4	MSLOT2.4	ours_missing	metal slot rules: left out
--	MSLOT2.5	MSLOT2.5	ours_missing	metal slot rules: left out
--	MSLOT2.7	MSLOT2.7	ours_missing	metal slot rules: left out
--	MSLOT2.8	MSLOT2.8	ours_missing	metal slot rules: left out
--	MSLOT2.9	MSLOT2.9	ours_missing	metal slot rules: left out
--	MSLOT3.0	MSLOT3.0	ours_missing	metal slot rules: left out
--	MSLOT3.1	MSLOT3.1	ours_missing	metal slot rules: left out
--	MSLOT3.2	MSLOT3.2	ours_missing	metal slot rules: left out
--	MSLOT3.3	MSLOT3.3	ours_missing	metal slot rules: left out
--	MSLOT3.4	MSLOT3.4	ours_missing	metal slot rules: left out
--	MSLOT3.5	MSLOT3.5	ours_missing	metal slot rules: left out
--	MSLOT3.7	MSLOT3.7	ours_missing	metal slot rules: left out
--	MSLOT3.8	MSLOT3.8	ours_missing	metal slot rules: left out
--	MSLOT3.9	MSLOT3.9	ours_missing	metal slot rules: left out
--	MSLOT4.0	MSLOT4.0	ours_missing	metal slot rules: left out
--	MSLOT4.1	MSLOT4.1	ours_missing	metal slot rules: left out
--	MSLOT4.2	MSLOT4.2	ours_missing	metal slot rules: left out
--	MSLOT4.3	MSLOT4.3	ours_missing	metal slot rules: left out
--	MSLOT4.4	MSLOT4.4	ours_missing	metal slot rules: left out
--	MSLOT4.5	MSLOT4.5	ours_missing	metal slot rules: left out
--	MSLOT4.7	MSLOT4.7	ours_missing	metal slot rules: left out
--	MSLOT4.8	MSLOT4.8	ours_missing	metal slot rules: left out
--	MSLOT4.9	MSLOT4.9	ours_missing	metal slot rules: left out
--	MSLOT5.0	MSLOT5.0	ours_missing	metal slot rules: left out
--	MSLOT5.1	MSLOT5.1	ours_missing	metal slot rules: left out
--	MSLOT5.2	MSLOT5.2	ours_missing	metal slot rules: left out
--	MSLOT5.3	MSLOT5.3	ours_missing	metal slot rules: left out
--	MSLOT5.4	MSLOT5.4	ours_missing	metal slot rules: left out
--	MSLOT5.5	MSLOT5.5	ours_missing	metal slot rules: left out
--	MSLOT5.7	MSLOT5.7	ours_missing	metal slot rules: left out
--	MSLOT5.8	MSLOT5.8	ours_missing	metal slot rules: left out
--	MSLOT5.9	MSLOT5.9	ours_missing	metal slot rules: left out
--	MSLOT6.0	MSLOT6.0	ours_missing	metal slot rules: left out
--	MSLOT6.1	MSLOT6.1	ours_missing	metal slot rules: left out
--	MSLOT6.2	MSLOT6.2	ours_missing	metal slot rules: left out
--	MSLOT6.3	MSLOT6.3	ours_missing	metal slot rules: left out
--	MSLOT6.4	MSLOT6.4	ours_missing	metal slot rules: left out
--	MSLOT6.5	MSLOT6.5	ours_missing	metal slot rules: left out
--	MSLOT6.7	MSLOT6.7	ours_missing	metal slot rules: left out
--	MSLOT6.8	MSLOT6.8	ours_missing	metal slot rules: left out
--	MSLOT6.9	MSLOT6.9	ours_missing	metal slot rules: left out
+MSLOT1.0	MSLOT1.0	MSLOT1.0	agrees	
+MSLOT1.1	MSLOT1.1	MSLOT1.1	agrees	
+MSLOT1.2	MSLOT1.2	MSLOT1.2	agrees	
+MSLOT1.3	MSLOT1.3	MSLOT1.3	agrees	
+MSLOT1.4	MSLOT1.4	MSLOT1.4	agrees	
+MSLOT1.5	MSLOT1.5	MSLOT1.5	differs	on structures of other checks only (cross.tsv)
+MSLOT1.7	MSLOT1.7	MSLOT1.7	agrees	
+MSLOT1.8	MSLOT1.8	MSLOT1.8	agrees	
+MSLOT1.9	MSLOT1.9	MSLOT1.9	agrees	
+MSLOT2.0	MSLOT2.0	MSLOT2.0	agrees	
+MSLOT2.1	MSLOT2.1	MSLOT2.1	agrees	
+MSLOT2.2	MSLOT2.2	MSLOT2.2	agrees	
+MSLOT2.3	MSLOT2.3	MSLOT2.3	agrees	
+MSLOT2.4	MSLOT2.4	MSLOT2.4	agrees	
+MSLOT2.5	MSLOT2.5	MSLOT2.5	differs	on structures of other checks only (cross.tsv)
+MSLOT2.7	MSLOT2.7	MSLOT2.7	agrees	
+MSLOT2.8	MSLOT2.8	MSLOT2.8	agrees	
+MSLOT2.9	MSLOT2.9	MSLOT2.9	agrees	
+MSLOT3.0	MSLOT3.0	MSLOT3.0	agrees	
+MSLOT3.1	MSLOT3.1	MSLOT3.1	agrees	
+MSLOT3.2	MSLOT3.2	MSLOT3.2	agrees	
+MSLOT3.3	MSLOT3.3	MSLOT3.3	agrees	
+MSLOT3.4	MSLOT3.4	MSLOT3.4	agrees	
+MSLOT3.5	MSLOT3.5	MSLOT3.5	differs	on structures of other checks only (cross.tsv)
+MSLOT3.7	MSLOT3.7	MSLOT3.7	agrees	
+MSLOT3.8	MSLOT3.8	MSLOT3.8	agrees	
+MSLOT3.9	MSLOT3.9	MSLOT3.9	agrees	
+MSLOT4.0	MSLOT4.0	MSLOT4.0	agrees	
+MSLOT4.1	MSLOT4.1	MSLOT4.1	agrees	
+MSLOT4.2	MSLOT4.2	MSLOT4.2	agrees	
+MSLOT4.3	MSLOT4.3	MSLOT4.3	agrees	
+MSLOT4.4	MSLOT4.4	MSLOT4.4	agrees	
+MSLOT4.5	MSLOT4.5	MSLOT4.5	differs	on structures of other checks only (cross.tsv)
+MSLOT4.7	MSLOT4.7	MSLOT4.7	agrees	
+MSLOT4.8	MSLOT4.8	MSLOT4.8	agrees	
+MSLOT4.9	MSLOT4.9	MSLOT4.9	agrees	
+MSLOT5.0	MSLOT5.0	MSLOT5.0	agrees	
+MSLOT5.1	MSLOT5.1	MSLOT5.1	agrees	
+MSLOT5.2	MSLOT5.2	MSLOT5.2	agrees	
+MSLOT5.3	MSLOT5.3	MSLOT5.3	agrees	
+MSLOT5.4	MSLOT5.4	MSLOT5.4	agrees	
+MSLOT5.5	MSLOT5.5	MSLOT5.5	differs	on structures of other checks only (cross.tsv)
+MSLOT5.7	MSLOT5.7	MSLOT5.7	agrees	
+MSLOT5.8	MSLOT5.8	MSLOT5.8	agrees	
+MSLOT5.9	MSLOT5.9	MSLOT5.9	agrees	
+MSLOT6.0	MSLOT6.0	MSLOT6.0	agrees	
+MSLOT6.1	MSLOT6.1	MSLOT6.1	agrees	
+MSLOT6.2	MSLOT6.2	MSLOT6.2	agrees	
+MSLOT6.3	MSLOT6.3	MSLOT6.3	agrees	
+MSLOT6.4	MSLOT6.4	MSLOT6.4	agrees	
+MSLOT6.5	MSLOT6.5	MSLOT6.5	differs	on structures of other checks only (cross.tsv)
+-	MSLOT6.7	MSLOT6.7	ours_missing	no via above MetalTop: the foundry check reads an empty layer in this stack and never fires
+MSLOT6.8	MSLOT6.8	MSLOT6.8	agrees	
+MSLOT6.9	MSLOT6.9	MSLOT6.9	agrees	
 NAT.4	NAT.4	NAT.4	agrees	
 NAT.5	NAT.5	NAT.5	agrees	
--	NAT.6	NAT.6	ours_missing	left out (deck note)
--	NAT.8	NAT.8	ours_missing	which layer holds which is not confirmed against the manual (deck: waiting)
--	NAT.9	NAT.9	ours_missing	left out (deck note)
--	NP.11	NP.11	ours_missing	butting implant near well edge / gate extension: left out
--	NP.12	NP.12	ours_missing	butting implant near well edge / gate extension: left out
--	NP.3a	NP.3a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3bi	NP.3bi	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3bii	NP.3bii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3ci	NP.3ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.3cii	NP.3cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+NAT.6 NAT.6.alone NAT.6.tap NAT.6.tap_alone	NAT.6	NAT.6	agrees	
+NAT.8	NAT.8	NAT.8	agrees	
+NAT.9 NAT.9.space	NAT.9	NAT.9	agrees	
+NP.11	NP.11	NP.11	agrees	
+NP.12	NP.12	NP.12	differs	on structures of other checks only (cross.tsv)
+NP.3a	NP.3a	NP.3a	agrees	
+NP.3bi	NP.3bi	NP.3bi	agrees	
+NP.3bii	NP.3bii	NP.3bii	agrees	
+NP.3ci	NP.3ci	NP.3ci	agrees	
+NP.3cii	NP.3cii	NP.3cii	agrees	
 NP.3d	NP.3d	NP.3d	agrees	
 NP.3e	NP.3e	NP.3e	agrees	
--	NP.4a	NP.4a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.4b	NP.4b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5b	NP.5b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5ci	NP.5ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5cii	NP.5cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5di	NP.5di	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	NP.5dii	NP.5dii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
-NP.6	NP.6	NP.6	agrees	
-NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
-NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	The fd_pv Singular fail (two shapes meeting only at a corner): GPurify reads them as one figure with a 0-wide neck, which the width row flags; the foundry's KLayout space flags it as 0 spacing.
--	O.CO.7	O.CO.7	ours_missing	OTP section: left out
--	O.DF.3a	O.DF.3a	ours_missing	OTP section: left out
--	O.DF.6	O.DF.6	ours_missing	OTP section: left out
--	O.DF.9	O.DF.9	ours_missing	OTP section: left out
--	O.PL.2	O.PL.2	ours_missing	OTP section: left out
--	O.PL.3a	O.PL.3a	ours_missing	OTP section: left out
--	O.PL.4	O.PL.4	ours_missing	OTP section: left out
--	O.PL.ORT	O.PL.ORT	ours_missing	OTP section: left out
--	O.SB.11	O.SB.11	ours_missing	OTP section: left out
--	O.SB.13_LV	O.SB.13_LV	ours_missing	OTP section: left out
--	O.SB.13_MV	O.SB.13_MV	ours_missing	OTP section: left out
--	O.SB.2	O.SB.2	ours_missing	OTP section: left out
--	O.SB.3	O.SB.3	ours_missing	OTP section: left out
--	O.SB.4	O.SB.4	ours_missing	OTP section: left out
--	O.SB.5b_LV	O.SB.5b_LV	ours_missing	OTP section: left out
--	O.SB.9	O.SB.9	ours_missing	OTP section: left out
--	PL.5b_LV	PL.5b_LV	ours_missing	field poly to its related COMP: the deck holds poly with no gate only (PL.5a)
--	PL.5b_MV	PL.5b_MV	ours_missing	field poly to its related COMP: the deck holds poly with no gate only (PL.5a)
-PL.6	PL.6	PL.6	differs	GPurify's bend reads a turn of Poly2 inside COMP (a concave corner); the foundry flags every Poly2 corner inside COMP, so a straight Poly2 ending inside COMP is flagged there only (GPurify leaves it to PL.4's endcap).
--	PL.7_LV	PL.7_LV	ours_missing	bends on COMP and 45-degree gates: needs a shape class (H)
--	PL.7_MV	PL.7_MV	ours_missing	bends on COMP and 45-degree gates: needs a shape class (H)
--	PP.11	PP.11	ours_missing	butting implant near well edge / gate extension: left out
--	PP.12	PP.12	ours_missing	butting implant near well edge / gate extension: left out
--	PP.3a	PP.3a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3bi	PP.3bi	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3bii	PP.3bii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3ci	PP.3ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.3cii	PP.3cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+NP.4a	NP.4a	NP.4a	differs	on structures of other checks only (cross.tsv)
+NP.4b	NP.4b	NP.4b	differs	on structures of other checks only (cross.tsv)
+NP.5b	NP.5b	NP.5b	agrees	
+NP.5ci	NP.5ci	NP.5ci	differs	One pass structure of the unit layout has an NPLUS edge at 429 nm from the LVPWELL where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
+NP.5cii	NP.5cii	NP.5cii	agrees	
+NP.5di	NP.5di	NP.5di	agrees	
+NP.5dii	NP.5dii	NP.5dii	differs	on structures of other checks only (cross.tsv)
+NP.6	NP.6	NP.6	differs	on structures of other checks only (cross.tsv)
+NW.2b_3.3V	NW.2b_LV	NW.2b_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_3.3V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+NW.2b_5V	NW.2b_MV	NW.2b_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by NW.2a_5V.corner. The foundry's KLayout space reads them as two shapes 0 apart.
+O.CO.7	O.CO.7	O.CO.7	agrees	
+O.DF.3a O.DF.3a.notch O.DF.3a.corner	O.DF.3a	O.DF.3a	agrees	
+O.DF.6	O.DF.6	O.DF.6	differs	on structures of other checks only (cross.tsv)
+O.DF.9	O.DF.9	O.DF.9	agrees	
+O.PL.2	O.PL.2	O.PL.2	differs	on structures of other checks only (cross.tsv)
+O.PL.3a O.PL.3a.notch O.PL.3a.corner	O.PL.3a	O.PL.3a	agrees	
+O.PL.4	O.PL.4	O.PL.4	agrees	
+O.PL.ORT	O.PL.ORT	O.PL.ORT	agrees	
+O.SB.11	O.SB.11	O.SB.11	differs	on structures of other checks only (cross.tsv)
+O.SB.13_LV	O.SB.13_LV	O.SB.13_LV	agrees	
+O.SB.13_MV	O.SB.13_MV	O.SB.13_MV	agrees	
+O.SB.2 O.SB.2.notch O.SB.2.corner	O.SB.2	O.SB.2	agrees	
+O.SB.3	O.SB.3	O.SB.3	agrees	
+O.SB.4	O.SB.4	O.SB.4	agrees	
+O.SB.5b_LV	O.SB.5b_LV	O.SB.5b_LV	agrees	
+O.SB.9	O.SB.9	O.SB.9	agrees	
+PL.5b_3.3V	PL.5b_LV	PL.5b_LV	agrees	
+PL.5b_5V	PL.5b_MV	PL.5b_MV	agrees	
+PL.6	PL.6	PL.6	differs	on structures of other checks only (cross.tsv)
+PL.7_3.3V	PL.7_LV	PL.7_LV	differs	on structures of other checks only (cross.tsv)
+PL.7_5V	PL.7_MV	PL.7_MV	agrees	
+PP.11	PP.11	PP.11	agrees	
+PP.12	PP.12	PP.12	differs	on structures of other checks only (cross.tsv)
+PP.3a	PP.3a	PP.3a	agrees	
+PP.3bi	PP.3bi	PP.3bi	agrees	
+PP.3bii	PP.3bii	PP.3bii	agrees	
+PP.3ci	PP.3ci	PP.3ci	agrees	
+PP.3cii	PP.3cii	PP.3cii	agrees	
 PP.3d	PP.3d	PP.3d	agrees	
 PP.3e	PP.3e	PP.3e	agrees	
--	PP.4a	PP.4a	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.4b	PP.4b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5b	PP.5b	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5ci	PP.5ci	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5cii	PP.5cii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5di	PP.5di	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
--	PP.5dii	PP.5dii	ours_missing	implant rules on butted COMP: need edge checks (deck: waiting)
+PP.4a	PP.4a	PP.4a	differs	on structures of other checks only (cross.tsv)
+PP.4b	PP.4b	PP.4b	differs	on structures of other checks only (cross.tsv)
+PP.5b	PP.5b	PP.5b	agrees	
+PP.5ci	PP.5ci	PP.5ci	agrees	
+PP.5cii	PP.5cii	PP.5cii	agrees	
+PP.5di	PP.5di	PP.5di	differs	on structures of other checks only (cross.tsv)
+PP.5dii	PP.5dii	PP.5dii	differs	One pass structure of the unit layout has an PPLUS edge at 429 nm from the Nwell where the rule says 0.43 um, 1 nm off the 5 nm grid: the foundry deck passes it and GPurify flags the 1 nm. On the grid the two agree.
 PP.6	PP.6	PP.6	agrees	
 PRES.6	PRES.6	PRES.6	agrees	
--	PRES.9a	PRES.9a	ours_missing	RES_MK marking rules: left out
--	PRES.9b	PRES.9b	ours_missing	RES_MK marking rules: left out
--	S.CO.3_LV	S.CO.3_LV	ours_missing	SRAM section: left out
--	S.CO.4_LV	S.CO.4_LV	ours_missing	SRAM section: left out
--	S.CO.4_MV	S.CO.4_MV	ours_missing	SRAM section: left out
--	S.CO.6_ii_LV	S.CO.6_ii_LV	ours_missing	SRAM section: left out
--	S.DF.16_LV	S.DF.16_LV	ours_missing	SRAM section: left out
--	S.DF.16_MV	S.DF.16_MV	ours_missing	SRAM section: left out
--	S.DF.4c_LV	S.DF.4c_LV	ours_missing	SRAM section: left out
--	S.DF.4c_MV	S.DF.4c_MV	ours_missing	SRAM section: left out
--	S.DF.6_MV	S.DF.6_MV	ours_missing	SRAM section: left out
--	S.DF.7_MV	S.DF.7_MV	ours_missing	SRAM section: left out
--	S.DF.8_MV	S.DF.8_MV	ours_missing	SRAM section: left out
--	S.M1.1_LV	S.M1.1_LV	ours_missing	SRAM section: left out
--	S.PL.5a_MV	S.PL.5a_MV	ours_missing	SRAM section: left out
--	S.PL.5b_MV	S.PL.5b_MV	ours_missing	SRAM section: left out
--	SB.14a	SB.14a	ours_missing	left out (deck note)
--	SB.14b	SB.14b	ours_missing	left out (deck note)
--	SB.15a	SB.15a	ours_missing	left out (deck note)
--	SB.15b	SB.15b	ours_missing	left out (deck note)
--	SB.16	SB.16	ours_missing	left out (deck note)
-V1.3c	V1.3c	V1.3c	agrees	
--	V1.3d	V1.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V1.4b	V1.4b	V1.4b	agrees	
--	V1.4c	V1.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V2.3c	V2.3c	V2.3c	agrees	
--	V2.3d	V2.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V2.4b	V2.4b	V2.4b	agrees	
--	V2.4c	V2.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V3.3c	V3.3c	V3.3c	agrees	
--	V3.3d	V3.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V3.4b	V3.4b	V3.4b	agrees	
--	V3.4c	V3.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V4.3c	V4.3c	V4.3c	agrees	
--	V4.3d	V4.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V4.4b	V4.4b	V4.4b	agrees	
--	V4.4c	V4.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V5.3c	V5.3c	V5.3c	agrees	
--	V5.3d	V5.3d	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
-V5.4b	V5.4b	V5.4b	agrees	
--	V5.4c	V5.4c	ours_missing	conditional end-of-line overlap: needs edge checks (deck: waiting)
--	Y.DF.16_LV	Y.DF.16_LV	ours_missing	YMTP section: left out
--	Y.DF.16_MV	Y.DF.16_MV	ours_missing	YMTP section: left out
--	Y.DF.6_MV	Y.DF.6_MV	ours_missing	YMTP section: left out
--	Y.NW.2b_LV	Y.NW.2b_LV	ours_missing	YMTP section: left out
--	Y.NW.2b_MV	Y.NW.2b_MV	ours_missing	YMTP section: left out
--	Y.PL.1_LV	Y.PL.1_LV	ours_missing	YMTP section: left out
--	Y.PL.1_MV	Y.PL.1_MV	ours_missing	YMTP section: left out
--	Y.PL.2_LV	Y.PL.2_LV	ours_missing	YMTP section: left out
--	Y.PL.2_MV	Y.PL.2_MV	ours_missing	YMTP section: left out
--	Y.PL.4_MV	Y.PL.4_MV	ours_missing	YMTP section: left out
--	Y.PL.5a_LV	Y.PL.5a_LV	ours_missing	YMTP section: left out
--	Y.PL.5a_MV	Y.PL.5a_MV	ours_missing	YMTP section: left out
--	Y.PL.5b_LV	Y.PL.5b_LV	ours_missing	YMTP section: left out
--	Y.PL.5b_MV	Y.PL.5b_MV	ours_missing	YMTP section: left out
+PRES.9a	PRES.9a	PRES.9a	agrees	
+PRES.9b PRES.9b.big	PRES.9b	PRES.9b	agrees	
+S.CO.3_LV	S.CO.3_LV	S.CO.3_LV	agrees	
+S.CO.4_LV	S.CO.4_LV	S.CO.4_LV	agrees	
+S.CO.4_MV	S.CO.4_MV	S.CO.4_MV	agrees	
+S.CO.6_ii_LV S.CO.6_ii_LV.v	S.CO.6_ii_LV	S.CO.6_ii_LV	differs	on structures of other checks only (cross.tsv)
+S.DF.16_LV	S.DF.16_LV	S.DF.16_LV	agrees	
+S.DF.16_MV	S.DF.16_MV	S.DF.16_MV	agrees	
+S.DF.4c_LV	S.DF.4c_LV	S.DF.4c_LV	agrees	
+S.DF.4c_MV	S.DF.4c_MV	S.DF.4c_MV	agrees	
+S.DF.6_MV	S.DF.6_MV	S.DF.6_MV	agrees	
+S.DF.7_MV	S.DF.7_MV	S.DF.7_MV	agrees	
+S.DF.8_MV	S.DF.8_MV	S.DF.8_MV	agrees	
+S.M1.1_LV	S.M1.1_LV	S.M1.1_LV	agrees	
+S.PL.5a_MV	S.PL.5a_MV	S.PL.5a_MV	agrees	
+S.PL.5b_MV	S.PL.5b_MV	S.PL.5b_MV	agrees	
+SB.14a SB.14a.butt	SB.14a	SB.14a	agrees	
+SB.14b SB.14b.butt	SB.14b	SB.14b	agrees	
+SB.15a	SB.15a	SB.15a	agrees	
+SB.15b	SB.15b	SB.15b	agrees	
+SB.16	SB.16	SB.16	agrees	
+V1.3c	V1.3c	V1.3c	differs	on structures of other checks only (cross.tsv)
+V1.3d V1.3d.v	V1.3d	V1.3d	differs	on structures of other checks only (cross.tsv)
+V1.4b	V1.4b	V1.4b	differs	on structures of other checks only (cross.tsv)
+V1.4c V1.4c.v	V1.4c	V1.4c	differs	on structures of other checks only (cross.tsv)
+V2.3c	V2.3c	V2.3c	differs	on structures of other checks only (cross.tsv)
+V2.3d V2.3d.v	V2.3d	V2.3d	differs	on structures of other checks only (cross.tsv)
+V2.4b	V2.4b	V2.4b	differs	on structures of other checks only (cross.tsv)
+V2.4c V2.4c.v	V2.4c	V2.4c	differs	on structures of other checks only (cross.tsv)
+V3.3c	V3.3c	V3.3c	differs	on structures of other checks only (cross.tsv)
+V3.3d V3.3d.v	V3.3d	V3.3d	differs	on structures of other checks only (cross.tsv)
+V3.4b	V3.4b	V3.4b	differs	on structures of other checks only (cross.tsv)
+V3.4c V3.4c.v	V3.4c	V3.4c	differs	on structures of other checks only (cross.tsv)
+V4.3c	V4.3c	V4.3c	differs	on structures of other checks only (cross.tsv)
+V4.3d V4.3d.v	V4.3d	V4.3d	differs	on structures of other checks only (cross.tsv)
+V4.4b	V4.4b	V4.4b	differs	on structures of other checks only (cross.tsv)
+V4.4c V4.4c.v	V4.4c	V4.4c	differs	on structures of other checks only (cross.tsv)
+V5.3c	V5.3c	V5.3c	differs	on structures of other checks only (cross.tsv)
+V5.3d V5.3d.v	V5.3d	V5.3d	differs	on structures of other checks only (cross.tsv)
+V5.4b	V5.4b	V5.4b	differs	on structures of other checks only (cross.tsv)
+V5.4c V5.4c.v	V5.4c	V5.4c	differs	on structures of other checks only (cross.tsv)
+Y.DF.16_LV	Y.DF.16_LV	Y.DF.16_LV	agrees	
+Y.DF.16_MV	Y.DF.16_MV	Y.DF.16_MV	agrees	
+Y.DF.6_MV	Y.DF.6_MV	Y.DF.6_MV	agrees	
+Y.NW.2b_LV Y.NW.2b_LV.notch Y.NW.2b_LV.corner	Y.NW.2b_LV	Y.NW.2b_LV	agrees	
+Y.NW.2b_MV Y.NW.2b_MV.notch Y.NW.2b_MV.corner	Y.NW.2b_MV	Y.NW.2b_MV	agrees	
+Y.PL.1_LV	Y.PL.1_LV	Y.PL.1_LV	agrees	
+Y.PL.1_MV	Y.PL.1_MV	Y.PL.1_MV	agrees	
+Y.PL.2_LV	Y.PL.2_LV	Y.PL.2_LV	agrees	
+Y.PL.2_MV	Y.PL.2_MV	Y.PL.2_MV	agrees	
+Y.PL.4_MV	Y.PL.4_MV	Y.PL.4_MV	agrees	
+Y.PL.5_LV	Y.PL.5a_LV Y.PL.5b_LV	Y.PL.5a_LV Y.PL.5b_LV	agrees	
+Y.PL.5_MV	Y.PL.5a_MV Y.PL.5b_MV	Y.PL.5a_MV Y.PL.5b_MV	agrees	
 LU.1	LU.1	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 LU.2	LU.2	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check
 LU.3	LU.3	-	theirs_missing	an electrical (ERC) rule; the foundry DRC deck has no latch-up check

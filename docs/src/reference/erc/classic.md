@@ -398,14 +398,14 @@ disguise, where the wire that should have reached a device stops short.
 
 **How GPurify measures it.** GPurify checks every drawn polygon on the listed layers. A polygon is
 flagged when its net holds no device terminal, or when it is on no net at all because its layer is
-not a conductor.
+not a conductor. With `exempt: <layer>`, a polygon that layer's merged shapes cover whole is left out.
 
 ![An inverter and, beside it, a met1 stub that touches nothing, marked as reaching no device](../../diagrams/erc-g6.svg)
 
 **In the deck.**
 
 ```text
-rule <id> unconnected_pin(<layer>, ...)
+rule <id> unconnected_pin(<layer>, ...[; exempt: <layer>])
 ```
 
 ```text

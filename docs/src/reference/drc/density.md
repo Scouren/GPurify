@@ -248,8 +248,8 @@ filler is under the 1 µm minimum width.
 
 **Status and limits.** Expressible. Write each fill rule with the general checks. The shipped IHP
 SG13G2 deck carries AFil, GFil, M1Fil to M5Fil and TM1Fil to TM2Fil this way, held to IHP's
-KLayout deck on its test cells. The shipped GF180MCU deck leaves out DCF, DPF and DM: it checks
-fill only through density. To add fill rather than check it, use the `fill` command.
+KLayout deck on its test cells, and the shipped GF180MCU deck carries DCF, DPF and DM, held to
+GlobalFoundries' KLayout deck on structures at each limit and one grid step inside it. To add fill rather than check it, use the `fill` command.
 
 **Sources.** IHP SG13G2 layout rules AFil, GFil and MFil
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); GlobalFoundries GF180MCU DCF, DPF and
@@ -306,8 +306,8 @@ rule GFil.i forbidden(gatpoly_nofill.with_bbox_max(> 400um))
 as IHP's KLayout deck writes it.
 
 **Status and limits.** Expressible. Write it with `forbidden` on a derived layer, or with `space`.
-The shipped IHP SG13G2 deck carries GFil.i, held to IHP's KLayout deck on its test cells. The
-shipped GF180MCU deck leaves out DCF.8a, DPF.15 and DM.8 with the rest of its fill rules.
+The shipped IHP SG13G2 deck carries GFil.i, held to IHP's KLayout deck on its test cells, and
+the shipped GF180MCU deck carries DCF.8a, DPF.15 and DM.8, held to GlobalFoundries' deck.
 
 **Sources.** GlobalFoundries GF180MCU DCF.8a, DPF.15 and DM.8
 ([GF180MCU design manual](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/));
@@ -375,7 +375,8 @@ only the minimum; and MSLOT.6, staggered slots, which the manual states with no 
 have a row that fails closed: `slot_pattern(<slots>, <metal>; stagger: true)` and
 `slot_pattern(<slots>, <metal>; max_space: <length>)` are refused when the deck loads, by the
 condition's name, so a deck that asks for them is not run as if they held. The shipped GF180MCU
-deck leaves them out, since a refused row refuses the whole deck.
+deck carries the other slot rules of each metal, MSLOT.0 to MSLOT.9, and leaves these two out,
+since a refused row refuses the whole deck.
 
 **Sources.** IHP SG13G2 layout rules Slt.a to Slt.i
 ([IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK)); GlobalFoundries GF180MCU MSLOT

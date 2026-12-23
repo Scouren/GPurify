@@ -8,9 +8,11 @@
 #   check    the foundry decks' report categories for it
 #   status   one of (tests/foundry/ledger.zig `Status`):
 #     agrees          both sides have the rule, and on every structure compared
-#                     each gives the structure's verdict
+#                     each gives the structure's verdict; on a structure drawn
+#                     for another check both flag or neither does
 #     differs         both sides have the rule, and on some structure a side
-#                     does not; tests/xcheck/ihp_sg13g2.differences.tsv names each
+#                     does not: tests/xcheck/ihp_sg13g2.differences.tsv names each,
+#                     tests/xcheck/ihp_sg13g2.cross.tsv those drawn for other checks
 #     ours_missing    the foundry deck reports `check`, pdks/ihp_sg13g2.deck has
 #                     no rule for it (ours is -): GPurify is the side missing
 #     theirs_missing  pdks/ihp_sg13g2.deck has the rule, the foundry deck reports
@@ -36,7 +38,7 @@ pSD.g.NWellTie pSD.g.SubstrateTie	pSD.g	pSD.g	agrees
 Sal.c.Activ Sal.c.GatPoly	Sal.c	Sal.c	agrees	
 Sal.d.Activ Sal.d.GatPoly	Sal.d	Sal.d	agrees	
 Cnt.a Cnt.a.max	Cnt.a	Cnt.a	agrees	
-Cnt.h	Cnt.h M1.c	Cnt.h M1.c	agrees	
+Cnt.h	Cnt.h M1.c	Cnt.h M1.c	differs	on structures of other checks only (cross.tsv)
 Rhi.c.pSD Rhi.c.nSD	Rhi.c	Rhi.c	agrees	
 Seal.c.Cont Seal.c.Cont.max	Seal.c	Seal.c	agrees	
 Seal.c.TopVia1 Seal.c.TopVia1.max	Seal.c2	Seal.c2	agrees	
@@ -53,15 +55,15 @@ Slt.h2.M2.below Slt.h2.M2.above	Slt.h2.M2	Slt.h2.M2	agrees
 Slt.h2.M3.below Slt.h2.M3.above	Slt.h2.M3	Slt.h2.M3	agrees	
 Slt.h2.M4.below Slt.h2.M4.above	Slt.h2.M4	Slt.h2.M4	agrees	
 Slt.h2.M5.below Slt.h2.M5.above	Slt.h2.M5	Slt.h2.M5	agrees	
-Seal.b_Activ	Seal.b_activ Seal.b	Seal.b_activ	agrees	
-Seal.b_pSD	Seal.b_psd Seal.b	Seal.b_psd	agrees	
-Seal.b_Metal1	Seal.b_metal1 Seal.b	Seal.b_metal1	agrees	
-Seal.b_Metal2	Seal.b_metal2 Seal.b	Seal.b_metal2	agrees	
-Seal.b_Metal3	Seal.b_metal3 Seal.b	Seal.b_metal3	agrees	
-Seal.b_Metal4	Seal.b_metal4 Seal.b	Seal.b_metal4	agrees	
-Seal.b_Metal5	Seal.b_metal5 Seal.b	Seal.b_metal5	agrees	
-Seal.b_TopMetal1	Seal.b_topmetal1 Seal.b	Seal.b_topmetal1	agrees	
-Seal.b_TopMetal2	Seal.b_topmetal2 Seal.b	Seal.b_topmetal2	agrees	
+Seal.b_Activ	Seal.b_activ Seal.b	Seal.b_activ	differs	on structures of other checks only (cross.tsv)
+Seal.b_pSD	Seal.b_psd Seal.b	Seal.b_psd	differs	on structures of other checks only (cross.tsv)
+Seal.b_Metal1	Seal.b_metal1 Seal.b	Seal.b_metal1	differs	on structures of other checks only (cross.tsv)
+Seal.b_Metal2	Seal.b_metal2 Seal.b	Seal.b_metal2	differs	on structures of other checks only (cross.tsv)
+Seal.b_Metal3	Seal.b_metal3 Seal.b	Seal.b_metal3	differs	on structures of other checks only (cross.tsv)
+Seal.b_Metal4	Seal.b_metal4 Seal.b	Seal.b_metal4	differs	on structures of other checks only (cross.tsv)
+Seal.b_Metal5	Seal.b_metal5 Seal.b	Seal.b_metal5	differs	on structures of other checks only (cross.tsv)
+Seal.b_TopMetal1	Seal.b_topmetal1 Seal.b	Seal.b_topmetal1	differs	on structures of other checks only (cross.tsv)
+Seal.b_TopMetal2	Seal.b_topmetal2 Seal.b	Seal.b_topmetal2	differs	on structures of other checks only (cross.tsv)
 Angle.Cont	cont_drw_Angle90	cont_drw_Angle90	agrees	
 Angle.Via1	via1_drw_Angle90	via1_drw_Angle90	agrees	
 Angle.Via2	via2_drw_Angle90	via2_drw_Angle90	agrees	
@@ -97,17 +99,17 @@ PWB.e	PWB.e PWellBlock.e	PWB.e	agrees
 PWB.e1	PWB.e1 PWellBlock.e1	PWB.e1	agrees	
 PWB.f	PWB.f PWellBlock.f	PWB.f	agrees	
 PWB.f1	PWB.f1 PWellBlock.f1	PWB.f1	agrees	
-NBL.a	NBL.a	NBL.a	agrees	
+NBL.a	NBL.a	NBL.a	differs	on structures of other checks only (cross.tsv)
 NBL.b NBL.b.notch	NBL.b	NBL.b	agrees	
 NBL.e	NBL.e	NBL.e	differs	[LR] §4.1 defines 'unrelated' as regions that do not touch, and the deck holds that; the foundry deck reads another net (props_ne), so the PASS cell's N+Activ, on the well's own net at 0.99 um, is flagged here. With wells as nets the row can follow the foundry's reading.
 NBL.f	NBL.f	NBL.f	differs	as NBL.e, for the P+Activ; the gaps under 0.50 um taken as a layer would give the foundry's form
 NBLB.a	NBLB.a	NBLB.a	agrees	
 NBLB.b NBLB.b.notch	NBLB.b	NBLB.b	agrees	
-NBLB.c	NBLB.c	NBLB.c	agrees	
+NBLB.c	NBLB.c	NBLB.c	differs	on structures of other checks only (cross.tsv)
 NBLB.d	NBLB.d	NBLB.d	agrees	
 Act.a	Act.a	Act.a	agrees	
-Act.b Act.b.notch	Act.b	Act.b	agrees	
-Act.c	Act.c	Act.c	agrees	
+Act.b Act.b.notch	Act.b	Act.b	differs	on structures of other checks only (cross.tsv)
+Act.c	Act.c	Act.c	differs	on structures of other checks only (cross.tsv)
 Act.d	Act.d	Act.d	agrees	
 Act.e	Act.e	Act.e	agrees	
 AFil.a	AFil.a	AFil.a	agrees	
@@ -119,7 +121,7 @@ AFil.g	AFil.g	AFil.g	not_comparable	IHP's density cells stack one top cell per r
 AFil.g1	AFil.g1	AFil.g1	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 AFil.g2	AFil.g2	AFil.g2	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 AFil.g3	AFil.g3	AFil.g3	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
-TGO.a	TGO.a	TGO.a	agrees	
+TGO.a	TGO.a	TGO.a	differs	on structures of other checks only (cross.tsv)
 TGO.b	TGO.b	TGO.b	agrees	
 TGO.c	TGO.c	TGO.c	agrees	
 TGO.d	TGO.d	TGO.d	agrees	
@@ -128,7 +130,7 @@ TGO.f	TGO.f	TGO.f	agrees
 Gat.a	Gat.a	Gat.a	agrees	
 Gat.a1	Gat.a1	Gat.a1	agrees	
 Gat.a2	Gat.a2	Gat.a2	agrees	
-Gat.b Gat.b.notch	Gat.b	Gat.b	agrees	
+Gat.b Gat.b.notch	Gat.b	Gat.b	differs	on structures of other checks only (cross.tsv)
 Gat.b1	Gat.b1	Gat.b1	agrees	
 Gat.c	Gat.c	Gat.c	agrees	
 Gat.e	Gat.e	Gat.e	agrees	
@@ -141,7 +143,7 @@ GFil.j	GFil.j	GFil.j	agrees
 pSD.a	pSD.a	pSD.a	agrees	
 pSD.b pSD.b.notch	pSD.b	pSD.b	agrees	
 pSD.c	pSD.c	pSD.c	differs	Documented implementation difference: [LR] §5.10 (PDF p. 29) pSD.c holds P+Activ in NWell 0.18 um inside pSD, while pSD.e/pSD.f and Fig. 5.10 allow an Activ that crosses the pSD edge (an abutted tie), whose P+ part meets the pSD edge; the manual does not say which crossing Activ is a tie. The foundry deck holds every crossing Activ to pSD.c, the deck leaves it to pSD.e/f; the unit cell's FAIL is an L-shaped Activ half under pSD.
-pSD.c1	pSD.c1	pSD.c1	agrees	
+pSD.c1	pSD.c1	pSD.c1	differs	on structures of other checks only (cross.tsv)
 pSD.d	pSD.d	pSD.d	agrees	
 pSD.d1	pSD.d1	pSD.d1	agrees	
 pSD.i	pSD.i	pSD.i	agrees	
@@ -165,74 +167,74 @@ Cnt.b	Cnt.b	Cnt.b	agrees
 Cnt.b1	Cnt.b1	Cnt.b1	agrees	
 Cnt.c	Cnt.c	Cnt.c	agrees	
 Cnt.d	Cnt.d	Cnt.d	agrees	
-Cnt.e	Cnt.e	Cnt.e	agrees	
-Cnt.f	Cnt.f	Cnt.f	agrees	
+Cnt.e	Cnt.e	Cnt.e	differs	on structures of other checks only (cross.tsv)
+Cnt.f	Cnt.f	Cnt.f	differs	on structures of other checks only (cross.tsv)
 Cnt.g1	Cnt.g1	Cnt.g1	agrees	
 Cnt.g2	Cnt.g2	Cnt.g2	agrees	
 M1.a	M1.a	M1.a	agrees	
-M1.b M1.b.notch	M1.b	M1.b	agrees	
-M1.c1	M1.c1	M1.c1	agrees	
+M1.b M1.b.notch	M1.b	M1.b	differs	on structures of other checks only (cross.tsv)
+M1.c1	M1.c1	M1.c1	differs	on structures of other checks only (cross.tsv)
 M1.d	M1.d	M1.d	agrees	
 M1.j	M1.j	M1.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M1.k	M1.k	M1.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M2.a	M2.a	M2.a	agrees	
-M2.b M2.b.notch	M2.b	M2.b	agrees	
-M2.c	M2.c	M2.c	agrees	
+M2.b M2.b.notch	M2.b	M2.b	differs	on structures of other checks only (cross.tsv)
+M2.c	M2.c	M2.c	differs	on structures of other checks only (cross.tsv)
 M2.c1	M2.c1	M2.c1	agrees	
 M2.d	M2.d	M2.d	agrees	
 M2.j	M2.j	M2.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M2.k	M2.k	M2.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M3.a	M3.a	M3.a	agrees	
-M3.b M3.b.notch	M3.b	M3.b	agrees	
-M3.c	M3.c	M3.c	agrees	
+M3.b M3.b.notch	M3.b	M3.b	differs	on structures of other checks only (cross.tsv)
+M3.c	M3.c	M3.c	differs	on structures of other checks only (cross.tsv)
 M3.c1	M3.c1	M3.c1	agrees	
 M3.d	M3.d	M3.d	agrees	
 M3.j	M3.j	M3.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M3.k	M3.k	M3.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M4.a	M4.a	M4.a	agrees	
-M4.b M4.b.notch	M4.b	M4.b	agrees	
-M4.c	M4.c	M4.c	agrees	
+M4.b M4.b.notch	M4.b	M4.b	differs	on structures of other checks only (cross.tsv)
+M4.c	M4.c	M4.c	differs	on structures of other checks only (cross.tsv)
 M4.c1	M4.c1	M4.c1	agrees	
 M4.d	M4.d	M4.d	agrees	
 M4.j	M4.j	M4.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M4.k	M4.k	M4.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M5.a	M5.a	M5.a	agrees	
-M5.b M5.b.notch	M5.b	M5.b	agrees	
-M5.c	M5.c	M5.c	agrees	
+M5.b M5.b.notch	M5.b	M5.b	differs	on structures of other checks only (cross.tsv)
+M5.c	M5.c	M5.c	differs	on structures of other checks only (cross.tsv)
 M5.c1	M5.c1	M5.c1	agrees	
 M5.d	M5.d	M5.d	agrees	
 M5.j	M5.j	M5.j	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M5.k	M5.k	M5.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M1Fil.a1	M1Fil.a1 MFil.a1	M1Fil.a1	agrees	
-M1Fil.a2	M1Fil.a2 MFil.a2	M1Fil.a2	agrees	
+M1Fil.a2	M1Fil.a2 MFil.a2	M1Fil.a2	differs	on structures of other checks only (cross.tsv)
 M1Fil.b	M1Fil.b MFil.b	M1Fil.b	agrees	
 M1Fil.c	M1Fil.c MFil.c	M1Fil.c	agrees	
 M1Fil.d	M1Fil.d MFil.d	M1Fil.d	agrees	
 M1Fil.h	M1Fil.h MFil.h	M1Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M1Fil.k	M1Fil.k MFil.k	M1Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M2Fil.a1	M2Fil.a1 MFil.a1	M2Fil.a1	agrees	
-M2Fil.a2	M2Fil.a2 MFil.a2	M2Fil.a2	agrees	
+M2Fil.a2	M2Fil.a2 MFil.a2	M2Fil.a2	differs	on structures of other checks only (cross.tsv)
 M2Fil.b	M2Fil.b MFil.b	M2Fil.b	agrees	
 M2Fil.c	M2Fil.c MFil.c	M2Fil.c	agrees	
 M2Fil.d	M2Fil.d MFil.d	M2Fil.d	agrees	
 M2Fil.h	M2Fil.h MFil.h	M2Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M2Fil.k	M2Fil.k MFil.k	M2Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M3Fil.a1	M3Fil.a1 MFil.a1	M3Fil.a1	agrees	
-M3Fil.a2	M3Fil.a2 MFil.a2	M3Fil.a2	agrees	
+M3Fil.a2	M3Fil.a2 MFil.a2	M3Fil.a2	differs	on structures of other checks only (cross.tsv)
 M3Fil.b	M3Fil.b MFil.b	M3Fil.b	agrees	
 M3Fil.c	M3Fil.c MFil.c	M3Fil.c	agrees	
 M3Fil.d	M3Fil.d MFil.d	M3Fil.d	agrees	
 M3Fil.h	M3Fil.h MFil.h	M3Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M3Fil.k	M3Fil.k MFil.k	M3Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M4Fil.a1	M4Fil.a1 MFil.a1	M4Fil.a1	agrees	
-M4Fil.a2	M4Fil.a2 MFil.a2	M4Fil.a2	agrees	
+M4Fil.a2	M4Fil.a2 MFil.a2	M4Fil.a2	differs	on structures of other checks only (cross.tsv)
 M4Fil.b	M4Fil.b MFil.b	M4Fil.b	agrees	
 M4Fil.c	M4Fil.c MFil.c	M4Fil.c	agrees	
 M4Fil.d	M4Fil.d MFil.d	M4Fil.d	agrees	
 M4Fil.h	M4Fil.h MFil.h	M4Fil.h	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M4Fil.k	M4Fil.k MFil.k	M4Fil.k	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 M5Fil.a1	M5Fil.a1 MFil.a1	M5Fil.a1	agrees	
-M5Fil.a2	M5Fil.a2 MFil.a2	M5Fil.a2	agrees	
+M5Fil.a2	M5Fil.a2 MFil.a2	M5Fil.a2	differs	on structures of other checks only (cross.tsv)
 M5Fil.b	M5Fil.b MFil.b	M5Fil.b	agrees	
 M5Fil.c	M5Fil.c MFil.c	M5Fil.c	agrees	
 M5Fil.d	M5Fil.d MFil.d	M5Fil.d	agrees	
@@ -241,37 +243,37 @@ M5Fil.k	M5Fil.k MFil.k	M5Fil.k	not_comparable	IHP's density cells stack one top 
 V1.a	V1.a	V1.a	agrees	
 V1.b	V1.b	V1.b	agrees	
 V1.b1	V1.b1	V1.b1	agrees	Read as [LR] §5.19 note 1 (PDF p. 39) and the foundry deck: 0.29 um in one direction. On the 5 nm grid the deck joins across 0.14 um where the foundry joins across 0.143 um, so a 0.285 um array both ways passes the deck (deck note).
-V1.c	V1.c	V1.c	agrees	
-V1.c1	V1.c1	V1.c1	agrees	
+V1.c	V1.c	V1.c	differs	on structures of other checks only (cross.tsv)
+V1.c1	V1.c1	V1.c1	differs	on structures of other checks only (cross.tsv)
 V2.a	V2.a	V2.a	agrees	
 V2.b	V2.b	V2.b	agrees	
 V2.b1	V2.b1	V2.b1	agrees	
-V2.c	V2.c	V2.c	agrees	
-V2.c1	V2.c1	V2.c1	agrees	
+V2.c	V2.c	V2.c	differs	on structures of other checks only (cross.tsv)
+V2.c1	V2.c1	V2.c1	differs	on structures of other checks only (cross.tsv)
 V3.a	V3.a	V3.a	agrees	
 V3.b	V3.b	V3.b	agrees	
 V3.b1	V3.b1	V3.b1	agrees	
-V3.c	V3.c	V3.c	agrees	
-V3.c1	V3.c1	V3.c1	agrees	
+V3.c	V3.c	V3.c	differs	on structures of other checks only (cross.tsv)
+V3.c1	V3.c1	V3.c1	differs	on structures of other checks only (cross.tsv)
 V4.a	V4.a	V4.a	agrees	
 V4.b	V4.b	V4.b	agrees	
 V4.b1	V4.b1	V4.b1	agrees	
-V4.c	V4.c	V4.c	agrees	
-V4.c1	V4.c1	V4.c1	agrees	
+V4.c	V4.c	V4.c	differs	on structures of other checks only (cross.tsv)
+V4.c1	V4.c1	V4.c1	differs	on structures of other checks only (cross.tsv)
 TV1.a	TV1.a	TV1.a	agrees	
 TV1.b	TV1.b	TV1.b	agrees	
-TV1.c	TV1.c	TV1.c	agrees	
-TV1.d	TV1.d	TV1.d	agrees	
+TV1.c	TV1.c	TV1.c	differs	on structures of other checks only (cross.tsv)
+TV1.d	TV1.d	TV1.d	differs	on structures of other checks only (cross.tsv)
 TM1.a	TM1.a	TM1.a	agrees	
-TM1.b TM1.b.notch	TM1.b	TM1.b	agrees	
+TM1.b TM1.b.notch	TM1.b	TM1.b	differs	on structures of other checks only (cross.tsv)
 TM1.c	TM1.c	TM1.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 TM1.d	TM1.d	TM1.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 TV2.a	TV2.a	TV2.a	agrees	
 TV2.b	TV2.b	TV2.b	agrees	
-TV2.c	TV2.c	TV2.c	agrees	
-TV2.d	TV2.d	TV2.d	agrees	
+TV2.c	TV2.c	TV2.c	differs	on structures of other checks only (cross.tsv)
+TV2.d	TV2.d	TV2.d	differs	on structures of other checks only (cross.tsv)
 TM2.a	TM2.a	TM2.a	agrees	
-TM2.b TM2.b.notch	TM2.b	TM2.b	agrees	
+TM2.b TM2.b.notch	TM2.b	TM2.b	differs	on structures of other checks only (cross.tsv)
 TM2.c	TM2.c	TM2.c	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 TM2.d	TM2.d	TM2.d	not_comparable	IHP's density cells stack one top cell per rule at the origin (a run per cell), and the deck measures over prBoundary
 TM1Fil.a	TM1Fil.a	TM1Fil.a	agrees	
@@ -289,18 +291,18 @@ Pas.b Pas.b.notch	Pas.b	Pas.b	agrees
 Pas.c	Pas.c	Pas.c	agrees	[LR] §5.27 note 1 (PDF p. 47): not checked outside the seal ring, as the foundry deck.
 Rsil.a	Rsil.a	Rsil.a	agrees	
 Rsil.b	Rsil.b	Rsil.b	agrees	
-Rsil.d	Rsil.d	Rsil.d	agrees	
+Rsil.d	Rsil.d	Rsil.d	differs	on structures of other checks only (cross.tsv)
 Rsil.e	Rsil.e	Rsil.e	agrees	
 Rsil.f	Rsil.f	Rsil.f	agrees	
 Rppd.a	Rppd.a	Rppd.a	agrees	
-Rppd.b	Rppd.b	Rppd.b	agrees	
-Rppd.c	Rppd.c	Rppd.c	agrees	
+Rppd.b	Rppd.b	Rppd.b	differs	on structures of other checks only (cross.tsv)
+Rppd.c	Rppd.c	Rppd.c	differs	on structures of other checks only (cross.tsv)
 Rppd.d	Rppd.d	Rppd.d	agrees	
-Rppd.e	Rppd.e	Rppd.e	agrees	
+Rppd.e	Rppd.e	Rppd.e	differs	on structures of other checks only (cross.tsv)
 Rhi.a	Rhi.a	Rhi.a	agrees	
-Rhi.d	Rhi.d	Rhi.d	agrees	
+Rhi.d	Rhi.d	Rhi.d	differs	on structures of other checks only (cross.tsv)
 Rhi.e	Rhi.e	Rhi.e	agrees	
-Rhi.f	Rhi.f	Rhi.f	agrees	
+Rhi.f	Rhi.f	Rhi.f	differs	on structures of other checks only (cross.tsv)
 nmosi.b	nmosi.b	nmosi.b	agrees	
 nmosi.c	nmosi.c	nmosi.c	agrees	
 nmosi.f	nmosi.f	nmosi.f	agrees	
@@ -331,31 +333,31 @@ MIM.f	MIM.f Mim.f	MIM.f	agrees
 Slt.a.M1	Slt.a.M1	Slt.a.M1	agrees	
 Slt.b.M1	Slt.b.M1	Slt.b.M1	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M1	Slt.c.M1	Slt.c.M1	agrees	
-Slt.f.M1	Slt.f.M1	Slt.f.M1	agrees	
+Slt.f.M1	Slt.f.M1	Slt.f.M1	differs	on structures of other checks only (cross.tsv)
 Slt.a.M2	Slt.a.M2	Slt.a.M2	agrees	
 Slt.b.M2	Slt.b.M2	Slt.b.M2	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M2	Slt.c.M2	Slt.c.M2	agrees	
-Slt.f.M2	Slt.f.M2	Slt.f.M2	agrees	
+Slt.f.M2	Slt.f.M2	Slt.f.M2	differs	on structures of other checks only (cross.tsv)
 Slt.a.M3	Slt.a.M3	Slt.a.M3	agrees	
 Slt.b.M3	Slt.b.M3	Slt.b.M3	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M3	Slt.c.M3	Slt.c.M3	agrees	
-Slt.f.M3	Slt.f.M3	Slt.f.M3	agrees	
+Slt.f.M3	Slt.f.M3	Slt.f.M3	differs	on structures of other checks only (cross.tsv)
 Slt.a.M4	Slt.a.M4	Slt.a.M4	agrees	
 Slt.b.M4	Slt.b.M4	Slt.b.M4	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M4	Slt.c.M4	Slt.c.M4	agrees	
-Slt.f.M4	Slt.f.M4	Slt.f.M4	agrees	
+Slt.f.M4	Slt.f.M4	Slt.f.M4	differs	on structures of other checks only (cross.tsv)
 Slt.a.M5	Slt.a.M5	Slt.a.M5	agrees	
 Slt.b.M5	Slt.b.M5	Slt.b.M5	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.M5	Slt.c.M5	Slt.c.M5	agrees	
-Slt.f.M5	Slt.f.M5	Slt.f.M5	agrees	
+Slt.f.M5	Slt.f.M5	Slt.f.M5	differs	on structures of other checks only (cross.tsv)
 Slt.a.TM1	Slt.a.TM1	Slt.a.TM1	agrees	
 Slt.b.TM1	Slt.b.TM1	Slt.b.TM1	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
 Slt.c.TM1	Slt.c.TM1	Slt.c.TM1	agrees	
-Slt.f.TM1	Slt.f.TM1	Slt.f.TM1	agrees	
+Slt.f.TM1	Slt.f.TM1	Slt.f.TM1	differs	on structures of other checks only (cross.tsv)
 Slt.a.TM2	Slt.a.TM2	Slt.a.TM2	agrees	
 Slt.b.TM2	Slt.b.TM2	Slt.b.TM2	differs	20 um on the slit's long side, where [LR] figure 7.5 draws it; the length test of the foundry deck adds 1 um and reports from 21 um
-Slt.c.TM2	Slt.c.TM2	Slt.c.TM2	agrees	
-Slt.f.TM2	Slt.f.TM2	Slt.f.TM2	agrees	
+Slt.c.TM2	Slt.c.TM2	Slt.c.TM2	differs	on structures of other checks only (cross.tsv)
+Slt.f.TM2	Slt.f.TM2	Slt.f.TM2	differs	on structures of other checks only (cross.tsv)
 Slt.g.M5	Slt.g.M5	Slt.g.M5	agrees	
 Slt.g.TM1	Slt.g.TM1	Slt.g.TM1	agrees	
 Slt.h4	Slt.h4	Slt.h4	agrees	
@@ -416,7 +418,7 @@ M4.e	M4.e	M4.e	agrees
 M4.f	M4.f	M4.f	agrees	
 M5.e	M5.e	M5.e	agrees	
 M5.f	M5.f	M5.f	agrees	
-Cnt.g	Cnt.g	Cnt.g	agrees	
+Cnt.g	Cnt.g	Cnt.g	differs	on structures of other checks only (cross.tsv)
 Cnt.j	Cnt.j	Cnt.j	agrees	
 nSDB.e	nSDB.e	nSDB.e	agrees	
 MIM.h MIM.h.via	MIM.h Mim.h	MIM.h	agrees	
@@ -441,20 +443,20 @@ Ant.h	Ant.h	Ant.h	agrees
 Ant.i	Ant.i	Ant.i	agrees	
 Cnt.c.SRAM	Cnt.c.SRAM	Cnt.c.SRAM	agrees	
 Cnt.c.digibnd	Cnt.c.digibnd	Cnt.c.digibnd	agrees	
-CntB.a CntB.a.max	CntB.a	CntB.a	agrees	
+CntB.a CntB.a.max	CntB.a	CntB.a	differs	on structures of other checks only (cross.tsv)
 CntB.a1	CntB.a1	CntB.a1	agrees	
-CntB.b CntB.b.notch	CntB.b	CntB.b	agrees	
+CntB.b CntB.b.notch	CntB.b	CntB.b	differs	on structures of other checks only (cross.tsv)
 CntB.b1	CntB.b1	CntB.b1	agrees	
 CntB.b2	CntB.b2	CntB.b2	agrees	
 CntB.c	CntB.c	CntB.c	agrees	
 CntB.d	CntB.d	CntB.d	agrees	
-CntB.e	CntB.e	CntB.e	agrees	
-CntB.f	CntB.f	CntB.f	agrees	
-CntB.g	CntB.g	CntB.g	agrees	
+CntB.e	CntB.e	CntB.e	differs	on structures of other checks only (cross.tsv)
+CntB.f	CntB.f	CntB.f	differs	on structures of other checks only (cross.tsv)
+CntB.g	CntB.g	CntB.g	differs	on structures of other checks only (cross.tsv)
 CntB.g1	CntB.g1	CntB.g1	differs	the foundry deck never reports it: sg13g2_maximal.drc measures with max_angle 0, which pairs no two edges; [LR] §5.15 holds 0.09 um
 CntB.g2	CntB.g2	CntB.g2	agrees	
-CntB.h	CntB.h	CntB.h	agrees	
-CntB.h1	CntB.h1	CntB.h1	agrees	
+CntB.h	CntB.h	CntB.h	differs	on structures of other checks only (cross.tsv)
+CntB.h1	CntB.h1	CntB.h1	differs	on structures of other checks only (cross.tsv)
 CntB.j	CntB.j	CntB.j	agrees	
 GFil.i	GFil.i	GFil.i	agrees	maximum no-fill extent as forbidden(gatpoly_nofill.with_bbox_max(> 400um)), [DRC] 5_9_gatpolyfiller.drc
 Gat.a3	Gat.a3	Gat.a3	agrees	
@@ -464,10 +466,10 @@ Gat.g	Gat.g	Gat.g	agrees
 LBE.b1	LBE.b1	LBE.b1	agrees	maximum area as forbidden(lbe.with_area(> 250000um2)), [LR] §9.1
 LBE.d	LBE.d	LBE.d	agrees	
 LBE.h	LBE.h	LBE.h	agrees	
-LU.c	LU.c	LU.c	agrees	the foundry deck grows the Cont in 29 steps of 0.21 um, to 6.09 um; the deck to the 6.00 um of [LR] §7.2.2
-LU.c1	LU.c1	LU.c1	agrees	as LU.c
+LU.c	LU.c	LU.c	differs	the foundry deck grows the Cont in 29 steps of 0.21 um, to 6.09 um; the deck to the 6.00 um of [LR] §7.2.2; on structures of other checks only (cross.tsv)
+LU.c1	LU.c1	LU.c1	differs	as LU.c; on structures of other checks only (cross.tsv)
 LU.d	LU.d	LU.d	agrees	max enclosure of Cont by a lone NWell tie, [LR] §7.2.2; the foundry grows Cont inside Activ in steps, the deck in a square (deck note): the same on straight ties
-LU.d1	LU.d1	LU.d1	agrees	as LU.d, for a lone substrate tie
+LU.d1	LU.d1	LU.d1	differs	as LU.d, for a lone substrate tie; on structures of other checks only (cross.tsv)
 M1.g	M1.g	M1.g	agrees	
 M1.i	M1.i	M1.i	agrees	
 M2.g	M2.g	M2.g	agrees	
@@ -479,7 +481,7 @@ M4.i	M4.i	M4.i	agrees
 M5.g	M5.g	M5.g	agrees	
 M5.i	M5.i	M5.i	agrees	
 MIM.g	MIM.g Mim.g	MIM.g	differs	Not a rule difference: both decks flag the 75.1 x 75 um MIM of the Mim.g FAIL row ([LR] §6.11, 5625 um2) and pass the 75 x 75 um one, but the deck reports a forbidden shape at its top-left corner, which lies 0.55 um above the FAIL row's box, in the Mim.h row, so the harness counts the Mim.g FAIL as missed.
-MIM.gR	MIM.gR Mim.gR	MIM.gR	agrees	
+MIM.gR	MIM.gR Mim.gR	MIM.gR	differs	on structures of other checks only (cross.tsv)
 -	NBL.c	NBL.c	ours_missing	waits for the wells as nets: space(nbl; nets: different)
 -	NBL.d	NBL.d	ours_missing	waits for the wells as nets: space(nbl, nwell; nets: different)
 -	NW.b1	NW.b1	ours_missing	waits for the wells as nets: space(nwell; nets: different)
@@ -489,7 +491,7 @@ NW.e1.dig	NW.e1.dig	NW.e1.dig	agrees
 NW.f1.digibnd	NW.f1.digibnd	NW.f1.digibnd	agrees	
 Pad.aR	Pad.aR	Pad.aR	agrees	
 Pad.bR	Pad.bR	Pad.bR	agrees	
-Pad.d1R	Pad.d1R	Pad.d1R	agrees	
+Pad.d1R	Pad.d1R	Pad.d1R	differs	on structures of other checks only (cross.tsv)
 Pad.dR	Pad.dR	Pad.dR	agrees	to the EdgeSeal shape ([LR] §6.9); the foundry deck measures to the Activ in it
 Pad.fR_M1	Pad.fR_M1	Pad.fR_M1	agrees	
 Pad.fR_M2	Pad.fR_M2	Pad.fR_M2	agrees	
@@ -498,11 +500,11 @@ Pad.fR_M4	Pad.fR_M4	Pad.fR_M4	agrees
 Pad.fR_M5	Pad.fR_M5	Pad.fR_M5	agrees	
 Pad.fR_TM1	Pad.fR_TM1	Pad.fR_TM1	agrees	
 Pad.fR_TM2	Pad.fR_TM2	Pad.fR_TM2	agrees	
-Pad.gR	Pad.gR	Pad.gR	agrees	[LR] §6.9 names TopMetal1; the foundry deck measures Metal5. Both are drawn alike here
+Pad.gR	Pad.gR	Pad.gR	differs	[LR] §6.9 names TopMetal1; the foundry deck measures Metal5. Both are drawn alike here; on structures of other checks only (cross.tsv)
 Pad.jR	Pad.jR	Pad.jR	agrees	
 Pad.kR	Pad.kR	Pad.kR	agrees	the foundry deck reports a TopVia2 wholly under the pad, the deck one that overlaps it
 Pad.m	Pad.m	Pad.m	agrees	
-Padb.a	Padb.a	Padb.a	agrees	
+Padb.a	Padb.a	Padb.a	differs	on structures of other checks only (cross.tsv)
 Padb.b	Padb.b	Padb.b	agrees	
 Padb.c	Padb.c	Padb.c	agrees	both let 10 nm pass, a circle being drawn on the grid (deck note)
 Padb.d	Padb.d	Padb.d	agrees	
@@ -553,7 +555,7 @@ Slt.e1_M4	Slt.e1_M4	Slt.e1_M4	agrees
 Slt.e1_M5	Slt.e1_M5	Slt.e1_M5	agrees	
 Slt.e1_TM1	Slt.e1_TM1	Slt.e1_TM1	agrees	
 Slt.e1_TM2	Slt.e1_TM2	Slt.e1_TM2	agrees	
-TM2.bR	TM2.bR	TM2.bR	agrees	
+TM2.bR	TM2.bR	TM2.bR	differs	on structures of other checks only (cross.tsv)
 Angle.Activ	activ_drw_Angle45	activ_drw_Angle45	agrees	
 Angle.GatPoly	gatpoly_drw_Angle45	gatpoly_drw_Angle45	agrees	
 Angle.Metal1	metal1_drw_Angle45	metal1_drw_Angle45	agrees	

@@ -192,11 +192,11 @@ test "a net's home is its owner until a shape of another owner comes within the 
     var perm: std.ArrayList(u32) = .empty;
     defer perm.deinit(gpa);
     try builder.finish(gpa, 1, &store, &perm);
-    var first = [_]u32{ 0, 2 };
+    var first = [_]u32{ 0, 0, 2 };
     var master = [_]u32{ 0, 0 };
     var dx = [_]i64{ 0, 100 };
     var dy = [_]i64{ 0, 0 };
-    const o: Owners = .{ .layers = &.{@fromBackingInt(0)}, .own_end = @constCast(&[_]u32{1}), .ref_start = @constCast(&[_]u32{1}), .ref_each = @constCast(&[_]u32{1}), .ref_first = &first, .inst_master = &master, .inst_dx = &dx, .inst_dy = &dy };
+    const o: Owners = .{ .layers = &.{@fromBackingInt(0)}, .run_start = @constCast(&[_]u32{ 0, 1 }), .run_each = @constCast(&[_]u32{ 1, 1 }), .run_first = &first, .inst_master = &master, .inst_dx = &dx, .inst_dy = &dy };
     const poly_net = [_]u32{ 2, 0, 1 };
     const none = [_]bool{ false, false, false };
     var homes: [3]u32 = undefined;

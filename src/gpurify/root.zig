@@ -56,7 +56,7 @@
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
 //!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
-//!   - `hier_spef`: `writeHierSpef`, `planInto`, the hierarchical SPEF; `hier_netlist`: `writeHierNetlist`, the hierarchical DSPF and SPICE
+//!   - `hier_spef`: `writeHierSpef`, `writeMasterSpef`, `writeTopSpef`, `planInto`, the hierarchical SPEF; `hier_netlist`: `writeHierNetlist`, the hierarchical DSPF and SPICE
 //!   - `rnet`: `Reduced`, `Writing`, `reducedInto`, `writeBlock` (SPEF's `*R_NET`)
 //!   - `gpdb`: `magic`, `version`, `Entry`, `write` (the multi-corner parasitic database)
 //!   - `rail`: `writeSpice` (the supply grid as a SPICE deck)

@@ -36,6 +36,7 @@ const facts_ = @import("../facts.zig");
 const NetFacts = facts_.NetFacts;
 const IntentMap = facts_.IntentMap;
 const Scratch = @import("../scratch.zig").Scratch;
+const rings = @import("../rings.zig");
 const paths = @import("paths.zig");
 pub const conduct = @import("conduct.zig");
 const DeviceId = @import("../../topology/device.zig").DeviceId;
@@ -50,6 +51,31 @@ pub const checkSupplyPath = paths.checkSupplyPath;
 pub const checkGatePath = paths.checkGatePath;
 pub const checkNetType = paths.checkNetType;
 pub const checkCombinationalLoop = paths.checkCombinationalLoop;
+
+/// A layer's merged figures as boxes, for `rings.encloses`.
+const Cover = struct {
+    raw: geom.ValidatedLayer = .empty,
+    merged: geom.ValidatedLayer = .empty,
+    boxes: std.ArrayList(Bbox) = .empty,
+    start: std.ArrayList(u32) = .empty,
+
+    fn deinit(c: *Cover, gpa: Allocator) void {
+        c.raw.deinit(gpa);
+        c.merged.deinit(gpa);
+        c.boxes.deinit(gpa);
+        c.start.deinit(gpa);
+    }
+
+    /// Holds `layer`, or nothing for none; false when it is not rectilinear
+    /// or not valid.
+    fn fill(c: *Cover, gpa: Allocator, store: *const geom.GeometryStore, layer: ?geom.LayerId) Allocator.Error!bool {
+        c.raw.clear();
+        if (layer) |l| if (try geom.view.validateLayer(gpa, store, l, .rectilinear, &c.raw) != null) return false;
+        try geom.derive.mergeInto(gpa, &c.raw, &c.merged);
+        try geom.rects.decomposeInto(gpa, &c.merged, &c.boxes, &c.start);
+        return true;
+    }
+};
 
 /// A gate net with nothing driving it (its role mask exactly gate);
 /// `labels_are_ports` spares a labelled net. `examined` counts nets with a
@@ -233,12 +259,20 @@ pub fn checkMultipleDrivers(r: Record, design: Design, intent: *const IntentMap,
 }
 
 /// Every polygon on a listed layer whose net reaches no device terminal
-/// (or on no net). `examined` counts the polygons on the row's layers.
+/// (or on no net), but for one the merged `exempt` layer covers whole.
+/// `examined` counts the polygons on the row's layers. A row refuses when
+/// its exempt layer will not validate.
 pub fn checkUnconnectedPin(r: Record, design: Design, facts: *const NetFacts, t: *const UnconnectedPinTable) Allocator.Error!void {
     // With no classified nets, `netOf` has no column to read.
     const extracted = facts.role.items.len > 0;
+    var cover: Cover = .{};
+    defer cover.deinit(r.gpa);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
+        if (!try cover.fill(r.gpa, design.store, t.exempt.items[row])) {
+            try r.run(rule, before, .refused, 0);
+            continue;
+        }
         var examined: u64 = 0;
         for (t.layer.items[t.layer_start.items[row]..t.layer_start.items[row + 1]]) |layer| {
             const polys = design.store.polysOnLayer(layer);
@@ -247,6 +281,7 @@ pub fn checkUnconnectedPin(r: Record, design: Design, facts: *const NetFacts, t:
                 const poly: PolyId = @fromBackingInt(@as(u32, @intCast(p)));
                 const net: NetId = if (extracted) design.nets.netOf(poly) else .none;
                 if (net != .none and @backingInt(net) < facts.role.items.len and facts.isDeviceConnected(net)) continue;
+                if (rings.encloses(cover.boxes.items, cover.start.items, design.store.polyBbox(poly))) continue;
                 try r.out.push(r.gpa, .{ .rule = rule, .layer = layer, .severity = severity, .at = design.store.firstVertex(poly), .measured = .count(0), .limit = .count(1), .shape_a = poly, .shape_b = report.no_shape });
             }
         }

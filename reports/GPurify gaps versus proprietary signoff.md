@@ -259,7 +259,7 @@ The open reference point is favourable to a random-walk engine. A 2026 benchmark
 | P32 | SPEF reduced-net (`*R_NET`) sections | PEX output reference | none | Code |
 | P33 | Reduction: series-resistor merging, thresholds relative to a net's total capacitance, TICER or PRIMA-class and R-only reduction | PEX-008; [Calibre xACT](https://eda.sw.siemens.com/en-US/ic/calibre-design/circuit-verification/xact) | none | Code |
 | P34 | Selected-net and active-net extraction; regions excluded by a marker layer | PEX-008; [StarRC Custom](https://www.synopsys.com/content/dam/synopsys/implementation&signoff/datasheets/starrc-custom-ds.pdf) | none | Code |
-| P35 | Hierarchical extraction and netlisting | No PEX catalog row | none (#20 is DRC only) | Code |
+| P35 | Hierarchical extraction and netlisting | PEX-019 (partial): a repeated cell whose nets its surroundings leave alone is extracted and written once; placed logic gains nothing, and would gain nothing from masters by context | none (#20 is DRC only) | Code |
 | P36 | Extraction of LVS-dirty or partial layouts, black boxes, must-connect joins and unlabelled nets | PEX-017; [Semiconductor Engineering](https://semiengineering.com/signoff-accurate-partial-layout-extraction-and-early-simulation) | none | Code |
 | P37 | Incremental extraction | FLOW-008 | #16 | Code |
 | P38 | What-if and RC-scaling debug | StarRC Custom | none | Code |
@@ -281,7 +281,7 @@ GPU use is GPurify's opening, and the measured gain is still narrow. On one lapt
 | Id | Feature addition | Evidence | Issue | Closable |
 |---|---|---|---|---|
 | S01 | Hierarchical DRC | DRC-123 | #20 | Code |
-| S02 | Hierarchical LVS, extraction and ERC | LVS-010; no PEX or ERC row | none | Code |
+| S02 | Hierarchical LVS, extraction and ERC | LVS-010; PEX-019 and ERC-I1 (both partial) for extraction and ERC | none | Code |
 | S03 | Array- and repetition-aware processing | Flattened at load | none | Code |
 | S04 | Per-rule choice of hierarchical, pseudo-hierarchical or flat-tiled evaluation, since tiling is invalid for some rules | [KLayout forum](https://klayout.de/forum/discussion/comment/8068) | none | Code |
 | S05 | Streaming GDS reader (the file is read whole today) | GDS reader source | none | Code |

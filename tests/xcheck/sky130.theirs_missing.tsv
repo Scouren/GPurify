@@ -59,3 +59,4 @@ vgs.esd_nfet	not_run	sky130_fd_sc_hd	-	-
 vgs.g5v0	not_run	sky130_fd_sc_hd	-	-
 well_bias	not_run	sky130_fd_sc_hd	-	-
 x.22	not_run	sky130_fd_sc_hd	-	-
+x.22.metal	not_run	sky130_fd_sc_hd	-	-

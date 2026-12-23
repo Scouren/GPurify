@@ -12,7 +12,7 @@ layers(
   metal1: [8, 0], passiv: [9, 0], metal2: [10, 0], metal2_pin: [10, 2], psd: [14, 0], digibnd: [16, 0], via1: [19, 0], res: [24, 0],
   sram: [25, 0], trans: [26, 0], ind: [27, 0], salblock: [28, 0], metal3: [30, 0], nwell: [31, 0], nbulay: [32, 0], nbulay_block: [32, 21],
   emwind: [33, 0], mim: [36, 0], edgeseal: [39, 0], edgeseal_bound: [39, 4], dfpad: [41, 0], thickgateox: [44, 0],
-  pwell_block: [46, 21], metal4: [50, 0], text: [63, 0], metal5: [67, 0], recog_diode: [99, 31], extblock: [111, 0],
+  pwell_block: [46, 21], metal4: [50, 0], text: [63, 0], metal5: [67, 0], recog_diode: [99, 31], recog_esd: [99, 30], extblock: [111, 0],
   topvia1: [125, 0], topmetal1: [126, 0], polyres: [128, 0], topvia2: [133, 0], topmetal2: [134, 0], emwihv: [156, 0],
   lbe: [157, 0], passiv_sbump: [9, 36], passiv_pillar: [9, 35], dfpad_sbump: [41, 36], dfpad_pillar: [41, 35],
   metal1_slit: [8, 24], metal2_slit: [10, 24], metal3_slit: [30, 24], metal4_slit: [50, 24], metal5_slit: [67, 24],
@@ -137,6 +137,19 @@ sheet "blocks", gap: 8_000, width: 300_000 do
   end
   pair("NBLB.c", 1_000, 995) { |v| rect :nbulay, 0, 0, 6_000, 6_000; rect :nbulay_block, v, 1_500, 4_000, 4_000 }
   pair("NBLB.d", 1_500, 1_495) { |v| rect :nbulay, 0, 0, 3_000, 3_000; rect :nbulay_block, 3_000 + v, 0, 7_000, 3_000 }
+  # A gate's length under a layer no plain transistor has: a silicide block, an ESD marker.
+  { "Gat.a1" => [130, false, false], "Gat.a2" => [130, true, false], "Gat.a3" => [450, false, true], "Gat.a4" => [400, true, true] }.each do |id, (at, p, hv)|
+    %i[salblock recog_esd].each do |over|
+      pair(id, at, at - 5) do |v|
+        rect :activ, 0, 0, 2_000, 1_000; rect :gatpoly, 800, -300, 800 + v, 1_300; rect over, -1_500, -1_500, 3_500, 2_500
+        rect :thickgateox, -1_000, -1_000, 3_000, 2_000 if hv
+        rect :psd, -300, -300, 2_300, 1_300 if p
+        rect :nwell, -1_000, -1_000, 3_000, 2_000 if p
+      end
+    end
+  end
+  # A 0.33 um gate of a 3.3 V NFET, legal in a nmoscl clamp and nowhere else (6.8).
+  pair("Gat.a3", "nmoscl_2", "") { |v| rect :thickgateox, -1_000, -1_000, 3_000, 2_000; rect :activ, 0, 0, 2_000, 1_000; rect :gatpoly, 800, -300, 1_130, 1_300; rect :recog_esd, -1_500, -1_500, 3_500, 2_500; text :text, 1_500, 500, v }
   pair("nSDB.e", 0, 5) { |v| rect :activ, 0, 0, 2_000, 1_000; rect :cont, 1_000, 400, 1_160, 560; rect :nsd_block, 200, 0, 1_000 + v, 1_000 }
   pair("EXTB.c", 310, 305) { |v| rect :extblock, 0, 0, 1_000, 1_000; rect :psd, 1_000 + v, 0, 3_000, 1_000 }
   pair("Sal.c", 200, 195) { |v| rect :activ, 0, 0, 3_000, 1_000; rect :salblock, 1_000, -v, 2_000, 1_200 }

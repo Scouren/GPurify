@@ -16,6 +16,9 @@ const DeckBuilder = check.deck.DeckBuilder;
 const row = check.deck.rules.row;
 const l = check.deck.expr.layer;
 
+/// The deck's switch: which reading of lvtn.3b it holds.
+const lvtn_3b_magic = true;
+
 /// Part 2 of the deck's statements, after part 1.
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
     @setEvalBranchQuota(1_000_000);
@@ -27,6 +30,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("difftap.14", row(.min_width, .{ .layer = l("hdiff") }, .{ .limit = 290 }));
     try b.rule("difftap.15a", row(.min_spacing, .{ .layer = l("hdiff") }, .{ .limit = 300 }));
     try b.rule("difftap.15b", row(.min_spacing_diff, .{ .a = l("hndiff"), .b = l("iso_ptap") }, .{ .limit = 370 }));
+    try b.derived("ptap_hv", l("ptap").@"and"(l("hvi")));
+    try b.derived("ndiff_hv", l("ndiff").@"and"(l("hvi")).group().notInteracting(l("ptap_hv")));
+    try b.rule("MR_hv.SP.10", row(.forbidden, .{ .layer = l("ndiff_hv").gaps(1070).interacting(l("ptap_hv")) }, .{}));
     try b.rule("difftap.17", row(.min_enclosure, .{ .inner = l("hpdiff"), .outer = l("nwell") }, .{ .limit = 330 }));
     try b.rule("difftap.18", row(.min_spacing_diff, .{ .a = l("ndiff"), .b = l("hv_nwell") }, .{ .limit = 430 }));
     try b.rule("difftap.19", row(.min_enclosure, .{ .inner = l("hntap"), .outer = l("nwell") }, .{ .limit = 330 }));
@@ -70,7 +76,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("ar.met4.1", row(.antenna_electrical, .{ .gate = l("gate"), .collectors = &.{"met4"} }, .{ .max_ratio = 400.0, .sidewall_thickness = 800, .cut_factor = 1.0, .diode_layer = "antenna_diode", .diode_credit = 400.0, .diode_bonus = 2200.0, .area_minus_diode = 0.0, .gate_plus_diode = 0.0, .exempt_layer = "pantenna_short" }));
     try b.rule("ar.via4.1", row(.antenna_electrical, .{ .gate = l("gate"), .collectors = &.{"via4_m4"} }, .{ .max_ratio = 6.0, .cut_factor = 1.0, .diode_layer = "antenna_diode", .diode_credit = 36.0, .diode_bonus = 0.0, .area_minus_diode = 0.0, .gate_plus_diode = 0.0, .exempt_layer = "pantenna_short" }));
     try b.rule("ar.met5.1", row(.antenna_electrical, .{ .gate = l("gate"), .collectors = &.{"met5"} }, .{ .max_ratio = 400.0, .sidewall_thickness = 1200, .cut_factor = 1.0, .diode_layer = "antenna_diode", .diode_credit = 400.0, .diode_bonus = 2200.0, .area_minus_diode = 0.0, .gate_plus_diode = 0.0, .exempt_layer = "pantenna_short" }));
-    try b.rule("x.22", row(.unconnected_pin, .{ .layers = &.{ "poly_c", "li_c", "met1", "met2", "met3", "met4", "met5" } }, .{}));
+    try b.rule("x.22", row(.unconnected_pin, .{ .layers = &.{ "poly_c", "li_c" } }, .{ .exempt = "inductor" }));
+    try b.derived("metal_exempt", l("areaid_sc").@"or"(l("inductor")));
+    try b.rule("x.22.metal", row(.unconnected_pin, .{ .layers = &.{ "met1", "met2", "met3", "met4", "met5" } }, .{ .exempt = "metal_exempt" }));
     try b.rule("nwell.4", row(.floating_well, .{ .well = l("nwell"), .tap = l("ntap_licon") }, .{}));
     try b.rule("supply_short", row(.supply_short, .{ .tap_a = l("ntap"), .tap_b = l("ptap"), .within = l("pmos_well") }, .{}));
     try b.rule("soft_connection", row(.soft_connection, .{ .layers = &.{ "ntap", "ptap", "nwell", "pwell_iso" } }, .{}));
@@ -211,6 +219,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("varac.7", row(.forbidden, .{ .layer = l("nwell").interacting(l("var_channel")).@"and"(l("pdiff")) }, .{}));
     try b.rule("nwell.9", row(.must_be_inside, .{ .inner = l("hv_nwell"), .outer = l("hvi") }, .{}));
     try b.rule("hvnwell.8", row(.net_spacing, .{ .layer = l("hv_nwell"), .other = l("nwell") }, .{ .same_net = false, .limit = 2000 }));
+    try b.derived("nwell_vhvi", l("nwell").interacting(l("vhvi")));
+    try b.rule("vhvi.1", row(.min_width, .{ .layer = l("vhvi") }, .{ .limit = 20 }));
+    try b.rule("vhvi.2", row(.forbidden, .{ .layer = l("vhvi").@"and"(l("areaid_ce")) }, .{}));
+    try b.rule("vhvi.8", row(.net_spacing, .{ .layer = l("nwell_vhvi"), .other = l("nwell") }, .{ .same_net = false, .limit = 11240 }));
+    try b.rule("vhvi.8.diff", row(.net_spacing, .{ .layer = l("nwell_vhvi"), .other = l("nsd").notInteracting(l("nwell_vhvi")) }, .{ .same_net = false, .limit = 11240 }));
+    try b.rule("vhvi.8.dnwell", row(.min_spacing_diff, .{ .a = l("nwell_vhvi"), .b = l("dnwell").notInteracting(l("nwell")) }, .{ .limit = 11240 }));
     try b.rule("difftap.21", row(.forbidden, .{ .layer = l("difftap").@"and"(l("hvi")).group().interacting(l("difftap").not(l("hvi"))) }, .{}));
     try b.rule("hvi.4", row(.forbidden, .{ .layer = l("hvi").@"and"(l("tunm")) }, .{}));
     try b.rule("hvntm.9", row(.forbidden, .{ .layer = l("hvntm").@"and"(l("areaid_ce")) }, .{}));
@@ -244,9 +258,16 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("nsd.5b.butted", row(.edge_enclosure, .{ .edges = l("tap").interacting(l("diff")).interacting(l("nsdm")).edges().not(l("diff").edges()), .outer = l("nsdm") }, .{ .limit = 125 }));
     try b.rule("psd.5b.butted", row(.edge_enclosure, .{ .edges = l("tap").interacting(l("diff")).interacting(l("psdm")).edges().not(l("diff").edges()), .outer = l("psdm") }, .{ .limit = 125 }));
     try b.rule("nsd.6", row(.forbidden, .{ .layer = l("butt").outsidePart(l("nsdm").@"or"(l("psdm"))) }, .{}));
-    try b.rule("licon.5b", row(.edge_spacing, .{ .a = l("licon").inside(l("tap")).edges(), .b = l("butt") }, .{ .limit = 60 }));
+    try b.rule("licon.5b", row(.min_spacing_diff, .{ .a = l("licon").@"and"(l("tap")), .b = l("diff") }, .{ .limit = 60 }));
     try b.rule("poly.6", row(.min_spacing_diff, .{ .a = l("gate"), .b = l("tap").interacting(l("diff")) }, .{ .limit = 300 }));
     try b.rule("hvntm.6b", row(.forbidden, .{ .layer = l("ptap").edges().@"and"(l("diff").edges()).group().insidePart(l("hvntm")) }, .{}));
+    if (lvtn_3b_magic) {
+        try b.derived("lvtn_3b_sd", l("gate").not(l("lvtn")).group().not(l("areaid_ce")).group().edges().@"and"(l("diff").not(l("poly")).group().edges()));
+        try b.derived("lvtn_3b_zone", l("lvtn_3b_sd").extended(0, 0, 415, 0));
+        try b.rule("lvtn.3b", row(.forbidden, .{ .layer = l("lvtn_3b_zone").@"and"(l("gate")).group().@"and"(l("lvtn")) }, .{}));
+    } else {
+        try b.rule("lvtn.3b", row(.projection_spacing, .{ .a = l("lvtn"), .b = l("pfet").not(l("areaid_ce")).group().notInteracting(l("lvtn")) }, .{ .limit = 235 }));
+    }
     try b.rule("x.26", row(.forbidden, .{ .layer = check.deck.expr.placements(&.{"advSeal_6um*"}).notInteracting(l("diff")) }, .{}));
     _ = try b.doc.lvs.addBlackbox(a, "sky130_fd_pr__cap_vpp_*", .both);
     b.doc.boundary = "prBoundary";

@@ -30,11 +30,12 @@ const ingest = @import("ingest");
 pub const Status = enum(u8) {
     /// Both sides have the rule, and on every structure compared both give
     /// the structure's verdict (a fail structure flagged, a pass structure
-    /// and a library cell clean, a whole layout as the foundry deck finds it).
+    /// and a library cell clean, a whole layout as the foundry deck finds
+    /// it), and both or neither flag each structure drawn for another check.
     agrees,
     /// Both sides have the rule, and on some structure one side does not
-    /// give its verdict; the note says how, and the differences file lists
-    /// each structure.
+    /// give its verdict, or one flags another check's structure alone; the
+    /// note says how, and the differences and cross files list each.
     differs,
     /// The foundry deck reports `check`; GPurify's shipped deck has no rule
     /// for it (`ours` is `-`): ours is the side missing.

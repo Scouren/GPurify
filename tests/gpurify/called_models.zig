@@ -202,7 +202,7 @@ test "a netlist, flat or hierarchical, counts the cards tied to the source, and 
     defer arena_state.deinit();
     const a = arena_state.allocator();
     const cell = "sky130_fd_sc_hd__nand2_1";
-    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, &.{});
+    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, .{});
     const bare = try std.mem.replaceOwned(u8, a, try std.mem.replaceOwned(u8, a, gpurify.pdks.sky130, "nsd, nsd, psub]", "nsd, nsd]"), "nsd, nsd, pwell_iso]", "nsd, nsd]");
     for ([_][]const u8{ gpurify.pdks.sky130, bare }, [_]?[2][]const u8{ null, .{ "8 cards of sky130_fd_pr__nfet_01v8", "2 cards of sky130_fd_pr__nfet_01v8" } }) |deck, want| {
         const run = try hier.runPex(a, bytes, deck, true, 1);
@@ -232,7 +232,7 @@ test "the hierarchical netlist calls each device's model as the flat one does" {
     defer arena_state.deinit();
     const a = arena_state.allocator();
     const cell = "sky130_fd_sc_hd__nand2_1";
-    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, &.{});
+    const bytes = try hier.arrayOf(a, "sky130/" ++ cell ++ ".gds", cell, .{ 20000, 20000 }, .{});
     const word = try calling(a, gpurify.pdks.sky130, "mos");
     const without = try std.mem.replaceOwned(u8, a, word, " subckt\n", "\n");
     const plain = try hier.runPex(a, bytes, without, true, 1);

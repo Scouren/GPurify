@@ -699,11 +699,15 @@ rule TGO.f width(thickgateox) >= 860nm
 # scr1 of the PDK, a layout not to be changed, meets Gat.a all the same: it is
 # held on the drawn layer, where `characterise` finds a wire's least width.
 rule Gat.a  width(gatpoly) >= 130nm
-rule Gat.a1 width(ngate_lv) >= 130nm
-rule Gat.a2 width(pgate_lv) >= 130nm
+# A gate is one whatever marks it, as [DRC]'s ngate and pgate: the devices'
+# gates (ngate_lv, ..) leave out what Recog:esd, SalBlock and others cover.
+layer ngate_drawn = nact and gatpoly
+layer pgate_drawn = pact_nw and gatpoly
+rule Gat.a1 width(((ngate_drawn not nwell) not pwell_block) not thickgateox) >= 130nm
+rule Gat.a2 width(pgate_drawn not thickgateox) >= 130nm
 # Gat.a3/a4, the 3.3 V channel length: the gate's sides inside Activ.
-rule Gat.a3 width((ngate_hv.outside(svaricap) not (nmoscl or scr1)).edges() not activ.edges()) >= 450nm
-rule Gat.a4 width(pgate_hv.outside(svaricap).edges() not activ.edges()) >= 400nm
+rule Gat.a3 width(((ngate_drawn and thickgateox).outside(svaricap) not (nmoscl or scr1)).edges() not activ.edges()) >= 450nm
+rule Gat.a4 width((pgate_drawn and thickgateox).outside(svaricap).edges() not activ.edges()) >= 400nm
 rule Gat.b  space(gatpoly) >= 180nm
 rule Gat.b.notch notch(gatpoly) >= 180nm
 rule Gat.b1 space(gate_hv) >= 250nm

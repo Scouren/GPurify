@@ -378,7 +378,8 @@ test "net space on a derived layer takes its sources nets" {
     // 1999, 2000, 2001 apart (one finding of 1999); the two joined by an
     // n-well bridge (one net: nothing); the HV well against its own n-well
     // (nothing). `nwell or hvi` with the hvi shape bridging two wells is
-    // one shape over two nets: refused.
+    // one shape over two nets: refused. n+ picked by the wells it lies clear
+    // of (vhvi.8) is on its own net where it crosses a plain well: 1999.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const al = arena.allocator();
@@ -386,6 +387,10 @@ test "net space on a derived layer takes its sources nets" {
     for (steps(2000)) |g| try everywhere("apart", d, try with(try hv(), "nwell", &.{.{ 3000 + g, 0, 6000 + g, 3000 }}), "hvnwell.8", common.below(g, 2000));
     try everywhere("bridged", d, try with(try hv(), "nwell", &.{ .{ 4000, 0, 7000, 3000 }, .{ 3000, 1000, 4000, 2000 } }), "hvnwell.8", &[_]F{});
     try everywhere("alone", d, try hv(), "hvnwell.8", &[_]F{});
+    const picked = try common.newDeck(al, &.{ "nwell", "hvi", "nsd" }, "connect conductors [nwell, nsd]\nconnect touch_within_layer\nlayer hv_nwell = nwell.interacting(hvi)\nrule vhvi.8 space(hv_nwell, nsd.not_interacting(hv_nwell); nets: different) >= 2um\n");
+    const crossing = try with(try hv(), "nwell", &.{.{ 5500, 0, 8000, 3000 }});
+    for (steps(2000)) |g| try everywhere("picked", picked, try with(try hv(), "nsd", &.{.{ 3000 + g, 0, 6000 + g, 3000 }}), "vhvi.8", common.below(g, 2000));
+    try everywhere("crossing", picked, try with(crossing, "nsd", &.{.{ 4999, 0, 7000, 3000 }}), "vhvi.8", &[_]F{F.length(1999)});
     const either = try common.newDeck(al, &.{ "nwell", "hvi" }, "connect conductors [nwell]\nconnect touch_within_layer\nlayer either = nwell or hvi\nrule e space(either, nwell; nets: different) >= 2um\n");
     var l = try with(try common.layoutOf("nwell", &.{ .{ 0, 0, 1000, 1000 }, .{ 2000, 0, 3000, 1000 } }), "hvi", &.{.{ 500, 400, 2500, 600 }});
     defer l.deinit();

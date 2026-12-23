@@ -142,3 +142,7 @@ capacitance; the rules and reports that need its resistance refuse it by name an
 pex note: layer nwell: its sheet resistance is unstated (...)
 pex note: net VDD: one node with no resistance: only layer nwell joins (...)
 ```
+
+**Status and limits.** Implemented. The grid, point-to-point and ESD path rules, `report p2p`, a
+field solve and Liberty refuse a net only such a layer joins, and
+[hierarchical extraction](hierarchy.md) runs flat. A bulk or port on the layer is an ideal connection.
