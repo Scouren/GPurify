@@ -213,11 +213,15 @@ pub fn clusterInto(gpa: Allocator, store: *const GeometryStore, layers: []const 
 }
 
 /// A store holding `rows` of `store` and nothing else, in the same order,
-/// on the same layer ids, the same layers uncomputed or left out: row `k` of `out` is
-/// `rows[k]`. Asserts `rows` ascending.
+/// on the same layer ids, the same layers uncomputed or left out: row `k` of
+/// `out` is `rows[k]`. Empty when memory runs out. Asserts `rows` ascending.
 pub fn subStore(gpa: Allocator, store: *const GeometryStore, rows: []const PolyId, out: *GeometryStore) Allocator.Error!void {
     out.* = .empty;
-    errdefer out.deinit(gpa);
+    // Empty again for the caller, whose own `deinit` follows.
+    errdefer {
+        out.deinit(gpa);
+        out.* = .empty;
+    }
     const layer_count = store.layerCount();
     var verts: usize = 0;
     for (rows, 0..) |r, k| {
