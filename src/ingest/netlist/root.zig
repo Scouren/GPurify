@@ -98,8 +98,14 @@ pub const Error = error{
 pub const Options = struct {
     /// Whether two names that differ only in case are one net, cell or
     /// model: `.insensitive` joins them under the first spelling met
-    /// (a deck model's spelling for a model), SPICE's own rule.
+    /// (a deck model's spelling for a model, a layout net's for a net),
+    /// SPICE's own rule.
     case: Case = .sensitive,
+    /// The names the layout and the deck give nets, in any order, none twice
+    /// in two cases (`NetNames.keptInto`), read under `case = .insensitive`
+    /// alone: a net that differs from one only in case takes its spelling, as
+    /// every later comparison is by the name itself.
+    layout_names: []const StrId = &.{},
     /// Verilog: the macros `ifdef` tests and `` `NAME `` expands, as a
     /// command line's `+define+NAME=value`.
     defines: []const Define = &.{},

@@ -18,7 +18,7 @@
 //!    compared bottom up.
 //!
 //! Contents:
-//! - `pub const Extraction = struct`, `pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, top: CellId, deck: *const Deck, strings: *const StrTable, out: *Extraction, diag: *Diagnostic) Error!void`
+//! - `pub const Extraction = struct`, `pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, top: CellId, deck: *const Deck, strings: *const StrTable, names: *const NetNames, out: *Extraction, diag: *Diagnostic) Error!void`
 //! - `pub fn topLabelsInto(arena: Allocator, lib: *const Library, top: CellId, layers: *const LayerTable, out: *std.ArrayList(PlacedLabel)) Allocator.Error!void`
 //! - `pub fn compareFlatReason(controls: *const LvsControls, netlist: *const Netlist) ?[]const u8`
 //! - `pub fn controlsFlatReason(controls: *const LvsControls) ?[]const u8`
@@ -38,6 +38,7 @@ const ingest = @import("ingest");
 const Deck = ingest.deck.Deck;
 const LayerTable = ingest.deck.LayerTable;
 const Library = ingest.gds.Library;
+const NetNames = ingest.NetNames;
 const PlacedLabel = ingest.provenance.PlacedLabel;
 const LvsControls = ingest.deck.LvsControls;
 const Netlist = ingest.netlist.Netlist;
@@ -78,8 +79,8 @@ pub const Extraction = struct {
 };
 
 /// Extracts every cell under `top` (a root of `hs`, read from `lib`)
-/// into `out`, children first.
-pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, top: CellId, deck: *const Deck, strings: *const StrTable, out: *Extraction, diag: *Diagnostic) Error!void {
+/// into `out`, children first, its nets named as `names` spells them.
+pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, top: CellId, deck: *const Deck, strings: *const StrTable, names: *const NetNames, out: *Extraction, diag: *Diagnostic) Error!void {
     assert(@backingInt(top) < hs.cellCount());
     assert(hs.topo.items.len == hs.cellCount());
     out.rules = try .of(arena, deck);
@@ -89,6 +90,7 @@ pub fn extractInto(arena: Allocator, hs: *const HierStore, lib: *const Library, 
     out.top = top;
     var labels: std.ArrayList(PlacedLabel) = .empty;
     try topLabelsInto(arena, lib, top, &deck.layers, &labels);
+    for (labels.items) |*l| l.name = names.of(strings, l.name);
     // The top's subtree as drawn: expansion only ever removes cells from it.
     const reached = try arena.alloc(bool, hs.cellCount());
     @memset(reached, false);

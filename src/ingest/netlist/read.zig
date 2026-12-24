@@ -191,6 +191,9 @@ fn read(b: *Build, files: []const File, dialect: Dialect, devices: *const Device
     for (devices.model, devices.kind) |m, k| try b.deck.append(b.arena, .{ .key = try b.key(b.strings.resolve(m)), .name = m, .kind = k });
     std.mem.sort(build.Named, b.deck.items, {}, build.lessNamed);
     dedup(&b.deck);
+    if (b.options.case == .insensitive) for (b.options.layout_names) |name| {
+        try b.spelling.put(b.arena, try b.key(b.strings.resolve(name)), name);
+    };
     b.positional_wl = devices.netlist_positional_wl;
     var cards = try source.expand(b.arena, files, dialect, source.max_expanded_tokens, null, b.diag);
     b.cards = &cards;
@@ -253,7 +256,7 @@ fn scan(b: *Build, cards: *const Cards, globals: *std.ArrayList(Decl), global_ne
                 for (split.pairs) |p| try into.append(b.arena, .{ .key = try b.paramKey(p.key.text, d), .value = p.value, .dialect = d });
             },
             .global => for (card[1..]) |t| {
-                const got = try b.global_spelling.getOrPut(b.arena, try b.key(t.text));
+                const got = try b.spelling.getOrPut(b.arena, try b.key(t.text));
                 if (!got.found_existing) got.value_ptr.* = try b.strings.intern(b.gpa, t.text);
                 try global_nets.append(b.arena, got.value_ptr.*);
             },

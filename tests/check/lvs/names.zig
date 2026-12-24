@@ -150,13 +150,13 @@ test "name patterns match as the recursion does" {
     // recursion, `slowMatches`) on random patterns and names over a small
     // alphabet, every one compared.
     const names = lvs.names;
-    try testing.expect(names.nameMatches("n#", "n"));
-    try testing.expect(names.nameMatches("n#", "n42"));
-    try testing.expect(!names.nameMatches("n#", "net4"));
-    try testing.expect(!names.nameMatches("n#", "n4a"));
-    try testing.expect(names.nameMatches("net*", "net"));
-    try testing.expect(names.nameMatches("_?", "_x"));
-    try testing.expect(!names.nameMatches("_?", "_"));
+    try testing.expect(names.nameMatches("n#", "n", false));
+    try testing.expect(names.nameMatches("n#", "n42", false));
+    try testing.expect(!names.nameMatches("n#", "net4", false));
+    try testing.expect(!names.nameMatches("n#", "n4a", false));
+    try testing.expect(names.nameMatches("net*", "net", false));
+    try testing.expect(names.nameMatches("_?", "_x", false));
+    try testing.expect(!names.nameMatches("_?", "_", false));
     var rng = Rng.init(0x23);
     const alphabet = "n1e*?#";
     for (0..4000) |_| {
@@ -167,7 +167,7 @@ test "name patterns match as the recursion does" {
         for (pattern[0..pl]) |*c| c.* = alphabet[rng.below(alphabet.len)];
         // Names hold no metacharacters.
         for (text[0..tl]) |*c| c.* = alphabet[rng.below(3)];
-        try testing.expectEqual(slowMatches(pattern[0..pl], text[0..tl]), names.nameMatches(pattern[0..pl], text[0..tl]));
+        try testing.expectEqual(slowMatches(pattern[0..pl], text[0..tl]), names.nameMatches(pattern[0..pl], text[0..tl], false));
     }
 }
 
@@ -256,6 +256,35 @@ fn withIdle(used: ?StrId, idle: []const ?StrId) !Graph {
     if (used) |n| try b.nameNet(0, n);
     for (idle, 2..) |name, net| if (name) |n| try b.nameNet(@intCast(net), n);
     return b.finish();
+}
+
+test "a labelled wire on no device is a net the other side must have" {
+    // Oracle: hand-worked. The reference has a resistor and the unused port
+    // p. A layout with a second labelled wire has a net named `stray` that
+    // no reference net is, and it alone is to blame, whether p is there too
+    // or not; the same wire without its label is nothing to compare.
+    const p = id(70);
+    const stray = id(72);
+    var reference = try withIdle(null, &.{p});
+    defer reference.deinit(gpa);
+    const Case = struct { idle: []const ?StrId, stray: ?u32, missing: bool };
+    for ([_]Case{
+        .{ .idle = &.{ p, stray }, .stray = 3, .missing = false },
+        .{ .idle = &.{ stray, null, p }, .stray = 2, .missing = false },
+        .{ .idle = &.{stray}, .stray = 2, .missing = true },
+        .{ .idle = &.{ null, p }, .stray = null, .missing = false },
+    }) |case| {
+        var layout = try withIdle(null, case.idle);
+        defer layout.deinit(gpa);
+        var r = try common.compareWith(&layout, &reference, common.decisive(), &.{});
+        defer r.deinit(gpa);
+        try testing.expectEqual(case.stray == null and !case.missing, r.verdict == .match);
+        try testing.expectEqual(@as(usize, @intFromBool(case.stray != null)) + @intFromBool(case.missing), r.found.items.len);
+        for (r.found.items) |d| {
+            const side = d.unpaired_net.side;
+            try testing.expectEqual(if (side == .layout) case.stray.? else 2, d.unpaired_net.net);
+        }
+    }
 }
 
 test "a port no device uses pairs by its name alone" {

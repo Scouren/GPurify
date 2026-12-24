@@ -389,7 +389,7 @@ See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
 
 **What it catches.** A net that no device terminal reaches and no label names: a stray piece of metal, or a well with no tap. It does nothing electrically: a leftover shape, or the dummy poly and diffusion of a fill cell. A connection forgotten from a device is a mismatch of its own.
 
-**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1. It is a warning: the comparison decides the exit code, so a layout that matches exits 0 with its floating nets listed, and one that does not match exits 1.
+**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1. It is a warning: the comparison decides the exit code, so a layout that matches exits 0 with its floating nets listed, and one that does not match exits 1. A label makes the metal under it a net the reference must have too: labelled metal no device touches, under a name the reference gives no port, is an `lvs.unpaired_net` and a mismatch. KLayout drops such a net and its label before it compares.
 
 ![The example inverter beside an unlabelled met1 square that touches nothing, flagged as a floating net](../../diagrams/lvs-006.svg)
 

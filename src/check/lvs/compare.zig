@@ -234,8 +234,8 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     // them (L23). The names come back for the report.
     const users_only = controls.non_user_name.len != 0;
     if (users_only) {
-        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, options.strings, &w.layout_names);
-        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, options.strings, &w.ref_names);
+        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, controls.any_case, options.strings, &w.layout_names);
+        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, controls.any_case, options.strings, &w.ref_names);
     }
     if (controls.equivalence_points) {
         try names_mod.equivalenceSeedsInto(gpa, &w.layout, &w.reference, @intCast(w.ports.items.len + controls.same_nets.len), &w.seeds);

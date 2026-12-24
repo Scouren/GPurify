@@ -803,6 +803,10 @@ pub const LvsControls = struct {
     /// stating `LEF58_MUSTJOINALLPORTS` must lie on one layout net
     /// (`lvs.must_join`, catalog LVS-002; report id L01).
     must_join_all_ports: bool = false,
+    /// The run reads net names without case (`--case insensitive`): the name
+    /// patterns here and in the deck's `.nets(...)` layers match so. Written
+    /// by the run's load, which respells the names themselves (`NetNames`).
+    any_case: bool = false,
     /// The names a colon label gave, ascending, each once: written by the
     /// run's load from the layout's labels, empty without `virtual_colon`.
     colon_names: []const StrId = &.{},

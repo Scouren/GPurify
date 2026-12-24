@@ -18,7 +18,7 @@ LVS reads the reference netlist you give with `--reference` as SPICE or CDL, as 
 
 Anything else is refused rather than guessed: other dot cards, `.option` keys other than `scale`, `.lib <section>` outside a file `.lib` includes, sources and other element letters, a card outside every subcircuit, a parameter that names no value in scope, an `X` card override the callee does not declare, an include cycle or a chain deeper than 32 files, a file that is missing, `$SUB=` on a two-terminal device or a MOS card, `*.SCALE` with a unit other than `METER`, and a device with the wrong number of terminals.
 
-**How GPurify measures it.** The first subcircuit opener names the dialect: `.subckt` is SPICE, `subckt` is Spectre. Only a file with neither is read as Spectre by its `.scs` or `.spectre` name. A `simulator lang=spice` or `simulator lang=spectre` line switches the dialect of the lines after it. Card letters and dot keywords are case-blind, parameter names are read lower case, and net and cell names keep their case; with `--case insensitive` cell, net and model names are compared without case too, each keeping its first spelling. A number takes the SPICE scale suffixes, `meg` and `mil` before `m` (under `*.MEGA`, `m` is mega); an unknown suffix is refused.
+**How GPurify measures it.** The first subcircuit opener names the dialect: `.subckt` is SPICE, `subckt` is Spectre. Only a file with neither is read as Spectre by its `.scs` or `.spectre` name. A `simulator lang=spice` or `simulator lang=spectre` line switches the dialect of the lines after it. Card letters and dot keywords are case-blind, parameter names are read lower case, and net and cell names keep their case; with `--case insensitive` cell, net and model names are compared without case too, each keeping its first spelling ([Names without case](#names-without-case)). A number takes the SPICE scale suffixes, `meg` and `mil` before `m` (under `*.MEGA`, `m` is mega); an unknown suffix is refused.
 
 Parameters resolve in any order within a scope: a subcircuit's `.param` lines over its `.subckt` defaults and the caller's overrides, over the top-level `.param`s. A subcircuit placed with values that differ from its defaults is read once per distinct set of values, each copy named as the definition. A `.global` net is one net with the top's net of that name wherever it appears. An `X` card that calls a model a `device` line names, or a `.model` names, is that device, not a subcircuit. An `R`, `C` or `L` card may state its value between its nets and its model (`R1 a b 1k rpoly`), and a `D` card its area and junction perimeter, in that order, after its model (`D1 a k dnw 4p 8u`), as HSPICE reads them. An `R`, `C`, `D` or `L` card that names no model is the deck's one recogniser of its kind, and it is refused when the deck has none of that kind or several. `.option scale=<factor>` multiplies every length parameter (`w`, `l`, `ps`, `pd`) by the factor and every area (`as`, `ad`) by its square; `nf`, `m` and other counts are left as written.
 
@@ -451,5 +451,27 @@ These options shape how every reference file is read; see [Command line](../cli.
 |---|---|
 | `--define NAME[=VALUE]` | Defines a Verilog macro before any file is read. Repeat for more. |
 | `--tie-low NET`, `--tie-high NET` | The net a Verilog constant's 0 or 1 bits connect to; the net is global. |
-| `--case insensitive` | Compares SPICE and CDL cell, net and model names without case, as SPICE reads them. Default `sensitive`. |
+| `--case insensitive` | Compares SPICE and CDL cell, net and model names without case, as SPICE reads them, and the layout's and the deck's net names with them (below). Default `sensitive`. |
 | `--bus angle` | Names a Verilog bus bit `d<3>` instead of `d[3]`, so it meets a library whose pins are written in angles. Default `square`. |
+
+### Names without case
+
+By default two names that differ in case are two names everywhere. Under `--case insensitive` two
+net names that differ only in the case of ASCII letters are one name in all of these:
+
+- the layout's labels, a black box's pins, and the label of a `connect global` layer;
+- the nets and ports of a SPICE or CDL reference;
+- the nets of `lvs supply`, `power`, `ground`, `same_nets` and `connect_explicit`, the pins of
+  `lvs swappable`, and the labels `lvs virtual_connect colon` joins;
+- the pattern of `lvs connect_implicit` and `lvs non_user_name`, and of a layer's `.nets(...)` and
+  `.not_nets(...)`;
+- so every comparison by name: `lvs ports_by_name`, `lvs equivalence_points`, a port on no device.
+
+The report spells such a net as the first label does, then as the deck does, then as the reference
+does. Labels `vdd` and `VDD` on two nets are then one label on two nets, an open
+(`lvs.label_conflict`); on one net they are one name, where by default they are a short
+(`lvs.net_seed_conflict`).
+
+These keep their case: Verilog names, layout cell names, `.with_text` patterns (which have their own
+`any_case`), and the nets that the design intent, `derived_supply`, a waiver or another option names.
+Write those as the report does.

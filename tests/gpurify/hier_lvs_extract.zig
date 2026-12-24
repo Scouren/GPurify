@@ -62,7 +62,7 @@ pub fn loadParts(arena: Allocator, bytes: []const u8, spice: []const u8, extra: 
     try ingest.layout.hierarchyInto(arena, &b.loaded.library.?, &b.loaded.deck.deck.layers, .reject, b.hs, &gdiag);
     try testing.expectEqual(1, b.hs.roots.items.len);
     var hdiag: hier_lvs.Diagnostic = .{};
-    try hier_lvs.extractInto(arena, b.hs, &b.loaded.library.?, b.hs.roots.items[0], &b.loaded.deck.deck, &b.loaded.strings, &b.ext, &hdiag);
+    try hier_lvs.extractInto(arena, b.hs, &b.loaded.library.?, b.hs.roots.items[0], &b.loaded.deck.deck, &b.loaded.strings, &.{}, &b.ext, &hdiag);
     return b;
 }
 
@@ -140,7 +140,7 @@ test "an array whose flat expansion passes 2^28 devices extracts cell by cell in
     try ingest.layout.hierarchyInto(arena, &lib, &deck.layers, .reject, &hs, &gdiag);
     var ext: hier_lvs.Extraction = undefined;
     var hdiag: hier_lvs.Diagnostic = .{};
-    try hier_lvs.extractInto(arena, &hs, &lib, hs.roots.items[0], &deck, &strings, &ext, &hdiag);
+    try hier_lvs.extractInto(arena, &hs, &lib, hs.roots.items[0], &deck, &strings, &.{}, &ext, &hdiag);
 
     try testing.expectEqual(3, ext.order.len);
     const leaf = &ext.circuits[@backingInt(ext.order[0])];
