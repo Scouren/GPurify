@@ -32,7 +32,7 @@ pub const LayerForms = struct {
     kept: []Kept = &.{},
     /// By layer id: the last layer of the pass that reads it, 0 for none.
     last_reader: []u16 = &.{},
-    /// By layer id: only this pass reads it, and as a form (`passes`).
+    /// By layer id: only this pass reads it, so only as a form (`passes`).
     passing: []bool = &.{},
     /// A validated form no later layer reads, on its way to be merged.
     raw: ValidatedLayer = .empty,
@@ -55,15 +55,17 @@ pub const LayerForms = struct {
         const passing = try gpa.alloc(bool, layers.len());
         for (passing, 0..) |*p, i| {
             const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
-            p.* = i >= from and i < to and layers.useOf(layer) == .operand and !layers.isEdges(layer) and !copiesRows(layers.op(layer).?);
+            p.* = i >= from and i < to and layers.useOf(layer) == .operand and !layers.isEdges(layer);
         }
         for (from..layers.len()) |i| {
             const reader: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
             if (layers.useOf(reader) == .none) continue;
-            const reads_rows = i >= to or copiesRows(layers.op(reader).?);
+            const copies = copiesRows(layers.op(reader).?);
             for (layers.operands(reader)) |id| {
-                if (i < to) last_reader[@backingInt(id)] = @intCast(i);
-                if (reads_rows) passing[@backingInt(id)] = false;
+                // A pass copies no rows of a layer it derives itself: those
+                // may not be stored. The deck's lowering sees to it.
+                assert(!copies or i >= to or @backingInt(id) < from);
+                if (i < to) last_reader[@backingInt(id)] = @intCast(i) else passing[@backingInt(id)] = false;
             }
         }
         return .{ .store = store, .kept = kept, .last_reader = last_reader, .passing = passing };
@@ -161,10 +163,11 @@ const Kept = struct {
 
 // ---- private ----
 
-/// Whether `op` copies stored rows, or reads their boxes, in place of a form.
+/// Whether `op` copies stored rows, or reads their boxes, in place of a
+/// form: of drawn layers, or for a selection by net of the pass before.
 fn copiesRows(op: DerivedOp) bool {
     return switch (op) {
         .in_cells, .placements, .extent, .nets, .nets_touching, .supply_nets => true,
-        else => false, // else: every other polygon operand is read as a form, an edge operand never passes
+        .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .decompose => false,
     };
 }
