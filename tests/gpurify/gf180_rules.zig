@@ -137,14 +137,15 @@ test "each gf180mcu rule flags the foundry's failing structure and passes the pa
     // (pinned in tests/foundry/pdks.tsv) and, for the tables they do not
     // cover (CUP, GR, MSLOT, the dummy fill), structures drawn at the limit
     // and one 5 nm grid step inside it; the foundry's KLayout deck gives
-    // every structure of the table the verdict written here.
+    // the verdict written here, but for 11 structures the table names (Mn.2b,
+    // DE.3), where the manual does and tests/xcheck/gf180mcu.tsv says why.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
     var cases: std.ArrayList(Case) = .empty;
     var bytes: std.ArrayList(u8) = .empty;
     try writeSheet(a, &cases, &bytes, false);
-    try testing.expect(cases.items.len >= @as(usize, if (paths.slow_tests) 1160 else 650));
+    try testing.expect(cases.items.len >= @as(usize, if (paths.slow_tests) 1785 else 650));
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "top.gds", .data = bytes.items });

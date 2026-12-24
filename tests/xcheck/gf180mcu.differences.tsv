@@ -11,6 +11,7 @@
 #            clean), foundry (must be flagged where the foundry deck flags)
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2, in the layout's database units
+DE.3	foundry	flags	rules	pass	DE.3	513300 4394021 714300 4475021
 DF.13_3.3V	gpurify	flags	comp	pass	DF.13_LV	-735946 434488 -691750 459396
 DF.13_3.3V	gpurify	flags	comp	pass	DF.13_LV	-735946 434488 -691750 459396
 DF.13_3.3V	gpurify	misses	comp	fail	DF.13_LV	-586946 434488 -542750 470396
@@ -985,18 +986,28 @@ LPW.2a_5V	gpurify	misses	lvpwell	fail	LPW.2a_MV	-2065635 224711 -2057368 232978
 LPW.2a_5V	gpurify	misses	lvpwell	fail	LPW.2a_MV	-2065635 334721 -2057368 342988
 M1.2b	foundry	misses	metal1	fail	M1.2b	-674780 37772 -653337 58935
 M1.2b	foundry	misses	metal1	fail	M1.2b	-683041 37772 -675380 52469
+M1.2b	foundry	misses	rules	fail	M1.2b	1264475 4168021 1285870 4179071
+M1.2b	foundry	misses	rules	fail	M1.2b	1385270 4168021 1426685 4201021
 M1.4	gpurify	misses	density-M1_4_fail	fail	M1.4	-100000 0 0 100000
 M2.2b	foundry	misses	metal2	fail	M2.2b	-674780 139782 -653337 160945
 M2.2b	foundry	misses	metal2	fail	M2.2b	-683041 139782 -675380 154479
+M2.2b	foundry	misses	rules	fail	M2.2b	1546110 4168021 1567505 4179071
+M2.2b	foundry	misses	rules	fail	M2.2b	1666905 4168021 1708320 4201021
 M2.4	gpurify	misses	density-M2_4_fail	fail	M2.4	-100000 0 0 100000
 M3.2b	foundry	misses	metal3	fail	M3.2b	-674780 241792 -653337 262955
 M3.2b	foundry	misses	metal3	fail	M3.2b	-683041 241792 -675380 256489
+M3.2b	foundry	misses	rules	fail	M3.2b	1827745 4168021 1849140 4179071
+M3.2b	foundry	misses	rules	fail	M3.2b	1948540 4168021 1989955 4201021
 M3.4	gpurify	misses	density-M3_4_fail	fail	M3.4	-100000 0 0 100000
 M4.2b	foundry	misses	metal4	fail	M4.2b	-674780 343802 -653337 364965
 M4.2b	foundry	misses	metal4	fail	M4.2b	-683041 343802 -675380 358499
+M4.2b	foundry	misses	rules	fail	M4.2b	200720 4268021 242135 4301021
+M4.2b	foundry	misses	rules	fail	M4.2b	79925 4268021 101320 4279071
 M4.4	gpurify	misses	density-M4_4_fail	fail	M4.4	-100000 0 0 100000
 M5.2b	foundry	misses	metal5	fail	M5.2b	-674780 445812 -653337 466975
 M5.2b	foundry	misses	metal5	fail	M5.2b	-683041 445812 -675380 460509
+M5.2b	foundry	misses	rules	fail	M5.2b	361560 4268021 382955 4279071
+M5.2b	foundry	misses	rules	fail	M5.2b	482355 4268021 523770 4301021
 M5.4	gpurify	misses	density-M5_4_fail	fail	M5.4	-100000 0 0 100000
 MDN.2a	gpurify	misses	ldnmos	fail	MDN.2a	-3514088 5043833 -3507245 5050760
 MDN.2a	gpurify	misses	ldnmos	fail	MDN.2a	-3515609 5189967 -3509609 5197207

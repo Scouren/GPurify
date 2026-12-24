@@ -74,9 +74,6 @@ pub fn netSpacing(c: Ctx) Error!Rule {
     const r = c.r;
     const l = try r.bounded();
     const same_net = try r.flag("same_net");
-    // Across two layers one net's shapes overlap where a cut joins them:
-    // only different nets are spaced.
-    if (same_net and l.other != null) return r.fail(error.WrongParamType, "same_net");
     for ([2]?LayerId{ l.layer, l.other }) |maybe| if (maybe) |read| try fileNetSources(c, read);
     return .{ .net_spacing = .{ .layer = l.layer, .other = l.other, .same_net = same_net, .limit = try r.length("limit") } };
 }

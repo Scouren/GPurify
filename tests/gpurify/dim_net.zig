@@ -134,8 +134,9 @@ fn netSpacingInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) 
 /// the midpoint of the gap when `g` is below the limit; the same bars on
 /// one net, the met2 bar run over the met1 bar's end through a via, are not
 /// judged however close; a met2 bar crossing the met1 bar on another net
-/// overlaps it, a distance of 0. A non-conductor layer and `nets: same`
-/// across two layers are refused.
+/// overlaps it, a distance of 0. `nets: same` judges the pairs the other
+/// leaves: the bars of the one net, and at 0 the met1 bar with the met2
+/// strap over its end. A non-conductor layer is refused.
 fn netSpacingTwoLayersInto(arena: Allocator, depth: Depth, out: *std.ArrayList(Fixture)) !void {
     var cases: std.ArrayList(Fixture) = .empty;
     for (try c.sweep(arena, depth, limit)) |g| {
@@ -157,19 +158,25 @@ fn netSpacingTwoLayersInto(arena: Allocator, depth: Depth, out: *std.ArrayList(F
         };
         for (shapes) |s| try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "net_spacing/two_layers/{s}/{s}", .{ s[0], tag }), &.{"DRC-081"}, two_layer_deck, s[1], &.{.{ "dn2", s[2] }}));
     }
+    const rule = "rule dn2 space(met1, met2; nets: different) >= 301nm";
+    const same_deck = try std.mem.replaceOwned(u8, arena, two_layer_deck, rule, "rule sn2 space(met1, met2; nets: same) >= 301nm");
+    for (try c.sweep(arena, depth, limit)) |g| {
+        var bars = try c.met1(arena, &.{.{ 0, 0, 500, 2500 }});
+        try c.rects(arena, &bars, "met2", &.{.{ 500 + g, 0, 1000 + g, 2000 }});
+        var joined = try dupe(arena, bars);
+        try c.rects(arena, &joined, "met2", &.{.{ 0, 2000, 1000 + g, 2500 }});
+        try c.rects(arena, &joined, "via1", &.{.{ 200, 2200, 300, 2300 }});
+        const both = try std.mem.concat(arena, Finding, &.{ &.{.length(0)}, try near(arena, g) });
+        const tag = try c.side(arena, g, limit);
+        for ([_]struct { []const u8, Layout, []const Finding }{ .{ "same_net_apart", bars, &.{} }, .{ "same_net", joined, both } }) |s|
+            try cases.append(arena, try c.fixture(arena, try std.fmt.allocPrint(arena, "net_spacing/two_layers/{s}/{s}", .{ s[0], tag }), &.{"DRC-081"}, same_deck, s[1], &.{.{ "sn2", s[2] }}));
+    }
     var crossing = try c.met1(arena, &.{.{ 0, 0, 500, 2000 }});
     try c.rects(arena, &crossing, "met2", &.{.{ -500, 900, 1000, 1100 }});
     try cases.append(arena, try c.fixture(arena, "net_spacing/two_layers/crossing", &.{"DRC-081"}, two_layer_deck, crossing, &.{.{ "dn2", try arena.dupe(Finding, &.{.length(0)}) }}));
     try c.everyPlacementInto(arena, cases.items, out);
-    const rule = "rule dn2 space(met1, met2; nets: different) >= 301nm";
-    const swaps = [_]struct { []const u8, []const u8 }{
-        .{ "not_a_conductor", "rule dn2 space(met1, poly; nets: different) >= 301nm" },
-        .{ "same_nets", "rule sn2 space(met1, met2; nets: same) >= 301nm" },
-    };
-    for (swaps) |s| {
-        const deck = try std.mem.replaceOwned(u8, arena, two_layer_deck, rule, s[1]);
-        try out.append(arena, try refused(arena, try std.fmt.allocPrint(arena, "net_spacing/two_layers/{s}", .{s[0]}), deck));
-    }
+    const deck = try std.mem.replaceOwned(u8, arena, two_layer_deck, rule, "rule dn2 space(met1, poly; nets: different) >= 301nm");
+    try out.append(arena, try refused(arena, "net_spacing/two_layers/not_a_conductor", deck));
 }
 
 test "every net spacing fixture holds" {

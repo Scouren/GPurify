@@ -203,8 +203,11 @@ first two terminals, over its marker, the overlap and the fringe are left out. T
 marker, the couplings to any other net, the plates' capacitance to ground and their resistance stay. A
 marker the deck cannot bind is no device, and its plates couple. `pex` recognises the devices whether
 or not `lvs` runs, so the network is the same. The layers are the deck's terminals: where a plate is no
-conductor of the deck, as sky130's `capm` and IHP's `MIM`, metal on a third layer over it still couples
-past it. A finger capacitor, both terminals on one layer, is not covered: its sidewalls couple in the
+conductor of the deck, as sky130's `capm` and IHP's `MIM`, metal of another net over it still couples
+past it, to the plate below. FastCap on a 2 µm wire of another net across a 10 µm square `capm`: a
+met5 wire has 5.5 % less in total than its field, but 2.27 fF to the bottom plate where the field has
+1.17, and 0.09 to the top one where it has 1.29. A met4 wire there has 43 % less in total, 6.2 of
+10.8 fF, and the capacitor, whose marker two met4 nets then touch, is not recognised at all. A finger capacitor, both terminals on one layer, is not covered: its sidewalls couple in the
 network too.
 
 With `--quasistatic <net>`, GPurify solves the named nets' capacitance from the field instead (see

@@ -76,7 +76,7 @@ such as a high-voltage n-well next to any other n-well. Wells on different nets 
 voltages break down if they come too close.
 
 **How GPurify measures it.** GPurify measures each pair of an `A` shape and a `B` shape on different
-nets, edge to edge, overlap included as 0. A derived layer, such as the n-well under the
+nets, or with `nets: same` on one net, edge to edge, overlap included as 0. A derived layer, such as the n-well under the
 high-voltage marker, takes the net of the conductor under it.
 
 ![An hv_nwell on VDDH 1.5 µm from an nwell on VDD, against a 2 µm space](../../diagrams/drc-081.svg)
@@ -85,6 +85,7 @@ high-voltage marker, takes the net of the conductor under it.
 
 ```text
 rule <id> space(<layer a>, <layer b>; nets: different) >= <length>
+rule <id> space(<layer a>, <layer b>; nets: same) >= <length>
 ```
 
 ```text
@@ -112,8 +113,9 @@ violations: 1
 The high-voltage n-well on `VDDH` is 1.5 µm from an n-well on `VDD`, against 2 µm. The point is
 midway across the gap.
 
-**Status and limits.** Partial. `nets: same` is refused between two layers: one net's shapes on two
-layers overlap wherever a cut joins them. sky130 nwell.7 needs deep n-well as a net: a deck opts in
+**Status and limits.** Partial. `nets: same` flags the overlap where a cut joins one net's shapes on
+two layers, at 0: it is for layers no cut joins, such as gf180mcu's MVSD and n-well (MDN.8a).
+sky130 nwell.7 needs deep n-well as a net: a deck opts in
 by listing it as a conductor and joining it to each n-well it overlaps, with the lines it already
 has (`layer dnwell_tie = dnwell and nwell`, `connect conductors [nwell, dnwell]`,
 `connect via dnwell_tie [nwell, dnwell]`, then `space(nwell, dnwell; nets: different) >= 4.5um`).

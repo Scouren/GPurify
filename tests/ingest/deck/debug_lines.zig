@@ -140,7 +140,7 @@ test "the shipped decks' presets hold exactly their sourced grid and ESD rules" 
     };
     const wants = [_]Want{
         .{ .deck = "sky130", .recipes = &.{ "grid", "esd" }, .grid = &.{ "ir_drop", "EM.met1_mcon", "EM.met2_via1", "EM.met3_via2", "EM.met4_via3", "EM.met5_via4" }, .esd = &.{ "esd.pad", "vgs.esd_nfet" } },
-        .{ .deck = "gf180mcu", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.14.3_Mn", "EM.14.3_MT", "EM.14.4_Vn", "EM.14.4_CO", "ir_drop" }, .esd = &([_][]const u8{ "ESD.1", "ESD.2", "ESD.2.notch", "ESD.3a", "ESD.4b", "ESD.5a", "ESD.5b", "ESD.8", "ESD.clamp_path", "ESD.3b", "ESD.7", "ESD.9", "ESD.4a", "ESD.6", "ESD.pl", "ESD.10" } ++ esd_tables) },
+        .{ .deck = "gf180mcu", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.14.3_Mn", "EM.14.3_MT", "EM.14.4_Vn", "EM.14.4_CO", "ir_drop" }, .esd = &([_][]const u8{ "ESD.1", "ESD.2", "ESD.2.notch", "ESD.3a", "ESD.4b", "ESD.5a", "ESD.5b", "ESD.8", "ESD.clamp_path", "ESD.3b", "ESD.7", "ESD.9", "ESD.4a", "ESD.6", "ESD.pl", "ESD.10", "ESD.2.corner" } ++ esd_tables) },
         .{ .deck = "ihp_sg13g2", .recipes = &.{ "grid", "esd" }, .grid = &.{ "EM.Metal1", "EM.Metal2", "EM.Metal3", "EM.Metal4", "EM.Metal5", "EM.TopMetal1", "EM.TopMetal2", "ir_drop" }, .esd = &.{"ESD.pad"} },
         .{ .deck = "asap7", .recipes = &.{"grid"}, .grid = &.{"ir_drop"}, .esd = &.{} },
     };

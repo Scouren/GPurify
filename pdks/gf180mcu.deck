@@ -201,8 +201,7 @@ layer lvpwell_out_dn = lvpwell.outside(dnwell)
 layer nw_res_mk = res_mk.interacting(nwell) not res_mk.inside(nwell)
 layer nwell_res = nwell_out_dn and nw_res_mk
 layer comp_moscap = comp and mos_cap_mk
-layer comp_in_moscap = comp.inside(mos_cap_mk)
-layer comp_nocap = comp not comp_in_moscap
+layer comp_nocap = comp not mos_cap_mk
 layer comp_bjt = comp.inside(drc_bjt)
 layer comp_bjt_lv = comp_bjt.not_overlapping(dualgate)
 
@@ -256,7 +255,7 @@ layer pcomp_in_nw_hv = pcomp_in_nw.overlapping(dualgate)
 layer ncomp_out_nw = ncomp.outside(nwell)
 layer ncomp_out_nw_hv = ncomp_out_nw.overlapping(dualgate)
 layer comp_out_dv = comp.outside(dualgate)
-layer comp_dv = comp_hv not ptap
+layer comp_dv = (comp not ptap).overlapping(dualgate)
 # Poly2 sharing no area with COMP; one touching COMP only at a corner is
 # field poly 0 um from it [DRM PL.5a; PV poly2.rb].
 layer poly2_field = poly2.outside(comp)
@@ -522,7 +521,12 @@ rule ESD.5b hole_area(esd) >= 0.49um2
 rule ESD.8 space(esd, implant_out_esd) >= 300nm
 
 # --- Contact [DRM 21, KL] ---
-rule CO.1 size(contact) == 220nm x 220nm
+# Two cuts that meet at a corner are one shape, but each has its size: shrunk
+# by 5 nm a side they part, and 220 nm is 210 nm. What does not come back when
+# they are grown again was under 10 nm wide, and no cut has such a part (`.spur`).
+rule CO.1 size(contact.rectangles()) == 220nm x 220nm
+rule CO.1.corner size(contact.non_rectangles().sized(-5nm)) == 210nm x 210nm
+rule CO.1.spur forbidden(contact.non_rectangles() not contact.non_rectangles().sized(-5nm).sized(5nm))
 rule CO.2a space(contact) >= 250nm
 rule CO.3 enclosure(contact_poly not sramcore, poly2) >= 70nm
 rule CO.4 enclosure(contact_comp not sramcore, comp) >= 70nm
@@ -550,7 +554,10 @@ let vias = [(V1, via1, metal1, metal2), (V2, via2, metal2, metal3),
             (V3, via3, metal3, metal4), (V4, via4, metal4, metal5),
             (V5, via5, metal5, metaltop)]
 for (id, v, below, above) in vias {
-    rule {id}.1 size(v) == 260nm x 260nm
+    rule {id}.1 size(v.rectangles()) == 260nm x 260nm
+    # As CO.1.corner and CO.1.spur.
+    rule {id}.1.corner size(v.non_rectangles().sized(-5nm)) == 250nm x 250nm
+    rule {id}.1.spur forbidden(v.non_rectangles() not v.non_rectangles().sized(-5nm).sized(5nm))
     rule {id}.2a space(v) >= 260nm
     rule {id}.4a enclosure(v, above) >= 10nm
 }
@@ -1276,8 +1283,13 @@ layer mdn_comp = ncomp.interacting(mdn_poly)
 layer mdn_end = mdn_comp.edges().not_interacting(poly2).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
 layer mdn_long = mdn_comp.edges().interacting(mdn_end).interacting(mdn_poly)
 layer mdn_far = mdn_comp.edges().interacting(mvsd).not_interacting(mdn_comp not mvsd)
-layer mdn_field = mdn_poly.edges().interacting(mdn_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))
+# That edge, or the COMP's edge on the MVSD's where the two only meet; and the
+# edge of the Poly2 past it, or up to 500 nm short of it.
+layer mdn_drift = mdn_far or (mdn_comp.edges() and mvsd.edges())
+layer mdn_field = mdn_poly.edges().interacting(mdn_drift.extended(begin: 0nm, end: 0nm, out: 1um, in: 500nm))
 layer mdn_src_side = mdn_ch.edges().inside_part(ncomp).not_interacting(mvsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20um)
+# The next 5 nm: channel there, in front of a source side, is over 20 um long.
+layer mdn_src_past = mdn_ch.edges().inside_part(ncomp).not_interacting(mvsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20.005um)
 rule MDN.1 width(mvsd) >= 1um
 rule MDN.2a space(mvsd_one; nets: same) >= 1um
 rule MDN.2a.notch notch(mvsd) >= 1um
@@ -1286,21 +1298,22 @@ rule MDN.2b.own space(mvsd not mvsd_one, mvsd_one) >= 2um
 rule MDN.2b.owns space(mvsd not mvsd_one) >= 2um
 rule MDN.2b.corner width(mvsd.interacting((mvsd.sized(5nm) not mvsd).with_width(< 5nm)).sized(10nm) not mvsd) >= 5nm
 rule MDN.3a enclosure(mvsd, mdn_gate, euclidean) >= 600nm
-rule MDN.3b forbidden(mdn_ch.interacting(mdn_src_side) not mdn_src_side)
+rule MDN.3b forbidden((mdn_ch.interacting(mdn_src_side) not mdn_src_side).overlapping(mdn_src_past))
 rule MDN.4a width(mdn_ch.edges() and ncomp.edges()) >= 4um
 rule MDN.4b forbidden((mdn_ch.edges() and ncomp.edges()).extended(begin: 0nm, end: 0nm, out: 0nm, in: 50.005um).inside(mdn_ch))
 rule MDN.5ai space(mdn_ptap.not_interacting(ncomp), mvsd) >= 1um
 rule MDN.5aii space(mdn_ptap.interacting(ncomp), mvsd) >= 920nm
 rule MDN.5b space(mdn_source, mdn_ptap.not_interacting(mdn_source)) >= 400nm
 rule MDN.5b.on forbidden(mdn_source and mdn_ptap)
-rule MDN.5b.butt notch((mdn_source or mdn_ptap).interacting(mdn_source)) >= 400nm
+rule MDN.5b.butt forbidden(mdn_source.gaps(mdn_ptap.interacting(mdn_source), < 400nm).with_width(>= 5nm))
 rule MDN.5c forbidden(mdn_group.interacting(pcomp.holes()).edges().horizontal().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(pcomp))
 rule MDN.5c.v forbidden(mdn_group.interacting(pcomp.holes()).edges().vertical().extended(begin: 0nm, end: 0nm, out: 15um, in: 0nm).not_interacting(pcomp))
 rule MDN.6 forbidden((ncomp or poly2 or mvsd) and ldmos_xtor not dualgate)
 rule MDN.6a enclosure(ncomp and ldmos_xtor, dualgate) >= 500nm
 rule MDN.7 forbidden(((ncomp.interacting(mvsd) not poly2 not mvsd) or (ngate.interacting(mvsd) not mvsd) or (ncomp and mvsd)) and dualgate not ldmos_xtor)
 rule MDN.7a forbidden((dualgate.overlapping(ldmos_xtor) or (dualgate and mvsd)) not ldmos_xtor)
-rule MDN.8a space(mvsd, nwell) >= 1um
+rule MDN.8a space(mvsd_one, nwell_con; nets: same) >= 1um
+rule MDN.8a.on forbidden(mvsd and nwell)
 rule MDN.8b space(mvsd_one, nwell_con; nets: different) >= 2um
 rule MDN.8b.own space(mvsd not mvsd_one, nwell) >= 2um
 rule MDN.8b.on forbidden(mvsd and nwell)
@@ -1311,7 +1324,7 @@ rule MDN.10b.on forbidden(mdn_long and mdn_poly.edges())
 rule MDN.10c enclosure(mdn_far, mdn_poly) >= 200nm
 rule MDN.10c.max forbidden((mdn_far.extended(begin: 0nm, end: 0nm, out: 300nm, in: 0nm) and mdn_poly) not mdn_far.extended(begin: 0nm, end: 0nm, out: 200nm, in: 0nm))
 rule MDN.10d space(mdn_drain, mdn_poly) >= 160nm
-rule MDN.10d.max forbidden((mdn_group not ncomp not poly2 not (mdn_field.extended(begin: 0nm, end: 0nm, out: 160nm, in: 0nm) and mdn_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))).inside(mvsd))
+rule MDN.10d.max forbidden((mdn_group not ncomp not poly2 not (mdn_field.extended(begin: 0nm, end: 0nm, out: 160nm, in: 0nm) and mdn_drift.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm))).inside(mvsd).overlapping(mdn_drain.gaps(mdn_poly, < 5um) or mdn_drift.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm)))
 rule MDN.10ei space(mdn_poly, pcomp.not_interacting(ncomp)) >= 400nm
 rule MDN.10eii space(mdn_poly, pcomp.interacting(ncomp)) >= 320nm
 rule MDN.10f forbidden((mdn_poly not nplus).interacting(mdn_poly and nplus, 2))
@@ -1321,7 +1334,10 @@ rule MDN.11 width(mdn_lap) >= 400nm
 rule MDN.11.max forbidden(mdn_lap.sized(-200nm))
 rule MDN.11.drain forbidden(mvsd.not_covering(ncomp.not_interacting(poly2)) and mdn_mk)
 rule MDN.11.out forbidden(mvsd.covering(ncomp).outside(tgate) and mdn_mk)
-rule MDN.12 enclosure(mdn_drain.not_interacting(poly2), mdn_mvsd) >= 500nm
+# A side under Poly2, drawn or cut there by the end of a marker, looks along the
+# channel, and the row is on the direction across it.
+layer mdn_drain_well = mdn_mvsd or mdn_mvsd.edges().inside_part(poly2).extended(begin: 0nm, end: 0nm, out: 500nm, in: 0nm)
+rule MDN.12 enclosure(mdn_drain.not_interacting(poly2), mdn_drain_well) >= 500nm
 rule MDN.12.out forbidden(mdn_mvsd.not_covering(ncomp.not_interacting(poly2)))
 rule MDN.13a forbidden(mdn_ch.edges().with_length(> 50um))
 rule MDN.13b forbidden(mdn_ch.not_interacting(mdn_source, 1, 1) or mdn_ch.not_interacting(mvsd, 1, 1) or mdn_source.interacting(mvsd))
@@ -1348,17 +1364,21 @@ layer mdp_ring = pcomp.inside(ldmos_xtor.interacting(mvpsd)).inside(dualgate).no
 layer mvpsd_sd = sd and pplus and mvpsd
 # As the MVSD: with no PCOMP, or two apart, on a net of its own.
 layer mvpsd_one = mvpsd.interacting(mvpsd_sd, 1, 1)
-layer mdp_comp = pcomp.interacting(mdp_gate).interacting(mdp_poly)
+# A strip of the tap ring under both implants is no COMP of a device.
+layer mdp_pcomp = pcomp.interacting(ldmos_xtor).interacting(pcomp not nplus)
+layer mdp_comp = mdp_pcomp.interacting(mdp_gate).interacting(mdp_poly)
+layer mdp_lap = ldmos_xtor and mdp_pcomp and poly2 and mvpsd
 layer mdp_far = mdp_comp.edges().interacting(mvpsd).not_interacting(mdp_comp not mvpsd)
 layer mdp_end = mdp_comp.edges().not_interacting(poly2).extended(begin: 0nm, end: 0nm, out: 5nm, in: 5nm)
 layer mdp_src_side = mdp_ch.edges().inside_part(pcomp).not_interacting(mvpsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20um)
+layer mdp_src_past = mdp_ch.edges().inside_part(pcomp).not_interacting(mvpsd).extended(begin: 0nm, end: 0nm, out: 0nm, in: 20.005um)
 layer mdp_long = mdp_comp.edges().interacting(mdp_end).interacting(poly2)
 layer mdp_field = poly2.edges().interacting(mdp_far.extended(begin: 0nm, end: 0nm, out: 1um, in: 0nm)).extended(begin: 0nm, end: 0nm, out: 160nm, in: 0nm)
 layer mdp_group = (pcomp and mdp_mk).interacting(mvpsd).sized(360nm).sized(-360nm).extents()
 layer mdp_tap = ncomp.inside(dnwell).inside(mdp_mk)
 layer mdp_ldpoly = poly2.interacting((pgate and dualgate) not mvpsd)
 rule MDP.1 enclosure(mvpsd, mdp_gate, euclidean) >= 600nm
-rule MDP.1a forbidden(mdp_ch.interacting(mdp_src_side) not mdp_src_side)
+rule MDP.1a forbidden((mdp_ch.interacting(mdp_src_side) not mdp_src_side).overlapping(mdp_src_past))
 rule MDP.2 width(mdp_ch.edges() and pcomp.edges()) >= 4um
 rule MDP.3 forbidden((mdp_ch or ((mvpsd or mdp_source) and mdp_mk)).not_interacting(nplus.holes()))
 rule MDP.3.one forbidden((nplus.holes() and mdp_mk).not_interacting(ncomp.interacting(mdp_source)).not_interacting(mvpsd, 1, 1))
@@ -1389,17 +1409,21 @@ rule MDP.9d.min space(mdp_drain, poly2 and mdp_mk) >= 160nm
 rule MDP.9ei space(mdp_ldpoly.inside(mdp_mk), (ncomp not pplus).not_interacting(pcomp not nplus) or ncomp.overlapping(pcomp)) >= 400nm
 rule MDP.9eii space(mdp_ldpoly and mdp_mk, ncomp.interacting(pcomp)) >= 320nm
 rule MDP.9f forbidden(((poly2 and mdp_mk) not pplus).interacting(poly2 and mdp_mk and pplus, 2))
-rule MDP.10 width(ldmos_xtor and pcomp and poly2 and mvpsd) >= 400nm
-rule MDP.10.max forbidden((ldmos_xtor and pcomp and poly2 and mvpsd).sized(-200nm))
-rule MDP.10.out forbidden((mvpsd and mdp_mk).not_interacting(ldmos_xtor and pcomp and poly2 and mvpsd))
+rule MDP.10 width(mdp_lap) >= 400nm
+rule MDP.10.max forbidden(mdp_lap.sized(-200nm))
+rule MDP.10.out forbidden((mvpsd and mdp_mk).not_interacting(mdp_lap))
 rule MDP.10a space(mvpsd_one; nets: different) >= 2um
 rule MDP.10a.own space(mvpsd not mvpsd_one, mvpsd_one) >= 2um
 rule MDP.10a.owns space(mvpsd not mvpsd_one) >= 2um
 rule MDP.10a.corner width(mvpsd.interacting((mvpsd.sized(5nm) not mvpsd).with_width(< 5nm)).sized(10nm) not mvpsd) >= 5nm
 rule MDP.10b space(mvpsd_one; nets: same) >= 1um
 rule MDP.10b.notch notch(mvpsd) >= 1um
-layer mdp_drain_well = mvpsd or mvpsd.edges().interacting(pcomp).extended(begin: 0nm, end: 0nm, out: 800nm, in: 0nm)
-rule MDP.11 enclosure(pcomp and mvpsd, mdp_drain_well) >= 800nm
+# The PCOMP near a side of the MVPSD that no PCOMP edge crosses; the sides one
+# crosses, the channel's among them, are moved out of the way.
+layer mdp_comp_rim = pcomp.interacting(mvpsd).edges().extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)
+layer mdp_drain_side = pcomp and mvpsd.interacting(pcomp).edges().not_interacting(mdp_comp_rim).extended(begin: 0nm, end: 0nm, out: 0nm, in: 800nm)
+layer mdp_drain_well = mvpsd or mvpsd.edges().interacting(mdp_comp_rim).extended(begin: 0nm, end: 0nm, out: 800nm, in: 0nm)
+rule MDP.11 enclosure(mdp_drain_side, mdp_drain_well) >= 800nm
 rule MDP.11.on forbidden(mvpsd.edges() and pcomp.edges())
 rule MDP.12 enclosure(ncomp.inside(mdp_mk).overlapping(dnwell and mdp_mk), dnwell and mdp_mk) >= 660nm
 rule MDP.13a forbidden(((poly2 and pcomp) not mvpsd).inside(mdp_mk).edges().with_length(> 50um))
@@ -1675,9 +1699,10 @@ rule MIMTM.7 forbidden(fusetop not cap_mk)
 # flags them. (tests/fixtures/gf180mcu_rules.tsv draws each of these.)
 let corners = [(DN.2a, dnwell), (LPW.2b, lvpwell), (NW.2a_3.3V, nwell_lv), (NW.2a_5V, nwell_hv),
                (DF.3a_3.3V, comp_lv_notp), (DF.3a_5V, comp_hv_notp), (DF.3c_3.3V, comp_bjt_lv), (PL.3a, poly2_notp),
-               (NP.2, nplus), (PP.2, pplus), (SB.2, sab_main), (HRES.1, resistor_h), (HRES.3, hres_poly),
+               (NP.2, nplus), (PP.2, pplus), (CO.2a, contact), (SB.2, sab_main), (HRES.1, resistor_h), (HRES.3, hres_poly),
                (M1.2a, metal1), (M2.2a, metal2), (M3.2a, metal3), (M4.2a, metal4), (M5.2a, metal5),
-               (V1.2a, via1), (V2.2a, via2), (V3.2a, via3), (V4.2a, via4), (V5.2a, via5)]
+               (V1.2a, via1), (V2.2a, via2), (V3.2a, via3), (V4.2a, via4), (V5.2a, via5),
+               (DV.2, dualgate), (ESD.2, esd), (MT.2a, metaltop), (MIMTM.6, fusetop), (MIMTM.9, via5_in_top), (NAT.7, nat)]
 for (id, x) in corners {
     rule {id}.corner width(x.interacting((x.sized(5nm) not x).with_width(< 5nm)).sized(10nm) not x) >= 5nm
 }
