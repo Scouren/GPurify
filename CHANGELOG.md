@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The furthest-from-a-tap search (`tap_distance`, latch-up) no longer walks the part of a region's bounding box that the region does not fill. An L- or ring-shaped COMP with a box corner past the limit took minutes: one sheet of gf180mcu cells ran over 5 minutes on DF.14_5V alone (DECKS-GF).
 - sky130's MiM top plates `capm` and `cap2m` are conductors, at the 5.8 ohm/sq SkyWater publishes. Another net's metal over a plate couples to it and no longer past it to the bottom metal, and no longer hides the capacitor from LVS: a 2 um met4 wire across a 10 um plate had 6.2 of its 10.7 fF, 5.6 of them to the wrong plate, and is now within 1.4 % of FastCap to each. The plate's cuts and the metal under it stay in the PDK's own model (DECKS-GF).
 - `pex` names a capacitor marker that is no device, in a `pex note`, when `lvs` does not run (DECKS-GF).
 - gf180mcu reads two cuts that meet at a corner as the foundry's deck does: each keeps its own size (`CO.1`, `V1.1` to `V5.1`), and two contacts that meet there are 0 apart (`CO.2a.corner`), which `CO.2a` missed. A cut with a part under 10 nm wide is flagged too (`.1.spur`) (DECKS-GF).
