@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `space(<a>, <b>; nets: same)` also runs between two layers, on the pairs of one net; it was refused (DECKS-GF).
 - gf180mcu recognises its MiM capacitor and extracts the net through its FuseTop plate: LVS compares it with the PDK's `cap_mim_2f0fF`, or the option the deck's new `mim_option` line names, `pex` gives the plate its 0.18 ohm/sq and leaves the plates' capacitance to the model, and `ANT.14` holds the plate's MetalTop to 400 times its area (DECKS-GF).
 - A capacitor card may write a rectangular plate's sides either way round: with `measure plate`, `w=12u l=5u` was a mismatch against the plate drawn 5 by 12 um (DECKS-GF).
 - A `device` row's model may be a name a `let` or `for` binds to a string (DECKS-GF).
