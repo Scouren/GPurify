@@ -2,7 +2,8 @@
 //! reduction, none a deck control: the reference bulk a three-terminal
 //! layout cannot extract, the layout measures no reference card of the
 //! model declares, the reference nets a layout label protects, the
-//! stress-distance pair's order, and the count every card has. In: graphs.
+//! stress-distance pair's and a plate's sides' order, and the count every card
+//! has. In: graphs.
 //! Out: the same graphs rewritten in place. Ported from
 //! crates/check/src/lvs/graph.rs (`drop_unextracted_bulk`,
 //! `keep_declared_params`), compare.rs (`protect_labelled`, `state_count`)
@@ -12,6 +13,7 @@
 //! - `pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allocator.Error!void`
 //! - `pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, models_aside: bool) Allocator.Error!void`
 //! - `pub fn protectLabelled(gpa: Allocator, layout: *const Graph, reference: *Graph) Allocator.Error!void`
+//! - `pub fn sortPlateSides(g: *Graph, sides: [2]?StrId) void`
 //! - `pub fn sortStressPair(g: *Graph, stress: [2]?StrId) void`
 //! - `pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!void`
 //! - private `Models`, `ModelKey` (which models a layout extracts a bulk for), `KeepCtx`, `CountCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
@@ -190,18 +192,22 @@ pub fn protectLabelled(gpa: Allocator, layout: *const Graph, reference: *Graph) 
     }
 }
 
+/// Sorts each capacitor's `sides`, `w` and `l`, the shorter first, as
+/// `measure plate` measures them: a plate has no direction, so a card may
+/// write its long side as either. One alone is kept.
+pub fn sortPlateSides(g: *Graph, sides: [2]?StrId) void {
+    const w = sides[0] orelse return;
+    const l = sides[1] orelse return;
+    for (g.device_kind.items, 0..) |kind, d| if (kind == .capacitor) sortPair(g, d, w, l);
+}
+
 /// Sorts each device's `sa` and `sb`, smaller first, as the layout's are
 /// measured: the stress model reads them only as a pair. A device stating
 /// one alone keeps it.
 pub fn sortStressPair(g: *Graph, stress: [2]?StrId) void {
     const sa = stress[0] orelse return;
     const sb = stress[1] orelse return;
-    for (0..g.deviceCount()) |d| {
-        const params = g.param.items[g.device_param_start.items[d]..g.device_param_start.items[d + 1]];
-        const a = indexOf(params, sa) orelse continue;
-        const b = indexOf(params, sb) orelse continue;
-        if (params[a].value > params[b].value) std.mem.swap(f64, &params[a].value, &params[b].value);
-    }
+    for (0..g.deviceCount()) |d| sortPair(g, d, sa, sb);
 }
 
 /// Writes `m = 1` on each device that states no count: a card without `m`
@@ -212,6 +218,14 @@ pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!
 }
 
 // ---- private ----
+
+/// Device `d`'s parameters `a` and `b`, the smaller value first.
+fn sortPair(g: *Graph, d: usize, a: StrId, b: StrId) void {
+    const params = g.param.items[g.device_param_start.items[d]..g.device_param_start.items[d + 1]];
+    const x = indexOf(params, a) orelse return;
+    const y = indexOf(params, b) orelse return;
+    if (params[x].value > params[y].value) std.mem.swap(f64, &params[x].value, &params[y].value);
+}
 
 fn declaredOf(g: *const Graph, device: u32, name: StrId, models_aside: bool) Declared {
     const model: u32 = if (models_aside) 0 else @backingInt(g.device_model.items[device]);

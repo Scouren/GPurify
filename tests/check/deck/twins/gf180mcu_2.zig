@@ -28,9 +28,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("ANT.12.DG", row(.antenna_electrical, .{ .gate = l("gate_hv"), .collectors = &.{"via4"} }, .{ .max_ratio = 20.0, .cut_factor = 1.0, .diode_layer = "ant_comp", .diode_credit = 0.0, .diode_bonus = 0.0, .area_minus_diode = 0.0, .gate_plus_diode = 15.0 }));
     try b.rule("ANT.13", row(.antenna_electrical, .{ .gate = l("gate_thin"), .collectors = &.{"via5_nomim"} }, .{ .max_ratio = 20.0, .cut_factor = 1.0, .diode_layer = "ant_comp", .diode_credit = 0.0, .diode_bonus = 0.0, .area_minus_diode = 0.0, .gate_plus_diode = 2.0 }));
     try b.rule("ANT.13.DG", row(.antenna_electrical, .{ .gate = l("gate_hv"), .collectors = &.{"via5_nomim"} }, .{ .max_ratio = 20.0, .cut_factor = 1.0, .diode_layer = "ant_comp", .diode_credit = 0.0, .diode_bonus = 0.0, .area_minus_diode = 0.0, .gate_plus_diode = 15.0 }));
+    try b.rule("ANT.14", row(.antenna_electrical, .{ .gate = l("fusetop"), .collectors = &.{"metaltop_con"} }, .{ .max_ratio = 400.0, .sidewall_thickness = 990, .cut_factor = 1.0, .diode_layer = "ant_comp", .diode_credit = 0.0, .diode_bonus = 0.0, .area_minus_diode = 0.0, .gate_plus_diode = 15.0 }));
     try b.rule("EM.14.3_Mn", row(.em_current_density, .{ .layers = &.{ "metal1_con", "metal2_con", "metal3_con", "metal4", "metal5" } }, .{ .max_density = 2090.0, .max_current_per_cut = 580.0 }));
     try b.rule("EM.14.3_MT", row(.em_current_density, .{ .layers = &.{"metaltop_con"} }, .{ .max_density = 3770.0, .max_current_per_cut = 580.0 }));
-    try b.rule("EM.14.4_Vn", row(.em_current_density, .{ .layers = &.{ "via1", "via2", "via3", "via4", "via5_nomim" } }, .{ .max_density = 2090.0, .max_current_per_cut = 580.0 }));
+    try b.rule("EM.14.4_Vn", row(.em_current_density, .{ .layers = &.{ "via1", "via2", "via3", "via4", "via5_nomim", "via5_mim" } }, .{ .max_density = 2090.0, .max_current_per_cut = 580.0 }));
     try b.rule("EM.14.4_CO", row(.em_current_density, .{ .layers = &.{"contact"} }, .{ .max_density = 2090.0, .max_current_per_cut = 430.0 }));
     try b.rule("LU.9_10", row(.supply_short, .{ .tap_a = l("ntap"), .tap_b = l("ptap") }, .{}));
     try b.rule("floating_nwell", row(.floating_well, .{ .well = l("nwell"), .tap = l("ntap") }, .{}));
@@ -45,7 +46,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("OX.6v0", row(.gate_oxide, .{}, .{ .model = &.{ "nfet_05v0", "pfet_05v0", "nfet_06v0", "pfet_06v0", "nfet_06v0_nvt", "nfet_06v0_dss", "pfet_06v0_dss" }, .max_voltage = 6000.0 }));
     try b.rule("DS.3v3", row(.drain_source, .{}, .{ .model = &.{ "nfet_03v3", "pfet_03v3", "nfet_03v3_dss", "pfet_03v3_dss" }, .max_voltage = 3300.0 }));
     try b.rule("DS.6v0", row(.drain_source, .{}, .{ .model = &.{ "nfet_05v0", "pfet_05v0", "nfet_06v0", "pfet_06v0", "nfet_06v0_nvt", "nfet_06v0_dss", "pfet_06v0_dss" }, .max_voltage = 6000.0 }));
-    try b.doc.connectivity.conductors.appendSlice(a, &.{ "sd", "ntap", "ptap", "dntap", "pwtap", "nwell_con", "dnwell", "lvpwell_con", "poly2_con", "metal1_con", "metal2_con", "metal3_con", "metal4", "metal5", "metaltop_con" });
+    try b.doc.connectivity.conductors.appendSlice(a, &.{ "sd", "ntap", "ptap", "dntap", "pwtap", "nwell_con", "dnwell", "lvpwell_con", "poly2_con", "metal1_con", "metal2_con", "metal3_con", "metal4", "metal5", "fusetop", "metaltop_con" });
     b.doc.connectivity.intra_layer_touch = true;
     try b.doc.connectivity.vias.append(a, .{ .layer = "contact", .connects = .{ "sd", "metal1_con" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "contact", .connects = .{ "ntap", "metal1_con" } });
@@ -64,6 +65,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.vias.append(a, .{ .layer = "via3", .connects = .{ "metal3_con", "metal4" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via4", .connects = .{ "metal4", "metal5" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via5_nomim", .connects = .{ "metal5", "metaltop_con" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "via5_mim", .connects = .{ "fusetop", "metaltop_con" } });
     try b.doc.connectivity.labels.append(a, .{ .layer = "comp_label", .names = "sd" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "poly2_label", .names = "poly2_con" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "metal1_label", .names = "metal1_con" });
@@ -109,6 +111,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "via4", .row = .{ .thickness_nm = 600.0, .height_nm = 5230.0, .sheet_res_ohm_sq = 4.5, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "metal5", .row = .{ .thickness_nm = 550.0, .height_nm = 5830.0, .sheet_res_ohm_sq = 0.09, .area_cap_af_um2 = 6.075, .fringe_cap_af_um = 25.8, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "via5_nomim", .row = .{ .thickness_nm = 900.0, .height_nm = 6380.0, .sheet_res_ohm_sq = 4.5, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
+    try b.doc.pex.append(a, .{ .layer = "fusetop", .row = .{ .thickness_nm = 295.0, .height_nm = 6422.0, .sheet_res_ohm_sq = 0.18, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
+    try b.doc.pex.append(a, .{ .layer = "via5_mim", .row = .{ .thickness_nm = 563.0, .height_nm = 6717.0, .sheet_res_ohm_sq = 4.5, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "metaltop_con", .row = .{ .thickness_nm = 1002.5, .height_nm = 7280.0, .sheet_res_ohm_sq = 0.04, .area_cap_af_um2 = 4.8793, .fringe_cap_af_um = 25.8, .dielectric_k = 4.0 } });
     try b.rule("LPW.12", row(.forbidden, .{ .layer = l("lvpwell").@"and"(l("nwell")) }, .{}));
     try b.rule("NW.4", row(.forbidden, .{ .layer = l("nwell").@"and"(l("lvpwell")) }, .{}));

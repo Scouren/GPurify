@@ -20,6 +20,7 @@ test {
     _ = @import("gpurify/pex_rnet.zig");
     _ = @import("gpurify/pex_select.zig");
     _ = @import("gpurify/pex_unstated.zig");
+    _ = @import("gpurify/pex_capacitors.zig");
     _ = @import("gpurify/pex_patterns.zig");
     _ = @import("gpurify/pex_scale.zig");
     _ = @import("gpurify/pex_effects.zig");
@@ -118,6 +119,7 @@ test {
     _ = @import("gpurify/gf180_dies.zig");
     _ = @import("gpurify/gf180_angles.zig");
     _ = @import("gpurify/gf180_esd.zig");
+    _ = @import("gpurify/gf180_mim.zig");
     _ = @import("gpurify/layer_corners.zig");
     _ = @import("gpurify/gf180_rules.zig");
     _ = @import("gpurify/flow.zig");

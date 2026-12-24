@@ -2,7 +2,7 @@
 //! edges (D01): the edge kinds, the Euclidean region enclosure, the
 //! opposite and adjacent enclosure, cut size, overlap, bend and the
 //! one-axis sizing chain of the wide parts, and the counted `interacting`,
-//! on random octilinear structures, against the same rules stated in KLayout's own
+//! on random octilinear structures and a few drawn by hand, against the same rules stated in KLayout's own
 //! operations (klayout_45.rb says which operation states which
 //! reading). Findings are compared as name-and-place lists: per rule and
 //! structure, the sorted values each tool reports. Every structure where
@@ -28,7 +28,8 @@ const io = testing.io;
 /// 800 x 400, so no rule reaches from one to the next.
 const pitch: i64 = 2000;
 const per_row: u32 = 20;
-const structures: u32 = 200;
+const random: u32 = 200;
+const structures: u32 = random + slotted.len;
 const seeds = [_]u64{ 0xD01A, 0xD01B };
 const ledger = "tests/xcheck/octilinear.differences.tsv";
 const script = @embedFile("klayout_45.rb");
@@ -67,6 +68,20 @@ const counted = [_][]const u8{ "enc", "bd" };
 /// One polygon of a structure, counter-clockwise, in its own frame.
 const Poly = struct { layer: []const u8, points: []const [2]i64 };
 
+/// A bar 20 thick under a slot, or a hole, whose far side runs at 45 degrees:
+/// (100, 30) of it is 30 from the bar's bottom, through the empty part, so
+/// `width` reads the bar, 20, and never the 30. The slot stands four ways
+/// round, so that either edge of the pair comes first in its ring.
+const slot = [_][2]i64{ .{ 0, 0 }, .{ 400, 0 }, .{ 400, 20 }, .{ 100, 20 }, .{ 100, 30 }, .{ 200, 130 }, .{ 400, 130 }, .{ 400, 200 }, .{ 0, 200 } };
+const slotted = [_][]const Poly{
+    &.{.{ .layer = "met1", .points = &slot }},
+    &.{.{ .layer = "met1", .points = &quarters(1) }},
+    &.{.{ .layer = "met1", .points = &quarters(2) }},
+    &.{.{ .layer = "met1", .points = &quarters(3) }},
+    // The hole: the slot closed on the right.
+    &.{ .{ .layer = "met1", .points = &slot }, .{ .layer = "met1", .points = &.{ .{ 300, 0 }, .{ 400, 0 }, .{ 400, 200 }, .{ 300, 200 } } } },
+};
+
 /// `values[rule][index]`, each list sorted, joined by commas ("-" if empty).
 const Table = struct {
     lists: [rule_ids.len][structures]std.ArrayList(i64) = @splat(@splat(.empty)),
@@ -90,6 +105,16 @@ const Table = struct {
 };
 
 // ---- private ----
+
+/// `slot` turned `n` quarters about the middle of a 400 square.
+fn quarters(n: u32) [slot.len][2]i64 {
+    var out = slot;
+    for (0..n) |_| for (&out) |*p| {
+        const x, const y = p.*;
+        p.* = .{ 400 - y, x };
+    };
+    return out;
+}
 
 /// A structure's polygons: one to three on met1 and up to two on met2 in
 /// a 400 square, mixing axis boxes with shapes that have 45-degree edges
@@ -222,7 +247,12 @@ fn differences(a: Allocator, seed: u64, out: *std.ArrayList([]const u8)) !void {
     var polys: std.ArrayList(Poly) = .empty;
     for (0..structures) |i| {
         const index: u32 = @intCast(i);
-        try structure(a, &rng, &polys);
+        if (index < random) {
+            try structure(a, &rng, &polys);
+        } else {
+            polys.clearRetainingCapacity();
+            try polys.appendSlice(a, slotted[index - random]);
+        }
         const o = origin(index);
         try input.writer.print("S {d}\n", .{index});
         for (polys.items) |p| {

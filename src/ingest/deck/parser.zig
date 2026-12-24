@@ -351,8 +351,13 @@ pub const Parser = struct {
         return p.string(t);
     }
 
-    /// A device model name in quotes.
+    /// A device model name in quotes, or a name bound to one.
     pub fn model(p: *Parser) PErr![]const u8 {
+        const t = p.peek();
+        if (t.tok == .ident) if (p.bound(p.text(t))) |v| if (v == .str) {
+            _ = p.bump();
+            return v.str.text;
+        };
         return p.quoted("a model name in quotes");
     }
 
