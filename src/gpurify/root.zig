@@ -7,7 +7,7 @@
 //! - `reference`: `readReferences`, `readReferenceText` (reference.zig)
 //! - `Extracted`, `ExtractError`, `ExtractDiagnostic`, `extract`, `extractLayout`, `deriveByNet` (extracted.zig)
 //! - `Checks`, `RunOptions`, `LoopOptions`, `Outputs`, `Loops`, `Corner`, `Variation`, `Summary`, `StageStatus`, `Refusal`, `CheckError`, `RunError`,
-//!   `RunDiagnostic`, `RunStage`, `Run`, `run`, `requestOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
+//!   `RunDiagnostic`, `RunStage`, `Run`, `run`, `requestOf`, `groupsOf`, `runChecks`, `summarize`, `appendStage` (run.zig);
 //!   `designExtent` (checks_erc.zig), `paramNames` (checks_lvs.zig)
 //! - `characterise`: `choicesInto`, `writeTables`, the pattern capacitance tables (characterise.zig)
 //! - `calibrate`: `--backend auto`'s per-class thresholds, `measure`, `minWork`, `crossover` (calibrate.zig)
@@ -41,6 +41,7 @@
 //! - `checkpoint`: checkpoint and resume, `Session`, `Mode`, `Key`, `Code`, `Refusal`, `key.keyOf`,
 //!   units of DRC rules and of the ERC, LVS and PEX stages (checkpoint/root.zig)
 //! - `schedule`: the rule scheduler, `Order`, `Plan`, `Jobs`, `Inputs`, `workers`, `sequential`, `run` (schedule.zig);
+//!   `rule_groups`: a flat DRC's rules in groups inside the load, `Plan`, `How`, `Early`, `run` (rule_groups.zig);
 //!   `regions`: one rule's region split, `Assignment`, `assign`, `subStore`, `toFlat` (regions.zig)
 //! - `Die`, `loadDie`, `readDie`, `loadDeck`, `DeckSource`, `readDeck`, `compileDeck`, `Prepared`, `prepare`, `loadPrepared` (load.zig)
 //! - `serve`: a resident deck and layout, edited and checked again, `Resident`, `Checked`, `Shape` (serve/root.zig)
@@ -111,6 +112,7 @@ pub const top_cell = @import("top_cell.zig");
 pub const lvs_result = @import("lvs_result/root.zig");
 pub const xref = @import("xref/root.zig");
 pub const schedule = @import("schedule.zig");
+pub const rule_groups = @import("rule_groups.zig");
 pub const checkpoint = @import("checkpoint/root.zig");
 pub const serve = @import("serve/root.zig");
 pub const early = @import("early/root.zig");
@@ -167,6 +169,7 @@ pub const RunStage = run_.Stage;
 pub const Run = run_.Run;
 pub const run = run_.run;
 pub const requestOf = run_.requestOf;
+pub const groupsOf = run_.groupsOf;
 pub const runChecks = run_.runChecks;
 pub const summarize = run_.summarize;
 pub const appendStage = run_.appendStage;

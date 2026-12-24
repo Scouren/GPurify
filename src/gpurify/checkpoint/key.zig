@@ -17,6 +17,7 @@
 //! - options: every run option and input setting that can change a
 //!   finding, through the codec: the device (where a kernel runs never
 //!   changes its answer), the schedule (the report does not depend on it),
+//!   the rule groups (a run with a checkpoint keeps one, rule_groups.zig),
 //!   the simulator's directory, the checkpoint itself and the incremental
 //!   session (refused with a checkpoint, E4608) are left out, and
 //!   so are the inputs' file paths (their contents are hashed above).
@@ -75,15 +76,15 @@ pub fn keyOf(arena: Allocator, io: Io, dir: Dir, tool: []const u8, inputs: Input
 // ---- private ----
 
 /// The input settings that are not file paths, and the run options but
-/// the device, the schedule, the simulator's handles, the checkpoint and
-/// the incremental session.
+/// the device, the schedule, the rule groups, the simulator's handles, the
+/// checkpoint and the incremental session.
 fn optionsDigest(gpa: Allocator, inputs: Inputs, options: *const RunOptions) Allocator.Error!Digest {
     var bytes: Writer.Allocating = .init(gpa);
     defer bytes.deinit();
     const w = &bytes.writer;
     // An allocating writer fails only for memory.
-    encodeExcept(gpa, w, Inputs, &inputs, &.{ "layout", "lef", "deck", "reference", "intent", "currents", "power", "vcd", "windows", "short_labels" }) catch return error.OutOfMemory;
-    encodeExcept(gpa, w, RunOptions, options, &.{ "device", "schedule", "stage", "simulator", "checkpoint", "incremental" }) catch return error.OutOfMemory;
+    encodeExcept(gpa, w, Inputs, &inputs, &.{ "layout", "lef", "deck", "reference", "intent", "currents", "power", "vcd", "windows", "short_labels", "groups" }) catch return error.OutOfMemory;
+    encodeExcept(gpa, w, RunOptions, options, &.{ "device", "schedule", "stage", "simulator", "checkpoint", "incremental", "groups" }) catch return error.OutOfMemory;
     const program: ?[]const u8 = if (options.simulator) |s| s.program else null;
     codec.encode(gpa, w, ?[]const u8, &program) catch return error.OutOfMemory;
     assert(bytes.written().len != 0);

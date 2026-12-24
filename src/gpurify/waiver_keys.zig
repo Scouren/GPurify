@@ -51,7 +51,7 @@ pub const Keys = struct {
     /// Whether `key` covers finding `row` of `v`. Allocates the device
     /// names in `gpa` on first use (an arena: they are never freed).
     pub fn matches(k: *Keys, gpa: Allocator, v: *const Violations, row: u32, key: WaiverKey) Allocator.Error!bool {
-        const shapes = [2]PolyId{ v.shape_a.items[row], v.shape_b.items[row] };
+        const shapes = [2]PolyId{ k.stored(v.shape_a.items[row]), k.stored(v.shape_b.items[row]) };
         const subject = v.subjectOf(row);
         switch (key) {
             .net => |glob| {
@@ -90,7 +90,7 @@ pub const Keys = struct {
         // A label on no shape is on no net a waiver could name.
         if (v.subjectOf(row)) |s| return if (s.what == .label) null else .{ .what = s.what, .name = k.loaded.strings.resolve(s.name) };
         const nets = &k.extracted.nets;
-        const a = v.shape_a.items[row];
+        const a = k.stored(v.shape_a.items[row]);
         if (@backingInt(a) < nets.poly_net.items.len) {
             const net = nets.netOf(a);
             if (@backingInt(net) < nets.netCount()) {
@@ -99,8 +99,13 @@ pub const Keys = struct {
             }
         }
         try k.nameDevices(gpa);
-        for ([_]PolyId{ a, v.shape_b.items[row] }) |p| if (k.marker_device.get(p)) |d| return .{ .what = .device, .name = k.device_name.items[d] };
+        for ([_]PolyId{ a, k.stored(v.shape_b.items[row]) }) |p| if (k.marker_device.get(p)) |d| return .{ .what = .device, .name = k.device_name.items[d] };
         return null;
+    }
+
+    /// The store's row of a finding's shape, which nets and markers go by.
+    fn stored(k: *const Keys, shape: PolyId) PolyId {
+        return if (k.loaded.early) |*e| e.stored(&k.loaded.store, shape) else shape;
     }
 
     fn nameDevices(k: *Keys, gpa: Allocator) Allocator.Error!void {

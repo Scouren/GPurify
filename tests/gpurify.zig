@@ -59,6 +59,7 @@ test {
     _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/erc_memory.zig");
     _ = @import("gpurify/schedule.zig");
+    _ = @import("gpurify/rule_groups.zig");
     _ = @import("gpurify/checkpoint.zig");
     _ = @import("gpurify/early/root.zig");
     _ = @import("gpurify/hier_store.zig");

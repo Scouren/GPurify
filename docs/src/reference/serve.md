@@ -229,6 +229,13 @@ run because it also records the regions for the next check.
 
 ## Limits
 
+- A DRC check needs the memory of a run with `--incremental`: every derived
+  layer at once, and the state it keeps for the next check. On a routed
+  gf180mcu block with 68,000 transistor pairs a cold run that holds every
+  layer peaks at 1,957 MB on one thread and 2,152 on four; `gpurify drc`,
+  which holds
+  [a few rules' layers at a time](../explanation/scale.md#a-few-rules-at-a-time),
+  at 1,231 and 1,758. The resident process itself was not measured on it.
 - One client at a time, over standard input and output. There is no socket.
 - Edits are GDSII only. An OASIS layout can be loaded and checked, but not edited.
 - `check` runs DRC or ERC. LVS and PEX are not offered.

@@ -25,7 +25,8 @@
 //! 6. Parallel: none.
 //!
 //! Contents:
-//! - `pub const Select = struct`
+//! - `pub const Select = struct`, `leavesOut(sel: *const Select, deck: *const Deck, strings: *const StrTable, id: StrId) bool`
+//! - `pub const RuleReads = struct`, `init`, `into(r: *RuleReads, rows: []const u32, uses: []Use) void`
 //! - `pub fn usesOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: Select) Allocator.Error![]const Use`
 //! - `pub fn refusal(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: ?Select) Allocator.Error!?[]const u8`
 
@@ -42,6 +43,7 @@ const erc_kinds = check.erc.kinds;
 const ingest_deck = @import("ingest").deck;
 const Deck = ingest_deck.Deck;
 const LayerTable = ingest_deck.LayerTable;
+const RuleSpec = ingest_deck.RuleSpec;
 const Use = LayerTable.Use;
 
 /// What a run selects, as far as the layers it reads are concerned.
@@ -59,7 +61,7 @@ pub const Select = struct {
 
     /// Whether the run leaves out DRC rule `id`. A staged deck runs every
     /// rule, whichever are asked for.
-    fn leavesOut(sel: *const Select, deck: *const Deck, strings: *const StrTable, id: StrId) bool {
+    pub fn leavesOut(sel: *const Select, deck: *const Deck, strings: *const StrTable, id: StrId) bool {
         if (!sel.drc) return true;
         if (deck.stages.name.len != 0) return false;
         if (std.mem.findScalar(StrId, sel.deselected, id) != null) return true;
@@ -68,6 +70,28 @@ pub const Select = struct {
         if (holds(sel.skip_rules, name)) return true;
         const recipe = deck.recipes.find(strings, sel.recipe orelse return false) orelse return false;
         return std.mem.findScalar(StrId, recipe, id) == null;
+    }
+};
+
+/// What single DRC rules of `cd` read (`RuleReads.into`).
+pub const RuleReads = struct {
+    deck: *const Deck,
+    walk: Walk,
+
+    pub fn init(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable) Allocator.Error!RuleReads {
+        return .{ .deck = &cd.deck, .walk = try .init(arena, &cd.deck.layers, strings, &.{}) };
+    }
+
+    /// Per layer, what the deck rules at `rows` of the rule table read it
+    /// for, as `usesOf` says for a run, into `uses`: no other table of the
+    /// deck is walked, so these rules must read none.
+    pub fn into(r: *RuleReads, rows: []const u32, uses: []Use) void {
+        const layers = &r.deck.layers;
+        assert(uses.len == layers.len());
+        for (uses, 0..) |*u, l| u.* = if (l < layers.derived_start) .check else .none;
+        r.walk.uses = uses;
+        for (rows) |row| r.walk.rule(r.deck, r.deck.rules.spec[row]);
+        withOperands(layers, uses);
     }
 };
 
@@ -86,6 +110,21 @@ const Walk = struct {
     /// one past the table is none.
     fn mark(w: *Walk, layer: LayerId) void {
         if (@backingInt(layer) < w.uses.len) w.uses[@backingInt(layer)] = .check;
+    }
+
+    /// A walk over nothing yet, marking in `uses`.
+    fn init(arena: Allocator, layers: *const LayerTable, strings: *const StrTable, uses: []Use) Allocator.Error!Walk {
+        const w: Walk = .{ .strings = strings, .layers = layers, .uses = uses, .of_name = try arena.alloc(LayerId, strings.count()) };
+        @memset(w.of_name, no_layer);
+        for (layers.names.items, 0..) |name, l| w.of_name[@backingInt(name)] = @fromBackingInt(@as(u16, @intCast(l)));
+        return w;
+    }
+
+    /// Marks every layer the rule `spec` names, as an argument or in a
+    /// parameter.
+    fn rule(w: *Walk, deck: *const Deck, spec: RuleSpec) void {
+        w.value([]const LayerId, deck.rules.layersOf(spec));
+        w.value([]const ingest_deck.NamedValue, deck.rules.paramsOf(spec));
     }
 
     /// Marks every layer `v` names, whatever holds the name.
@@ -126,33 +165,21 @@ pub fn usesOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTabl
     const layers = &deck.layers;
     const uses = try arena.alloc(Use, layers.len());
     for (uses, 0..) |*u, l| u.* = if (l < layers.derived_start) .check else .none;
-    var w: Walk = .{ .strings = strings, .layers = layers, .uses = uses, .of_name = try arena.alloc(LayerId, strings.count()) };
-    @memset(w.of_name, no_layer);
-    for (layers.names.items, 0..) |name, l| w.of_name[@backingInt(name)] = @fromBackingInt(@as(u16, @intCast(l)));
-
+    var w: Walk = try .init(arena, layers, strings, uses);
     var measured = false;
     for (deck.rules.spec) |spec| {
         const kind = strings.resolve(spec.kind);
         // ERC runs its tables whole and withdraws what was not selected.
         if (if (erc_kinds.isKind(kind)) !sel.erc else sel.leavesOut(deck, strings, spec.id)) continue;
         measured = measured or std.mem.eql(u8, kind, "measure");
-        w.value([]const LayerId, deck.rules.layersOf(spec));
-        w.value([]const ingest_deck.NamedValue, deck.rules.paramsOf(spec));
+        w.rule(deck, spec);
     }
     inline for (@typeInfo(Deck).@"struct".field_names) |name| {
         if (comptime std.mem.eql(u8, name, "layers") or std.mem.eql(u8, name, "rules")) continue;
         if ((comptime !std.mem.eql(u8, name, "measures")) or measured) w.value(@FieldType(Deck, name), @field(deck, name));
     }
 
-    // An operand's id is below its layer's: one pass down closes the set.
-    var l = layers.len();
-    while (l > layers.derived_start) {
-        l -= 1;
-        if (uses[l] != .none) for (layers.operands(@fromBackingInt(@as(u16, @intCast(l))))) |o| {
-            assert(@backingInt(o) < l);
-            if (uses[@backingInt(o)] == .none) uses[@backingInt(o)] = .operand;
-        };
-    }
+    withOperands(layers, uses);
     return if (std.mem.allEqual(Use, uses, .check)) &.{} else uses;
 }
 
@@ -172,6 +199,19 @@ pub fn refusal(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTab
 }
 
 // ---- private ----
+
+/// Marks every operand of a layer marked in `uses`: one pass down closes
+/// the set, an operand's id being below its layer's.
+fn withOperands(layers: *const LayerTable, uses: []Use) void {
+    var l = layers.len();
+    while (l > layers.derived_start) {
+        l -= 1;
+        if (uses[l] != .none) for (layers.operands(@fromBackingInt(@as(u16, @intCast(l))))) |o| {
+            assert(@backingInt(o) < l);
+            if (uses[@backingInt(o)] == .none) uses[@backingInt(o)] = .operand;
+        };
+    }
+}
 
 fn holds(names: []const []const u8, name: []const u8) bool {
     return for (names) |n| (if (std.mem.eql(u8, n, name)) break true) else false;

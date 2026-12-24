@@ -5,7 +5,7 @@
 //! layers wanted. Out: a one-cell `Library` of those shapes and labels,
 //! each placed as the flattener places it (a mirrored ring keeps vertex 0
 //! and reverses the rest), in the flattener's order, so
-//! `ingest.layout.layoutInto` reads it as any layout. What a tiled run reads
+//! `ingest.layout.drawnInto` reads it as any layout. What a tiled run reads
 //! a tile with.
 //!
 //! Cost model: an index built once, not a pass over the file per window.

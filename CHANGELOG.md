@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A flat DRC of a layout of a million drawn vertices or more makes its derived layers a group of rules at a time. Peak memory of a routed gf180mcu block with 68,000 transistor pairs goes from 1,957 to 1,231 MB on one thread and from 2,152 to 1,758 MB on four, and CPU time on one thread from 216 to 240 s. The report does not change (docs/src/explanation/scale.md).
 - A layer's drawn shapes are freed once its merged ones are kept, and `and`, `or` and `not` read the merged ones. Peak memory of a flat DRC, one thread, of a routed gf180mcu block with 68,000 transistor pairs goes from 2,143 to 1,957 MB. No finding changes.
 - `sized` with a negative length shrinks a merged layer's boxes directly, and only its other shapes through the complement. Peak memory of a flat DRC, one thread, of a routed ihp_sg13g2 block with 30,083 cells goes from 525 to 443 MB. No finding changes.
 - A merge binds each hole to its outer ring in one sweep instead of by a search per hole, and sizing, `holes` and `gaps` write their shapes straight into the sweep instead of into a layer first. In the flat DRC of a routed gf180mcu block, one thread, the binding goes from 27.0 to 2.8 s of CPU. No finding changes.

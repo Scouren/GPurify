@@ -161,15 +161,22 @@ fn rulesInto(scratch: Allocator, gpa: Allocator, device: Device, plan: schedule.
     // stage ends. Their findings are copied into `scratch`.
     var found: Found = .{};
     defer found.deinit(gpa);
-    // The rules the region cache answers leave the set; the rest run below.
-    // A per-cell or tiled run takes none: the cache is held to the flat run.
+    // The rules that ran inside the load (rule_groups.zig) and those the
+    // region cache answers leave the set; the rest run below. A per-cell or
+    // tiled run takes none: both are held to the flat run.
     var cached: Found = .{};
     defer cached.deinit(gpa);
     var rest: RuleSet = all_rules.*;
-    if (how.incremental) |session| if (hierarchy == null) {
+    if (how.incremental != null or loaded.early != null) if (hierarchy == null) {
         const taken = try scratch.alloc(bool, all_rules.len());
         @memset(taken, false);
-        try incremental.cache.run(gpa, session, device, all_rules, &loaded.store, nets, &loaded.strings, request, taken, &cached.violations, &cached.runs);
+        if (loaded.early) |*early| {
+            assert(how.incremental == null);
+            for (taken, all_rules.id.items) |*t, id| t.* = early.has(id);
+            try cached.violations.extend(gpa, &early.violations);
+            try cached.runs.appendSlice(gpa, early.runs);
+        }
+        if (how.incremental) |session| try incremental.cache.run(gpa, session, device, all_rules, &loaded.store, nets, &loaded.strings, request, taken, &cached.violations, &cached.runs);
         rest.order = .empty;
         rest.id = .empty;
         rest.severity = .empty;

@@ -423,3 +423,34 @@ test "a move holds one column twice, not the store" {
     defer moved.deinit(counted);
     try testing.expect(counting.peak <= before + widest);
 }
+
+test "a store cut back to a layer is the store before that layer was appended" {
+    // Oracle: a second store never appended to, column by column, and its
+    // bytes: from every layer on, after appends of rings, edges and marks,
+    // then appended to again and cut again.
+    var builder: GeometryStoreBuilder = .empty;
+    defer builder.deinit(gpa);
+    for (arrivals) |s| _ = try builder.push(gpa, layerId(s.layer), s.xs, s.ys);
+    for (layers..layers + 3) |first| {
+        var stores: [2]GeometryStore = @splat(.empty);
+        defer for (&stores) |*s| s.deinit(gpa);
+        for (&stores) |*s| {
+            var perm: std.ArrayList(u32) = .empty;
+            defer perm.deinit(gpa);
+            try builder.finish(gpa, layers + 4, s, &perm);
+            for (layers..first) |l| try s.appendLayer(gpa, layerId(@intCast(l)), &r0[0], &r0[1], &.{0}, &.{4});
+        }
+        for (0..2) |_| {
+            try stores[0].appendLayer(gpa, layerId(@intCast(first)), &r1[0], &r1[1], &.{0}, &.{4});
+            try stores[0].appendEdges(gpa, layerId(@intCast(first)), &.{.{ .a = .{ .x = 0, .y = 0 }, .b = .{ .x = 5, .y = 0 } }});
+            if (first + 1 < layers + 3) try stores[0].markUncomputed(gpa, layerId(layers + 2));
+            try stores[0].skip(gpa, layerId(layers + 3), "left_out");
+            stores[0].cutBack(gpa, layerId(@intCast(first)));
+            inline for (@typeInfo(GeometryStore).@"struct".field_names) |name| {
+                try testing.expectEqualDeep(@field(stores[1], name).items, @field(stores[0], name).items);
+            }
+            try testing.expectEqual(stores[0].verts_x.items.len, stores[0].verts_x.capacity);
+        }
+        for (layers..layers + 4) |l| try testing.expect(!stores[0].isSkipped(layerId(@intCast(l))) and !stores[0].isUncomputed(layerId(@intCast(l))));
+    }
+}

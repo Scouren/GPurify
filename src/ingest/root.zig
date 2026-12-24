@@ -28,7 +28,7 @@
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels` (label_bind.zig);
 //!   `stripColons` (virtual_colon.zig); `portNames` (port_text.zig);
 //!   `TextPolicy`, `applyTextPolicy` (text_policy.zig)
-//! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
+//! - `layout`: `flattenInto`, `drawnInto`, `derivedInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto`, `deriveLayerInto`, `deriveTextLayerInto`, `PlacedSlice`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
 //!   `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig), `CellTexts`, `cellTextsInto`, `selectionReads` (selection_texts.zig): the same library kept as cells,
@@ -71,7 +71,8 @@ pub const Provenance = provenance.Provenance;
 /// Flattening a parsed `gds.Library` into a `GeometryStore`, and its edits.
 pub const layout = struct {
     pub const flattenInto = flatten.flattenInto;
-    pub const layoutInto = flatten.layoutInto;
+    pub const drawnInto = flatten.drawnInto;
+    pub const derivedInto = flatten.derivedInto;
     pub const UnknownLayers = flatten.UnknownLayers;
     pub const LabelDepth = flatten.LabelDepth;
     pub const flatPolygons = counting.flatPolygons;

@@ -271,6 +271,8 @@ pub const Session = struct {
 pub fn begin(arena: Allocator, io: Io, dir: Dir, path: []const u8, mode: Mode, tool: []const u8, inputs: Inputs, decks: []const NamedDeck, loaded: *const Loaded, options: *const RunOptions, refusal: *Refusal) OpenError!Session {
     assert(path.len != 0);
     assert(options.checkpoint == null);
+    // The units hold shape ids, so no rule ran in a group (rule_groups.zig).
+    assert(loaded.early == null);
     if (options.incremental != null) try refuseIncremental(arena, path, refusal);
     var why: []const u8 = "";
     const run_key = key.keyOf(arena, io, dir, tool, inputs, decks, loaded, options, &why) catch |e| switch (e) {
