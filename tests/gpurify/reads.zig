@@ -144,6 +144,64 @@ test "a run that reads a layer its load left out is refused by the layer's name"
     }
 }
 
+test "a well-antenna rule reads the finished nets past a layer the run left out" {
+    // Oracle: by hand, the base layout of tests/check/erc/antenna_wells.zig:
+    // a 1 um2 gate in one well, strapped to a junction in a well of 25 um2,
+    // so the imbalance is 25: over a limit of 24 and under one of 26.
+    // `spare`, on every net's poly and read by nothing, is not computed.
+    const text =
+        \\grid 1nm
+        \\layer poly = gds(1, 0)
+        \\layer diff = gds(2, 0)
+        \\layer well = gds(3, 0)
+        \\layer cont = gds(5, 0)
+        \\layer met1 = gds(6, 0)
+        \\layer gate = gds(7, 0)
+        \\layer spare = poly.sized(5nm)
+        \\connect conductors [diff, well, poly, met1]
+        \\connect touch_within_layer
+        \\connect via cont [diff, met1]
+        \\connect via cont [poly, met1]
+        \\device mos gate model "nfet" terminals [poly, diff, diff]
+        \\rule over antenna_well(gate, well, diff; measure: imbalance, max_ratio: 24)
+        \\rule under antenna_well(gate, well, diff; measure: imbalance, max_ratio: 26)
+        \\
+    ;
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    const a = state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = &.{
+        .{ 1, 0, .{ 0, 0, 1000, 3000 } },
+        .{ 7, 0, .{ 0, 0, 1000, 1000 } },
+        .{ 5, 0, .{ 400, 2500, 600, 2700 } },
+        .{ 6, 0, .{ 300, 2400, 12500, 2800 } },
+        .{ 3, 0, .{ 10000, 0, 15000, 5000 } },
+        .{ 2, 0, .{ 11000, 2000, 13000, 3000 } },
+        .{ 5, 0, .{ 11900, 2500, 12100, 2700 } },
+        .{ 3, 0, .{ -1500, -1500, 2500, 3500 } },
+    } }}, &bytes);
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
+    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true } };
+    var diag: gpurify.LoadDiagnostic = .{};
+    const loaded = try gpurify.load(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck", .request = gpurify.requestOf(options) }, &.{}, &diag);
+    try testing.expect(loaded.store.isSkipped(loaded.deck.deck.layers.id(&loaded.strings, "spare").?));
+    var why: gpurify.ExtractDiagnostic = .none;
+    const extracted = try gpurify.extract(gpa, a, &loaded, &why);
+    var out: gpurify.Outputs = .{};
+    _ = try gpurify.runChecks(gpa, a, &loaded, &extracted, options, &out);
+    var over: usize = 0;
+    for (out.violations.rule.items) |rule| {
+        const name = loaded.strings.resolve(rule);
+        try testing.expect(!std.mem.eql(u8, name, "under"));
+        over += @intFromBool(std.mem.eql(u8, name, "over"));
+    }
+    try testing.expectEqual(1, over);
+}
+
 test "a run that may read any layer has every one derived" {
     // Oracle: the options' own docs. Writing the layout out, keeping results
     // for the next run and weighing each rule by its layers' rows read
