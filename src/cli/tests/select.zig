@@ -268,6 +268,51 @@ test "a staged deck holds back what the whole run holds back, and its deselected
     }
 }
 
+test "a rule run alone reports the place it reports with its whole deck, on a layer drawn in slanted pieces" {
+    // Oracle: metamorphic, the whole deck's run. Its first rule has `pieces`
+    // merged, a rectangle, before the booleans read it; without that rule
+    // they read its two slanted halves, whose cuts move a ring's first
+    // vertex, where `forbidden` reports.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const top: gds.Structure = .{ .name = "top", .rects = &.{
+        .{ 2, 0, .{ 0, 0, 10, 10 } },
+        .{ 3, 0, .{ 0, 200, 10, 210 } },
+        .{ 3, 0, .{ 1000, 0, 1010, 10 } },
+    }, .polys = &.{
+        .{ 6, 0, &.{ .{ 0, 0 }, .{ 60, 0 }, .{ 40, 100 }, .{ 0, 100 } } },
+        .{ 6, 0, &.{ .{ 40, 0 }, .{ 200, 0 }, .{ 200, 100 }, .{ 35, 100 } } },
+    } };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &.{top}, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data =
+        \\grid 1nm
+        \\layer p = gds(2, 0)
+        \\layer q = gds(3, 0)
+        \\layer pieces = gds(6, 0)
+        \\layer first = pieces.interacting(q)
+        \\layer left = pieces or q
+        \\layer right = q or pieces
+        \\layer cut = pieces not q
+        \\layer three = q or pieces or p
+        \\rule first area(first) >= 1nm2
+        \\rule left forbidden(left)
+        \\rule right forbidden(right)
+        \\rule cut forbidden(cut)
+        \\rule three forbidden(three)
+        \\
+    });
+    const base = [_][]const u8{ "drc", "t.gds", "--deck", "t.deck" };
+    const rules = [_][]const u8{ "first", "left", "right", "cut", "three" };
+    const whole = try runIn(arena, tmp.dir, &base);
+    try testing.expectEqual(10, (try block(arena, whole[1], "violations:")).len);
+    for (rules) |rule| try expectFiltered(arena, tmp.dir, &base, whole[1], &rules, "--rule", &.{rule});
+}
+
 test "--top and --cell check what a file of that subtree alone checks, in GDSII and OASIS" {
     // Oracle: the layout writer (testgen/gds.zig) writes the subtree alone:
     // checking the two-root file with `--top a` (or b), and its OASIS copy,

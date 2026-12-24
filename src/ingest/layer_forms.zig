@@ -110,14 +110,16 @@ pub const LayerForms = struct {
     pub fn region(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer {
         if (f.kept.len > 0) {
             const k = &f.kept[@backingInt(id)];
-            if (k.whole == null) if (k.merged) |*l| if (l.isRectilinear()) return l;
+            if (k.whole == null and !k.slanted) if (k.merged) |*l| return l;
         }
         return f.validated(gpa, id, at, scratch);
     }
 
     /// Layer `id` merged, kept as `validated`'s is. Null when it has a defect.
-    /// A stored layer's drawn form is freed once a rectilinear merged one is
-    /// kept: `region` gives that, and `validated` can read the store again.
+    /// The drawn form of a stored layer with no slanted edge is freed once the
+    /// merged one is kept: `region` gives that, and `validated` can read the
+    /// store again. Slanted pieces may cover a rectilinear area, and their
+    /// drawn edges still move a boolean's ring starts, so those stay.
     pub fn merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer {
         var whole: *const ValidatedLayer = &f.raw;
         if (f.kept.len > 0) {
@@ -136,10 +138,14 @@ pub const LayerForms = struct {
             out = &k.merged.?;
         }
         try geom.derive.mergeInto(gpa, whole, out);
-        if (out != scratch and out.isRectilinear() and !f.passes(id)) {
+        if (out != scratch) {
             const k = &f.kept[@backingInt(id)];
-            if (k.whole) |*l| l.deinit(gpa);
-            k.whole = null;
+            k.slanted = !whole.isRectilinear();
+            assert(k.slanted or out.isRectilinear());
+            if (!k.slanted and !f.passes(id)) {
+                if (k.whole) |*l| l.deinit(gpa);
+                k.whole = null;
+            }
         }
         return out;
     }
@@ -192,6 +198,8 @@ const Kept = struct {
     merged: ?ValidatedLayer = null,
     /// `whole` is its own merge.
     whole_is_merged: bool = false,
+    /// The layer `merged` was made of has a slanted edge, `merged` or not.
+    slanted: bool = false,
     /// An edge layer's segments, when the store does not hold them.
     edges: ?std.ArrayList(Seg) = null,
 
