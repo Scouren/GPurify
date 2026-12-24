@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- sky130's MiM top plates `capm` and `cap2m` are conductors, at the 5.8 ohm/sq SkyWater publishes. Another net's metal over a plate couples to it and no longer past it to the bottom metal, and no longer hides the capacitor from LVS: a 2 um met4 wire across a 10 um plate had 6.2 of its 10.7 fF, 5.6 of them to the wrong plate, and is now within 1.4 % of FastCap to each. The plate's cuts and the metal under it stay in the PDK's own model (DECKS-GF).
+- `pex` names a capacitor marker that is no device, in a `pex note`, when `lvs` does not run (DECKS-GF).
 - gf180mcu reads two cuts that meet at a corner as the foundry's deck does: each keeps its own size (`CO.1`, `V1.1` to `V5.1`), and two contacts that meet there are 0 apart (`CO.2a.corner`), which `CO.2a` missed. A cut with a part under 10 nm wide is flagged too (`.1.spur`) (DECKS-GF).
 - gf180mcu finds two shapes that meet at a corner in six more spacings: `DV.2`, `ESD.2`, `MT.2a`, `MIMTM.6`, `MIMTM.9` and `NAT.7` (DECKS-GF).
 - gf180mcu's `DV.6` leaves alone a COMP of which the substrate tap alone is under Dualgate, as the foundry's deck does (DECKS-GF).

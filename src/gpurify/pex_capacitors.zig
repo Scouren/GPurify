@@ -1,7 +1,8 @@
 //! The recognised capacitors as `extract` takes them: the devices whose
 //! own coupling PEX leaves to their models (extract/capacitors.zig). In:
 //! the devices recognised, the deck's `device` rows, the drawn store. Out:
-//! one row per marker ring, and what a field-solved run says of them.
+//! one row per marker ring, what a field-solved run says of them, and the
+//! markers that are no device, which LVS reports as `lvs.terminal_net`.
 //!
 //! PEX recognises devices whether or not LVS runs, so what it leaves out
 //! does not depend on the checks selected.
@@ -9,6 +10,7 @@
 //! Contents:
 //! - `pub fn capacitorsOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!Capacitors`
 //! - `pub fn notesOf(arena: Allocator, capacitors: Capacitors, solved: []const u32) Allocator.Error![]const []const u8`
+//! - `pub fn refusedNotes(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error![]const []const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -20,6 +22,11 @@ const topology = @import("check").topology;
 const Capacitors = @import("extract").capacitors.Capacitors;
 const Loaded = @import("load.zig").Loaded;
 const Extracted = @import("extracted.zig").Extracted;
+const layerName = @import("pex_corners.zig").layerName;
+const placeName = @import("lvs_result/root.zig").placeName;
+
+/// The refused markers a run names one by one.
+const max_named = 16;
 
 /// Every `capacitor` device's marker rings with its first two terminals'
 /// layers and nets, in device order; its third, a body, is no plate.
@@ -51,6 +58,32 @@ pub fn notesOf(arena: Allocator, capacitors: Capacitors, solved: []const u32) Al
     } else false;
     if (!joins) return &.{};
     return arena.dupe([]const u8, &.{"a recognised capacitor joins two field-solved nets: the coupling between them outside it is the closed forms', since the solve cannot tell it from the device's own capacitance"});
+}
+
+/// One note per capacitor marker with a terminal on no net, in marker order,
+/// `max_named` at most and the count of the rest: PEX selected alone runs no
+/// check that names them, and their plates couple.
+pub fn refusedNotes(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error![]const []const u8 {
+    const devices = &extracted.devices;
+    const rows = &loaded.deck.deck.devices;
+    var notes: std.ArrayList([]const u8) = .empty;
+    var rest: usize = 0;
+    for (devices.refused_marker.items, devices.refused_bound.items, devices.refused_listed.items) |marker, bound, listed| {
+        const layer = loaded.store.polyLayer(marker);
+        const ours = for (rows.kind, rows.marker) |kind, l| {
+            if (kind == .capacitor and l == layer) break true;
+        } else false;
+        if (!ours) continue;
+        if (notes.items.len == max_named) {
+            rest += 1;
+            continue;
+        }
+        const box = loaded.store.polyBbox(marker);
+        const place = try placeName(arena, loaded.grid, "", box.xlo, box.ylo);
+        try notes.append(arena, try std.fmt.allocPrint(arena, "the capacitor marker {s} on {s} is no device: {d} of its {d} terminals are on a net, so the network couples its plates", .{ place[1..], layerName(loaded, layer), bound, listed }));
+    }
+    if (rest > 0) try notes.append(arena, try std.fmt.allocPrint(arena, "{d} more capacitor markers are no device", .{rest}));
+    return notes.items;
 }
 
 // ---- private ----
