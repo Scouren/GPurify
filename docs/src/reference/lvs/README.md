@@ -86,12 +86,12 @@ The example layouts draw each device in a row, wire every net on li and met1, an
 
 ## Verdicts
 
-Every comparison ends in one of three verdicts, printed on the report's `lvs:` line.
+Every comparison ends in one of three verdicts, printed on the report's `lvs:` line, its first.
 
 | Verdict | Exit code | Meaning |
 |---|---|---|
 | `match` | 0 | After reduction, every device and every named or connected net pairs one to one, and each pair agrees on kind, model, terminals and parameters. |
-| `mismatch, <n> discrepancies:` | 1 | At least one difference. Each one is listed on a line of its own below and reported as an error row. |
+| `mismatch, <n> discrepancies` | 1 | At least one difference. Each one is an error row of the report. |
 | `inconclusive, <why>` | 1 | The comparison could not decide. No unique top: the reference has more than one subcircuit no other places, so there is no top to compare. Round limit: matching ran 1000 passes in a row without settling. Neither says the circuits differ. |
 
 An inconclusive run reports the LVS stage as refused, so it never passes. With two top-level subcircuits in the reference, the report reads:
@@ -108,19 +108,19 @@ summary:
 
 ## How a mismatch is reported
 
-Each difference is one error row under its own rule id, and one entry in the verdict line:
+Each difference is one error row under its own rule id:
 
-| Rule id | Verdict entry | Reported when |
-|---|---|---|
-| `lvs.unpaired_device` | `UnpairedDevice` | A device has no partner on the other side. |
-| `lvs.unpaired_net` | `UnpairedNet` | A net with a terminal or a name has no partner. |
-| `lvs.terminal_mismatch` | `TerminalMismatch` | A paired device has a terminal on a net that is not its partner's. |
-| `lvs.parameter_mismatch` | `ParameterMismatch` | A paired device's parameter is outside the tolerance. |
-| `lvs.undeclared_param` | `UndeclaredParam` | The reference card states a parameter the layout does not measure. |
-| `lvs.model_mismatch` | `ModelMismatch` | Two devices wired alike carry different models. |
-| `lvs.class_imbalance` | `ClassImbalance` | A group of devices or nets that look alike has a different size on each side. |
+| Rule id | Reported when |
+|---|---|
+| `lvs.unpaired_device` | A device has no partner on the other side. |
+| `lvs.unpaired_net` | A net with a terminal or a name has no partner. |
+| `lvs.terminal_mismatch` | A paired device has a terminal on a net that is not its partner's. |
+| `lvs.parameter_mismatch` | A paired device's parameter is outside the tolerance. |
+| `lvs.undeclared_param` | The reference card states a parameter the layout does not measure. |
+| `lvs.model_mismatch` | Two devices wired alike carry different models. |
+| `lvs.class_imbalance` | A group of devices or nets that look alike has a different size on each side. |
 
-Each verdict entry says which side it is about, and numbers the devices and nets of each side after reduction. A row on the layout side is placed on the device's marker or on the net's first shape; a reference-side row has no place in the layout. When devices merge before the comparison, the report lists each merge under `lvs merges:`, with the device rows it joined. The rows count devices from 0, in recognition order on the layout and in card order in the reference. When a whole reference instance goes unpaired, `lvs unpaired instances:` names it.
+A row says in words what differs and where. It is placed on the layout device's marker or on the net's first shape; what only the reference has lies nowhere in the layout, and the row names it by its placement path and card, `X1.M0`. When devices merge before the comparison, a row names the first and says how many more there are, and `lvs merges:` counts them; [`--lvs-report`](compare.md) lists each merge. When a whole reference instance goes unpaired, one row says so. [Report format](../report.md#a-difference-lvs-found) shows the rows.
 
 The example below compares the example deck's inverter with a reference that draws its n-channel side as two 1 µm cards in parallel, `M1` and `M3`:
 
@@ -137,12 +137,12 @@ gpurify lvs inv.gds --deck example.deck --reference inv_extra.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
+violations: 1
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: w is 1e-6 on layout nfet, 2e-6 on reference M1 (nfet, 1 more merged)
 lvs merges:
-  reference parallel: 2 devices of nfet (0, 2) are one
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in w: 0.000001 against 0.000002
+  reference parallel: 2 devices in 1 group, each one device
 ```
 
 The reference's cards 0 and 2 merge into one 2 µm transistor, which pairs with the drawn 1 µm one; their `w` differs by 50%, beyond the 2% tolerance.

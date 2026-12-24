@@ -41,7 +41,7 @@
 //! - locate/root.zig: `matesInto`, the pairs of a mismatch; its anchors.zig
 //! - certificate.zig: `holds`, whether a pairing covers both graphs one to one
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`; prepare.zig `Bodiless`
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`, `Located`; prepare.zig `Bodiless`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,
 //!   `addGlobalPorts`: `lvs ignore_ports`, `lvs globals_are_ports`;
 //!   `keepOneName`: `lvs open_names keep_one`
@@ -115,3 +115,4 @@ pub const recordDiscrepancies = records.recordDiscrepancies;
 pub const unpairedInstancesInto = records.unpairedInstancesInto;
 pub const recordUnpairedInstances = records.recordUnpairedInstances;
 pub const UnpairedInstance = records.UnpairedInstance;
+pub const Located = records.Located;

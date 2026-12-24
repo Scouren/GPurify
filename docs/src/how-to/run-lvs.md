@@ -42,19 +42,20 @@ discrepancies listed, or `inconclusive` with the reason.
    .ends diffpair
    ```
 
-3. Read the line that starts with `lvs:` near the end of the report.
+3. Read the first line of the report, which starts with `lvs:`.
 
    - `lvs: match` and exit code 0: the layout and the netlist have the same devices, wired the
      same way, with parameters within tolerance.
-   - `lvs: mismatch, <n> discrepancies:` and exit code 1: each discrepancy has a line below, and each is also an error
-     row in the violations, under a rule such as `lvs.model_mismatch` or `lvs.unpaired_device`.
+   - `lvs: mismatch, <n> discrepancies` and exit code 1: each discrepancy is an error row in the
+     violations, which says what differs and where, under a rule such as `lvs.model_mismatch` or `lvs.unpaired_device`.
      [Run your first LVS](../tutorials/first-lvs.md) reads one.
    - `lvs: inconclusive, <why>` and exit code 1: the comparison could not decide, and the summary
      says `lvs: refused`. A netlist with two candidate tops gives this:
 
      ```text
-     violations: 0
      lvs: inconclusive, the reference has no unique top subcircuit
+     ...
+     violations: 0
      summary:
        drc: not selected
        erc: not selected

@@ -16,6 +16,8 @@
 //! - `pub const Entries = struct`, `Entries.len(e: *const Entries) u32`, `Entries.pathsOf(e: *const Entries, entry: u32) []const StrId`
 //! - `pub const Classes = struct`
 //! - `pub const Names = struct`
+//! - `pub fn innermost(arena: Allocator, placements: []const Placement, device_kind: []const DeviceKind) Allocator.Error![]u32`
+//! - `pub fn significant(buf: *[32]u8, v: f64) []const u8`
 //! - `pub fn entriesInto(arena: Allocator, scratch: Allocator, names: *const Names, traced: *const lvs.Traced, unpaired: []const lvs.UnpairedInstance, out: *Entries, classes: *Classes) Allocator.Error!void`
 
 const std = @import("std");
@@ -26,8 +28,9 @@ const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const lvs = @import("check").lvs;
 const Placement = @import("ingest").netlist.Placement;
+const DeviceKind = @import("ingest").deck.DeviceKind;
 const Discrepancy = lvs.Discrepancy;
-const bent_gate = @import("../export/text.zig").bent_gate;
+const bent_gate = @import("../export/difference.zig").bent_gate;
 
 /// No placement: an entry at the top.
 pub const none: u32 = std.math.maxInt(u32);
@@ -97,6 +100,8 @@ pub const Names = struct {
     strings: *const StrTable,
     placements: []const Placement,
     device_name: []const StrId,
+    /// Every device of the netlist, `device_base` rows before those above.
+    device_kind: []const DeviceKind,
     device_base: u32,
     reference_net: []const ?StrId,
     layout_device: []const []const u8,
@@ -122,14 +127,7 @@ const Grouper = struct {
     found: [std.enums.values(Class).len]u32 = @splat(0),
 
     fn init(scratch: Allocator, names: *const Names) Allocator.Error!Grouper {
-        var rows: usize = 0;
-        for (names.placements) |p| rows = @max(rows, p.devices[1]);
-        rows = @max(rows, names.device_base + names.device_name.len);
-        const row_place = try scratch.alloc(u32, rows);
-        @memset(row_place, none);
-        // Placements nest in pre-order: a later placement inside an
-        // earlier one overwrites it on the rows they share.
-        for (names.placements, 0..) |p, at| @memset(row_place[p.devices[0]..p.devices[1]], @intCast(at));
+        const row_place = try innermost(scratch, names.placements, names.device_kind);
         var g: Grouper = .{ .names = names, .row_place = row_place };
         for (names.placements, 0..) |p, at| {
             try g.by_path.put(scratch, names.strings.resolve(p.path), @intCast(at));
@@ -193,7 +191,7 @@ const Grouper = struct {
         return .{ .class = class, .place = place, .name = local, .detail = detail, .cell = if (place == none) null else g.names.placements[place].cell };
     }
 
-    /// `path.name`, a black box its path alone, a top device its name.
+    /// `path.name`; the name alone at the top.
     fn fullDeviceName(g: *const Grouper, arena: Allocator, row: u32) Allocator.Error![]const u8 {
         const n = g.names;
         const own = n.strings.resolve(n.device_name[row]);
@@ -250,6 +248,37 @@ const Grouper = struct {
     }
 };
 
+/// Per device of the flattened netlist, of the kinds `device_kind`, the
+/// innermost of `placements` that holds it, `none` for one the top states.
+/// A placement kept whole is a device of the cell that places it.
+pub fn innermost(arena: Allocator, placements: []const Placement, device_kind: []const DeviceKind) Allocator.Error![]u32 {
+    const out = try arena.alloc(u32, device_kind.len);
+    @memset(out, none);
+    // Placements nest in pre-order: a later placement inside an earlier one
+    // overwrites it on the rows they share.
+    for (placements, 0..) |p, at| {
+        const row = p.devices[0];
+        const last = at + 1 == placements.len or placements[at + 1].devices[0] > row;
+        if (last and p.devices[1] == row + 1 and device_kind[row] == .cell) continue;
+        @memset(out[row..p.devices[1]], @intCast(at));
+    }
+    return out;
+}
+
+/// `v` to six significant digits, as every LVS difference prints a value.
+pub fn significant(buf: *[32]u8, v: f64) []const u8 {
+    const text = std.fmt.bufPrint(buf, "{e:.5}", .{v}) catch unreachable; // 32 bytes hold any f64 so
+    const e = std.mem.indexOfScalar(u8, text, 'e') orelse return text; // nan, inf
+    var end = e;
+    while (end > 0 and text[end - 1] == '0') end -= 1;
+    if (end > 0 and text[end - 1] == '.') end -= 1;
+    const exponent = text[e..];
+    std.mem.copyForwards(u8, buf[end..], exponent);
+    const out = buf[0 .. end + exponent.len];
+    if (std.mem.endsWith(u8, out, "e0")) return out[0 .. out.len - 2];
+    return out;
+}
+
 /// Groups `traced.found` and the unpaired instances into `out` and
 /// `classes` (both empty on entry). Asserts that every row a discrepancy
 /// names is in range.
@@ -294,19 +323,6 @@ fn paramText(arena: Allocator, param: []const u8, layout: f64, reference: f64) A
     return std.fmt.allocPrint(arena, "{s}: layout {s}, reference {s}", .{ param, significant(&a, layout), significant(&b, reference) });
 }
 
-fn significant(buf: *[32]u8, v: f64) []const u8 {
-    const text = std.fmt.bufPrint(buf, "{e:.5}", .{v}) catch unreachable; // 32 bytes hold any f64 so
-    const e = std.mem.indexOfScalar(u8, text, 'e') orelse return text; // nan, inf
-    var end = e;
-    while (end > 0 and text[end - 1] == '0') end -= 1;
-    if (end > 0 and text[end - 1] == '.') end -= 1;
-    const exponent = text[e..];
-    std.mem.copyForwards(u8, buf[end..], exponent);
-    const out = buf[0 .. end + exponent.len];
-    if (std.mem.endsWith(u8, out, "e0")) return out[0 .. out.len - 2];
-    return out;
-}
-
 fn roleText(arena: Allocator, role: @FieldType(@FieldType(Discrepancy, "terminal_mismatch"), "role")) Allocator.Error![]const u8 {
     return switch (role) {
         .pin => |k| std.fmt.allocPrint(arena, "pin {d} on another net than its layout partner's", .{k}),
@@ -316,4 +332,18 @@ fn roleText(arena: Allocator, role: @FieldType(@FieldType(Discrepancy, "terminal
 
 fn lessPair(_: void, a: [2]u32, b: [2]u32) bool {
     return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]);
+}
+
+// ---- tests ----
+
+test "a placement kept whole lies in the cell that places it" {
+    // Oracle: by hand. `X1` holds only the kept `X1.X2`, `X3` two
+    // transistors; `X4` is kept at the top, before a transistor there.
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const cell: StrId = @fromBackingInt(9);
+    var placements: [4]Placement = undefined;
+    for (&placements, 0..) |*p, k| p.* = .{ .path = @fromBackingInt(@as(u32, @intCast(k))), .cell = cell, .devices = ([4][2]u32{ .{ 0, 1 }, .{ 0, 1 }, .{ 1, 3 }, .{ 3, 4 } })[k] };
+    const got = try innermost(arena.allocator(), &placements, &.{ .cell, .mos, .mos, .cell, .mos });
+    try std.testing.expectEqualSlices(u32, &.{ 0, 2, 2, none, none }, got);
 }

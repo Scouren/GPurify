@@ -135,8 +135,50 @@ fn compareIdentity(gpa: Allocator, layout: *const Graph, reference: *const Graph
     return false;
 }
 
-fn mismatch(pair: [2]u32, role: TerminalRole) Discrepancy {
-    return .{ .terminal_mismatch = .{ .layout_device = pair[0], .ref_device = pair[1], .role = role } };
+/// Slot `slot` of `side`'s device of the pair, whose terminals are `t`, on
+/// a net the partner's terminal of its role is not on.
+fn mismatch(pair: [2]u32, side: Side, t: graph.Terminals, slot: usize) Discrepancy {
+    return .{ .terminal_mismatch = .{
+        .layout_device = pair[0],
+        .ref_device = pair[1],
+        .role = t.roles[slot],
+        .layout_net = if (side == .layout) t.nets[slot] else no_net,
+        .ref_net = if (side == .reference) t.nets[slot] else no_net,
+    } };
+}
+
+/// Of one pair's terminal mismatches, those from `before` on, the two that
+/// are the only ones of their role, one from each side, are one terminal and
+/// become one row of both nets. With more of a role no net is the
+/// counterpart of another.
+fn joinSides(gpa: Allocator, found: *std.ArrayList(Discrepancy), before: usize, s: *Scratch) Allocator.Error!void {
+    // The device of a row that is now another's.
+    const joined = std.math.maxInt(u32);
+    const rows = found.items[before..];
+    s.mine.clearRetainingCapacity();
+    for (rows, 0..) |d, k| try s.mine.append(gpa, .{ .code = graph.roleCode(d.terminal_mismatch.role), .node = @intCast(k), .slot = 0 });
+    std.mem.sortUnstable(Joined, s.mine.items, {}, Joined.less);
+    const of = s.mine.items;
+    var at: usize = 0;
+    while (at < of.len) {
+        var end = at + 1;
+        while (end < of.len and of[end].code == of[at].code) end += 1;
+        defer at = end;
+        if (end - at != 2) continue;
+        const a = &rows[of[at].node].terminal_mismatch;
+        const b = &rows[of[at + 1].node].terminal_mismatch;
+        // Two of one side name no net of the other.
+        if ((a.layout_net == no_net) == (b.layout_net == no_net)) continue;
+        a.layout_net = @min(a.layout_net, b.layout_net);
+        a.ref_net = @min(a.ref_net, b.ref_net);
+        b.layout_device = joined;
+    }
+    var kept = before;
+    for (found.items[before..]) |d| {
+        found.items[kept] = d;
+        kept += @intFromBool(d.terminal_mismatch.layout_device != joined);
+    }
+    found.shrinkRetainingCapacity(kept);
 }
 
 /// Terminals matched by role code (never slot) onto counterpart nets, as a
@@ -149,19 +191,20 @@ fn compareTerminals(gpa: Allocator, layout: *const Graph, reference: *const Grap
     const rt = reference.terminalsOf(pair[1]);
     s.mine.clearRetainingCapacity();
     s.theirs.clearRetainingCapacity();
+    const before = found.items.len;
     // Both sides in reference node space.
     for (lt.nets, lt.roles, 0..) |n, role, slot| {
         const node = if (n == no_net) null else @as(?u64, @as(u64, ld) + n);
         const mate: u32 = if (node != null and node.? < layout_mate.len) layout_mate[@intCast(node.?)] else unpaired;
         if (mate == unpaired) {
-            try found.append(gpa, mismatch(pair, role));
+            try found.append(gpa, mismatch(pair, .layout, lt, slot));
         } else try s.mine.append(gpa, .{ .code = graph.roleCode(role), .node = mate, .slot = @intCast(slot) });
     }
     for (rt.nets, rt.roles, 0..) |n, role, slot| {
         // Rust's `checked_add`: only an overflow is refused here; a net
         // past the table pairs with nothing in the merge below.
         if (@as(u64, rd) + n > std.math.maxInt(u32)) {
-            try found.append(gpa, mismatch(pair, role));
+            try found.append(gpa, mismatch(pair, .reference, rt, slot));
         } else try s.theirs.append(gpa, .{ .code = graph.roleCode(role), .node = rd + n, .slot = @intCast(slot) });
     }
     std.mem.sortUnstable(Joined, s.mine.items, {}, Joined.less);
@@ -175,15 +218,16 @@ fn compareTerminals(gpa: Allocator, layout: *const Graph, reference: *const Grap
             i += 1;
             j += 1;
         } else if (a.code < b.code or (a.code == b.code and a.node < b.node)) {
-            try found.append(gpa, mismatch(pair, lt.roles[a.slot]));
+            try found.append(gpa, mismatch(pair, .layout, lt, a.slot));
             i += 1;
         } else {
-            try found.append(gpa, mismatch(pair, rt.roles[b.slot]));
+            try found.append(gpa, mismatch(pair, .reference, rt, b.slot));
             j += 1;
         }
     }
-    for (s.mine.items[i..]) |a| try found.append(gpa, mismatch(pair, lt.roles[a.slot]));
-    for (s.theirs.items[j..]) |b| try found.append(gpa, mismatch(pair, rt.roles[b.slot]));
+    for (s.mine.items[i..]) |a| try found.append(gpa, mismatch(pair, .layout, lt, a.slot));
+    for (s.theirs.items[j..]) |b| try found.append(gpa, mismatch(pair, .reference, rt, b.slot));
+    try joinSides(gpa, found, before, s);
 }
 
 /// Whether a paired MOS's layout source is on its reference drain's net:

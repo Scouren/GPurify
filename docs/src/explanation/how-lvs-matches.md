@@ -95,15 +95,15 @@ gpurify lvs chain3.gds --deck example.deck --reference chain3_l.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 5 and reference device 5 differ in l: 0.00000014999999999999997 against 0.0000003
+violations: 1
+  lvs.parameter_mismatch error layer pgate at (19450 nm, 0 nm) on shape 2: l is 1.5e-7 on layout pfet, 3e-7 on reference M6 (pfet)
 ```
 
-The layout's sixth device, its 0.15 µm pfet, pairs with the reference's sixth and differs from it in `l`.
+The row's place is the layout's last pfet, drawn 0.15 µm long, which pairs with the last card and differs from it in `l`.
 
-A wrong connection changes the circuit's shape. One terminal on the wrong net changes two nets: the net it should reach and the net it does reach. Both still pair by their other terminals, and so does the device. It reports the terminal twice as `lvs.terminal_mismatch`, once for each of the two nets. Everything else pairs. So look at that terminal: the wrong connection runs between the two nets. A net that an open or a short leaves too many of on one side is `lvs.unpaired_net`.
+A wrong connection changes the circuit's shape. One terminal on the wrong net changes two nets: the net it should reach and the net it does reach. Both still pair by their other terminals, and so does the device. The terminal is reported once as `lvs.terminal_mismatch`, with both nets. Everything else pairs. So look at that terminal: the wrong connection runs between the two nets. A net that an open or a short leaves too many of on one side is `lvs.unpaired_net`.
 
 ![Two inverter chains: the reference's last pfet gate on n6, the layout's on n7; nets n6 and n7 marked as the two the gate is reported for](../diagrams/how-lvs-matches-3.svg)
 

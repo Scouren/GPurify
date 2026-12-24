@@ -491,7 +491,7 @@ fn compare(a: Allocator, b: *const Built, flat: *const Netlist, reference: *cons
         .match => .ran,
         .mismatch => {
             const first = out.violations.len();
-            try lvs.records.recordDiscrepancies(a, traced.found.items, strings, &out.violations);
+            try lvs.records.recordDiscrepancies(a, traced.found.items, &.{}, strings, &out.violations);
             const views = try a.alloc(names.DieView, dies.len);
             for (views, spec.dies, dies, b.placed) |*v, d, *read, *p| v.* = .{ .name = d.name, .grid = read.grid, .store = &read.store, .extracted = &p.extracted, .devices = p.graph.deviceCount() };
             try names.nameRows(a, .{ .dies = views, .layout = &b.layout, .class = b.at.class, .offset = b.at.offset, .schematic = &schematic, .flat = flat, .traced = &out.lvs.? }, first, strings, &out.violations);

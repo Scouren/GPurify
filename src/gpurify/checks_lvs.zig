@@ -104,8 +104,10 @@ pub fn runLvs(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: 
         // The instances a mismatch left whole and unpaired, named by the
         // flattening's placements (catalog LVS-017).
         try lvs.records.unpairedInstancesInto(run_arena, traced.found.items, traced.reference_row_start.items, traced.reference_row.items, reference.placements.items, &out.lvs_unpaired);
-        try lvs.records.recordUnpairedInstances(run_arena, out.lvs_unpaired.items, strings, &out.violations);
-        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, strings, &out.violations);
+        try lvs.records.recordUnpairedInstances(run_arena, out.lvs_unpaired.items, reference.placements.items, strings, &out.violations);
+        var located: std.ArrayList(lvs.Located) = .empty;
+        try lvs_result.ends.flatInto(scratch, .{ .loaded = loaded, .extracted = extracted, .top = (try reference.top(scratch)).?, .layout = &layout, .box_owner = box_owner, .reference = &ref_graph, .traced = &traced }, &located);
+        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, located.items, strings, &out.violations);
     }
     if (how.report and traced.verdict != .inconclusive) {
         const in: lvs_result.Inputs = .{

@@ -447,12 +447,16 @@ fn selectRefusal(e: select.Error, why: []const u8, err: *Writer) Failure {
     return error.Reported;
 }
 
-/// The text report: rule records, violations, the thermal map's wire
-/// table, the dynamic IR drop tables, LVS merges and verdict, summary.
+/// The text report: the LVS verdict, rule records, violations, the thermal
+/// map's wire table, the dynamic IR drop tables, LVS merges, summary.
 fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const text = gpurify.@"export".text;
     const o = ran.outputs;
     const strings = &ran.loaded.strings;
+    if (o.lvs) |*t| {
+        try text.writeVerdict(w, strings, t.verdict, t.found.items.len, o.lost, o.lvs_mode == .early);
+        try gpurify.@"export".notes.writeText(w, "lvs", o.lvs_notes);
+    }
     try text.writeRuns(w, strings, o.runs.items, o.refusals.items, o.spared.items);
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
@@ -462,10 +466,7 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     try gpurify.@"export".notes.writeText(w, "pex", o.left_out);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
-    const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
-    try text.writeMerges(w, strings, placements, o.lvs_unpaired.items, &traced.layout_merges, &traced.reference_merges);
-    try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items, o.lost, o.lvs_mode == .early);
-    try gpurify.@"export".notes.writeText(w, "lvs", o.lvs_notes);
+    try text.writeMerges(w, &traced.layout_merges, &traced.reference_merges);
     try text.writeSummary(w, ran.summary);
 }
 

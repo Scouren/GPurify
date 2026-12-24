@@ -3,7 +3,8 @@
 //! category per rule (with the deck's statement of it), the top cell, and
 //! one item per finding holding its marker (`edge-pair:`, `edge:`, `box:`
 //! or `polygon:`, micrometres at the grid's precision) and its numbers as
-//! text; a finding with no marker is the degenerate edge at its point. A
+//! text (a difference LVS found, its sentence); a finding with no marker is
+//! the degenerate edge at its point. A
 //! heat map adds the category `gpurify.heatmap`, one box per window with
 //! findings. A run's path debug (`report path`) adds `gpurify.path`, one
 //! edge per step of each explained finding's least resistive path with its
@@ -25,6 +26,7 @@ const Point = geom.Point;
 const check = @import("check");
 const Measurement = check.report.Measurement;
 const Marker = check.report.Marker;
+const difference = @import("../difference.zig");
 const categories_ = @import("categories.zig");
 const Report = categories_.Report;
 const Categories = categories_.Categories;
@@ -87,7 +89,13 @@ pub fn writeLyrdb(gpa: Allocator, w: *Writer, report: *const Report, heat: ?*con
             try value(w, marker, report.grid.dbu_per_um);
             const r = v.get(row);
             const place = v.placeOf(row);
-            if (place == .none) {
+            if (v.differences.of(row)) |x| {
+                described.clearRetainingCapacity();
+                try difference.writeText(&described.writer, report.strings, x, r.measured, r.limit);
+                try w.writeAll("</value>\n    <value>text: ");
+                try quoted(w, described.written());
+                try w.writeAll("</value>\n   </values>\n  </item>\n");
+            } else if (place == .none) {
                 try w.print("</value>\n    <value>text: 'measured {f}, limit {f}'</value>\n   </values>\n  </item>\n", .{ r.measured, r.limit });
             } else {
                 try w.writeAll("</value>\n    <value>text: '");
@@ -208,7 +216,7 @@ fn xmlByte(w: *Writer, c: u8) Writer.Error!void {
     }
 }
 
-/// A category reference as KLayout reads one: single-quoted, `'` and `\`
+/// A category reference or a text as KLayout reads one: single-quoted, `'` and `\`
 /// backslash-escaped (so a `.` in a rule id never reads as a sub-category),
 /// then XML-escaped.
 fn quoted(w: *Writer, name: []const u8) Writer.Error!void {
