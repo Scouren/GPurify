@@ -296,8 +296,9 @@ pub const Outputs = struct {
     pex_notes: []const []const u8 = &.{},
     /// What every network of the run leaves out: a layer whose sheet
     /// resistance the deck does not state (pex_unstated.zig), a
-    /// `pex_device` model whose devices have no width (pex_inner.zig). In
-    /// every parasitic file and both reports.
+    /// `pex_device` model whose devices have no width (pex_inner.zig), a
+    /// capacitor marker that is no device (pex_capacitors.zig). In every
+    /// parasitic file and both reports.
     left_out: []const []const u8 = &.{},
     /// The die's thermal map a converged `thermal_map` row solved, for the
     /// report's wire table and `--thermal-map`; `solved` false otherwise.

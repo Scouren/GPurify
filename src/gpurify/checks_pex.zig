@@ -435,7 +435,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     if (!try pex_patterns.engineInto(scratch, run_arena, loaded, extracted, problem, unique, &engine, &why)) return .{ .refused = why };
     pex.selected = engine.nets;
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
-    const left_out = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, try pex.unstatedNets()), try pex_capacitors.notesOf(run_arena, pex.capacitors, pex.selected), try pex_inner.finNotes(run_arena, loaded, &extracted.devices) });
+    const left_out = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, try pex.unstatedNets()), try pex_capacitors.notesOf(run_arena, pex.capacitors, pex.selected), try pex_capacitors.refusedNotes(run_arena, loaded, extracted), try pex_inner.finNotes(run_arena, loaded, &extracted.devices) });
     var solved_loops: ?run_.Loops = null;
     if (loops.signals.len > 0) if (!try pex.loops(&deck.stack, loops, &solved_loops, &why)) return .{ .refused = why };
     var corners: std.ArrayList(run_.Corner) = .empty;

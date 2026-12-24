@@ -96,27 +96,7 @@ fn at(r: f64, j: usize, n: usize, z: f64) [3]f64 {
 /// The bond's boxes as FastCap's input on panels at most `h` nm, imaged.
 fn bondInput(a: Allocator, h: f64) !fastcap_run.Input {
     var in: fastcap_run.Input = try .init(a, 3, true);
-    for (bond_boxes, 0..) |b, net| {
-        const lo = [3]f64{ b[0], b[1], b[2] };
-        const hi = [3]f64{ b[3], b[4], b[5] };
-        for (0..3) |axis| for ([_]bool{ false, true }) |high| {
-            const u = (axis + 1) % 3;
-            const v = (axis + 2) % 3;
-            const nu: usize = @intFromFloat(@ceil((hi[u] - lo[u]) / h - 1e-9));
-            const nv: usize = @intFromFloat(@ceil((hi[v] - lo[v]) / h - 1e-9));
-            const du = (hi[u] - lo[u]) / @as(f64, @floatFromInt(nu));
-            const dv = (hi[v] - lo[v]) / @as(f64, @floatFromInt(nv));
-            for (0..nu) |iu| for (0..nv) |iv| {
-                var corner: [4][3]f64 = undefined;
-                for (&corner, [_][2]usize{ .{ 0, 0 }, .{ 1, 0 }, .{ 1, 1 }, .{ 0, 1 } }) |*c, d| {
-                    c[axis] = (if (high) hi[axis] else lo[axis]) / 1e3;
-                    c[u] = (lo[u] + @as(f64, @floatFromInt(iu + d[0])) * du) / 1e3;
-                    c[v] = (lo[v] + @as(f64, @floatFromInt(iv + d[1])) * dv) / 1e3;
-                }
-                try in.quad(@intCast(net), corner);
-            };
-        };
-    }
+    for (bond_boxes, 0..) |b, net| try in.box(@intCast(net), b[0..3].*, b[3..6].*, h);
     return in;
 }
 
