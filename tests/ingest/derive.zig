@@ -226,6 +226,45 @@ fn expectAsAlone(d: *Deck, stores: *[2]GeometryStore) !void {
     }
 }
 
+/// The seeded shapes of the test of booleans beside slanted edges.
+fn slantedInto(d: *Deck, seed: u64, store: *GeometryStore) !void {
+    var rng: testgen.Rng = .init(seed);
+    var builder: geom.GeometryStoreBuilder = .empty;
+    defer builder.deinit(gpa);
+    for ([_][]const u8{ "p", "q" }, [_]i64{ 0, 100 }) |name, up| {
+        for ([_][4]i64{ .{ 400, 0, 440, 10 }, .{ 440, 0, 480, 10 }, .{ 400, 10, 410, 50 }, .{ 470, 10, 480, 50 }, .{ 400, 50, 480, 60 } }) |b| {
+            _ = try builder.push(gpa, d.id(name), &.{ b[0], b[2], b[2], b[0] }, &.{ up + b[1], up + b[1], up + b[3], up + b[3] });
+        }
+        for (0..8) |_| {
+            const x: i64 = @intCast(10 * rng.below(20));
+            const y: i64 = @intCast(10 * rng.below(14));
+            const w: i64 = @intCast(10 * (1 + rng.below(6)));
+            const h: i64 = @intCast(10 * (1 + rng.below(6)));
+            _ = try builder.push(gpa, d.id(name), &.{ x, x + w, x + w, x }, &.{ y, y, y + h, y + h });
+        }
+    }
+    for (0..8) |_| {
+        const x: i64 = @intCast(5 * rng.below(40));
+        const y: i64 = @intCast(5 * rng.below(28));
+        const w: i64 = @intCast(10 * (1 + rng.below(4)));
+        const h: i64 = @intCast(20 + 5 * rng.below(5));
+        const by: i64 = @intCast(7 + 3 * rng.below(4));
+        _ = try builder.push(gpa, d.id("slant"), &.{ x, x + w, x + w + by, x + by }, &.{ y, y, y + h, y + h });
+    }
+    for (0..8) |_| {
+        const x: i64 = @intCast(10 * rng.below(20));
+        const y: i64 = @intCast(10 * rng.below(14));
+        const w: i64 = @intCast(10 * (3 + rng.below(6)));
+        const h: i64 = @intCast(10 * (1 + rng.below(5)));
+        const cut: i64 = @intCast(10 + rng.below(10));
+        _ = try builder.push(gpa, d.id("pieces"), &.{ x, x + cut + 7, x + cut, x }, &.{ y, y, y + h, y + h });
+        _ = try builder.push(gpa, d.id("pieces"), &.{ x + cut, x + w, x + w, x + cut - 3 }, &.{ y, y, y + h, y + h });
+    }
+    var perm: std.ArrayList(u32) = .empty;
+    defer perm.deinit(gpa);
+    try builder.finish(gpa, @intCast(d.deck.layers.len()), store, &perm);
+}
+
 test "every derived operation reads through the deck into the store" {
     // Oracle: hand-derived. `met1` is an L: a 4 um arm [0,4]x[0,10] and a 2 um
     // arm [0,10]x[0,2] (um); `met2` holds s1 inside the L, s2 touching its 4 um
@@ -754,6 +793,45 @@ test "beside a slanted edge a boolean reads the drawn layer" {
         try builder.finish(gpa, @intCast(d.deck.layers.len()), store, &perm);
     }
     try expectAsAlone(&d, &stores);
+}
+
+test "a boolean beside slanted edges gives the same rings after its operands were merged as before" {
+    // Oracle: the same layer derived alone, from the drawn shapes. One deck
+    // per boolean: the first one that reads an operand as drawn keeps that
+    // form for the next. `p` and `q` hold boxes and a frame whose bottom is
+    // two boxes, `slant` shapes off 45 degrees, where a crossing is rounded,
+    // and `pieces` boxes drawn as two slanted halves that overlap.
+    const booleans = [_][]const u8{
+        "p and slant",       "p or slant",       "p not slant",       "slant and p",
+        "slant or p",        "slant not p",      "pieces and p",      "pieces or p",
+        "pieces not p",      "p and pieces",     "p or pieces",       "p not pieces",
+        "pieces and slant",  "slant not pieces", "p and slant and q", "slant or p or q",
+        "p not slant not q", "p or q or slant",  "q or pieces or p",  "p and pieces and slant",
+    };
+    for (booleans) |expression| {
+        var text: [512]u8 = undefined;
+        var d: Deck = try .init(try std.fmt.bufPrint(&text,
+            \\grid 1nm
+            \\layer p = gds(2, 0)
+            \\layer q = gds(3, 0)
+            \\layer slant = gds(5, 0)
+            \\layer pieces = gds(6, 0)
+            \\layer p_first = p.interacting(q)
+            \\layer q_first = q.interacting(p)
+            \\layer pieces_first = pieces.interacting(q)
+            \\layer slant_first = slant.interacting(q)
+            \\layer result = {s}
+            \\
+        , .{expression}));
+        defer d.deinit();
+        for (0..60) |seed| {
+            var stores: [2]GeometryStore = @splat(.empty);
+            defer for (&stores) |*s| s.deinit(gpa);
+            for (&stores) |*store| try slantedInto(&d, seed, store);
+            errdefer std.debug.print("{s}, seed {d}\n", .{ expression, seed });
+            try expectAsAlone(&d, &stores);
+        }
+    }
 }
 
 test "a boolean reads a merged layer as it reads the drawn one" {
