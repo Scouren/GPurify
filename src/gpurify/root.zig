@@ -51,7 +51,7 @@
 //!   - `thermal`: `writeText`, `writeJson`, `writeGrid`, the thermal map's wire table and grid file
 //!   - `debug`: `writeText`, `writeJson`, the `report path` lines' paths, layers and heat maps
 //!   - `stale`: `writeText`, `writeJson`, the waivers that covered nothing
-//!   - `pex_notes`: `writeText`, `writeJson`, what the parasitic networks leave out
+//!   - `notes`: `writeText`, `writeJson`, what a stage says of its whole result
 //!   - `dynamic`: `writeText`, `writeJson`, `writeWaves`, the dynamic IR drop report's tables and wave file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
@@ -194,7 +194,7 @@ pub const @"export" = struct {
     pub const dynamic = @import("export/dynamic.zig");
     pub const debug = @import("export/debug.zig");
     pub const stale = @import("export/stale.zig");
-    pub const pex_notes = @import("export/pex_notes.zig");
+    pub const notes = @import("export/notes.zig");
     pub const deck = @import("export/deck/root.zig");
     /// Results databases (`.lyrdb`, ASCII), the heat map, the layer dump.
     pub const rdb = @import("export/rdb/root.zig");

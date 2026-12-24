@@ -33,7 +33,7 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
 //! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
-//! - `pub const Extra = struct { thermal, dynamic, debug, stale_waivers, whatif, pex_notes }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
+//! - `pub const Extra = struct { thermal, dynamic, debug, stale_waivers, whatif, pex_notes, lvs_notes }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
 //!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
 //!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
@@ -61,6 +61,7 @@ const ThermalOut = @import("check").erc.thermal.out.ThermalOut;
 const thermal_ = @import("thermal.zig");
 const dynamic_ = @import("dynamic.zig");
 const debug_ = @import("debug.zig");
+const notes_ = @import("notes.zig");
 const Debug = @import("check").erc.debug.Debug;
 const WhatifRow = @import("../whatif.zig").Row;
 const DynamicOut = @import("check").erc.power.drops.DynamicOut;
@@ -74,7 +75,7 @@ pub const Error = error{Unrepresentable} || Writer.Error;
 /// dynamic IR drop report (dynamic.zig), the path debug (debug.zig) and
 /// the stale waivers (stale.zig) and a what-if run's rows (whatif.zig);
 /// null or empty writes none.
-pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{}, whatif: []const WhatifRow = &.{}, pex_notes: []const []const u8 = &.{} };
+pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{}, whatif: []const WhatifRow = &.{}, pex_notes: []const []const u8 = &.{}, lvs_notes: []const []const u8 = &.{} };
 
 /// The report, rows in their tables' own order: sort them canonically first.
 /// `strings` resolves every rule id; `grid` turns dbu into nm. `layer` is
@@ -152,7 +153,8 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
     if (extra.debug) |d| try debug_.writeJson(w, strings, layers, grid, d);
     try @import("stale.zig").writeJson(w, extra.stale_waivers);
     try @import("../whatif.zig").writeJson(w, strings, grid, extra.whatif);
-    try @import("pex_notes.zig").writeJson(w, extra.pex_notes);
+    try notes_.writeJson(w, "pex", extra.pex_notes);
+    try notes_.writeJson(w, "lvs", extra.lvs_notes);
     try w.writeAll(",\"summary\":{");
     const stages = [_]struct { []const u8, StageStatus }{ .{ "drc", summary.drc }, .{ "erc", summary.erc }, .{ "lvs", summary.lvs }, .{ "pex", summary.pex } };
     for (stages) |stage| {

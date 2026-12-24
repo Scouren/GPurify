@@ -157,10 +157,13 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
     out.lvs = traced;
     out.lvs_mode = how.mode;
     out.lvs_cells = compared;
+    // Row 0 is the top; a cell it keeps whole is a device of its graph.
+    out.lvs_notes = try lvs_result.deviceless.notesOf(run_arena, &loaded.strings, &compared.layout[0].g, &compared.reference[0].g);
     if (traced.verdict == .mismatch) try lvs.records.recordDiscrepancies(run_arena, traced.found.items, &loaded.strings, &out.violations);
     if (how.report and traced.verdict != .inconclusive) {
         out.lvs_report = .{};
         try lvs_result.cell_pairs.buildInto(run_arena, scratch, loaded, compared, compare, &out.lvs_report.?);
+        out.lvs_report.?.notes = out.lvs_notes;
     }
     return switch (traced.verdict) {
         .match, .mismatch => .ran,

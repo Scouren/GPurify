@@ -246,6 +246,9 @@ pub const Outputs = struct {
     /// The structured LVS report (lvs_result/root.zig); non-null when
     /// `RunOptions.lvs_report` asked for it and the comparison concluded.
     lvs_report: ?lvs_result.Report = null,
+    /// What the comparison did not compare for want of a device on either
+    /// side (lvs_result/deviceless.zig). In every report.
+    lvs_notes: []const []const u8 = &.{},
     /// The mode the comparison ran in.
     lvs_mode: lvs_result.Mode = .full,
     /// The comparison cell pair by cell pair, under `lvs hierarchical`;

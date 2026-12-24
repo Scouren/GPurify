@@ -14,7 +14,7 @@
 //! - `pub const Inputs = struct`
 //! - `pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report) Allocator.Error!void`
 //! - `pub fn placeName(arena: Allocator, grid: Grid, what: []const u8, x: i64, y: i64) Allocator.Error![]const u8`
-//! - `pub const pairs`, `counts`, `places`, `settings`, `early`, `cell_pairs` (the tables' files)
+//! - `pub const pairs`, `counts`, `places`, `settings`, `early`, `deviceless`, `cell_pairs` (the tables' files)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -39,6 +39,7 @@ pub const counts = @import("counts.zig");
 pub const places = @import("places.zig");
 pub const settings = @import("settings.zig");
 pub const early = @import("early.zig");
+pub const deviceless = @import("deviceless.zig");
 pub const cell_pairs = @import("cell_pairs.zig");
 
 /// A full comparison, or the early one (`--early`): blocks by name and
@@ -109,6 +110,8 @@ pub const Report = struct {
     lost: []const Lost = &.{},
     /// Why a deck stating `lvs hierarchical` was compared flat.
     flat_because: ?[]const u8 = null,
+    /// `Outputs.lvs_notes`.
+    notes: []const []const u8 = &.{},
 };
 
 /// What `buildInto` reads. `layout` and `reference` are the graphs as the
