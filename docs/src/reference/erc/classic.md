@@ -74,11 +74,12 @@ terminals against the 1 it needs. `examined` counts the nets that carry a gate.
 
 **Status and limits.** Implemented. With `labels_are_ports: true`, a label the top cell places on
 an internal net that nothing drives hides it, because nothing in a layout tells it from a port.
-Such a net is among those the rule's line names, up to 64 of them:
+Such a net is among those the rule's line names, up to 64 of them. Two inverters with their inputs
+labelled `A` and `B` give:
 
 ```text
 rules:
-  fg: ran, examined 9 shapes, found 0 violations, 2 gate nets nothing drives taken as ports by label alone: A, B
+  fg: ran, examined 2 shapes, found 0 violations, 2 gate nets nothing drives taken as ports by label alone: A, B
 ```
 
 Compare the names with the block's inputs. A violation sits at the first corner of the net's lowest

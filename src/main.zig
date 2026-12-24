@@ -227,7 +227,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
             try out.writeAll(held.written());
         },
         .text, .spice, .gpdb, .rail => {
-            try gpurify.@"export".text.writeRuns(out, &ran.strings, o.runs.items, o.refusals.items);
+            try gpurify.@"export".text.writeRuns(out, &ran.strings, o.runs.items, o.refusals.items, o.spared.items);
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },

@@ -29,6 +29,19 @@ text text 500 3600 VDD
 text text 500 600 VSS
 text text 2500 2500 Y
 
+expect 4
+file g1.deck block 1
+layout float_gate.gds
+cell TOP
+place INV 0 0
+place INV 5000 0
+text text 500 3600 VDD
+text text 500 600 VSS
+text text 5500 3600 VDD
+text text 5500 600 VSS
+text text 1500 5100 A
+text text 6500 5100 B
+
 entry ERC-G2
 expect 3
 file g2.deck block 1
