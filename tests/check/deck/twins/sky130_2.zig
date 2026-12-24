@@ -103,7 +103,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("hvnwell.11", row(.hv_tag, .{ .layer = l("nwell"), .tag = l("hvi").@"or"(l("areaid_hvnwell")) }, .{ .voltage = 1801 }));
     try b.rule("supply_short", row(.supply_short, .{ .tap_a = l("ntap"), .tap_b = l("ptap"), .within = l("pmos_well") }, .{}));
     try b.rule("soft_connection", row(.soft_connection, .{ .layers = &.{ "ntap", "ptap", "nwell", "pwell_iso" } }, .{}));
-    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = false }));
+    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = true }));
     try b.rule("tie_high_low", row(.tie_high_low, .{}, .{}).warned());
     try b.rule("ir_drop", row(.ir_drop, .{}, .{}));
     try b.rule("multiple_drivers", row(.multiple_drivers, .{}, .{ .max_drivers = 1 }));

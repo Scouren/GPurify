@@ -69,7 +69,7 @@
 //!   `extend(v: *Violations, gpa: Allocator, other: *const Violations) Allocator.Error!void`,
 //!   `truncate(v: *Violations, new_len: u32) void`,
 //!   `sortCanonical(v: *Violations, gpa: Allocator) Allocator.Error!void`
-//! - `pub const RuleRun = struct`, `pub const Outcome = union(enum)`, `pub const Verdict = struct`,
+//! - `pub const Spared = struct` (spared.zig's), `pub const RuleRun = struct`, `pub const Outcome = union(enum)`, `pub const Verdict = struct`,
 //!   `pub const refused: Verdict`, `pub const SkipReason = enum(u8)`
 //! - `pub fn recordRun(gpa: Allocator, runs: *std.ArrayList(RuleRun), out: *const Violations, violations_before: u32, rule: StrId, outcome: Outcome, examined: u64) Allocator.Error!void`
 
@@ -86,6 +86,7 @@ const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const shape_layers = @import("shape_layers.zig");
 const ShapeLayers = shape_layers.ShapeLayers;
+pub const Spared = @import("spared.zig").Spared;
 const canonical = @import("canonical.zig");
 
 /// How bad a finding is. Ordered, `warning < error`, so the max over a run
@@ -740,6 +741,8 @@ pub const RuleRun = struct {
     examined: u64,
     /// Rows this rule added, saturating at `maxInt(u32)`.
     violations: u32,
+    /// The nets a `floating_gate` row took as ports by their label alone.
+    spared: Spared = .{},
 };
 
 /// Whether a rule executed; anything but `.ran` fails the run, but a rule

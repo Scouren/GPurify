@@ -34,12 +34,12 @@ design intent file and runs ERC with it, so the rules that need them run instead
      erc: ran
      lvs: not selected
      pex: not selected
-     15 rules skipped
-     21 rules clean
-     2 violations: 2 errors, 0 warnings
+     16 rules skipped
+     24 rules clean
+     0 violations: 0 errors, 0 warnings
    ```
 
-   Fifteen of the shipped sky130 deck's ERC rules are skipped, and the run exits 1. A skipped
+   Sixteen of the shipped sky130 deck's ERC rules are skipped, and the run exits 1. A skipped
    rule looked at nothing.
 
 2. Write the intent file. Name each supply net as its layout label names it, put it in a voltage
@@ -86,13 +86,13 @@ design intent file and runs ERC with it, so the rules that need them run instead
      lvs: not selected
      pex: not selected
      0 rules skipped
-     36 rules clean
-     2 violations: 2 errors, 0 warnings
+     40 rules clean
+     0 violations: 0 errors, 0 warnings
    ```
 
-   No rule is skipped now. The two remaining errors are `floating_gate` findings on the gate
-   inputs `inp` and `inn`: the sky130 deck does not count a label as a driver, so a cell's input
-   gates are floating until the cell is placed.
+   No rule is skipped now, and none finds anything. Nothing in the cell drives the gate inputs
+   `inp` and `inn`; the sky130 deck takes them as inputs because the top cell labels them, and the
+   `floating_gate` line names both. Check that every net it names is one you drive from outside.
 
 4. Read the `examined` count of each rule you rely on. `vgs.01v8` ran but examined 0 shapes: it
    checks a transistor only when some supply reaches its gate and channel, and in this cell no
@@ -111,9 +111,9 @@ design intent file and runs ERC with it, so the rules that need them run instead
    ...
      ir_drop: ran, examined 4 shapes, found 1 violations
    ...
-   violations: 3
+   violations: 1
    ...
-     ir_drop error layer met1 at (5050 nm, 1000 nm) measured 0.0625 mV against limit 0.05 mV on shape 24
+     ir_drop error layer met1 at (5050 nm, 1000 nm) measured 0.0625 mV against limit 0.05 mV on shape 5
    ...
    ```
 

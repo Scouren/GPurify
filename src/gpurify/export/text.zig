@@ -126,7 +126,9 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, re
                 .needs_layout => "skipped, it needs a layout and the run read a netlist alone",
             }}),
         }
-        try w.print(", examined {d} shapes, found {d} violations\n", .{ run.examined, run.violations });
+        try w.print(", examined {d} shapes, found {d} violations", .{ run.examined, run.violations });
+        try writeSpared(w, strings, &run.spared);
+        try w.writeByte('\n');
     }
 }
 
@@ -247,6 +249,17 @@ pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
 }
 
 // ---- private ----
+
+/// `, 2 gate nets nothing drives taken as ports by their label alone: a, b`,
+/// `and N more` past the names held; nothing when there is none.
+fn writeSpared(w: *Writer, strings: *const StrTable, spared: *const report.Spared) Writer.Error!void {
+    if (spared.count == 0) return;
+    var buf: [report.Spared.most]StrId = undefined;
+    const names = spared.sorted(strings, &buf);
+    try w.print(", {d} gate {s} nothing drives taken as {s} by label alone: ", .{ spared.count, if (spared.count == 1) "net" else "nets", if (spared.count == 1) "a port" else "ports" });
+    for (names, 0..) |name, k| try w.print("{s}{s}", .{ if (k > 0) ", " else "", strings.resolve(name) });
+    if (spared.count > names.len) try w.print(" and {d} more", .{spared.count - names.len});
+}
 
 fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, v: *const Violations) Writer.Error!void {
     // The sentinel sits past every table, so it never reads as a name.

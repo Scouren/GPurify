@@ -66,6 +66,7 @@ test {
     _ = @import("gpurify/hier_flatless.zig");
     _ = @import("gpurify/shape_numbers.zig");
     _ = @import("gpurify/unused_layers.zig");
+    _ = @import("gpurify/label_ports.zig");
     _ = @import("gpurify/reads.zig");
     _ = @import("gpurify/tile/root.zig");
     _ = @import("gpurify/hier_metamorphic.zig");

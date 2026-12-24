@@ -16,8 +16,9 @@ can then conduct at once, which wastes current and gives an undefined logic leve
 **How GPurify measures it.** GPurify looks at every net that carries a gate. It flags the net when
 no transistor source or drain, resistor, diode or bipolar pin lands on it. A capacitor plate or a
 transistor bulk does not drive a net, so a gate joined only to them still floats. With
-`labels_are_ports: true`, a net with a text label counts as a cell input, driven from outside, and
-is not flagged. The check reads no design intent.
+`labels_are_ports: true`, a net the top cell labels counts as an input, driven from outside, and
+is not flagged; its line of the report counts and names the nets passed for that alone. The three
+shipped foundry decks that check it say `true`. The check reads no design intent.
 
 ![An inverter whose input net reaches only the two gates and carries no label, marked as floating](../../diagrams/erc-g1.svg)
 
@@ -69,9 +70,18 @@ terminals against the 1 it needs. `examined` counts the nets that carry a gate.
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `labels_are_ports` | `true` or `false` | `true` spares a labelled net, as an input driven from outside the cell. |
+| `labels_are_ports` | `true` or `false` | `true` spares a labelled net, as an input driven from outside the cell. Refused with [`layout text_depth all`](../deck/layout.md#text-depth), which makes labels of every placed cell's pin texts: an undriven net would have the label of the pin it lands on. |
 
-**Status and limits.** Implemented. A violation sits at the first corner of the net's lowest
+**Status and limits.** Implemented. With `labels_are_ports: true`, a label the top cell places on
+an internal net that nothing drives hides it, because nothing in a layout tells it from a port.
+Such a net is among those the rule's line names, up to 64 of them:
+
+```text
+rules:
+  fg: ran, examined 9 shapes, found 0 violations, 2 gate nets nothing drives taken as ports by label alone: A, B
+```
+
+Compare the names with the block's inputs. A violation sits at the first corner of the net's lowest
 shape, not at the gate. The check does not follow a gate through a resistor to see whether the
 resistor's far end is driven.
 
@@ -696,7 +706,7 @@ terminal lands on.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `both` | `true` or `false` | `true` needs a path to power and a path to ground; `false` needs a path to either. |
-| `labels_are_ports` | `true` or `false` | `true` ends a path at a labelled net, as at a top-cell port. |
+| `labels_are_ports` | `true` or `false` | `true` ends a path at a labelled net, as at a top-cell port. Refused with [`layout text_depth all`](../deck/layout.md#text-depth), under which every cell's pin is labelled. |
 
 **Status and limits.** Implemented. Without `--intent`, the rule reports `skipped`. Calibre's own
 breaking rules for `PATHCHK` are not public; this check follows the path definition of the

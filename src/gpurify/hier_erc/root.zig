@@ -169,12 +169,16 @@ const Hier = struct {
         for (0..rows) |i| {
             var outcome = top.runs.items[i].outcome;
             var examined = top.runs.items[i].examined;
+            var spared = top.runs.items[i].spared;
             for (h.ext.order) |cell| {
                 const k = @backingInt(cell);
                 const ran = h.ran[k].runs.items[i];
                 assert(ran.rule == top.runs.items[i].rule);
                 outcome = try joinOutcome(outcome, ran.outcome);
                 examined +|= ran.examined *| count[k];
+                // Labels are the top cell's alone, and it is placed once.
+                assert(ran.spared.count == 0 or count[k] == 1);
+                spared.merge(&ran.spared);
             }
             const before = out.len();
             if (outcome == .ran) {
@@ -191,7 +195,7 @@ const Hier = struct {
                 try h.placeRow(i, out);
                 tr.cell_findings += out.len() - before - top.runs.items[i].violations;
             }
-            try runs.append(h.scratch, .{ .rule = top.runs.items[i].rule, .outcome = outcome, .examined = examined, .violations = @intCast(@min(out.len() - before, std.math.maxInt(u32))) });
+            try runs.append(h.scratch, .{ .rule = top.runs.items[i].rule, .outcome = outcome, .examined = examined, .violations = @intCast(@min(out.len() - before, std.math.maxInt(u32))), .spared = spared });
         }
     }
 

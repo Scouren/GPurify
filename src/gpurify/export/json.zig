@@ -16,7 +16,8 @@
 //! `instance` and `terminal` loading it most, where the row has one);
 //! `waived`, only when non-empty; `runs` (`rule`, `domain`, `outcome`,
 //! `why` where a refused rule has a `refusals` row, `examined`,
-//! `violations`); `thermal`, only when a `thermal_map` row converged and
+//! `violations`, and `ports` where a `floating_gate` row took nets as ports
+//! by their label alone: their `count` and the first 64 `names`); `thermal`, only when a `thermal_map` row converged and
 //! the caller passes its map (thermal.zig: the wire temperature table);
 //! `dynamic`, only when an RLC `dynamic_ir_drop` row walked and the caller
 //! passes its report (dynamic.zig: the load and feed tables);
@@ -144,7 +145,17 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
             try w.writeAll(",\"why\":");
             try writeString(w, r.why);
         };
-        try w.print(",\"examined\":{d},\"violations\":{d}}}", .{ run.examined, run.violations });
+        try w.print(",\"examined\":{d},\"violations\":{d}", .{ run.examined, run.violations });
+        if (run.spared.count > 0) {
+            try w.print(",\"ports\":{{\"count\":{d},\"names\":[", .{run.spared.count});
+            var buf: [report.Spared.most]geom.StrId = undefined;
+            for (run.spared.sorted(strings, &buf), 0..) |name, k| {
+                if (k > 0) try w.writeByte(',');
+                try writeString(w, strings.resolve(name));
+            }
+            try w.writeAll("]}");
+        }
+        try w.writeByte('}');
     }
     try w.writeByte(']');
     if (extra.thermal) |t| try thermal_.writeJson(w, strings, layers, t);
