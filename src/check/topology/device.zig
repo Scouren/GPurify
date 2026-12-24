@@ -299,11 +299,7 @@ fn lessPoly(_: void, a: PolyId, b: PolyId) bool {
 }
 
 fn containsPoly(sorted: []const PolyId, p: PolyId) bool {
-    return std.sort.binarySearch(PolyId, sorted, p, struct {
-        fn order(want: PolyId, item: PolyId) std.math.Order {
-            return std.math.order(@backingInt(want), @backingInt(item));
-        }
-    }.order) != null;
+    return std.sort.binarySearch(PolyId, sorted, p, orderPoly) != null;
 }
 
 /// Binds every marker of one recogniser row, appending the bound ones to
