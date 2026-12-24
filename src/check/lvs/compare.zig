@@ -42,6 +42,7 @@ const refine = @import("refine/root.zig");
 const Partition = refine.Partition;
 const interpret = @import("interpret.zig");
 const interpretInto = interpret.interpretInto;
+const certificate = @import("certificate.zig");
 const locate = @import("locate/root.zig");
 
 /// How to run a comparison. The default is 1000 rounds, a 2 % tolerance and
@@ -94,8 +95,8 @@ pub const Traced = struct {
     /// `reference_mate[n]` (numbered alike), or `unpaired`. Empty when the
     /// comparison did not conclude.
     reference_mate: std.ArrayList(u32) = .empty,
-    /// The pairing `found` was read from, numbered the same, where a
-    /// mismatch's is another one: it names the error, and decides nothing.
+    /// The pairing `found` was read from, numbered the same, where that is
+    /// another one than refinement's.
     near_mate: std.ArrayList(u32) = .empty,
     /// `max_sweeps` ran out: the findings are refinement's own, which an
     /// error may have spread through.
@@ -248,7 +249,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
         try modelsAside(gpa, &w, options, controls, users_only, out);
     }
-    if (out.verdict == .mismatch) try nearError(gpa, &w, options, controls, users_only, out);
+    if (out.verdict == .mismatch) try pairAgain(gpa, &w, options, controls, users_only, out);
     if (out.verdict == .mismatch) controls_mod.reportRoles(out.found.items, &w.reference, controls);
 }
 
@@ -330,12 +331,13 @@ fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *con
     std.mem.swap(std.ArrayList(u32), &out.near_mate, &mate);
 }
 
-/// The findings again from a pairing that keeps an error where it is
-/// (locate/root.zig), when that leaves fewer of them; the verdict stays, and
-/// so do the rows when it leaves none: refinement's mismatch is false then
-/// (trial.zig, `tries`), and a mismatch without a row would hide it.
-fn nearError(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
-    if (out.found.items.len < 2) return;
+/// The comparison again from a pairing that keeps an error where it is
+/// (locate/root.zig). When that pairs every node and leaves nothing to
+/// report, the circuits are one and refinement, which tries only some of
+/// the look-alikes (trial.zig, `tries`), did not get that far: the verdict
+/// is `match` and the pairs are its own. Else its findings replace the
+/// report when they are fewer.
+fn pairAgain(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
     const layout_nodes = w.layout.deviceCount() + w.layout.netCount();
     var mate: std.ArrayList(u32) = .empty;
     defer mate.deinit(gpa);
@@ -350,8 +352,16 @@ fn nearError(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const
     var found: std.ArrayList(Discrepancy) = .empty;
     defer found.deinit(gpa);
     try interpret.matesInto(gpa, &w.layout, &w.reference, mate.items[0..layout_nodes], mate.items[layout_nodes..], options.param_tolerance, options.params, controls, &found);
-    if (found.items.len == 0 or found.items.len >= out.found.items.len) return;
+    // From no finding the verdict comes from these pairs alone, so they are
+    // checked whole, in every build.
+    const match = found.items.len == 0;
+    if (match and !certificate.holds(&w.layout, &w.reference, mate.items[0..layout_nodes], mate.items[layout_nodes..], w.seeds.items)) return;
+    if (found.items.len >= out.found.items.len) return;
     std.mem.swap(std.ArrayList(Discrepancy), &out.found, &found);
     out.near_mate.clearRetainingCapacity();
     try out.near_mate.appendSlice(gpa, mate.items[layout_nodes..]);
+    if (!match) return;
+    out.verdict = .match;
+    out.reference_mate.clearRetainingCapacity();
+    try out.reference_mate.appendSlice(gpa, out.near_mate.items);
 }

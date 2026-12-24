@@ -14,8 +14,10 @@
 //! on them, and the same steps grow them again from the rest, which by then
 //! says more: kept while that leaves fewer in conflict.
 //!
-//! No verdict comes from here: a caller has one, and reads what these pairs
-//! leave unpaired or in conflict.
+//! These pairs are a proposal: a caller reads what they leave unpaired or in
+//! conflict. Nothing here says that they are right. Where they leave
+//! nothing, compare.zig ends a mismatch refinement was wrong about, once
+//! certificate.zig has checked every one.
 //!
 //! Contents:
 //! - `pub const unpaired: u32`, `pub const max_sweeps: u32`

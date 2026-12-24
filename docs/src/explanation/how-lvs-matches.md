@@ -80,7 +80,9 @@ Not compared: a parameter the reference card leaves out, whatever the layout mea
 
 Refinement alone would spread one error over the whole circuit. A net with one terminal too many no longer looks like its partner, a round later neither do the devices on it, and through the supplies everything follows. So when the netlists differ, GPurify pairs them a second time for the report. It starts from the devices and nets that nothing else resembles, and goes from each pair to its neighbours: two devices, or two nets, are paired when they alone hang on the same paired neighbours by the same terminals. Only what this leaves may pair with a difference in size, in model or in some of its connections: with the partner that hangs on most of the same neighbours. Pairs in conflict are then taken back once more and paired again from the rest. A name is a hint: it pairs two nets only when they look alike as well. A size or a model that only one side has is no difference to start with, so a netlist whose sizes are all wrong still pairs.
 
-The report is made from this second pairing when it has fewer rows than the first. The verdict is always the first one's: a mismatch stays a mismatch.
+The report is made from this second pairing when it has fewer rows than the first.
+
+The second pairing can also show that there is no difference. When it pairs every device and every net one to one, holds to every name the deck makes count, and no pair differs in anything, the circuits are the same by definition, and the verdict is `match`. The first pairing had then tried only some of the look-alikes. Anything less leaves the mismatch as it was.
 
 Read a mismatch from the kind of difference it lists.
 
