@@ -31,6 +31,10 @@ const DeviceId = device_.DeviceId;
 const TerminalRole = device_.TerminalRole;
 const head_ = @import("../head.zig");
 const Record = head_.Record;
+const acrossResistor = @import("../../topology/ends.zig").acrossResistor;
+const conductsOn = @import("../../topology/ends.zig").conductsOn;
+const currentNets = @import("../../topology/ends.zig").currentNets;
+const resistorEnds = @import("../../topology/ends.zig").resistorEnds;
 const Design = head_.Design;
 const terminalNet = head_.terminalNet;
 const IntentMap = @import("../facts.zig").IntentMap;
@@ -167,8 +171,8 @@ pub fn esdCrossDomain(r: Record, design: Design, intent: *const IntentMap, volta
             // A local clamp: a `local` device on the gate's net with a
             // terminal on a ground of the receiver's own domain.
             const clamped = local.len == 0 or for (devices.devicesOn(gate)) |d| {
-                if (!has(local, devices.model.items[@backingInt(d)])) continue;
-                const own = for (devices.terminalsOf(d).nets) |n| {
+                if (!has(local, devices.model.items[@backingInt(d)]) or !conductsOn(devices, d, gate)) continue;
+                const own = for (currentNets(devices, d)) |n| {
                     if (ownGround(intent, receiver, n)) break true;
                 } else false;
                 if (own) break true;
@@ -183,13 +187,11 @@ pub fn esdCrossDomain(r: Record, design: Design, intent: *const IntentMap, volta
             try walk.append(gpa, gate);
             region.items[@backingInt(gate)] = true;
             while (walk.pop()) |net| for (devices.devicesOn(net)) |d| {
-                const di = @backingInt(d);
-                if (devices.kind.items[di] != .resistor or !has(resistors, devices.model.items[di])) continue;
-                for (devices.terminalsOf(d).nets) |next| {
-                    if (next == .none or region.items[@backingInt(next)] or intent.supply(next) != null) continue;
-                    region.items[@backingInt(next)] = true;
-                    try walk.append(gpa, next);
-                }
+                if (!has(resistors, devices.model.items[@backingInt(d)])) continue;
+                const next = acrossResistor(devices, d, net) orelse continue;
+                if (next == .none or region.items[@backingInt(next)] or intent.supply(next) != null) continue;
+                region.items[@backingInt(next)] = true;
+                try walk.append(gpa, next);
             };
             // Its drivers: a channel end on an input net.
             driving.clearRetainingCapacity();
@@ -288,18 +290,12 @@ pub fn seriesResistanceInto(gpa: Allocator, design: Design, sources: []const Net
     defer gpa.free(lap);
     @memset(lap, 0.0);
     for (0..devices.len()) |d| {
-        if (devices.kind.items[d] != .resistor or !has(resistors, devices.model.items[d])) continue;
+        if (!has(resistors, devices.model.items[d])) continue;
         const id: DeviceId = @fromBackingInt(@as(u32, @intCast(d)));
-        var ends: [3]usize = undefined;
-        var n_ends: usize = 0;
-        for (devices.terminalsOf(id).nets) |net| {
-            if (net == .none or !region[@backingInt(net)]) continue;
-            if (n_ends < ends.len) ends[n_ends] = node[@backingInt(net)];
-            n_ends += 1;
-        }
-        if (n_ends != 2) continue;
-        const a = ends[0];
-        const b = ends[1];
+        const ends = resistorEnds(devices, id) orelse continue;
+        if (ends[0] == .none or ends[1] == .none or !region[@backingInt(ends[0])] or !region[@backingInt(ends[1])]) continue;
+        const a = node[@backingInt(ends[0])];
+        const b = node[@backingInt(ends[1])];
         if (a == b) continue;
         const sheet = (if (d < devices.value.items.len) devices.value.items[d].sheet_ohm_sq else null) orelse return false;
         const length = lengthOf(design, id, .length) orelse return false;

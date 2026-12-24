@@ -36,11 +36,12 @@ const graphViolation = records.graphViolation;
 const onFirstShape = records.onFirstShape;
 
 /// Legal terminal counts per device kind as a bitmask indexed by count;
-/// rows past the inductor (a black box) admit nothing.
-const legal_widths = [8]u32{ (1 << 3) | (1 << 4), 1 << 3, 1 << 2, 1 << 2, 1 << 2, 1 << 2, 0, 0 };
+/// a resistor or a capacitor may have its body as a third; rows past the
+/// inductor (a black box) admit nothing.
+const legal_widths = [8]u32{ (1 << 3) | (1 << 4), 1 << 3, (1 << 2) | (1 << 3), (1 << 2) | (1 << 3), 1 << 2, 1 << 2, 0, 0 };
 
 /// The full terminal count each kind is reported against.
-const full_widths = [8]u32{ 4, 3, 2, 2, 2, 2, 0, 0 };
+const full_widths = [8]u32{ 4, 3, 3, 3, 2, 2, 0, 0 };
 
 /// Runs the layout-only checks; `layout` must be `fromLayoutInto` of the
 /// same design and ports. Rows, in order:

@@ -25,6 +25,7 @@ const Dbu = geom.Dbu;
 const StrId = geom.StrId;
 const DeviceKind = @import("ingest").deck.DeviceKind;
 const device_ = @import("../../topology/device.zig");
+const isEnd = @import("../../topology/ends.zig").isEnd;
 const Params = device_.Params;
 const DeviceParam = device_.DeviceParam;
 const Design = @import("../head.zig").Design;
@@ -120,7 +121,7 @@ pub fn edgesInto(gpa: Allocator, design: Design, count: u32, c: Conduct, out: *s
                 const conducts = switch (kind) {
                     .mos => role == .source or role == .drain,
                     .bjt => role == .emitter or role == .collector,
-                    .resistor, .capacitor, .diode, .inductor => role == .pin,
+                    .resistor, .capacitor, .diode, .inductor => isEnd(kind, role),
                     .cell => false,
                 };
                 if (!conducts) continue;

@@ -129,6 +129,8 @@ test "a terminal on no net or past the extraction is dropped" {
     defer c.deinit();
     var devices: topology.DeviceTable = .{};
     defer devices.deinit(gpa);
+    try devices.kind.append(gpa, .mos);
+    try devices.terminal_start.appendSlice(gpa, &.{ 0, 3 });
     try devices.terminal_net.appendSlice(gpa, &.{ @fromBackingInt(0), .none, @fromBackingInt(1_000) });
     try devices.terminal_role.appendSlice(gpa, &.{ .gate, .drain, .source });
     var f: facts.NetFacts = .{};

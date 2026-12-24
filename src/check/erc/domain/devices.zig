@@ -23,6 +23,7 @@ const device_ = @import("../../topology/device.zig");
 const DeviceId = device_.DeviceId;
 const head = @import("../head.zig");
 const Record = head.Record;
+const acrossResistor = @import("../../topology/ends.zig").acrossResistor;
 const Design = head.Design;
 const terminalNet = head.terminalNet;
 const IntentMap = @import("../facts.zig").IntentMap;
@@ -234,13 +235,11 @@ fn lengthOf(params: device_.Params) ?Dbu {
     return null;
 }
 
-/// A two-pin resistor joins `a` and `b`.
+/// A resistor joins `a` and `b`.
 fn resistorBetween(design: Design, a: NetId, b: NetId) bool {
     const devices = design.devices;
     for (devices.devicesOn(a)) |other| {
-        if (devices.kind.items[@backingInt(other)] != .resistor) continue;
-        const nets = devices.terminalsOf(other).nets;
-        if (nets.len == 2 and ((nets[0] == a and nets[1] == b) or (nets[0] == b and nets[1] == a))) return true;
+        if (acrossResistor(devices, other, a) == b) return true;
     }
     return false;
 }

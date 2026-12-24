@@ -191,7 +191,7 @@ pub fn isChannel(role: TerminalRole) bool {
     };
 }
 
-/// A passive a relaxed series merge takes: two pins each.
+/// A passive a relaxed series merge takes: two ends each, on one body.
 pub fn seriesPassive(kind: DeviceKind) bool {
     return switch (kind) {
         .resistor, .capacitor, .inductor => true,

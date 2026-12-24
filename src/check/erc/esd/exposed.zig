@@ -21,6 +21,7 @@ const Measurement = report.Measurement;
 const NetId = @import("../../topology/net.zig").NetId;
 const head_ = @import("../head.zig");
 const Record = head_.Record;
+const acrossResistor = @import("../../topology/ends.zig").acrossResistor;
 const Design = head_.Design;
 const terminalNet = head_.terminalNet;
 const IntentMap = @import("../facts.zig").IntentMap;
@@ -115,11 +116,10 @@ pub fn esdExposed(r: Record, design: Design, intent: *const IntentMap, t: *const
         };
         while (walk.pop()) |net| for (devices.devicesOn(net)) |d| {
             if (!has(resistors, devices.model.items[@backingInt(d)])) continue;
-            for (devices.terminalsOf(d).nets) |next| {
-                if (next == .none or exposed.items[@backingInt(next)] or intent.supply(next) != null) continue;
-                exposed.items[@backingInt(next)] = true;
-                try walk.append(gpa, next);
-            }
+            const next = acrossResistor(devices, d, net) orelse continue;
+            if (next == .none or exposed.items[@backingInt(next)] or intent.supply(next) != null) continue;
+            exposed.items[@backingInt(next)] = true;
+            try walk.append(gpa, next);
         };
         const min_series = t.min_series.items[row];
         if (min_series != null and !try seriesResistanceInto(gpa, design, pads.items, exposed.items, resistors, &series)) {

@@ -53,6 +53,7 @@ const NetTable = net_.NetTable;
 const device_ = @import("../topology/device.zig");
 const DeviceTable = device_.DeviceTable;
 const TerminalRole = device_.TerminalRole;
+const isEnd = @import("../topology/ends.zig").isEnd;
 const IntentMap = @import("facts.zig").IntentMap;
 const PortTable = @import("../topology/port.zig").PortTable;
 const DerivedSupply = @import("ingest").deck.DerivedSupply;
@@ -298,7 +299,11 @@ const Graph = struct {
 
 /// A terminal in this role conducts DC through the device.
 pub fn isChannel(kind: DeviceKind, role: TerminalRole) bool {
-    return role != .gate and role != .bulk and kind != .capacitor;
+    return switch (kind) {
+        .resistor, .diode, .inductor => isEnd(kind, role),
+        .capacitor => false,
+        .mos, .bjt, .cell => role != .gate and role != .bulk,
+    };
 }
 
 /// `propagateDerivedInto` with no derived supply.

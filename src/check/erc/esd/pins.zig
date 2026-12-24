@@ -34,6 +34,7 @@ const PowerDiag = grid_.PowerDiag;
 const power_extract = @import("../power/root.zig").extract;
 const StressGrid = power_extract.StressGrid;
 const solveInto = @import("../power/root.zig").solve.solveInto;
+const conductsOn = @import("../../topology/ends.zig").conductsOn;
 const clamp_reach = @import("../clamp_reach.zig");
 const padNetsInto = @import("../rings.zig").padNetsInto;
 const esd_path = @import("path.zig");
@@ -76,6 +77,7 @@ pub fn esdClampResistance(r: Record, design: Design, process: Process, t: *const
             if (net == .none or nets.holes.isHole(pin)) continue;
             for (devices.devicesOn(net)) |clamp| {
                 if (std.mem.indexOfScalar(StrId, clamps, devices.model.items[@backingInt(clamp)]) == null) continue;
+                if (!conductsOn(devices, clamp, net)) continue;
                 const marker = devices.marker.items[@backingInt(clamp)];
                 const nets_one = [1]NetId{net};
                 const pins_one = [1]PolyId{marker};

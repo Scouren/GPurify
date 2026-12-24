@@ -38,6 +38,7 @@ const PortTable = @import("../../topology/port.zig").PortTable;
 const taps = @import("../../topology/taps.zig");
 const head = @import("../head.zig");
 const Record = head.Record;
+const resistorEnds = @import("../../topology/ends.zig").resistorEnds;
 const Design = head.Design;
 const facts_ = @import("../facts.zig");
 const NetFacts = facts_.NetFacts;
@@ -290,13 +291,8 @@ pub fn checkMixedTag(r: Record, design: Design, t: *const MixedTagTable) Allocat
     var edges: std.ArrayList([2]u32) = .empty;
     defer edges.deinit(gpa);
     for (0..devices.len()) |d| {
-        if (devices.kind.items[d] != .resistor) continue;
-        var prev: ?u32 = null;
-        for (devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d)))).nets) |net| {
-            if (net == .none) continue;
-            if (prev) |p| try edges.append(gpa, .{ p, @backingInt(net) });
-            prev = @backingInt(net);
-        }
+        const ends = resistorEnds(devices, @fromBackingInt(@as(u32, @intCast(d)))) orelse continue;
+        if (ends[0] != .none and ends[1] != .none) try edges.append(gpa, .{ @backingInt(ends[0]), @backingInt(ends[1]) });
     }
     const count = design.nets.netCount();
     var group: std.ArrayList(u32) = .empty;
