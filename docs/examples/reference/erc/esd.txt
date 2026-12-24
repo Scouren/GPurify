@@ -1,0 +1,265 @@
+# A pad with its met1 plate, 20 um square.
+cell PAD
+rect pad 0 0 20000 20000
+rect met1 0 0 20000 20000
+rect padvia 1000 1000 1500 1500 2 2 17500 17500
+
+# A 4 um diode with three contacts on each side, and a finger to each.
+cell DIODE
+rect pdiff 0 0 2000 4000
+rect ndiff 2000 0 4000 4000
+rect dio 0 0 4000 4000
+rect cont 900 800 1100 1000 1 3 0 1100
+rect cont 2900 800 3100 1000 1 3 0 1100
+rect met1 -2000 0 1800 4000
+rect met1 2200 0 18000 4000
+
+# A pad with a diode up to VDD, one down from VSS and a rail clamp over both.
+cell PROTECTED
+place PAD 0 0
+place DIODE 22000 8000
+rect met1 40000 0 60000 34000
+rect pdiff -6000 13000 -4000 17000
+rect ndiff -4000 13000 -2000 17000
+rect dio -6000 13000 -2000 17000
+rect cont -5100 13800 -4900 14000 1 3 0 1100
+rect cont -3100 13800 -2900 14000 1 3 0 1100
+rect met1 -20000 13000 -4200 17000
+rect met1 -3800 13000 0 17000
+rect met1 -40000 0 -20000 34000
+rect pdiff 8000 30000 10000 34000
+rect ndiff 10000 30000 12000 34000
+rect clampmk 8000 30000 12000 34000
+rect cont 8900 30800 9100 31000 1 3 0 1100
+rect cont 10900 30800 11100 31000 1 3 0 1100
+rect met1 -20000 30000 9800 34000
+rect met1 10200 30000 40000 34000
+
+# An inverter on VDDA and VSSA whose output X drives an NMOS on VDDB and VSSB.
+cell CROSS
+rect met1 0 0 30000 2000
+rect met1 0 18000 30000 20000
+rect ndiff 5000 5000 13000 8000
+rect pdiff 5000 12000 13000 15000
+rect poly 8000 4000 9000 16000
+rect cont 7245 5500 7445 5700 1 3 0 900
+rect cont 6400 13400 6600 13600
+rect cont 11400 6400 11600 6600
+rect cont 11400 13400 11600 13600
+rect met1 6865 2000 7845 8000
+rect met1 6000 13000 7000 18000
+rect met1 11000 6000 12000 14000
+rect met1 12000 9500 48000 10500
+rect met1 40000 0 70000 2000
+rect met1 40000 18000 70000 20000
+rect ndiff 44000 5000 52000 8000
+rect poly 47000 4000 48000 10500
+rect cont 47400 9900 47600 10100
+rect cont 46245 5500 46445 5700 1 3 0 900
+rect cont 50400 6400 50600 6600
+rect met1 46230 2000 46440 8000
+rect met1 50000 6000 51000 18000
+
+# A diode from VSSA to VSSB, and one the other way.
+cell COUPLE
+rect pdiff 33000 0 35000 4000
+rect ndiff 35000 0 37000 4000
+rect dio 33000 0 37000 4000
+rect cont 33900 800 34100 1000 1 3 0 1100
+rect cont 35900 800 36100 1000 1 3 0 1100
+rect met1 30000 0 34800 4000
+rect met1 35200 0 40000 4000
+
+cell COUPLE_BACK
+rect ndiff 33000 -10000 35000 -6000
+rect pdiff 35000 -10000 37000 -6000
+rect dio 33000 -10000 37000 -6000
+rect cont 33900 -9200 34100 -9000 1 3 0 1100
+rect cont 35900 -9200 36100 -9000 1 3 0 1100
+rect met1 26000 -10000 34800 -6000
+rect met1 26000 -6000 30000 0
+rect met1 35200 -10000 44000 -6000
+rect met1 40000 -6000 44000 0
+
+entry ERC-C1
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+file io.json of ESD checks block 2
+layout io_up.gds
+cell TOP
+place PAD 0 0
+place DIODE 22000 8000
+rect met1 40000 0 60000 20000
+text met1_label 10000 10000 IO
+text met1_label 50000 10000 VDD
+
+entry ERC-C2
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+file io.json of ESD checks block 2
+layout pair2.gds
+cell TOP
+place PAD 0 0
+place DIODE 22000 2000
+place DIODE 22000 14000
+rect met1 40000 0 60000 20000
+text met1_label 10000 10000 IO
+text met1_label 50000 10000 VDD
+
+entry ERC-C3
+expect 3
+file mos.deck of ESD checks block 1
+add mos.deck block 1
+file io.json of ESD checks block 2
+layout exposed.gds
+cell TOP
+place PROTECTED 0 0
+text met1_label 10000 10000 IO
+text met1_label 50000 10000 VDD
+text met1_label -30000 10000 VSS
+rect met1 8500 -3000 10500 0
+rect cont 9400 -2600 9600 -2400
+rect poly 9000 -14000 10000 -2000
+rect resmk 8500 -6000 10500 -4000
+rect ndiff 5000 -13000 14000 -11000
+rect cont 6900 -12100 7100 -11900
+rect cont 11900 -12100 12100 -11900
+rect met1 6500 -12500 7500 -11500
+rect met1 11500 -12500 12500 -11500
+text met1_label 7000 -12000 VSS
+text met1_label 12000 -12000 VDD
+
+entry ERC-C4
+expect 3
+file mos.deck of ESD checks block 1
+add mos.deck block 1
+file cross.json of ESD checks block 3
+layout cross0.gds
+cell TOP
+place CROSS 0 0
+text met1_label 15000 1000 VSSA
+text met1_label 15000 19000 VDDA
+text met1_label 55000 1000 VSSB
+text met1_label 55000 19000 VDDB
+text met1_label 30000 10000 X
+
+entry ERC-C5
+expect 3
+file mos.deck of ESD checks block 1
+add mos.deck block 1
+file cross.json of ESD checks block 3
+layout cross1.gds
+cell TOP
+place CROSS 0 0
+place COUPLE 0 0
+text met1_label 15000 1000 VSSA
+text met1_label 15000 19000 VDDA
+text met1_label 55000 1000 VSSB
+text met1_label 55000 19000 VDDB
+text met1_label 30000 10000 X
+
+entry ERC-C6
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+file io.json of ESD checks block 2
+layout pins.gds
+cell TOP
+place PAD 0 0
+place DIODE 22000 8000
+place PAD 80000 0
+place DIODE 78000 12000 180
+rect met1 40000 0 60000 20000
+text met1_label 10000 10000 IO1
+text met1_label 90000 10000 IO2
+text met1_label 50000 10000 VDD
+
+entry ERC-C7
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+file io.json of ESD checks block 2
+layout pair1.gds
+cell TOP
+place PAD 0 0
+place DIODE 22000 8000
+rect met1 40000 0 60000 20000
+text met1_label 10000 10000 IO
+text met1_label 50000 10000 VDD
+
+entry ERC-C8
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+file io.json of ESD checks block 2
+layout pair1.gds
+cell TOP
+place PAD 0 0
+place DIODE 22000 8000
+rect met1 40000 0 60000 20000
+text met1_label 10000 10000 IO
+text met1_label 50000 10000 VDD
+
+entry ERC-C9
+expect 3
+file mos.deck of ESD checks block 1
+add mos.deck block 1
+file cross.json of ESD checks block 3
+layout cross2.gds
+cell TOP
+place CROSS 0 0
+place COUPLE 0 0
+place COUPLE_BACK 0 0
+text met1_label 15000 1000 VSSA
+text met1_label 15000 19000 VDDA
+text met1_label 55000 1000 VSSB
+text met1_label 55000 19000 VDDB
+text met1_label 30000 10000 X
+
+entry ERC-C10
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+layout io_stray.gds
+cell TOP
+place PROTECTED 0 0
+text met1_label 10000 10000 IO
+text met1_label 50000 10000 VDD
+text met1_label -30000 10000 VSS
+rect ndiff -4000 10000 -2000 12000
+rect cont -3100 10900 -2900 11100
+rect met1 -20000 10000 -2000 12000
+
+entry ERC-C11
+expect 3
+file lvesd.deck block 1
+layout lvesd_bad.gds
+cell TOP
+rect comp 0 0 5000 25000
+rect poly2 2125 -500 2375 25500
+rect contact 3175 12000 3395 12220
+rect contact 1000 12000 1220 12220
+rect lvs_source 0 0 2125 25000
+rect esd_mk -1000 -1000 6000 26000
+
+entry ERC-C14
+expect 3
+file esd.deck of ESD checks block 0
+add esd.deck block 1
+file io.json of ESD checks block 2
+layout far.gds
+cell TOP
+place PAD 0 0
+rect met1 20000 9000 120000 11000
+rect met1 119000 8000 123800 12000
+rect pdiff 122000 8000 124000 12000
+rect ndiff 124000 8000 126000 12000
+rect dio 122000 8000 126000 12000
+rect cont 122900 8800 123100 9000 1 3 0 1100
+rect cont 124900 8800 125100 9000 1 3 0 1100
+rect met1 124200 8000 140000 12000
+rect met1 140000 0 160000 20000
+text met1_label 10000 10000 IO
+text met1_label 150000 10000 VDD

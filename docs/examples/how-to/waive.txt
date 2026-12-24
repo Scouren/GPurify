@@ -1,0 +1,23 @@
+use tutorials/first-layout.txt
+entry Steps
+expect 1
+run drc diffpair_bad.gds --deck sky130
+layout diffpair_bad.gds
+top diffpair_bad
+
+expect 6
+run drc diffpair_waived.gds --deck sky130.deck
+file sky130.deck tree pdks/sky130.deck
+add sky130.deck block 2
+layout diffpair_waived.gds
+top diffpair_bad
+rect waive_licon15 1150 2850 1350 3050
+
+expect 8
+run drc diffpair_waived.gds --deck sky130.deck
+file sky130.deck tree pdks/sky130.deck
+add sky130.deck block 2
+add sky130.deck block 7
+layout diffpair_waived.gds
+top diffpair_bad
+rect waive_licon15 1150 2850 1350 3050

@@ -1,0 +1,19 @@
+use tutorials/first-layout.txt
+entry Steps
+expect 1
+run erc diffpair.gds --deck sky130
+layout diffpair.gds
+top diffpair
+
+expect 4
+run erc diffpair.gds --deck sky130 --intent intent.json
+file intent.json block 2
+layout diffpair.gds
+top diffpair
+
+expect 6
+run erc diffpair.gds --deck sky130 --intent intent.json
+file intent.json block 2
+swap intent.json "max_drop_mv": 90, "budget_current_ua": 200 => "max_drop_mv": 0.05, "budget_current_ua": 1000
+layout diffpair.gds
+top diffpair

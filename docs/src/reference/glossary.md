@@ -34,6 +34,6 @@ The words these pages use, each with one meaning.
 | SPEF | Standard Parasitic Exchange Format (IEEE 1481), a parasitic netlist for timing tools. |
 | stage | A group of rules in a staged deck. A stage's rules run only when every earlier stage found no error. |
 | status | How far GPurify covers a check: Implemented, Partial, Expressible (written with general deck operations) or Missing. |
-| verdict | The LVS result: `Match`, `Mismatch` with its discrepancies, or `Inconclusive` with its reason. |
+| verdict | The LVS result: `match`, `mismatch` with its discrepancies, or `inconclusive` with its reason. |
 | violation | One place where a rule's limit is broken. It is an error, or a warning for a `warning` rule. |
 | waiver | A shape on a waiver layer that excuses the violations of a rule under it. |

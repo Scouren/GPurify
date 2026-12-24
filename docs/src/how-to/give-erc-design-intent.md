@@ -34,13 +34,12 @@ design intent file and runs ERC with it, so the rules that need them run instead
      erc: ran
      lvs: not selected
      pex: not selected
-     15 rules skipped
-     21 rules clean
+     ...
      2 violations: 2 errors, 0 warnings
    ```
 
-   Fifteen of the shipped sky130 deck's ERC rules are skipped, and the run exits 1. A skipped
-   rule looked at nothing.
+   The rule table lists the shipped sky130 deck's ERC rules that were skipped because no design
+   intent was supplied, and the run exits 1. A skipped rule looked at nothing.
 
 2. Write the intent file. Name each supply net as its layout label names it, put it in a voltage
    domain, and give it a role, `power` or `ground`. Save this as `intent.json`:
@@ -86,7 +85,7 @@ design intent file and runs ERC with it, so the rules that need them run instead
      lvs: not selected
      pex: not selected
      0 rules skipped
-     36 rules clean
+     ...
      2 violations: 2 errors, 0 warnings
    ```
 
@@ -113,7 +112,7 @@ design intent file and runs ERC with it, so the rules that need them run instead
    ...
    violations: 3
    ...
-     ir_drop error layer met1 at (5050 nm, 1000 nm) measured 0.0625 mV against limit 0.05 mV on shape 24
+     ir_drop error layer met1 at (5050 nm, 1000 nm) measured 0.0625 mV against limit 0.05 mV on shape 5
    ...
    ```
 

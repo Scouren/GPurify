@@ -94,8 +94,8 @@ With EN an input (`pass_open.gds`):
 rules:
   ox.thin: ran, examined 2 shapes, found 2 violations
 violations: 2
-  ox.thin error layer ngate at (1400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 35
-  ox.thin error layer pgate at (1400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 37
+  ox.thin error layer ngate at (1400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 0
+  ox.thin error layer pgate at (1400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 0
 ...
 ```
 
@@ -105,7 +105,7 @@ With EN wired to VSS (`pass_off.gds`):
 rules:
   ox.thin: ran, examined 1 shapes, found 1 violations
 violations: 1
-  ox.thin error layer ngate at (7400 nm, -5000 nm) measured 3300 mV against limit 1950 mV on shape 37
+  ox.thin error layer ngate at (7400 nm, -5000 nm) measured 3300 mV against limit 1950 mV on shape 1
 ...
 ```
 
@@ -188,8 +188,8 @@ gpurify erc buffer.gds --deck oxide.deck --intent io.json
 rules:
   ox.thin: ran, examined 2 shapes, found 2 violations
 violations: 2
-  ox.thin error layer ngate at (7400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 43
-  ox.thin error layer pgate at (7400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 45
+  ox.thin error layer ngate at (7400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 1
+  ox.thin error layer pgate at (7400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 1
 ...
 ```
 
@@ -253,10 +253,10 @@ gpurify erc buffer.gds --deck vds.deck --intent io.json
 rules:
   ds.thin: ran, examined 4 shapes, found 4 violations
 violations: 4
-  ds.thin error layer ngate at (1400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 42
-  ds.thin error layer ngate at (7400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 43
-  ds.thin error layer pgate at (1400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 44
-  ds.thin error layer pgate at (7400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 45
+  ds.thin error layer ngate at (1400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 0
+  ds.thin error layer ngate at (7400 nm, 1000 nm) measured 3300 mV against limit 1950 mV on shape 1
+  ds.thin error layer pgate at (1400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 0
+  ds.thin error layer pgate at (7400 nm, 4000 nm) measured 3300 mV against limit 1950 mV on shape 1
 ...
 ```
 
@@ -332,7 +332,7 @@ gpurify erc hc.gds --deck hci.deck --intent core.json
 rules:
   hci: ran, examined 3 shapes, found 1 violations
 violations: 1
-  hci warning layer ngate at (5400 nm, 2500 nm) measured 200 nm against limit 200 nm on shape 55
+  hci warning layer ngate at (5400 nm, 2500 nm) measured 200 nm against limit 200 nm on shape 1
 ...
 ```
 
@@ -443,15 +443,14 @@ gpurify erc inv.gds --deck life.deck --intent hot.json
 
 ```text
 rules:
-  tddb: ran, examined 10 shapes, found 5 violations
-violations: 5
-  tddb error layer met1 at (-150 nm, 3500 nm) measured 2209.492815217995 against limit 87600 on shape 8
-  tddb error layer met1 at (450 nm, 3500 nm) measured 2209.492815218009 against limit 87600 on shape 8
-  tddb error layer sd at (450 nm, 3500 nm) measured 2209.4928152180196 against limit 87600 on shape 15
+  tddb: ran, examined 8 shapes, found 4 violations
+violations: 4
+  tddb error layer met1 at (500 nm, 3600 nm) measured 2209.492815217995 against limit 87600 on shape 2
+  tddb error layer sd at (500 nm, 3500 nm) measured 2209.492815218009 against limit 87600 on shape 1
 ...
 ```
 
-Each of the five VDD nodes, on met1 and on the p-channel source, lasts 2209 hours against the 87600 hours required. The five VSS nodes sit at 0 V and pass. The lifetime is in hours.
+Each of the four VDD nodes, on met1 and on the p-channel source, lasts 2209 hours against the 87600 hours required. The four VSS nodes sit at 0 V and pass. The lifetime is in hours.
 
 **Options.**
 
@@ -519,8 +518,8 @@ gpurify erc domains.gds --deck shifter.deck --intent two.json
 rules:
   ls: ran, examined 2 shapes, found 2 violations
 violations: 2
-  ls error layer ngate at (7400 nm, 1000 nm) measured 1 against limit 0 on shape 44
-  ls error layer pgate at (7400 nm, 4000 nm) measured 1 against limit 0 on shape 46
+  ls error layer ngate at (7400 nm, 1000 nm) measured 1 against limit 0 on shape 1
+  ls error layer pgate at (7400 nm, 4000 nm) measured 1 against limit 0 on shape 1
 ...
 ```
 
@@ -599,8 +598,8 @@ gpurify erc tristate.gds --deck isolation.deck --intent tri.json
 rules:
   iso: ran, examined 2 shapes, found 2 violations
 violations: 2
-  iso error layer ngate at (1400 nm, 1000 nm) measured 1 against limit 0 on shape 35
-  iso error layer pgate at (1400 nm, 4000 nm) measured 1 against limit 0 on shape 37
+  iso error layer ngate at (1400 nm, 1000 nm) measured 1 against limit 0 on shape 0
+  iso error layer pgate at (1400 nm, 4000 nm) measured 1 against limit 0 on shape 0
 ...
 ```
 
@@ -663,7 +662,7 @@ gpurify erc tristate.gds --deck undriven.deck --intent tri.json
 rules:
   float: ran, examined 1 shapes, found 1 violations
 violations: 1
-  float error layer met1 at (8300 nm, -5700 nm) measured 1 against limit 0 on shape 18
+  float error layer met1 at (8300 nm, -5700 nm) measured 1 against limit 0 on shape 0
 ...
 ```
 
@@ -720,7 +719,7 @@ gpurify erc crossing.gds --deck crossing.deck --intent two.json
 rules:
   xing: ran, examined 5 shapes, found 1 violations
 violations: 1
-  xing error layer ngate at (4400 nm, 9000 nm) measured 2 against limit 1 on shape 56
+  xing error layer ngate at (4400 nm, 9000 nm) measured 2 against limit 1 on shape 1
 ...
 ```
 
@@ -791,9 +790,9 @@ rules:
   hv.span: ran, examined 2 shapes, found 2 violations
   hvnwell.10: ran, examined 2 shapes, found 1 violations
 violations: 3
-  hv.span error layer ngate at (7400 nm, 1000 nm) measured 1500 mV against limit 1000 mV on shape 52
-  hv.span error layer pgate at (7400 nm, 4000 nm) measured 1500 mV against limit 1000 mV on shape 54
-  hvnwell.10 error layer nwell at (-500 nm, 2500 nm) measured 1 against limit 0 on shape 29 and shape 30
+  hv.span error layer ngate at (7400 nm, 1000 nm) measured 1500 mV against limit 1000 mV on shape 1
+  hv.span error layer pgate at (7400 nm, 4000 nm) measured 1500 mV against limit 1000 mV on shape 1
+  hvnwell.10 error layer nwell at (-500 nm, 2500 nm) measured 1 against limit 0 on shape 0 and shape 1
 ...
 ```
 
@@ -917,7 +916,7 @@ gpurify erc well.gds --deck well.deck --intent two.json
 rules:
   wb: ran, examined 1 shapes, found 1 violations
 violations: 1
-  wb error layer pgate at (1400 nm, 4000 nm) measured 1500 mV against limit 0 mV on shape 27
+  wb error layer pgate at (1400 nm, 4000 nm) measured 1500 mV against limit 0 mV on shape 0
 ...
 ```
 
@@ -1057,7 +1056,7 @@ gpurify erc header.gds --deck header.deck --intent sleep.json
 rules:
   psw: ran, examined 1 shapes, found 1 violations
 violations: 1
-  psw error layer pgate at (4400 nm, 9000 nm) measured 1 against limit 0 on shape 15
+  psw error layer pgate at (4400 nm, 9000 nm) measured 1 against limit 0 on shape 0
 ...
 ```
 

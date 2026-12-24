@@ -1,0 +1,42 @@
+entry 4. Run DRC
+expect 1
+file two_metal.deck of 2. Declare the layers block 0
+add two_metal.deck of 3. Write the rules block 0
+layout two_metal.gds
+cell TOP
+rect 10/0 0 0 2000 200
+rect 10/0 0 500 2000 600
+rect 11/0 1800 25 1950 175
+rect 12/0 1750 -200 2000 1000
+text 10/5 100 100 A
+text 10/5 100 550 B
+
+# The three lines of make_layout.py changed.
+entry 5. Fix the layout
+expect 2
+file two_metal.deck of 2. Declare the layers block 0
+add two_metal.deck of 3. Write the rules block 0
+layout two_metal.gds
+cell TOP
+rect 10/0 0 0 2000 210
+rect 10/0 0 500 2000 640
+rect 11/0 1800 30 1950 180
+rect 12/0 1750 -200 2000 1000
+text 10/5 100 100 A
+text 10/5 100 550 B
+
+# A second via1 cut, on wire B.
+entry 7. Find a short
+expect 2
+file two_metal.deck of 2. Declare the layers block 0
+add two_metal.deck of 3. Write the rules block 0
+add two_metal.deck of 6. Describe the connectivity block 0
+layout two_metal.gds
+cell TOP
+rect 10/0 0 0 2000 210
+rect 10/0 0 500 2000 640
+rect 11/0 1800 30 1950 180
+rect 12/0 1750 -200 2000 1000
+text 10/5 100 100 A
+text 10/5 100 550 B
+rect 11/0 1800 495 1950 645

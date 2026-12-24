@@ -1,0 +1,36 @@
+entry DRC-070
+expect 2
+rect prboundary 0 0 100000 100000
+rect metal1 0 0 100000 30000
+
+# Windows of 800 um stepped by 400 um: only the upper right one is sparse.
+entry DRC-071
+expect 2
+rect prboundary 0 0 1600000 1600000
+rect metal1 0 0 800000 800000
+rect metal1 1000000 0 1600000 600000
+rect metal1 0 1000000 600000 1600000
+rect metal1 1000000 1000000 1200000 1200000
+
+entry DRC-072
+expect 2
+rect capacitor 0 0 10000 10000
+rect met3 0 0 10000 2000 1 4 0 2500
+
+entry DRC-073
+expect 2
+rect metal1 0 0 10000 1000
+rect metal1_filler 0 1300 2000 3300
+rect metal1_filler 4000 1500 4800 2300
+
+entry DRC-074
+expect 2
+rect metal1_nofill 0 0 10000 10000
+rect metal1_filler 9000 4000 11000 6000
+rect metal1_filler 14000 4000 16000 6000
+
+entry DRC-075
+expect 2
+rect metal1 0 0 40000 40000
+rect metal1 60000 0 100000 40000
+rect metal1_slit 78500 5000 81500 35000

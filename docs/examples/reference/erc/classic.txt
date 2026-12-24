@@ -1,0 +1,165 @@
+# An inverter: input pad at the top, supplies on the left, output on the right.
+cell INV
+place INV_OPEN 0 0
+rect cont 400 500 600 700
+rect met1 200 300 800 900
+
+# The same without a contact on the pull-down's source.
+cell INV_OPEN
+rect diff 0 0 3200 1000
+rect nwell -300 2700 3500 4500
+rect diff 0 3000 3200 4000
+rect poly 1400 -300 1600 4900
+rect poly 1200 4900 1800 5300
+rect cont 1400 5000 1600 5200
+rect cont 400 3500 600 3700
+rect cont 2400 500 2600 700
+rect cont 2400 3500 2600 3700
+rect met1 1200 4900 1800 5300
+rect met1 200 3400 800 3800
+rect met1 2300 300 2700 4000
+
+entry ERC-G1
+expect 3
+file g1.deck block 1
+layout float_gate.gds
+cell TOP
+place INV 0 0
+text text 500 3600 VDD
+text text 500 600 VSS
+text text 2500 2500 Y
+
+entry ERC-G2
+expect 3
+file g2.deck block 1
+layout wells.gds
+cell TOP
+rect nwell 0 0 4000 4000
+rect tap 1500 1500 2500 2500
+rect nwell 6000 0 10000 4000
+
+entry ERC-G3
+expect 4
+file g3.deck block 1
+file intent.json block 2
+layout two_drivers.gds
+cell TOP
+place INV 0 0
+place INV 5000 0
+rect met1 2700 2200 7300 2600
+text text 500 3600 VDD
+text text 500 600 VSS
+text text 5500 3600 VDD
+text text 5500 600 VSS
+text text 1500 5100 A
+text text 6500 5100 B
+text text 5000 2400 Y
+
+entry ERC-G4
+expect 3
+file g4.deck block 1
+layout taps.gds
+cell TOP
+rect tap 0 0 1000 1000
+rect nimp -100 -100 1100 1100
+rect tap 3000 0 4000 1000
+rect pimp 2900 -100 4100 1100
+rect cont 400 400 600 600
+rect cont 3400 400 3600 600
+rect met1 200 200 3800 800
+text text 2000 500 VDD
+
+entry ERC-G5
+expect 3
+file g5.deck block 1
+layout soft.gds
+cell TOP
+rect nwell 0 0 10000 4000
+rect tap 1000 500 2000 1500
+rect nimp 900 400 2100 1600
+rect cont 1400 900 1600 1100
+rect met1 1200 700 1800 1300
+text text 1500 1000 VDD
+rect tap 8000 500 9000 1500
+rect nimp 7900 400 9100 1600
+rect cont 8400 900 8600 1100
+rect met1 8200 700 8800 1300
+text text 8500 1000 VDD
+
+expect 6
+run erc sub_one.gds --deck g5s.deck
+file g5s.deck block 4
+layout sub_one.gds
+cell TOP
+rect tap 1000 800 2000 1800
+rect pimp 900 700 2100 1900
+rect cont 1400 1200 1600 1400
+rect met1 1200 1000 1800 1600
+text text 1500 1300 VSS
+
+expect 7
+run erc sub_two.gds --deck g5s.deck
+file g5s.deck block 4
+layout sub_two.gds
+cell TOP
+rect tap 1000 800 2000 1800
+rect pimp 900 700 2100 1900
+rect cont 1400 1200 1600 1400
+rect met1 1200 1000 1800 1600
+text text 1500 1300 VSS
+rect tap 8000 800 9000 1800
+rect pimp 7900 700 9100 1900
+rect cont 8400 1200 8600 1400
+rect met1 8200 1000 8800 1600
+text text 8500 1300 VSS
+
+entry ERC-G6
+expect 3
+file g6.deck block 1
+layout stub.gds
+cell TOP
+place INV 0 0
+rect met1 5000 0 6000 400
+text text 500 3600 VDD
+text text 500 600 VSS
+
+entry ERC-G7
+expect 4
+file g7.deck block 1
+file intent.json block 2
+layout tied.gds
+cell TOP
+place INV 0 0
+rect met1 -1000 3300 200 3800
+rect met1 -1000 3800 -600 5300
+rect met1 -600 4900 1200 5300
+text text 500 3600 VDD
+text text 500 600 VSS
+text text 2500 2500 Y
+
+entry ERC-G8
+expect 4
+file g8.deck block 1
+file intent.json block 2
+layout loop.gds
+cell TOP
+place INV 0 0
+rect met1 2300 300 4200 700
+rect met1 3800 700 4200 5300
+rect met1 1800 4900 3800 5300
+text text 500 3600 VDD
+text text 500 600 VSS
+text text 2500 2500 Y
+
+entry ERC-G9
+expect 4
+file g9.deck block 1
+file intent.json block 2
+layout no_ground.gds
+cell TOP
+place INV_OPEN 0 0
+rect met1 4000 0 6000 400
+text text 500 3600 VDD
+text text 5000 200 VSS
+text text 1500 5100 A
+text text 2500 2500 Y

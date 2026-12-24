@@ -1,0 +1,61 @@
+entry Shapes merge before
+expect 1
+file m.deck of Shapes merge block 0
+run drc m.gds --deck m.deck
+layout m.gds
+cell TOP
+rect met1 0 0 1000 1000
+rect met1 1000 1000 2000 2000
+
+expect 2
+file m.deck of Shapes merge block 0
+run drc m.gds --deck m.deck
+layout m.gds
+cell TOP
+rect met1 0 0 1000 200
+rect met1 1000 0 2000 200
+rect met1 0 500 2000 700
+
+entry Edge to edge
+expect 0
+file m.deck of Shapes merge block 0
+run drc m.gds --deck m.deck
+layout m.gds
+cell TOP
+rect met1 0 0 1000 1000
+rect met1 1300 1400 2300 2400
+
+expect 1
+file m.deck of Shapes merge block 0
+run drc m.gds --deck m.deck
+layout m.gds
+cell TOP
+rect met1 0 0 1000 1000
+rect met1 950 950 2000 2000
+
+expect 3
+file p.deck block 2
+run drc p.gds --deck p.deck
+layout p.gds
+cell TOP
+rect met1 0 0 1000 1000
+rect met2 1500 0 2500 1000
+rect met2 -1300 1400 -300 2400
+
+entry 45
+expect 0
+file m.deck of Shapes merge block 0
+run drc m.gds --deck m.deck
+layout m.gds
+cell TOP
+poly met1 0 0 1000 0 0 1000
+rect met1 900 900 1900 1900
+
+entry Where a violation
+expect 0
+file m.deck of Shapes merge block 0
+run drc m.gds --deck m.deck
+layout m.gds
+cell TOP
+rect met1 0 0 1000 1000
+rect met1 0 1595 1000 2595

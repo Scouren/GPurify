@@ -48,13 +48,13 @@ rules:
   lvs.floating_net: ran, examined 6 shapes, found 0 violations
   lvs.label_conflict: ran, examined 6 shapes, found 1 violations
 ...
-violations: 14
+violations: 7
 ...
-  lvs.label_conflict error layer met1 at (1000 nm, 4650 nm) measured 2 against limit 1 on shape 32 and shape 34
+  lvs.label_conflict error layer met1 at (1000 nm, 4650 nm) measured 2 against limit 1 on shape 2 and shape 3
 ...
 ```
 
-The label `Y` sits on two met1 nets, shapes 32 and 34; the row is placed on the corner of the first. The comparison then reports the mismatch the open causes.
+The label `Y` sits on two met1 nets, shapes 2 and 3; the row is placed on the corner of the first. The comparison then reports the pfet's drain, which is on the second piece, and that piece as a net without a partner.
 
 **Status and limits.** Implemented. KLayout's explicit `same_nets!` pairs have their counterpart in `lvs same_nets`, described under [LVS-032](equivalence.md#lvs-032-net-name-seeding). The text policy cuts and replaces characters; IC Validator's regular-expression replacement is not offered, and a reference netlist's names are read as written.
 
@@ -108,9 +108,9 @@ gpurify lvs split_vss.gds --deck example.deck --reference two.spice
 ```
 
 ```text
-violations: 20
+violations: 7
 ...
-  lvs.label_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 60 and shape 64
+  lvs.label_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 0 and shape 1
 ...
 ```
 
@@ -125,9 +125,10 @@ rules:
   lvs.floating_net: ran, examined 7 shapes, found 0 violations
   lvs.label_conflict: ran, examined 7 shapes, found 1 violations
 ...
-violations: 1
-  lvs.label_conflict warning layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 60 and shape 64
-lvs: Match
+violations: 4
+  lvs.label_conflict warning layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 0 and shape 1
+...
+lvs: match
 ```
 
 The open between the two VSS straps drops from an error to a warning, and the circuits match. The run exits 0.
@@ -275,7 +276,7 @@ gpurify erc soft_well.gds --deck soft.deck
 rules:
   nwell.soft: ran, examined 1 shapes, found 1 violations
 violations: 1
-  nwell.soft error layer li at (550 nm, 500 nm) measured 2 against limit 1 on shape 0 and shape 2
+  nwell.soft error layer li at (550 nm, 500 nm) measured 2 against limit 1 on shape 0 and shape 1
 ```
 
 The `VDD` net falls into two pieces once the well is taken out; the row sits on the first tap's li pad and names the other piece's shape 2.
@@ -309,8 +310,10 @@ rules:
 ...
 violations: 3
 ...
-  lvs.terminal_net error layer ngate at (7100 nm, 1000 nm) measured 2 against limit 3 on shape 76
-lvs: Mismatch([UnpairedNet { side: Layout, net: 4, name: Some("D") }, UnpairedNet { side: Layout, net: 5, name: Some("G") }])
+  lvs.terminal_net error layer ngate at (7100 nm, 1000 nm) measured 2 against limit 3 on shape 1
+lvs: mismatch, 2 discrepancies:
+  layout net 0 (D) has no partner
+  layout net 1 (G) has no partner
 ```
 
 The marker binds 2 of the 3 terminals its line lists, so it is no transistor; its labelled nets `D` and `G` then have no partner in the reference.
@@ -323,7 +326,7 @@ The marker binds 2 of the 3 terminals its line lists, so it is no transistor; it
 
 ### LVS-005: Short isolation and localisation
 
-**What it catches.** Two labelled nets joined by the layout: a short between, say, an input and ground. A short merges two nets into one, so the comparison reports a mismatch spread over every device on both. This check names the two labels, every route of shapes that joins them, and the fewest shapes whose removal would part them, so you can find the bridge. It also isolates opens: one label split over several nets, with each piece and the gaps that would join them.
+**What it catches.** Two labelled nets joined by the layout: a short between, say, an input and ground. A short merges two nets into one, so the comparison reports a mismatch on the devices that hang on either. This check names the two labels, every route of shapes that joins them, and the fewest shapes whose removal would part them, so you can find the bridge. It also isolates opens: one label split over several nets, with each piece and the gaps that would join them.
 
 **How GPurify measures it.** Two or more labels on one net is `lvs.net_seed_conflict`, one row per pair of names, on the lowest shape carrying each. The `lvs.short_path` rows follow: the fewest shapes joining the two labelled ones, one row per step from one shape to the next, numbered by the step against the step count. A cut joins the shapes it lands on and is no step itself. When several paths are equally short, one is reported, always the same one. Two labels on one shape give one path row, measured 1 against 1.
 
@@ -362,11 +365,11 @@ rules:
   lvs.net_seed_conflict: ran, examined 4 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 4 violations
 ...
-  lvs.net_seed_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 30 and shape 31
-  lvs.short_path error layer met1 at (-1000 nm, 3450 nm) measured 3 against limit 4 on shape 34 and shape 35
-  lvs.short_path error layer met1 at (-850 nm, 3450 nm) measured 2 against limit 4 on shape 36 and shape 34
-  lvs.short_path error layer met1 at (150 nm, 3450 nm) measured 1 against limit 4 on shape 30 and shape 36
-  lvs.short_path error layer met1 at (-850 nm, 4050 nm) measured 4 against limit 4 on shape 35 and shape 31
+  lvs.net_seed_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 3 and shape 4 labels VSS and A
+  lvs.short_path error layer met1 at (-1000 nm, 3450 nm) measured 3 against limit 4 on shape 0 and shape 1 labels VSS and A
+  lvs.short_path error layer met1 at (-850 nm, 3450 nm) measured 2 against limit 4 on shape 2 and shape 0 labels VSS and A
+  lvs.short_path error layer met1 at (150 nm, 3450 nm) measured 1 against limit 4 on shape 3 and shape 2 labels VSS and A
+  lvs.short_path error layer met1 at (-850 nm, 4050 nm) measured 4 against limit 4 on shape 1 and shape 4 labels VSS and A
 ```
 
 `VSS` (shape 30) and `A` (shape 31) are one net. The path runs in four steps: from the VSS strap to its extension (shape 36), to the bridge (shape 34), to the A extension (shape 35), to the A strap. Step 3 starts at the bridge at x = −1000 nm. The isolation's rows, left out above, follow. The path is the only route. Its three middle shapes are each a single fix (`lvs.short_articulation`), and its four joins are each a single fix (`lvs.short_bridge`).
@@ -403,8 +406,8 @@ rules:
   lvs.floating_net: ran, examined 6 shapes, found 1 violations
 ...
 violations: 1
-  lvs.floating_net warning layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 34
-lvs: Match
+  lvs.floating_net warning layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 0
+lvs: match
 ```
 
 The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no label. The circuits still match, since the comparison skips a net with nothing on it, and the run exits 0.
@@ -451,7 +454,7 @@ rules:
   met1.w: ran, examined 1 shapes, found 0 violations
   lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
 ...
-  lvs.net_seed_conflict error layer diff at (0 nm, 0 nm) measured 2 against limit 1 on shape 1 and shape 3 labels D and G
+  lvs.net_seed_conflict error layer diff at (0 nm, 0 nm) measured 2 against limit 1 on diff shape 0 and poly shape 0 labels D and G
 ...
 ```
 
@@ -571,7 +574,7 @@ violations: 3
 
 ### LVS-021: Power and ground names
 
-**What it catches.** A power net joined to a ground net: a layout net that carries a power name and a ground name, such as a `GND` text dropped on the `VDD` rail. Such a short makes every device on both rails a mismatch, so a signoff deck names its supplies and flags the short first, and can stop the run there. It also catches a supply name no layout net carries: a missing or misspelt rail label.
+**What it catches.** A power net joined to a ground net: a layout net that carries a power name and a ground name, such as a `GND` text dropped on the `VDD` rail. Such a short merges the two nets nearly every device hangs on, so a signoff deck names its supplies and flags the short first, and can stop the run there. It also catches a supply name no layout net carries: a missing or misspelt rail label.
 
 **How GPurify measures it.** With `lvs power` or `lvs ground` in the deck, every label binding is examined. A net labelled with a power name and a ground name is one `lvs.supply_error` row, placed on the lowest shape carrying each name (the first of each list, by name, when there are several), measured 2 names against 1, its labels the two names. A list no layout net carries is one row on no shape, measured 0 against 1, the power list's row before the ground list's. Names match labels exactly. With neither list the row does not run. `lvs abort_on_supply_error` refuses the LVS stage before the comparison when a row was found; without it the comparison runs and the rows fail the run.
 

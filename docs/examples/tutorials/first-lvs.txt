@@ -1,0 +1,13 @@
+use tutorials/first-layout.txt
+entry Compare
+expect 1
+file diffpair.spice of Write the schematic block 0
+layout diffpair.gds
+top diffpair
+
+entry Break it
+expect 2
+file diffpair.spice of Write the schematic block 0
+swap diffpair.spice XM2 outn inn tail vss sky130_fd_pr__nfet_01v8 W=2 => XM2 outn inn tail vss sky130_fd_pr__nfet_01v8_lvt W=2
+layout diffpair.gds
+top diffpair

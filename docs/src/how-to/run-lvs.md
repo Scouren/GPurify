@@ -1,7 +1,7 @@
 # Run LVS against a SPICE or CDL netlist
 
-Compare a layout with its schematic netlist and get a verdict: `Match`, `Mismatch` with the
-discrepancies listed, or `Inconclusive` with the reason.
+Compare a layout with its schematic netlist and get a verdict: `match`, `mismatch` with the
+discrepancies listed, or `inconclusive` with the reason.
 
 ## Before you start
 
@@ -44,17 +44,17 @@ discrepancies listed, or `Inconclusive` with the reason.
 
 3. Read the line that starts with `lvs:` near the end of the report.
 
-   - `lvs: Match` and exit code 0: the layout and the netlist have the same devices, wired the
+   - `lvs: match` and exit code 0: the layout and the netlist have the same devices, wired the
      same way, with parameters within tolerance.
-   - `lvs: Mismatch([...])` and exit code 1: each discrepancy is listed, and each is also an error
+   - `lvs: mismatch, <n> discrepancies:` and exit code 1: each discrepancy has a line below, and each is also an error
      row in the violations, under a rule such as `lvs.model_mismatch` or `lvs.unpaired_device`.
      [Run your first LVS](../tutorials/first-lvs.md) reads one.
-   - `lvs: Inconclusive(...)` and exit code 1: the comparison could not decide, and the summary
+   - `lvs: inconclusive, <why>` and exit code 1: the comparison could not decide, and the summary
      says `lvs: refused`. A netlist with two candidate tops gives this:
 
      ```text
      violations: 0
-     lvs: Inconclusive(AmbiguousTop)
+     lvs: inconclusive, the reference has no unique top subcircuit
      summary:
        drc: not selected
        erc: not selected
@@ -81,7 +81,7 @@ gpurify lvs INVx1_ASAP7_75t_R.gds --deck asap7 --reference INVx1_ASAP7_75t_R.cdl
 ```text
 ...
 violations: 0
-lvs: Match
+lvs: match
 ...
 ```
 
@@ -129,7 +129,7 @@ constants (`1'b0`) are refused, so write power connections and tie cells as nets
 
 By default GPurify pairs nets by how they are wired, and a label only breaks a tie between nets
 that the wiring cannot tell apart. A layout whose pin labels sit on the wrong nets still gives
-`Match` when its wiring alone pairs with the netlist's. To report it, add this line to a copy of
+`match` when its wiring alone pairs with the netlist's. To report it, add this line to a copy of
 the deck:
 
 ```text

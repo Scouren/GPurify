@@ -6,7 +6,7 @@
 
 - Your layout is a GDSII or OASIS file. `fill` does not edit a DEF layout. It writes OASIS when the output name ends in `.oas` or `.oasis`, and must for an OASIS layout.
 - You have your own copy of the deck. The shipped decks carry no `fill` lines and no minimum-density rule for fill to meet, so copy the deck file from the repository (`pdks/sky130.deck` for `--deck sky130`) and add them. A copy of `pdks/sky130.deck` with no lines added gives the same report as `--deck sky130`.
-- You know the foundry's density window, step and limits for the layer, and the GDS layer and datatype its fill goes on. The numbers below are for illustration, not SkyWater's.
+- You know the foundry's density window, step and limits for the layer, and the GDS layer and datatype its fill goes on. The numbers below are for illustration, not SkyWater's: the sky130 deck declares SkyWater's own met1 fill as `met1_fill`, and refuses a run that finds shapes on it until the deck checks SkyWater's fill rules.
 - The layer you fill is rectilinear: `fill` refuses a layer with a diagonal edge.
 
 ## Steps
@@ -14,11 +14,11 @@
 1. Declare the fill layer and a layer that holds the metal and its fill together, and write the density rules on that combined layer. Add these lines to your deck:
 
    ```text
-   layer met1_fill = gds(68, 28)
-   layer met1_all = met1 or met1_fill
+   layer met1_dummy = gds(68, 28)
+   layer met1_all = met1 or met1_dummy
    rule m1.fill.min density(met1_all; window: 50um, step: 25um) >= 0.2
    rule m1.fill.max density(met1_all; window: 50um, step: 25um) <= 0.7
-   rule m1.fill.space space(met1_fill, met1) >= 1um
+   rule m1.fill.space space(met1_dummy, met1) >= 1um
    ```
 
    The windows tile the die, here the `prBoundary` shape the sky130 deck names as its boundary. A window that hangs past the die's edge counts the outside as empty, so choose a die size the window and step tile, or that window stays under its minimum whatever fill adds.
@@ -26,7 +26,7 @@
 2. Add a `fill` line: the layer to draw on, the density layer it serves, the square size, the space between squares, the distance to keep from other shapes, and the layers to keep away from.
 
    ```text
-   fill met1_fill for met1_all size 1um space 1um keep 1um avoid [met1]
+   fill met1_dummy for met1_all size 1um space 1um keep 1um avoid [met1]
    ```
 
    Squares sit on a grid `size + space` apart from the lower-left corner of the die, wholly inside it. Each square keeps `keep` from every shape on the `avoid` layers, corners included, and `space` from other fill, and never overlaps the density layer.
@@ -34,7 +34,7 @@
    Every value is required. `size` and `space` are positive, and `keep` is zero or more. A `fill` line for a density layer that no `density` or `global_density` rule measures is refused when `fill` runs, because nothing says how much to draw:
 
    ```text
-   error: fill met1_fill: layer met1_all: NoDensityRule
+   error: fill met1_dummy: layer met1_all: NoDensityRule
    ```
 
 3. Check the layout before filling to see which windows are short.
@@ -49,8 +49,8 @@
      m1.fill.min: ran, examined 9 shapes, found 9 violations
    ...
    violations: 9
-     m1.fill.min error layer met1_all at (25000 nm, 25000 nm) measured 0.036 against limit 0.2 on shape 10
-     m1.fill.min error layer met1_all at (50000 nm, 25000 nm) measured 0.04 against limit 0.2 on shape 10
+     m1.fill.min error layer met1_all at (25000 nm, 25000 nm) measured 0.036 against limit 0.2 on shape 0
+     m1.fill.min error layer met1_all at (50000 nm, 25000 nm) measured 0.04 against limit 0.2 on shape 0
    ...
    ```
 
@@ -79,7 +79,7 @@
      lvs: not selected
      pex: not selected
      0 rules skipped
-     343 rules clean
+     ...
      0 violations: 0 errors, 0 warnings
    ```
 

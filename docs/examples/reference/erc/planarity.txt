@@ -1,0 +1,11 @@
+# Four windows holding 0.875, 0.25, 0.25 and 0.125 of met1.
+entry ERC-B1
+expect 3
+file planarity.deck block 1
+layout density.gds
+cell TOP
+rect outline 0 0 20000 20000
+rect met1 0 0 10000 8750
+rect met1 10000 0 20000 2500
+rect met1 0 10000 10000 12500
+rect met1 10000 10000 20000 11250

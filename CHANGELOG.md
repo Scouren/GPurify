@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A `gpurify system` run's text report prints its rule table, what ran, what was refused and why, before the violations, as every other run's does. The JSON report always held it.
 - An LVS mismatch lists what is near the error. When the netlists differ, devices and nets are paired outward from the ones nothing else resembles, so a swapped pair of outputs in a large block is a few rows instead of most of the block. The verdict does not change. No waiver is affected: a deck cannot waive an `lvs.` row.
 - An LVS report says when neither side has a device, as for a fill cell, so that only the ports were compared, and names the reference ports no net of the layout is labelled as: `lvs note:` lines, `lvs_notes` in JSON. The verdict does not change.
 - `soft_connection` could report nets that are joined by metal and miss nets that are not: its list of soft layers was written over while the rule read it, so the answer changed with the number of layers in the deck. Do not rely on any earlier result of the rule, a clean one included; run it again. On a routed sky130 block of 32,020 transistors the shipped deck found nothing, and the same deck with one unused layer more found two joined nets.
