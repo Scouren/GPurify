@@ -28,6 +28,7 @@ const geom = @import("geom");
 const ingest = @import("ingest");
 const check = @import("check");
 const testgen = @import("testgen");
+const paths = @import("paths");
 const LayerId = geom.LayerId;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
@@ -305,10 +306,17 @@ pub fn run(text: []const u8, layout: *const Layout) !Run {
 }
 
 /// Asserts each claim's rule ran and found exactly its findings, in any
-/// order; `name` labels a failure.
+/// order, and that layers nothing reads, added to the deck, change no row
+/// (testgen's unused_layers.zig); `name` labels a failure.
 pub fn checkCase(name: []const u8, text: []const u8, layout: *const Layout, expect: []const Claim) !void {
     var r = try run(text, layout);
     defer r.deinit();
+    for (testgen.unused_layers.countsFor(name, paths.slow_tests)) |unused| {
+        errdefer std.debug.print("{s}: {d} layers nothing reads change the report\n", .{ name, unused });
+        var padded = try run(try testgen.unused_layers.padded(r.arena.allocator(), text, unused), layout);
+        defer padded.deinit();
+        try testing.expectEqualDeep(r.rows, padded.rows);
+    }
     for (expect) |claim| {
         const row = r.row(claim.id);
         if (row.outcome != .ran) {

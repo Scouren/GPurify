@@ -18,7 +18,8 @@
 //! - `pub const SimLoad = struct`, `pub const Built = struct`, `deinit`, `design`, `process`
 //! - `pub fn build(arena: Allocator, f: *const Fixture, out: *Built) !void`, `pub fn placed(arena: Allocator, b: *Built, loads: []const SimLoad) !erc.TerminalCurrents`
 //! - `pub const Ran = struct`, `pub fn run(arena: Allocator, f: *const Fixture) !Ran`
-//! - `pub fn brokenInto(arena: Allocator, f: *const Fixture, out: *std.ArrayList([]const u8)) !void`
+//! - `pub fn brokenInto(arena: Allocator, f: *const Fixture, ran: anyerror!Ran, out: *std.ArrayList([]const u8)) !void`
+//! - `pub fn unusedInto(arena: Allocator, f: *const Fixture, ran: anyerror!Ran, out: *std.ArrayList([]const u8)) !void`
 //! - `pub fn checkAll(fixtures: []const Fixture) !void`
 //! - `pub fn same(a: Measurement, b: Measurement) bool`
 
@@ -29,6 +30,7 @@ const geom = @import("geom");
 const ingest = @import("ingest");
 const check = @import("check");
 const testgen = @import("testgen");
+const paths = @import("paths");
 const Bbox = geom.Bbox;
 const StrTable = geom.StrTable;
 const GeometryStore = geom.GeometryStore;
@@ -389,9 +391,9 @@ pub fn same(a: Measurement, b: Measurement) bool {
     return @abs(x - y) <= 1e-9 * @max(@abs(x), @abs(y), 1e-30);
 }
 
-/// Appends every claim of `f` its run breaks (or the run's error).
-pub fn brokenInto(arena: Allocator, f: *const Fixture, out: *std.ArrayList([]const u8)) !void {
-    const ran = run(arena, f) catch |e| {
+/// Appends every claim of `f` its run `ran_in` breaks (or the run's error).
+pub fn brokenInto(arena: Allocator, f: *const Fixture, ran_in: anyerror!Ran, out: *std.ArrayList([]const u8)) !void {
+    const ran = ran_in catch |e| {
         try out.append(arena, try std.fmt.allocPrint(arena, "the run did not complete: {t}", .{e}));
         return;
     };
@@ -433,7 +435,21 @@ pub fn brokenInto(arena: Allocator, f: *const Fixture, out: *std.ArrayList([]con
     }
 }
 
-/// Runs every fixture; fails with every broken claim printed.
+/// Appends whether `f`'s report, `ran_in`, changes when its deck declares
+/// layers nothing reads (testgen's unused_layers.zig).
+pub fn unusedInto(arena: Allocator, f: *const Fixture, ran_in: anyerror!Ran, out: *std.ArrayList([]const u8)) !void {
+    const ran = ran_in catch return; // `brokenInto` says so
+    for (testgen.unused_layers.countsFor(f.name, paths.slow_tests)) |count| {
+        var padded = f.*;
+        padded.deck = try testgen.unused_layers.padded(arena, f.deck, count);
+        testing.expectEqualDeep(@as(anyerror!Ran, ran), run(arena, &padded)) catch {
+            try out.append(arena, try std.fmt.allocPrint(arena, "{d} layers nothing reads change the report", .{count}));
+        };
+    }
+}
+
+/// Runs every fixture, and again with unused layers in its deck; fails
+/// with every broken claim printed.
 pub fn checkAll(fixtures: []const Fixture) !void {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -445,7 +461,9 @@ pub fn checkAll(fixtures: []const Fixture) !void {
     var failed: u32 = 0;
     for (fixtures) |*f| {
         var broken: std.ArrayList([]const u8) = .empty;
-        try brokenInto(arena, f, &broken);
+        const ran = run(arena, f);
+        try brokenInto(arena, f, ran, &broken);
+        try unusedInto(arena, f, ran, &broken);
         if (broken.items.len == 0) continue;
         failed += 1;
         std.debug.print("{s}:", .{f.name});
