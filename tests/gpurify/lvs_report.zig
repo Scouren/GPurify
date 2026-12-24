@@ -343,6 +343,31 @@ test "a comparison with no device on either side says so, and which reference po
     };
 }
 
+test "body pins the deck does not extract are said to be left out, by model, flat and cell by cell" {
+    // Oracle: by hand. The deck's `nmos` and `pmos` list no bulk and its
+    // `nmosb` does; a card states one in each. The top has an `nmos`, a
+    // `pmos` and an `nmosb`, and places a cell of two `nmos` twice: 5 and 1.
+    // With the `pmos` written as an `nmos_hvt`, which the layout has none
+    // of, there is no pin left out but the `nmos`'s, and a mismatch.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const top = try Circuit.init(arena, 5, &.{ Dev.mos(.n, 3, 0, 1), Dev.mos(.p, 3, 1, 2), Dev.mos(.b, 3, 0, 2).bulk(4) });
+    const inner = try Circuit.init(arena, 3, &.{ Dev.mos(.n, 0, 1, 2), Dev.mos(.n, 1, 0, 2) });
+    const drawn = try boxes.boxedLayout(arena, &top, "BLK", &inner, 2, false);
+    const right = try boxes.boxedSpice(arena, &top, "BLK", &inner, &.{ &.{ 0, 1, 2 }, &.{ 0, 1, 2 } });
+    const wrong = try std.mem.replaceOwned(u8, arena, right, " pmos ", " nmos_hvt ");
+    const five = "nmos: the deck extracts no body, so 5 devices' body pins are not compared";
+    const one = "pmos: the deck extracts no body, so 1 device's body pin is not compared";
+    for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| for ([_][]const u8{ right, wrong }, [_][]const []const u8{ &.{ five, one }, &.{five} }) |reference, notes| {
+        const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, reference, .full);
+        try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+        try testing.expectEqual(notes.len == 2, r.outputs.lvs.?.verdict == .match);
+        try testing.expectEqualDeep(notes, r.outputs.lvs_notes);
+        try testing.expectEqualDeep(notes, r.outputs.lvs_report.?.notes);
+    };
+}
+
 test "a search for what is near the error that is given up says so, flat and cell by cell" {
     // Oracle: by hand. A chain of transistors, each with its gate and source
     // on the last one's drain, and each sized as its partner is not: a wrong
@@ -367,8 +392,11 @@ test "a search for what is near the error that is given up says so, flat and cel
             const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, try circuit.spice(arena, &sides[0]), .full);
             try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
             try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.outputs.lvs.?.verdict));
-            try testing.expectEqual(@as(usize, @intFromBool(stages == 600)), r.outputs.lvs_notes.len);
-            for (r.outputs.lvs_notes) |note| try testing.expect(std.mem.find(u8, note, bound) != null);
+            var gave_up: usize = 0;
+            for (r.outputs.lvs_notes) |note| gave_up += @intFromBool(std.mem.find(u8, note, bound) != null);
+            try testing.expectEqual(@as(usize, @intFromBool(stages == 600)), gave_up);
+            // The other note is of the bodies the deck does not extract.
+            try testing.expectEqual(gave_up + 1, r.outputs.lvs_notes.len);
         }
     }
 }

@@ -217,6 +217,17 @@ but another way of pairing them might match. A mismatch without the line does no
 lvs note: devices or nets that look alike were paired by trial, and not in every way, so the mismatch is not proven; a net name the layout and the reference share tells such devices apart
 ```
 
+A line per model says what the deck does not extract and LVS so left out. IHP's resistor cards name
+the well under the body, and a `device` line that lists no body gives the layout none to compare it
+with:
+
+```text
+lvs note: rsil: the deck extracts no body, so 3 devices' body pins are not compared
+```
+
+The count is of the flattened reference, also when the comparison is made cell by cell. A model with no
+device in the layout has no line: its devices are reported themselves.
+
 The JSON report has them under `lvs_notes`, and `--lvs-report` under its verdict.
 
 ### Summary

@@ -153,7 +153,8 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
         },
     };
     var traced: lvs.Traced = .{ .verdict = compared.verdict };
-    for (compared.traced) |t| {
+    for (compared.traced, try lvs_result.cell_pairs.timesInto(scratch, compared)) |t, times| {
+        for (t.bodiless.items) |b| try lvs.prepare.addBodiless(run_arena, &traced.bodiless, .{ .model = b.model, .devices = b.devices *| times });
         try traced.found.appendSlice(run_arena, t.found.items);
         traced.spread = traced.spread or t.spread;
         traced.unproven = traced.unproven or t.unproven;

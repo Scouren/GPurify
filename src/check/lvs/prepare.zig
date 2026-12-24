@@ -10,7 +10,9 @@
 //! and lde.rs (`sort_stress_pair`).
 //!
 //! Contents:
-//! - `pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allocator.Error!void`
+//! - `pub const Bodiless = struct { model: StrId, devices: u64 }`
+//! - `pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph, dropped: *std.ArrayList(Bodiless)) Allocator.Error!void`
+//! - `pub fn addBodiless(gpa: Allocator, rows: *std.ArrayList(Bodiless), row: Bodiless) Allocator.Error!void`
 //! - `pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, bends: ?StrId, models_aside: bool) Allocator.Error!void`
 //! - `pub fn protectLabelled(gpa: Allocator, layout: *const Graph, reference: *Graph) Allocator.Error!void`
 //! - `pub fn sortPlateSides(g: *Graph, sides: [2]?StrId) void`
@@ -28,6 +30,10 @@ const Graph = graph.Graph;
 const Param = graph.Param;
 const DeviceKind = @import("ingest").deck.DeviceKind;
 const assert = std.debug.assert;
+
+/// A reference model whose devices' bulk pins the comparison left out, as the
+/// deck extracts none for it, and how many devices those are.
+pub const Bodiless = struct { model: StrId, devices: u64 };
 
 const Declared = struct {
     kind: u64,
@@ -108,10 +114,15 @@ const Models = struct {
         assert(m.bulked.items.len <= m.seen.items.len);
     }
 
+    fn holds(m: *const Models, kind: DeviceKind, model: StrId) bool {
+        const key: ModelKey = .{ .kind = graph.kindCode(kind), .model = @backingInt(model) };
+        return std.sort.binarySearch(ModelKey, m.seen.items, key, ModelKey.order) != null;
+    }
+
     /// Whether the layout extracts a bulk for `kind` and `model`.
     fn extracts(m: *const Models, kind: DeviceKind, model: StrId) bool {
         const key: ModelKey = .{ .kind = graph.kindCode(kind), .model = @backingInt(model) };
-        if (std.sort.binarySearch(ModelKey, m.seen.items, key, ModelKey.order) == null) return m.kinds.contains(kind);
+        if (!m.holds(kind, model)) return m.kinds.contains(kind);
         return std.sort.binarySearch(ModelKey, m.bulked.items, key, ModelKey.order) != null;
     }
 };
@@ -139,8 +150,10 @@ const ModelKey = struct {
 /// (an `nmos` beside an `nmosb`). A model the layout holds no device of
 /// goes by its kind: dropped when no layout device of the kind carries a
 /// bulk. Side-wide per model, so a missing bulk strap still mismatches.
-/// Only terminals go, never nets.
-pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allocator.Error!void {
+/// Only terminals go, never nets. `dropped` is refilled with each model the
+/// layout holds that lost its bulks so, by id: what no verdict covers.
+pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph, dropped: *std.ArrayList(Bodiless)) Allocator.Error!void {
+    dropped.clearRetainingCapacity();
     var models: Models = .{};
     defer models.deinit(gpa);
     try models.fill(gpa, layout);
@@ -149,7 +162,10 @@ pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allo
     var any = false;
     for (drops, 0..) |*drop, d| {
         drop.* = !models.extracts(g.device_kind.items[d], g.device_model.items[d]);
-        any = any or (drop.* and hasBulk(g, @intCast(d)));
+        if (!drop.* or !hasBulk(g, @intCast(d))) continue;
+        any = true;
+        // Of a model the layout has none of, nothing is compared at all.
+        if (models.holds(g.device_kind.items[d], g.device_model.items[d])) try addBodiless(gpa, dropped, .{ .model = g.device_model.items[d], .devices = 1 });
     }
     if (!any) return;
     var kept: usize = 0;
@@ -246,6 +262,18 @@ pub fn stateFolds(gpa: Allocator, layout: *const Graph, reference: *Graph, bends
     if (measured.items.len == 0) return;
     std.mem.sortUnstable(Declared, measured.items, {}, Declared.less);
     try graph.rewriteParams(gpa, reference, FoldsCtx{ .measured = measured.items, .bends = bends, .models_aside = models_aside });
+}
+
+/// Adds `row` to `rows`, one per model, ascending by its id.
+pub fn addBodiless(gpa: Allocator, rows: *std.ArrayList(Bodiless), row: Bodiless) Allocator.Error!void {
+    const at = std.sort.lowerBound(Bodiless, rows.items, row.model, struct {
+        fn order(want: StrId, item: Bodiless) std.math.Order {
+            return std.math.order(@backingInt(want), @backingInt(item.model));
+        }
+    }.order);
+    if (at < rows.items.len and rows.items[at].model == row.model) {
+        rows.items[at].devices +|= row.devices;
+    } else try rows.insert(gpa, at, row);
 }
 
 // ---- private ----
