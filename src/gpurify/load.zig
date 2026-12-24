@@ -531,7 +531,7 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
     // The files beside the deck name nets, instances and points, and a
     // temporary label a conductor, which every run reads: none adds a layer.
     if (inputs.request) |request| if (request.select) |sel| {
-        out.deck.deck.layers.unread = try reads.unreadOf(arena, &out.deck, &out.strings, sel);
+        out.deck.deck.layers.uses = try reads.usesOf(arena, &out.deck, &out.strings, sel);
     };
     out.provenance.deck_includes = out.deck.deck.includes;
     out.provenance.deck_layermaps = out.deck.deck.layermaps;

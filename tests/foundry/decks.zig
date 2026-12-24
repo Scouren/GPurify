@@ -162,7 +162,7 @@ test "foundry ledger: gf180mcu against gf180mcu_fd_pv's KLayout deck" {
         var bytes: std.ArrayList(u8) = .empty;
         try gf180_dies.write(a, d, &bytes);
         try tmp.dir.writeFile(io, .{ .sub_path = file, .data = bytes.items });
-        try layouts.append(a, .{ .name = name, .gds = try tmp.dir.realPathFileAlloc(io, file, a), .style = if (d.fails) .fail else .pass, .label = d.check, .runs = try gfRun(a, script, "dummy_comp,density") });
+        try layouts.append(a, .{ .name = name, .gds = try tmp.dir.realPathFileAlloc(io, file, a), .style = if (d.fails) .fail else .pass, .label = d.check, .runs = try gfRun(a, script, if (std.mem.eql(u8, d.check, "DF.2b")) "comp" else "dummy_comp,density") });
     }
     const sc = try checkout(a, "gf180mcu_fd_sc_mcu7t5v0");
     // A sheet of cells is no die: density, and the fill of the gaps in its

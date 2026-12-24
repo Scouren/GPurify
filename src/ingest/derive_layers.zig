@@ -113,7 +113,9 @@ const Pass = struct {
         if (edge_layer) return d.store.appendEdges(d.gpa, layer, d.edges.items);
         // Its rings lie as the store holds them: each outer, then its holes.
         const f = &d.folded;
-        try d.store.appendLayer(d.gpa, layer, f.verts_x.items, f.verts_y.items, f.ring_vert_start.items, f.ring_vert_len.items);
+        if (d.forms.passes(layer)) {
+            try d.store.skip(d.gpa, layer);
+        } else try d.store.appendLayer(d.gpa, layer, f.verts_x.items, f.verts_y.items, f.ring_vert_start.items, f.ring_vert_len.items);
         // At other angles a merge depends on where the operands were cut.
         if (!d.store.isUncomputed(layer)) d.forms.keep(layer, f, f.isRectilinear() and givesMerged(op));
     }
@@ -136,11 +138,10 @@ const Pass = struct {
         // is checked here; a polygon operand's is checked by validation.
         for (operands) |id| if (d.store.isUncomputed(id)) return error.Uncomputed;
         const gpa = d.gpa;
+        // The one edge operation whose receiver is a polygon layer.
+        if (op == .edges) return derive.edgesInto(gpa, try d.merged(operands[0], &d.operand), &d.edges);
         const receiver = d.store.edgesOnLayer(operands[0]);
         switch (op) {
-            .edges => {
-                try derive.edgesInto(gpa, try d.merged(operands[0], &d.operand), &d.edges);
-            },
             .@"and", .@"or", .not => {
                 const how: derive.EdgeOp = switch (op) {
                     .@"and" => .@"and",
@@ -168,7 +169,7 @@ const Pass = struct {
                 }
             },
             // The parser gives an edge result only to the edge operations above.
-            .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
+            .edges, .sized, .gaps, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .extent, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .with_text, .texts_outside, .extended, .in_cells, .placements, .nets, .nets_touching, .supply_nets, .decompose => unreachable,
         }
     }
 
@@ -328,7 +329,8 @@ const TextPoint = struct { x: Dbu, y: Dbu, row: u32 };
 /// memory, is in no cell. A layer that cannot be computed (an operand that
 /// was not, `sized` past the domain, an invalid operand) is marked
 /// (`GeometryStore.markUncomputed`), never an error. A layer the run does
-/// not read (`LayerTable.unread`) is not computed, and reading it stops
+/// not read (`LayerTable.uses`) is not computed, and one only this pass
+/// reads is freed after its last reader: reading either stops
 /// (`GeometryStore.skip`).
 pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const LayerTable, provenance: *const Provenance, strings: *const StrTable, cell_tags: []const u64) Allocator.Error!void {
     assert(store.layerCount() == layers.len());
@@ -347,7 +349,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         const bits = [2]u64{ @as(u64, 1) << selection, @as(u64, 1) << placement };
         selection +%= @intFromBool(op == .in_cells);
         placement +%= @intFromBool(op == .placements);
-        if (layers.isUnread(layer)) {
+        if (layers.useOf(layer) == .none) {
             try store.skip(gpa, layer);
             continue;
         }
@@ -377,7 +379,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
     // Fail closed for a caller that never extracts: every rule reading one refuses.
     for (first_net..layers.len()) |i| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
-        if (layers.isUnread(layer)) try store.skip(gpa, layer) else try store.markUncomputed(gpa, layer);
+        if (layers.useOf(layer) == .none) try store.skip(gpa, layer) else try store.markUncomputed(gpa, layer);
     }
 }
 
@@ -398,7 +400,7 @@ pub fn deriveNetLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const
     for (first..layers.len(), picks.start[0 .. picks.start.len - 1], picks.start[1..]) |i, lo, hi| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
         defer d.forms.release(gpa, layers, layer);
-        if (layers.isUnread(layer)) continue;
+        if (layers.useOf(layer) == .none) continue;
         assert(store.isUncomputed(layer) and store.polysOnLayer(layer).len() == 0);
         store.clearUncomputed(layer);
         const op = layers.op(layer).?;

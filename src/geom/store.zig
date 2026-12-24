@@ -75,7 +75,7 @@ pub const GeometryStore = struct {
     edge_layer_start: std.ArrayList(u32) = .empty,
     /// Derived layers that could not be computed; each stays empty.
     uncomputed: std.ArrayList(LayerId) = .empty,
-    /// Whether each layer was left out because nothing reads it (`skip`);
+    /// Whether each layer was left out because nothing will read it (`skip`);
     /// empty when none was.
     skipped: std.ArrayList(bool) = .empty,
 
@@ -162,9 +162,10 @@ pub const GeometryStore = struct {
         return std.sort.binarySearch(LayerId, s.uncomputed.items, layer, orderLayer) != null;
     }
 
-    /// Leaves out a derived layer the run said nothing reads: it holds
-    /// nothing, and a reader stops the run, in every build mode, rather
-    /// than find it empty. Asserts the layer holds nothing yet.
+    /// Leaves out a derived layer the run said nothing reads, or nothing but
+    /// the layers already made from it: it holds nothing, and a reader stops
+    /// the run, in every build mode, rather than find it empty. Asserts the
+    /// layer holds nothing yet.
     pub fn skip(s: *GeometryStore, gpa: Allocator, layer: LayerId) Allocator.Error!void {
         assert(s.polysOnLayer(layer).len() == 0 and s.edgesOnLayer(layer).len == 0);
         if (s.skipped.items.len == 0) try s.skipped.appendNTimes(gpa, false, s.layerCount());
@@ -372,7 +373,7 @@ pub const GeometryStoreBuilder = struct {
 /// The run said nothing reads `layer`, so what it would hold is not known.
 fn stopOnSkipped(layer: LayerId) noreturn {
     @branchHint(.cold);
-    std.debug.panic("derived layer {d} is read, and was left out as one nothing reads", .{@backingInt(layer)});
+    std.debug.panic("derived layer {d} is read, and this run left it out as one nothing would read", .{@backingInt(layer)});
 }
 
 fn orderLayer(a: LayerId, b: LayerId) std.math.Order {

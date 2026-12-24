@@ -11,7 +11,8 @@
 //!    polygon's instance; every instance checked to be its master moved;
 //! 3. `routes`: the engines the run uses and how far their values read;
 //! 4. `pieces.piecesInto`, `homes.homesInto`: each net's home, an instance or the top (a net
-//!    its own label names, field-solved and field-adjacent nets stay);
+//!    its own label names, a recognised capacitor's, field-solved and
+//!    field-adjacent nets stay);
 //! 5. `classes.classesInto`: each master's nets, internal or boundary;
 //!    a net no master holds whole at every placement joins the context;
 //! 6. per stack (nominal, then each corner) each master's representative
@@ -49,6 +50,7 @@ const StageStatus = run_.StageStatus;
 const checks_pex = @import("../checks_pex.zig");
 const pex_patterns = @import("../pex_patterns.zig");
 const pex_select = @import("../pex_select.zig");
+const pex_capacitors = @import("../pex_capacitors.zig");
 const pex_corners = @import("../pex_corners.zig");
 const pex_unstated = @import("../pex_unstated.zig");
 const subckt_build = @import("../subckt_build.zig");
@@ -128,6 +130,8 @@ const Extraction = struct {
     class_keep: []const bool,
     field: []const u32,
     random_walk: ?f64,
+    /// The recognised capacitors: their nets are all the context's.
+    capacitors: extract.capacitors.Capacitors,
     reach: routes.Reaches,
     pieces: *const pieces.Pieces,
     root: hier.CellId,
@@ -173,7 +177,7 @@ const Extraction = struct {
         var touched: []bool = &.{};
         for (raw, stacks, 0..) |*r, s, k| {
             r.* = .empty;
-            if (try x.extractOn(&sub, s, r)) |stop| return stop;
+            if (try x.extractOn(&sub, .{}, s, r)) |stop| return stop;
             if (k == 0) {
                 touched = try x.scratch.alloc(bool, r.nodeCount());
                 @memset(touched, false);
@@ -232,7 +236,7 @@ const Extraction = struct {
         try networks.subInto(x.scratch, &x.loaded.store, polys.items, nets.items, net_count, &sub);
         for (out, stacks) |*net, s| {
             var raw: ParasiticNetwork = .empty;
-            if (try x.extractOn(&sub, s, &raw)) |stop| return stop;
+            if (try x.extractOn(&sub, x.capacitors, s, &raw)) |stop| return stop;
             var kept: ParasiticNetwork = .empty;
             const class_of = try x.scratch.dupe(u32, raw.node_net.items);
             for (class_of) |*c| if (role[c.*] != .keep) {
@@ -251,11 +255,13 @@ const Extraction = struct {
         return null;
     }
 
-    /// The closed forms over `sub` on `stack` into `out`; why not.
-    fn extractOn(x: Extraction, sub: *const networks.Sub, stack: *const ingest.deck.ProcessStack, out: *ParasiticNetwork) Allocator.Error!?[]const u8 {
+    /// The closed forms over `sub` on `stack` into `out`, `capacitors` told
+    /// by its nets; why not.
+    fn extractOn(x: Extraction, sub: *const networks.Sub, capacitors: extract.capacitors.Capacitors, stack: *const ingest.deck.ProcessStack, out: *ParasiticNetwork) Allocator.Error!?[]const u8 {
         var p = x.problem;
         p.store = &sub.store;
         p.nets = &sub.nets;
+        p.capacitors = capacitors;
         p.stack = checks_pex.stackOf(stack);
         var refusal: extract.analytical.Refusal = .{};
         extract.analytical.extractInto(x.scratch, p, out, &refusal) catch |err| return switch (err) {
@@ -366,7 +372,8 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     for (conn.conductors) |layer| if (loaded.store.polysOnLayer(layer).len() > 0) try drawn.append(scratch, layer);
     const widest = routes.reachOf(engines.items, routes.couplingReach(stacks, drawn.items, halo, per_um), table_reach);
     const reach = routes.reachesInto(engines.items, stacks, layers, try unread(scratch, conn), halo, per_um, widest, try scratch.alloc(?geom.Dbu, layers.len));
-    // Homes: labelled nets and the field's stay at the top.
+    // Homes: labelled nets, the field's and a recognised capacitor's, whose
+    // coupling is told by its nets, stay at the top.
     const poly_net = extracted.nets.netColumn();
     const forced = try scratch.alloc(bool, net_count);
     const spreads = try scratch.alloc(bool, net_count);
@@ -377,6 +384,10 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     for (extracted.ports.net.items, extracted.ports.name.items) |n, label| {
         if (extracted.ports.netsOf(label).len == 1) forced[@backingInt(n)] = true;
     }
+    const capacitors = try pex_capacitors.capacitorsOf(scratch, loaded, extracted);
+    for (capacitors.nets) |nets_of| for (nets_of) |n| {
+        forced[n] = true;
+    };
     for (engine.nets) |n| {
         forced[n] = true;
         spreads[n] = true;
@@ -409,10 +420,10 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     if (try pex_select.keptNetsInto(run_arena, loaded, extracted, keep) != null) return refused;
     const class_keep = try classKeep(scratch, &o, &cls, keep) orelse return "`pex_select` keeps a net at one placement of a cell and drops it at another";
     // Each stack's networks, then the flat one.
-    const x: Extraction = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .problem = problem, .o = &o, .cls = &cls, .home = home, .keep = keep, .class_keep = class_keep, .field = engine.nets, .random_walk = random_walk, .reach = reach, .pieces = &pieces_, .root = hs.roots.items[0] };
+    const x: Extraction = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .problem = problem, .o = &o, .cls = &cls, .home = home, .keep = keep, .class_keep = class_keep, .field = engine.nets, .random_walk = random_walk, .capacitors = capacitors, .reach = reach, .pieces = &pieces_, .root = hs.roots.items[0] };
     var hp: HierPex = .{};
     if (try x.run(stacks, tables, lib, &hp)) |stop| return stop;
-    const notes = try pex_unstated.notesOf(run_arena, loaded, extracted, unstated);
+    const notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, unstated), try pex_capacitors.notesOf(run_arena, capacitors, engine.nets) });
     try commit(scratch, run_arena, loaded, &hp, net_count, engine, notes, out);
     out.pex_trace = .{ .masters = o.masterCount(), .instances = o.instanceCount(), .top_nets = countTop(home, &nets), .internal_nets = countInternal(&o, &cls), .reach = widest };
     return null;

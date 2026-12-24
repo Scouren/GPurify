@@ -1,7 +1,7 @@
 //! Which derived layers a run reads, so load computes no other: LVS on
 //! ihp_sg13g2 reads 115 of its 965. In: the compiled deck and what the run
-//! selects. Out: `LayerTable.unread`, one flag per layer, and the refusal
-//! of a run that reads a layer its load left out.
+//! selects. Out: `LayerTable.uses`, one per layer, and the refusal of a run
+//! that reads a layer its load left out or did not keep.
 //!
 //! No list of readers is kept. The deck itself is walked by its type
 //! (`Walk.value`), every field of every table: a layer id, or a string
@@ -9,14 +9,15 @@
 //! therefore a reader from the day it is added, and one of a type the walk
 //! does not know does not compile. Only two things are left out: the layer
 //! table, which names every layer, and the rows of the rules the run does
-//! not select. What a read layer is made from is read too.
+//! not select. What a read layer is made from is read too, for that alone:
+//! the derivation frees it after the last layer made from it.
 //!
 //! A reader this walk still misses stops the run: a layer left out is
-//! marked in the store, whose accessors refuse it in every build mode
-//! (`GeometryStore.skip`).
+//! marked in the store, as is one freed, and its accessors refuse both in
+//! every build mode (`GeometryStore.skip`).
 //!
 //! Six questions:
-//! 1. In/out: deck tables to one flag per layer.
+//! 1. In/out: deck tables to one `Use` per layer.
 //! 2. How many: a deck's rows, once a load; at most 65,535 layers.
 //! 3. How wide: a byte a layer.
 //! 4. Access: by layer id, once a layer in each derivation.
@@ -25,7 +26,7 @@
 //!
 //! Contents:
 //! - `pub const Select = struct`
-//! - `pub fn unreadOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: Select) Allocator.Error![]const bool`
+//! - `pub fn usesOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: Select) Allocator.Error![]const Use`
 //! - `pub fn refusal(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: ?Select) Allocator.Error!?[]const u8`
 
 const std = @import("std");
@@ -41,6 +42,7 @@ const erc_kinds = check.erc.kinds;
 const ingest_deck = @import("ingest").deck;
 const Deck = ingest_deck.Deck;
 const LayerTable = ingest_deck.LayerTable;
+const Use = LayerTable.Use;
 
 /// What a run selects, as far as the layers it reads are concerned.
 pub const Select = struct {
@@ -72,18 +74,18 @@ pub const Select = struct {
 /// No layer: an id past every table's.
 const no_layer: LayerId = @fromBackingInt(std.math.maxInt(u16));
 
-/// The walk's marks: `read[l]` once anything walked names layer `l`.
+/// The walk's marks: `uses[l]` is `check` once anything walked names layer `l`.
 const Walk = struct {
     strings: *const StrTable,
     layers: *const LayerTable,
-    read: []bool,
+    uses: []Use,
     /// The layer each string names, `no_layer` for the rest.
     of_name: []LayerId,
 
     /// Marks `layer`. An unused slot of a fixed array may hold any id, so
     /// one past the table is none.
     fn mark(w: *Walk, layer: LayerId) void {
-        if (@backingInt(layer) < w.read.len) w.read[@backingInt(layer)] = true;
+        if (@backingInt(layer) < w.uses.len) w.uses[@backingInt(layer)] = .check;
     }
 
     /// Marks every layer `v` names, whatever holds the name.
@@ -114,16 +116,17 @@ const Walk = struct {
     }
 };
 
-/// Per layer, whether nothing a run of `cd` under `sel` reads it. A drawn
-/// layer is always read. Empty when every layer is: also for a deck with
-/// custom rules, whose code may read any.
-pub fn unreadOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: Select) Allocator.Error![]const bool {
+/// Per layer, what a run of `cd` under `sel` reads it for: `check` when
+/// the deck names it, `operand` when only the layers made from it do, `none`
+/// otherwise. A drawn layer is always `check`. Empty when every layer is:
+/// also for a deck with custom rules, whose code may read any.
+pub fn usesOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: Select) Allocator.Error![]const Use {
     if (cd.custom.items.len != 0) return &.{};
     const deck = &cd.deck;
     const layers = &deck.layers;
-    const read = try arena.alloc(bool, layers.len());
-    for (read, 0..) |*r, l| r.* = l < layers.derived_start;
-    var w: Walk = .{ .strings = strings, .layers = layers, .read = read, .of_name = try arena.alloc(LayerId, strings.count()) };
+    const uses = try arena.alloc(Use, layers.len());
+    for (uses, 0..) |*u, l| u.* = if (l < layers.derived_start) .check else .none;
+    var w: Walk = .{ .strings = strings, .layers = layers, .uses = uses, .of_name = try arena.alloc(LayerId, strings.count()) };
     @memset(w.of_name, no_layer);
     for (layers.names.items, 0..) |name, l| w.of_name[@backingInt(name)] = @fromBackingInt(@as(u16, @intCast(l)));
 
@@ -145,25 +148,23 @@ pub fn unreadOf(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTa
     var l = layers.len();
     while (l > layers.derived_start) {
         l -= 1;
-        if (read[l]) for (layers.operands(@fromBackingInt(@as(u16, @intCast(l))))) |o| {
+        if (uses[l] != .none) for (layers.operands(@fromBackingInt(@as(u16, @intCast(l))))) |o| {
             assert(@backingInt(o) < l);
-            read[@backingInt(o)] = true;
+            if (uses[@backingInt(o)] == .none) uses[@backingInt(o)] = .operand;
         };
     }
-    if (std.mem.findScalar(bool, read, false) == null) return &.{};
-    for (read) |*r| r.* = !r.*;
-    return read;
+    return if (std.mem.allEqual(Use, uses, .check)) &.{} else uses;
 }
 
 /// Why a run under `sel` cannot use what was loaded: it reads a layer the
-/// load left out (`cd.deck.layers.unread`), named. Null when it can. A null
-/// `sel` may read any layer.
+/// load left out or did not keep (`cd.deck.layers.uses`), named. Null when
+/// it can. A null `sel` may read any layer.
 pub fn refusal(arena: Allocator, cd: *const CompiledDeck, strings: *const StrTable, sel: ?Select) Allocator.Error!?[]const u8 {
-    const out = cd.deck.layers.unread;
-    if (out.len == 0) return null;
-    assert(out.len == cd.deck.layers.len());
-    const unread: []const bool = if (sel) |s| try unreadOf(arena, cd, strings, s) else &.{};
-    for (out, 0..) |left_out, l| if (left_out and (unread.len == 0 or !unread[l])) {
+    const loaded = cd.deck.layers.uses;
+    if (loaded.len == 0) return null;
+    assert(loaded.len == cd.deck.layers.len());
+    const uses: []const Use = if (sel) |s| try usesOf(arena, cd, strings, s) else &.{};
+    for (loaded, 0..) |had, l| if (@backingInt(had) < @backingInt(if (uses.len == 0) .check else uses[l])) {
         const name = cd.deck.layers.name(@fromBackingInt(@as(u16, @intCast(l))));
         return try std.fmt.allocPrint(arena, "the layout was loaded for other checks: derived layer `{s}`, which this run reads, was left out", .{strings.resolve(name)});
     };

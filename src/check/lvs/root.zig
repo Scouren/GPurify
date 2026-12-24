@@ -18,7 +18,7 @@
 //! 7. `compareTraced` (compare.zig), itself a spine: on the reference
 //!    `applyConventions` (conventions.zig), `dropUnextractedBulk`,
 //!    `filterUnusedBy`, `dropIgnoredDevices`, `filterDevices` (filter.zig),
-//!    `sortStressPair`, `protectLabelled`; on the layout `filterUnused`,
+//!    `sortStressPair`, `sortPlateSides`, `protectLabelled`; on the layout `filterUnused`,
 //!    `dropIgnoredDevices`, `filterDevices`, `renameTraced` (trace.zig),
 //!    `keepDeclaredParams`; both sides `dropIgnoredParams`,
 //!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs

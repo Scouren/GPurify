@@ -12,7 +12,9 @@
 //! `std.Thread` per block (0.18 has no `std.Thread.Pool`). Rust used f64 lanes
 //! for SIMD; integers are as exact and lower everywhere. A pair with a non-axis
 //! edge reads -1 from the body and is measured on the host by
-//! `rects.polyDist2`.
+//! `rects.polyDist2`. The body tests every edge of one ring against every
+//! edge of the other; the CPU bounds runs of a long ring's edges first
+//! (`prunedDist2`), for the same bits.
 //!
 //! Contents:
 //! - `pub const gap_cap: i64`
@@ -28,12 +30,14 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const g = @import("gompute");
 const geom = @import("geom");
+const Bbox = geom.Bbox;
 const Dbu = geom.Dbu;
 const DbuArea = geom.DbuArea;
 const Device = geom.Device;
 const GeometryStore = geom.GeometryStore;
 const ResidentStore = geom.ResidentStore;
 const Pair = geom.index.Pair;
+const Ring = geom.Ring;
 const polyDist2 = @import("../rects.zig").polyDist2;
 
 /// Gaps are clamped here so `gx² + gy²` is exact in an `i64` (and in f64:
@@ -51,6 +55,63 @@ pub const GpuError = Allocator.Error || g.Error || error{
 
 /// Lanes per device block.
 const block = 256;
+
+/// Edge pairs up to which `cappedDist2` tests them all: bounding the runs
+/// of two rings costs about as much as this many tests.
+const direct = 512;
+
+/// A ring's edges are bounded in at most `runs_max` runs of `run_min` or
+/// more, so a pair's bounds lie on the stack.
+const runs_max = 64;
+const run_min = 16;
+
+/// A ring's edges in runs of `per`, the last one shorter, and each run's box.
+const Runs = struct {
+    box: [runs_max]Bbox,
+    count: usize,
+    per: usize,
+    len: usize,
+    rectilinear: bool,
+
+    fn of(r: Ring) Runs {
+        const n = r.xs.len;
+        assert(n > 0);
+        const per = @max(run_min, std.math.divCeil(usize, n, runs_max) catch unreachable);
+        var out: Runs = .{ .box = undefined, .count = std.math.divCeil(usize, n, per) catch unreachable, .per = per, .len = n, .rectilinear = isRectilinear(0, @intCast(n), r.xs, r.ys) };
+        assert(out.count <= runs_max);
+        for (out.box[0..out.count], 0..) |*box, k| {
+            const e = out.edges(k);
+            box.* = .ofPoints(r.xs[e[0]..e[1]], r.ys[e[0]..e[1]]);
+            // The run's last edge ends on the vertex after it.
+            const next = if (e[1] == n) 0 else e[1];
+            box.* = box.include(r.xs[next], r.ys[next]);
+        }
+        return out;
+    }
+
+    /// Run `k`'s edges: `[first, past]`.
+    fn edges(r: *const Runs, k: usize) [2]usize {
+        return .{ k * r.per, @min((k + 1) * r.per, r.len) };
+    }
+};
+
+/// The runs of the last rings asked for, one per slot of the row's low
+/// bits: a rail is in a pair with every shape along it, and reading all its
+/// edges for each would cost the length of the block squared.
+const RunMemo = struct {
+    row: [16]u32 = @splat(std.math.maxInt(u32)),
+    runs: [16]Runs = undefined,
+
+    /// Row `row`'s runs, valid until the next call.
+    fn of(m: *RunMemo, store: *const GeometryStore, row: u32) *const Runs {
+        const slot = row % 16;
+        if (m.row[slot] != row) {
+            m.runs[slot] = .of(store.polyVerts(@fromBackingInt(row)));
+            m.row[slot] = row;
+        }
+        return &m.runs[slot];
+    }
+};
 
 /// Squared boundary distance for every pair, into `dists` (cleared and
 /// refilled): exact below `limit²`, and never below `limit²` where the exact
@@ -170,7 +231,59 @@ fn runBlock(store: *const GeometryStore, pairs: []const Pair, out: []i64) void {
     const vl = store.poly_vert_len.items;
     const xs = store.verts_x.items;
     const ys = store.verts_y.items;
-    for (pairs, out) |p, *o| o.* = cappedDist2(@backingInt(p.a), @backingInt(p.b), vs, vl, xs, ys);
+    var memo: [2]RunMemo = @splat(.{});
+    for (pairs, out) |p, *o| {
+        const a = @backingInt(p.a);
+        const b = @backingInt(p.b);
+        o.* = if (@as(u64, vl[a]) * vl[b] <= direct) cappedDist2(a, b, vs, vl, xs, ys) else prunedDist2(store.polyVerts(p.a), memo[0].of(store, a), store.polyVerts(p.b), memo[1].of(store, b));
+    }
+}
+
+/// `cappedDist2` of two rings, the same bits, testing the edges of two runs
+/// only when their boxes lie closer than the nearest edges found, the
+/// nearest two runs first. Two long neighbours (a power rail and the wires
+/// beside it) meet at a few runs out of many.
+fn prunedDist2(a: Ring, ra: *const Runs, b: Ring, rb: *const Runs) i64 {
+    if (!ra.rectilinear or !rb.rectilinear) return -1;
+    var first: [2]usize = .{ 0, 0 };
+    var least: i64 = std.math.maxInt(i64);
+    for (ra.box[0..ra.count], 0..) |p, i| for (rb.box[0..rb.count], 0..) |q, k| {
+        const gap = cappedGap2(p, q);
+        if (gap < least) {
+            least = gap;
+            first = .{ i, k };
+        }
+    };
+    var best = nearestOf(a, ra.edges(first[0]), b, rb.edges(first[1]), std.math.maxInt(i64));
+    assert(best >= least);
+    for (ra.box[0..ra.count], 0..) |p, i| for (rb.box[0..rb.count], 0..) |q, k| {
+        if (cappedGap2(p, q) < best) best = nearestOf(a, ra.edges(i), b, rb.edges(k), best);
+    };
+    return best;
+}
+
+/// The least `cappedGap2` of the edges `of_a` of `a` and `of_b` of `b`, or
+/// `best` when none is under it.
+fn nearestOf(a: Ring, of_a: [2]usize, b: Ring, of_b: [2]usize, best: i64) i64 {
+    var least = best;
+    for (of_a[0]..of_a[1]) |i| {
+        const p = edgeBox(a, i);
+        for (of_b[0]..of_b[1]) |k| least = @min(least, cappedGap2(p, edgeBox(b, k)));
+    }
+    return least;
+}
+
+/// The box of the edge from vertex `i` of `r`.
+fn edgeBox(r: Ring, i: usize) Bbox {
+    const j = if (i + 1 == r.xs.len) 0 else i + 1;
+    return .{ .xlo = @min(r.xs[i], r.xs[j]), .ylo = @min(r.ys[i], r.ys[j]), .xhi = @max(r.xs[i], r.xs[j]), .yhi = @max(r.ys[i], r.ys[j]) };
+}
+
+/// The squared distance of two boxes, each gap clamped to `gap_cap`.
+fn cappedGap2(p: Bbox, q: Bbox) i64 {
+    const gx = std.math.clamp(@max(p.xlo, q.xlo) - @min(p.xhi, q.xhi), 0, gap_cap);
+    const gy = std.math.clamp(@max(p.ylo, q.ylo) - @min(p.yhi, q.yhi), 0, gap_cap);
+    return gx * gx + gy * gy;
 }
 
 /// Every edge axis-aligned (or zero-length).

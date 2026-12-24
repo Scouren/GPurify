@@ -20,6 +20,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.unwritten.append(b.arena, .{ .id = "diode.unrecognised", .layers = &.{ "diode_other", "diode_untapped", "well_diode_mk", "mdiode", "schottky_diode", "zener" }, .what = .devices, .names = &.{ "a P+ diode in an untapped Nwell", "diode_nw2ps_*", "diode_pw2dw_*", "diode_dw2ps_*", "sc_diode", "the Zener diode" } });
     try b.doc.unwritten.append(b.arena, .{ .id = "bjt.unrecognised", .layers = &.{ "drc_bjt", "lvs_bjt" }, .what = .devices, .names = &.{ "npn_*", "pnp_*" } });
     try b.doc.unwritten.append(b.arena, .{ .id = "ldmos.unrecognised", .layers = &.{ "ldmos_xtor", "mvsd", "mvpsd", "lvs_drain" }, .what = .devices, .names = &.{ "nfet_10v0_asym", "pfet_10v0_asym" } });
-    try b.doc.unwritten.append(b.arena, .{ .id = "passive.unrecognised", .layers = &.{ "metal4_res", "metal5_res", "hvpolyrs", "fhres", "cap_mk", "mim_l_mk", "ind_mk" }, .what = .devices, .names = &.{ "rm4", "rm5", "the high-voltage and high-sheet poly resistors", "cap_mim_*", "the inductors" } });
+    try b.doc.unwritten.append(b.arena, .{ .id = "passive.unrecognised", .layers = &.{ "metal4_res", "metal5_res", "hvpolyrs", "fhres", "mim_other", "ind_mk" }, .what = .devices, .names = &.{ "rm4", "rm5", "the high-voltage and high-sheet poly resistors", "a FuseTop plate without both CAP_MK and MIM_L_MK", "the inductors" } });
     try b.doc.unwritten.append(b.arena, .{ .id = "rf.unrecognised", .layers = &.{"lvs_rf"}, .what = .devices, .names = &.{"the RF transistors"} });
 }

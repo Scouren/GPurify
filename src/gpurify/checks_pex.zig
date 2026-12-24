@@ -62,6 +62,7 @@ const pex_exclude = @import("pex_exclude.zig");
 const pex_resistance = @import("pex_resistance.zig");
 const pex_inner = @import("pex_inner.zig");
 const pex_effects = @import("pex_effects.zig");
+const pex_capacitors = @import("pex_capacitors.zig");
 const pex_patterns = @import("pex_patterns.zig");
 const pex_fill = @import("pex_fill.zig");
 const pex_unstated = @import("pex_unstated.zig");
@@ -110,6 +111,8 @@ const Pex = struct {
     patterns: ?pex_patterns.Tables = null,
     /// The virtual fill's nets, after the design's (pex_fill.zig).
     virtual: []const extract.fill.Fill = &.{},
+    /// The recognised capacitors, whose own coupling is theirs.
+    capacitors: extract.capacitors.Capacitors = .{},
 
     /// One stack's network in the run arena, or null with `why` set.
     fn network(p: Pex, stack_in: *const ProcessStack, why: *[]const u8) Allocator.Error!?ParasiticNetwork {
@@ -139,7 +142,7 @@ const Pex = struct {
         const fills = try p.fillNets();
         var net: ParasiticNetwork = .empty;
         var refusal: extract.analytical.Refusal = .{ .layer = @fromBackingInt(0) };
-        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.bare, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded), .absent = try pex_fill.ignoredOf(scratch, fills) }, &net, &refusal) catch |err| {
+        extract.analytical.extractInto(scratch, .{ .store = p.store, .nets = p.nets, .conductors = conn.conductors, .global = conn.bare, .vias = vias, .stack = stack, .halo = halo, .grid = grid, .resistance = resistance, .effects = p.effects, .clamps = p.clamps, .patterns = if (p.patterns) |t| t.table else null, .cut_laws = cut_laws.items, .fill = try pex_fill.layersOf(scratch, loaded), .absent = try pex_fill.ignoredOf(scratch, fills), .capacitors = p.capacitors }, &net, &refusal) catch |err| {
             why.* = try pexRefusal(p.run_arena, loaded, err, refusal.layer);
             return null;
         };
@@ -294,6 +297,7 @@ const Pex = struct {
             return null;
         };
         extract.fill.dropBetween(net, p.selected, in_field.items);
+        try extract.capacitors.keepClosedForm(scratch, p.capacitors, net, &solved);
         try extract.quasistatic.overlay(scratch, net, &solved);
     }
 
@@ -396,7 +400,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     var nets: extract.NetPolys = .empty;
     try nets.buildInto(scratch, extracted.nets.netColumn(), extracted.nets.netCount());
     var clamps: extract.process.Clamps = .{};
-    var pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = &loaded.store, .poly_net = extracted.nets.netColumn(), .nets = &nets, .selected = unique, .random_walk = random_walk, .effects = try pex_effects.effectsOf(scratch, loaded), .clamps = &clamps };
+    var pex: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = &loaded.store, .poly_net = extracted.nets.netColumn(), .nets = &nets, .selected = unique, .random_walk = random_walk, .effects = try pex_effects.effectsOf(scratch, loaded), .clamps = &clamps, .capacitors = try pex_capacitors.capacitorsOf(run_arena, loaded, extracted) };
     switch (try pex_exclude.excludedShapes(run_arena, loaded, extracted)) {
         .none => {},
         .refused => |why| return .{ .refused = why },
@@ -431,7 +435,7 @@ pub fn runPex(scratch: Allocator, run_arena: Allocator, device: Device, loaded: 
     if (!try pex_patterns.engineInto(scratch, run_arena, loaded, extracted, problem, unique, &engine, &why)) return .{ .refused = why };
     pex.selected = engine.nets;
     const nominal = try pex.network(&deck.stack, &why) orelse return .{ .refused = why };
-    const left_out = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, try pex.unstatedNets()), try pex_inner.finNotes(run_arena, loaded, &extracted.devices) });
+    const left_out = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, try pex.unstatedNets()), try pex_capacitors.notesOf(run_arena, pex.capacitors, pex.selected), try pex_inner.finNotes(run_arena, loaded, &extracted.devices) });
     var solved_loops: ?run_.Loops = null;
     if (loops.signals.len > 0) if (!try pex.loops(&deck.stack, loops, &solved_loops, &why)) return .{ .refused = why };
     var corners: std.ArrayList(run_.Corner) = .empty;
@@ -485,7 +489,7 @@ pub fn fieldOverlay(scratch: Allocator, run_arena: Allocator, device: Device, lo
     assert(shapes.selected.len != 0 and shapes.poly_net.len == shapes.store.polyCount());
     assert(loaded.deck.deck.pex_models.fill.items.len == 0);
     const conn = &loaded.deck.deck.connectivity;
-    const p: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = shapes.store, .poly_net = shapes.poly_net, .nets = shapes.nets, .selected = shapes.selected, .random_walk = random_walk };
+    const p: Pex = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .store = shapes.store, .poly_net = shapes.poly_net, .nets = shapes.nets, .selected = shapes.selected, .random_walk = random_walk, .capacitors = try pex_capacitors.capacitorsOf(scratch, loaded, extracted) };
     return p.fieldSolve(stackOf(stack), .{ .cut = conn.via_cut, .connects = conn.via_connects }, net, why);
 }
 

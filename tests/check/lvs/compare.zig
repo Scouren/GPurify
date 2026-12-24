@@ -450,6 +450,43 @@ test "a measure is compared only on the models the reference declares it for" {
     try expectSameOf(&layout, &b, common.decisive(), &.{pm(1, 1, area, 2.0, 3.0)});
 }
 
+test "a plate's sides have no order, a transistor's do" {
+    // Oracle: the drawing. A plate 5 by 12 is the plate 12 by 5, so either
+    // card is the layout's; a plate 5 by 11 is not, whichever way it is
+    // written. A transistor's width is not its length.
+    const build = struct {
+        fn f(kind: DeviceKind, w: f64, l: f64) !Graph {
+            var b = common.GraphBuilder.init(4);
+            defer b.deinit();
+            const sides = [_]common.P{ .{ width, w }, .{ common.length, l } };
+            if (kind == .capacitor) _ = try b.deviceWithParams(.capacitor, common.res, &.{ .{ .{ .pin = 0 }, 0 }, .{ .{ .pin = 1 }, 1 } }, &sides);
+            if (kind == .mos) _ = try b.deviceWithParams(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, 3 } }, &sides);
+            return b.finish();
+        }
+    }.f;
+    var o = common.decisive();
+    o.params.width = width;
+    o.params.length = common.length;
+    var layout = try build(.capacitor, 5, 12);
+    defer layout.deinit(gpa);
+    for ([_][2]f64{ .{ 5, 12 }, .{ 12, 5 } }) |s| {
+        var same = try build(.capacitor, s[0], s[1]);
+        defer same.deinit(gpa);
+        try expectMatchOf(&layout, &same, o);
+        try expectMatchOf(&same, &layout, o);
+    }
+    for ([_][2]f64{ .{ 5, 11 }, .{ 11, 5 } }) |s| {
+        var other = try build(.capacitor, s[0], s[1]);
+        defer other.deinit(gpa);
+        try expectSameOf(&layout, &other, o, &.{pm(0, 0, common.length, 12, 11)});
+    }
+    var mos = try build(.mos, 5, 12);
+    defer mos.deinit(gpa);
+    var turned = try build(.mos, 12, 5);
+    defer turned.deinit(gpa);
+    try expectNotMatchOf(&mos, &turned, o);
+}
+
 test "a parameter inside tolerance is not a difference" {
     // Oracle: construct-from-answer, the other side of the boundary: half a
     // percent apart under one percent matches.

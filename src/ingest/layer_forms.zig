@@ -1,12 +1,13 @@
 //! The validated and the merged form of a layer, each made once for every
 //! derived layer that reads it. In: the store as the pass over the derived
 //! layers fills it, and the layers each one reads. Out: a form, kept while a
-//! layer still to be computed reads its layer and freed after the last one.
+//! layer still to be computed reads its layer and freed after the last one. A
+//! layer only this pass reads is never stored: its form is all there is of it.
 //!
 //! Contents:
 //! - `pub const LayerForms = struct`, `LayerForms.once(store: *const GeometryStore) LayerForms`,
 //!   `LayerForms.init(gpa: Allocator, store: *const GeometryStore, layers: *const LayerTable, from: usize, to: usize) Allocator.Error!LayerForms`,
-//!   `LayerForms.deinit`,
+//!   `LayerForms.deinit`, `LayerForms.passes(f: *const LayerForms, id: LayerId) bool`,
 //!   `LayerForms.validated(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.keep(f: *LayerForms, at: LayerId, result: *ValidatedLayer, is_merged: bool) void`,
@@ -19,7 +20,9 @@ const geom = @import("geom");
 const LayerId = geom.LayerId;
 const GeometryStore = geom.GeometryStore;
 const ValidatedLayer = geom.ValidatedLayer;
-const LayerTable = @import("deck/layers.zig").LayerTable;
+const layers_mod = @import("deck/layers.zig");
+const LayerTable = layers_mod.LayerTable;
+const DerivedOp = layers_mod.DerivedOp;
 
 /// The forms of the layers one pass reads. Every `at` is the derived layer
 /// being computed, each later in the pass than the one before.
@@ -29,6 +32,8 @@ pub const LayerForms = struct {
     kept: []Kept = &.{},
     /// By layer id: the last layer of the pass that reads it, 0 for none.
     last_reader: []u16 = &.{},
+    /// By layer id: only this pass reads it, so only as a form (`passes`).
+    passing: []bool = &.{},
     /// A validated form no later layer reads, on its way to be merged.
     raw: ValidatedLayer = .empty,
 
@@ -37,28 +42,48 @@ pub const LayerForms = struct {
         return .{ .store = store };
     }
 
-    /// For a pass over the derived layers `from..to` of `layers`.
+    /// For a pass over the derived layers `from..to` of `layers`, whose
+    /// later ones another pass computes from the store.
     pub fn init(gpa: Allocator, store: *const GeometryStore, layers: *const LayerTable, from: usize, to: usize) Allocator.Error!LayerForms {
         assert(from <= to and to <= layers.len());
         const kept = try gpa.alloc(Kept, layers.len());
         errdefer gpa.free(kept);
         @memset(kept, .{});
         const last_reader = try gpa.alloc(u16, layers.len());
+        errdefer gpa.free(last_reader);
         @memset(last_reader, 0);
-        for (from..to) |i| {
-            const reader: u16 = @intCast(i);
-            if (layers.isUnread(@fromBackingInt(reader))) continue;
-            for (layers.operands(@fromBackingInt(reader))) |id| last_reader[@backingInt(id)] = reader;
+        const passing = try gpa.alloc(bool, layers.len());
+        for (passing, 0..) |*p, i| {
+            const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+            p.* = i >= from and i < to and layers.useOf(layer) == .operand and !layers.isEdges(layer);
         }
-        return .{ .store = store, .kept = kept, .last_reader = last_reader };
+        for (from..layers.len()) |i| {
+            const reader: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
+            if (layers.useOf(reader) == .none) continue;
+            const copies = copiesRows(layers.op(reader).?);
+            for (layers.operands(reader)) |id| {
+                // A pass copies no rows of a layer it derives itself: those
+                // may not be stored. The deck's lowering sees to it.
+                assert(!copies or i >= to or @backingInt(id) < from);
+                if (i < to) last_reader[@backingInt(id)] = @intCast(i) else passing[@backingInt(id)] = false;
+            }
+        }
+        return .{ .store = store, .kept = kept, .last_reader = last_reader, .passing = passing };
     }
 
     pub fn deinit(f: *LayerForms, gpa: Allocator) void {
         for (f.kept) |*k| k.deinit(gpa);
         gpa.free(f.kept);
         gpa.free(f.last_reader);
+        gpa.free(f.passing);
         f.raw.deinit(gpa);
         f.* = undefined;
+    }
+
+    /// Whether layer `id` is not to be stored: every layer that reads it is
+    /// of this pass and reads the form `keep` took, freed after the last.
+    pub fn passes(f: *const LayerForms, id: LayerId) bool {
+        return f.passing.len > 0 and f.passing[@backingInt(id)];
     }
 
     /// Layer `id` validated at any angle: kept, or in `scratch` when no
@@ -99,7 +124,7 @@ pub const LayerForms = struct {
         return out;
     }
 
-    /// Takes the result just stored as layer `at` when a later layer reads
+    /// Takes the result just computed as layer `at` when a later layer reads
     /// it, leaving `result` empty: validating it again would give the same
     /// polygons. `is_merged` says whether merging it would, too.
     pub fn keep(f: *LayerForms, at: LayerId, result: *ValidatedLayer, is_merged: bool) void {
@@ -110,7 +135,7 @@ pub const LayerForms = struct {
         result.* = .empty;
     }
 
-    /// Frees the forms `at` was the last to read, once it is stored.
+    /// Frees the forms `at` was the last to read, once it is computed.
     pub fn release(f: *LayerForms, gpa: Allocator, layers: *const LayerTable, at: LayerId) void {
         if (f.kept.len == 0) return;
         for (layers.operands(at)) |id| {
@@ -135,3 +160,14 @@ const Kept = struct {
         k.* = .{};
     }
 };
+
+// ---- private ----
+
+/// Whether `op` copies stored rows, or reads their boxes, in place of a
+/// form: of drawn layers, or for a selection by net of the pass before.
+fn copiesRows(op: DerivedOp) bool {
+    return switch (op) {
+        .in_cells, .placements, .extent, .nets, .nets_touching, .supply_nets => true,
+        .@"and", .@"or", .not, .sized, .gaps, .interacting, .touching, .inside, .outside, .overlapping, .covering, .holes, .extents, .corners, .with_area, .with_width, .with_bbox, .with_holes, .with_rect, .rectangles, .edges, .part, .with_length, .oriented, .with_text, .texts_outside, .extended, .decompose => false,
+    };
+}

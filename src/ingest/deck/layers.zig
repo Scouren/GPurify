@@ -23,7 +23,7 @@
 //!   `LayerTable.op(t: *const LayerTable, layer: LayerId) ?DerivedOp`,
 //!   `LayerTable.operands(t: *const LayerTable, layer: LayerId) []const LayerId`,
 //!   `LayerTable.netStart(t: *const LayerTable) u32`,
-//!   `LayerTable.isUnread(t: *const LayerTable, layer: LayerId) bool`,
+//!   `LayerTable.useOf(t: *const LayerTable, layer: LayerId) Use`,
 //!   `LayerTable.netPatterns(t: *const LayerTable, derived: DerivedOp) []const []const u8`,
 //!   `LayerTable.derivedCount(t: *const LayerTable) u32`,
 //!   `LayerTable.text(t: *const LayerTable, index: u32) []const u8`,
@@ -215,10 +215,19 @@ pub const LayerTable = struct {
     /// `texts_outside` read; every cell's unless stated, since a device's
     /// name lies in the device's own cell.
     select_text_depth: TextDepth = .all,
-    /// Per layer, whether the run reads it not at all, so a derivation
-    /// leaves it out (`isUnread`); empty when every layer is computed. Set
-    /// by a load that knows its run, never by the deck.
-    unread: []const bool = &.{},
+    /// Per layer, what the run reads it for (`useOf`); empty when every
+    /// layer is stored. Set by a load that knows its run, never by the deck.
+    uses: []const Use = &.{},
+
+    /// What a run reads a layer for, the least first.
+    pub const Use = enum(u8) {
+        /// Nothing: a derivation leaves it out.
+        none,
+        /// Making other layers alone: it can go once they are made.
+        operand,
+        /// A check, or anything else that reads the store.
+        check,
+    };
 
     /// The placeholder stream pair of a derived layer.
     pub const derived_stream: [2]u16 = .{ std.math.maxInt(u16), std.math.maxInt(u16) };
@@ -258,11 +267,11 @@ pub const LayerTable = struct {
         try t.operand_start.append(arena, @intCast(t.operand_ids.items.len));
     }
 
-    /// Whether a derivation leaves `layer` out (`unread`); never a drawn one.
-    pub fn isUnread(t: *const LayerTable, layer: LayerId) bool {
-        if (t.unread.len == 0) return false;
-        assert(t.unread.len == t.len());
-        return t.unread[@backingInt(layer)];
+    /// What the run reads `layer` for (`uses`); a drawn one is always stored.
+    pub fn useOf(t: *const LayerTable, layer: LayerId) Use {
+        if (t.uses.len == 0) return .check;
+        assert(t.uses.len == t.len());
+        return t.uses[@backingInt(layer)];
     }
 
     /// The number of layers, drawn, derived and hidden: the layer count a

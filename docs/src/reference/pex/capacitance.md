@@ -197,9 +197,23 @@ layer is the area the two shapes share, not their boxes'. Edges at different ang
 as two rectangles meeting at a corner do not. A layer with an edge at any other angle is refused,
 and `--quasistatic` and the random walk still refuse a 45-degree layer by name.
 
+*Inside a capacitor device.* The model of a recognised `device capacitor` holds the capacitance between
+its plates, so the network does not couple them there again: between the nets and the layers of its
+first two terminals, over its marker, the overlap and the fringe are left out. The fringe beyond the
+marker, the couplings to any other net, the plates' capacitance to ground and their resistance stay. A
+marker the deck cannot bind is no device, and its plates couple. `pex` recognises the devices whether
+or not `lvs` runs, so the network is the same. The layers are the deck's terminals: where a plate is no
+conductor of the deck, as sky130's `capm` and IHP's `MIM`, metal of another net over it still couples
+past it, to the plate below. FastCap on a 2 µm wire of another net across a 10 µm square `capm`: a
+met5 wire has 5.5 % less in total than its field, but 2.27 fF to the bottom plate where the field has
+1.17, and 0.09 to the top one where it has 1.29. A met4 wire there has 43 % less in total, 6.2 of
+10.8 fF, and the capacitor, whose marker two met4 nets then touch, is not recognised at all. A finger capacitor, both terminals on one layer, is not covered: its sidewalls couple in the
+network too.
+
 With `--quasistatic <net>`, GPurify solves the named nets' capacitance from the field instead (see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets)). Their coupling to every
-net that was not field-solved stays in closed form.
+net that was not field-solved stays in closed form. So does the coupling between two solved nets that
+a recognised capacitor joins, as the solve cannot tell it from the device's; a `pex note` says so.
 
 ![Wires a and b on met1, 0.14 µm apart, with c on met2 crossing over them, extracted as a 1.375 fF coupling capacitor between a and b and 37 aF capacitors from c to each](../../diagrams/pex-003.svg)
 

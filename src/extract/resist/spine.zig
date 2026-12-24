@@ -38,6 +38,7 @@ const RectStore = @import("../rects.zig").RectStore;
 const lateral = @import("../lateral.zig");
 const Shares = @import("../shares.zig").Shares;
 const overlap = @import("../overlap.zig");
+const capacitors = @import("../capacitors.zig");
 const analytical = @import("../analytical.zig");
 const pattern = @import("../pattern/root.zig");
 const Problem = analytical.Problem;
@@ -191,6 +192,10 @@ pub fn networkInto(gpa: Allocator, problem: Problem, regions: *const Regions, ou
 
     // `rects.node` is each row's region until the anchors are known.
     rects.absent = problem.absent;
+    var own: capacitors.Own = .{};
+    defer own.deinit(gpa);
+    try own.build(gpa, problem.capacitors, &refusal.layer);
+    rects.own = &own;
     var shares: Shares = try .init(gpa, n);
     defer shares.deinit(gpa);
     try lateral.coupleInto(gpa, &rects, problem, &shares, refusal);

@@ -22,7 +22,7 @@
 //! - `pub const End = struct { row, count, node }`
 //! - `pub const Flag = struct { net, layer, reason }`, `pub const Reason = enum { layer, narrow, close, beside }`
 //! - `pub const Pieces = struct { area, edge, corner, end, flag }`, `deinit`
-//! - `pub const Rects = struct { store, net, node }`
+//! - `pub const Rects = struct { store, net, node, own }`
 //! - `pub fn collectInto(gpa: Allocator, rects: Rects, t: Table, stack: Stack, grid: Grid, out: *Pieces) Allocator.Error!void`
 
 const std = @import("std");
@@ -41,6 +41,8 @@ const Stack = stack_mod.Stack;
 const table_mod = @import("table.zig");
 const Table = table_mod.Table;
 const NodeId = @import("../network.zig").NodeId;
+const Own = @import("../capacitors.zig").Own;
+const trapezoid = @import("../trapezoid.zig");
 
 /// A target on the owner's own net: it shields, and no element is made.
 pub const self: u32 = std.math.maxInt(u32) - 1;
@@ -111,6 +113,8 @@ pub const Rects = struct {
     store: *const GeometryStore,
     net: []const u32,
     node: []const NodeId,
+    /// Where a recognised capacitor's plates do not couple; null: nowhere.
+    own: ?*const Own = null,
 };
 
 /// What every piece reads: the rectangles, the tables, each row's level.
@@ -133,6 +137,20 @@ const Ctx = struct {
     /// `other`'s node as `owner`'s target: `self` on the same net.
     fn target(c: Ctx, owner: u32, other: u32) u32 {
         return if (c.rects.net[other] == c.rects.net[owner]) self else @backingInt(c.rects.node[other]);
+    }
+
+    /// The area of `at` inside a recognised capacitor whose plates are `a`
+    /// and `b`, database units squared; `pieces` is scratch.
+    fn ownArea(c: Ctx, gpa: Allocator, at: Bbox, a: u32, b: u32, pieces: *std.ArrayList(u32)) Allocator.Error!f64 {
+        const own = c.rects.own orelse return 0.0;
+        pieces.clearRetainingCapacity();
+        try own.rowsInAppend(gpa, at, pieces);
+        const layers = [2]LayerId{ c.rects.store.polyLayer(@fromBackingInt(a)), c.rects.store.polyLayer(@fromBackingInt(b)) };
+        var area: f64 = 0.0;
+        for (pieces.items) |piece| {
+            if (own.holds(piece, layers, .{ c.rects.net[a], c.rects.net[b] })) area += trapezoid.overlapArea(own.trapOf(piece), .of(at, .flat));
+        }
+        return area;
     }
 };
 
@@ -197,6 +215,7 @@ const Scratch = struct {
     order: std.ArrayList(u32) = .empty,
     cuts: std.ArrayList(Dbu) = .empty,
     open: std.ArrayList([2]Dbu) = .empty,
+    own: std.ArrayList(u32) = .empty,
 
     fn deinit(s: *Scratch, gpa: Allocator) void {
         s.frags.deinit(gpa);
@@ -204,6 +223,7 @@ const Scratch = struct {
         s.order.deinit(gpa);
         s.cuts.deinit(gpa);
         s.open.deinit(gpa);
+        s.own.deinit(gpa);
     }
 };
 
@@ -321,7 +341,7 @@ fn areaInto(gpa: Allocator, c: Ctx, r: u32, row: u16, s: *Scratch, out: *Pieces)
         const qb = c.box(q);
         const pair = table_mod.pairOf(c.t, row, c.rowOfRect(q)) orelse no_pair;
         s.next.clearRetainingCapacity();
-        var covered: i128 = 0;
+        var covered: f64 = 0.0; // exact: every area is a multiple of 1/8
         for (s.frags.items) |f| {
             const o = f.intersection(qb) orelse {
                 try s.next.append(gpa, f);
@@ -331,12 +351,12 @@ fn areaInto(gpa: Allocator, c: Ctx, r: u32, row: u16, s: *Scratch, out: *Pieces)
                 try s.next.append(gpa, f);
                 continue;
             }
-            covered += o.area();
+            covered += @as(f64, @floatFromInt(o.area())) - try c.ownArea(gpa, o, r, q, &s.own);
             try subtractInto(gpa, f, o, &s.next);
         }
         std.mem.swap(std.ArrayList(Bbox), &s.frags, &s.next);
         const other = c.target(r, q);
-        if (covered > 0 and other != self and pair != no_pair) try out.area.append(gpa, .{ .row = row, .pair = pair, .area_um2 = @as(f64, @floatFromInt(covered)) * um2, .node = @backingInt(c.rects.node[r]), .other = other });
+        if (covered > 0.0 and other != self and pair != no_pair) try out.area.append(gpa, .{ .row = row, .pair = pair, .area_um2 = covered * um2, .node = @backingInt(c.rects.node[r]), .other = other });
     }
     var bare: i128 = 0;
     for (s.frags.items) |f| bare += f.area();
