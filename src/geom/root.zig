@@ -31,7 +31,7 @@
 //! - `relation`: `pairThreshold2`, `projectedReach2`, `pairThresholdAny`, `rightOfTwice2`
 //! - `diagonal`: `isDiagonal`, `edgesInto`, `narrowestWidth`, `spaceTwice2` (D03)
 //! - `arc`: `segments`, `errorBound`, `point`, `circleInto`, `capInto` (circles and round ends as rings, D02)
-//! - `width`: `narrowestFacing`, `narrowestWidth`, `narrowestWidth2`, `narrowestNeck`, `narrowestPair2`, `narrowestPairAny`, `polyEdges`
+//! - `width`: `narrowestFacing`, `narrowestWidth`, `narrowestWidth2`, `narrowestUnder`, `narrowestNeck`, `narrowestPair2`, `narrowestPairAny`, `polyEdges`
 //! - `boolean`: `unionInto`, `intersectionInto`, `subtractionInto`, `canonicalRingsInto`
 //! - `derive`: sizing, selections, holes, extents and edge layers (derive/)
 //! - `hier`: `HierStore`, `CellId`, `Place`, `finish`: a layout kept as cells (hier/)

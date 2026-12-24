@@ -538,7 +538,7 @@ test "a neck past two to the 53 is floored exactly" {
     // it to n.
     var plates = try rects(&.{ .{ 0, 0, 198_000_000, 200_014_000 }, .{ 100_000_000, 200_000_000, 400_000_000, 400_000_000 } });
     defer plates.deinit(gpa);
-    const n = (try geom.width.narrowestNeck(gpa, plates.get(0), 98_000_001)).?;
+    const n = (try geom.width.narrowestNeck(gpa, plates.get(0), .width, 98_000_001)).?;
     try testing.expectEqual(@as(i64, 98_000_000), n.gap);
     try testing.expectEqual(geom.Point{ .x = 149_000_000, .y = 200_007_000 }, n.at);
 }

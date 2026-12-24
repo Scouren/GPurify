@@ -178,8 +178,11 @@ the layer below or above, couples to that metal instead of the substrate: `(2/π
 within `x` of the side. A side with no neighbour starts from the deck's `fringe_cap`, scaled to a plane
 at another height by `(t/h)^0.222`.
 
-*The edge of the reach.* A neighbour counts whole up to half the reach (`coupling_halo` × `t`), and
+*The edge of the reach.* A neighbour counts whole up to nine tenths of the reach (`coupling_halo` × `t`), and
 from there less in a straight line to nothing at the reach, so no value jumps as a wire crosses it.
+In that last tenth and past it, the coupling left out goes to ground: the side reads as if alone. Two
+lone met1 wires of sky130, 0.5 µm wide, couple by 10.2 aF/µm in their field at 3.3 µm and by 8.2 here;
+at 3.55 µm by 9.2 and 1.2; from the reach, 3.6 µm, by 9.0 and 0. A larger `coupling_halo` keeps more.
 That moves a wire's total by up to 5 % on sky130's metals. It moves it by as much as the deck's
 `fringe_cap` is off the field of a lone wire: 18 % on sky130's li1, whose row states a third more than
 the field, and half for a row that states a third of it.
@@ -281,16 +284,33 @@ What they leave out:
   to a second neighbour reads 0. FastCap gives it 5 to 12 % of the nearest one's in a row of ten.
 - Two wires on different layers that do not overlap couple by fringe alone. Beside each other, they
   read 50 to 83 % low.
+- Two overlapping shapes with a layer or more left empty between them read low. On gf180mcu a 10 µm
+  square over a 30 µm one reads 1.66 fF for Metal5 over Metal1 where FastCap gives 2.14, and 3.15 fF
+  for Metal3 over Metal1 where it gives 3.71. With no layer skipped it is 5 to 8 % low.
 - Line ends, corners and crossings have no term of their own. They carry most of a short wire's fringe:
   a 0.2 µm by 0.2 µm crossing 0.3 µm apart reads 30 aF where FastCap gives 91.
 - For the same reason a net beside small floating pieces can read a little less than with nothing there,
   which no real conductor can do: 946 aF for a 10 µm wire of 952 aF with twelve floating 0.5 µm squares
   0.5 µm off (`tests/gpurify/fill/bound.zig` holds the value as a known error).
 
-On routed wires of a placed block, each total therefore reads about 6 % low on average and each
-coupling that is over a tenth of its net's total about 20 % low: 6.2 % and 23.6 % mean size of error on
-one 25 µm window, 6.0 % and 19.0 % on another, against FastCap. The forms were chosen on those two
-windows (`tests/extract/facing/window.zig`). For a net that matters, use the pattern tables or solve the net.
+On routed wires of a placed block, each total therefore reads low, and so does each coupling. Against
+FastCap, the mean size of error is:
+
+| Window | Used to choose the forms | Total | Coupling over a tenth of its net's total |
+| --- | --- | --- | --- |
+| 30 µm of gf180mcu, Metal1 to Metal4 | no | 10.5 % (worst 31 %) | 23.0 % (worst 72 %) |
+| 25 µm of sky130 | yes | 6.3 % (worst 19 %) | 23.2 % (worst 69 %) |
+| 25 µm of sky130 | yes | 6.1 % (worst 22 %) | 18.9 % (worst 68 %) |
+
+Expect the first row's errors on a layout of your own. That window was scored once, blind, and again
+after the fade at the edge of the reach was narrowed, which moved it by 0.1 %. The forms were not fitted
+to it. On it the forms before these, with the
+deck's whole fringe to ground, had 11.1 % on a total and 45.7 % on a coupling. So the couplings are
+twice as near, and the totals are not: their size of error hardly moved, and their mean went from 5.0 %
+low to 10.4 % low. The capacitance to ground reads about twice FastCap's there, and the coupling
+between crossing wires too low by about as much. `tests/extract/facing/window.zig` holds the three. OpenRCX, with the rule file OpenROAD-flow-scripts ships for each
+process, has on the first window 11.0 % and 30.3 %, on the others 17.0 % and 41.0 %, and 18.5 % and
+35.3 %. For a net that matters, use the pattern tables or solve the net.
 A 45-degree shape neither hides a neighbour nor is hidden.
 Metal between two layers hides by its drawn shape alone. Two 4 µm plates on met1 and met3 couple by
 0.76 fF in FastCap and 0.61 fF here; a met2 plate that just covers them leaves 0.09 fF and here

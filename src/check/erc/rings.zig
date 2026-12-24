@@ -53,11 +53,8 @@ pub fn narrowRingsInto(gpa: Allocator, design: Design, layer: LayerId, limit: Db
     defer facing.deinit(gpa);
     for (owners.items, 0..) |owner, idx| {
         const figure = scratch.layer_b.get(@intCast(idx));
-        var band: ?Dbu = null;
-        if (try geom.width.narrowestFacing(gpa, figure, .width, &facing)) |f| band = f.gap;
-        if (try geom.width.narrowestNeck(gpa, figure, limit)) |f| band = @min(band orelse f.gap, f.gap);
-        const b = band orelse continue;
-        if (b < limit) try out.append(gpa, .{ .poly = owner, .band = b });
+        const f = try geom.width.narrowestUnder(gpa, figure, .width, limit, &facing) orelse continue;
+        try out.append(gpa, .{ .poly = owner, .band = f.gap });
     }
     std.mem.sortUnstable(Narrow, out.items, {}, struct {
         fn less(_: void, x: Narrow, y: Narrow) bool {

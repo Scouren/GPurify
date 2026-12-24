@@ -2,6 +2,7 @@
 """The constants of src/extract/wire_fringe.zig, refitted from nothing.
 
 Usage: wire_fringe_fit.py [panels per side]
+       wire_fringe_fit.py pair <gap> <thickness> <width>
 
 Solves the two-dimensional field of five equal long wires, over one plane
 and midway between two, on a grid of spacings, thicknesses and widths, all
@@ -9,6 +10,9 @@ over the distance to the plane; then fits the four forms wire_fringe.zig
 evaluates to the middle wire's coupling to one neighbour and to its fringe
 to a plane. Prints, per form, the constants in the order they stand in the
 source, to three digits, and the mean and largest error on the grid.
+With `pair`, solves two wires alone over one plane, lengths over the
+distance to it, and prints their coupling over eps on 40 and 80 panels a
+side: the values tests/extract/facing/strips.zig holds a lone pair to.
 
 The solve is a boundary-element collocation: constant charge on panels
 graded into the corners, the potential of a line charge and its images. A
@@ -42,11 +46,11 @@ def line(px, py, x, y, ux, uy, length):
     return upto(a + length) - upto(a)
 
 
-def solve(s, t, w, two_planes, n):
+def solve(s, t, w, two_planes, n, wires=WIRES):
     """The middle wire's total, one coupling and ground fringe, over eps."""
     share = (1 - np.cos(np.linspace(0, np.pi, n + 1))) / 2
     panels, owner = [], []
-    for i in range(WIRES):
+    for i in range(wires):
         x0, x1, y0, y1 = i * (w + s), i * (w + s) + w, 1, 1 + t
         for a, b in zip(share, share[1:]):
             x, y = (x0 + w * a, x0 + w * b), (y0 + t * a, y0 + t * b)
@@ -70,7 +74,7 @@ def solve(s, t, w, two_planes, n):
             a += weight / 2 * smooth * length / (4 * np.pi)
     else:
         a += line(x, y, p[:, 0], -p[:, 1], u[:, 0], -u[:, 1], length) / (2 * np.pi)
-    m = WIRES // 2
+    m = (wires - 1) // 2
     charge = np.linalg.solve(a, (owner == m).astype(float)) * length
     total, side = charge[owner == m].sum(), -charge[owner == m + 1].sum()
     planes = 1 + two_planes
@@ -100,6 +104,10 @@ def fit(form, start, wanted, scale):
 
 
 def main():
+    if sys.argv[1:2] == ["pair"]:
+        s, t, w = map(float, sys.argv[2:5])
+        print(*("%.4f" % solve(s, t, w, False, n, 2)[1] for n in (40, 80)))
+        return
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 12
     for two_planes in (False, True):
         grid = np.array([(s, t, w) for t in THICK for s in GAP for w in WIDE if s <= 10.01 * t and w <= 17 * t])

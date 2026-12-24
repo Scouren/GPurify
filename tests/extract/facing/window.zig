@@ -1,11 +1,14 @@
 //! Windows of routed wires against FastCap (PEX-003): signal routing of
 //! blocks placed and routed for these tests. Each file holds the wires and,
 //! for every net longer than 5 um, FastCap's total and couplings. The bounds
-//! are the errors measured when the forms were frozen (docs, PEX-003), so a
+//! are the errors measured (docs, PEX-003), so a
 //! change that makes totals or crosstalk worse fails here without FastCap.
 //!
 //! The first two are development windows: the forms were chosen with their
-//! errors in view.
+//! errors in view. The third is another process, scored once after the forms
+//! were frozen. The width of the fade at the edge of the reach changed since,
+//! for a reason outside it (strips.zig, two wires alone), and it was scored
+//! again: it is blind no more, and a change of the forms needs a new one.
 //!
 //! The files' values: FastCap 2.0, order 2, tolerance 1e-3, cuts drawn, a
 //! grounded plane at 0 by images, one dielectric, by tools/window_fastcap.py,
@@ -35,9 +38,17 @@ const sky130 = [_]Layer{
     .{ "met2", .{ .thickness = 360, .height = 2006.1, .sheet = 0.125, .k = 4.2, .area = 17.5, .fringe = 37.76 } },
     .{ "met3", .{ .thickness = 845, .height = 2786.1, .sheet = 0.047, .k = 4.1, .area = 12.37, .fringe = 40.99 } },
 };
+/// The gf180mcu deck's rows of that day.
+const gf180mcu = [_]Layer{
+    .{ "Metal1", .{ .thickness = 550, .height = 1230, .sheet = 0.09, .k = 4.0, .area = 29.304, .fringe = 39.431 } },
+    .{ "Metal2", .{ .thickness = 550, .height = 2380, .sheet = 0.09, .k = 4.0, .area = 15.016, .fringe = 33.298 } },
+    .{ "Metal3", .{ .thickness = 550, .height = 3530, .sheet = 0.09, .k = 4.0, .area = 10.094, .fringe = 30.021 } },
+    .{ "Metal4", .{ .thickness = 550, .height = 4680, .sheet = 0.09, .k = 4.0, .area = 7.602, .fringe = 28.153 } },
+};
 const drawn = [_]Drawn{
-    .{ .text = @embedFile("window_a.tsv"), .stack = &sky130, .most = .{ 6.3, 23.8 } },
-    .{ .text = @embedFile("window_b.tsv"), .stack = &sky130, .most = .{ 6.1, 19.2 } },
+    .{ .text = @embedFile("window_a.tsv"), .stack = &sky130, .most = .{ 6.4, 23.4 } },
+    .{ .text = @embedFile("window_b.tsv"), .stack = &sky130, .most = .{ 6.2, 19.1 } },
+    .{ .text = @embedFile("window_c.tsv"), .stack = &gf180mcu, .most = .{ 10.6, 23.2 } },
 };
 
 /// One file: the wires, and FastCap's rows.

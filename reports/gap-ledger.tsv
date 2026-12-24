@@ -234,7 +234,7 @@ F24	open	ENH	Enhancement
 F25	open	ENH	Filler and decap insertion	
 F26	open	SOC	SoC integration	
 F27	open	SOC	Inter-die DRC beyond bump alignment	
-F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 163 rows differ on some structure (83 gf180mcu, 63 ihp_sg13g2, 17 sky130), tests/xcheck/*.cross.tsv, and 8 gf180mcu checks have no rule
+F28	partial	DECKS-*	Foundry-ledger harness wired back into the Zig build	the harness is done and holds every PDK standard cell too (tests/xcheck/cells.tsv); 161 rows differ on some structure (83 gf180mcu, 63 ihp_sg13g2, 15 sky130), tests/xcheck/*.cross.tsv, and 8 gf180mcu checks have no rule
 F29	partial	V-REAL	Differentials against Netgen, FastCap, FastHenry, OpenROAD and Yosys	OpenRCX, the antenna checker and OpenROAD fill
 F30	partial	DECKS-*	Shipped-deck coverage	every layer of the three layer lists is declared or ignored with its reason, and a run that draws a layer of an `unwritten` line is refused naming what is missing; a missing rule on a layer every layout draws is named in tests/xcheck alone; 7 foundry checks without a rule, all gf180mcu, each with its reason
 F31	open	SHIP-REL	Self-published ISO 26262 tool-qualification kit	
