@@ -176,7 +176,8 @@ test "however many pieces look alike, parts are looked at a bounded number of ti
     // Each look costs a pass over both circuits, so there are `max_looks` at
     // most. After them two halves of rings as above, where only a look says
     // which ring is which: it is taken before any stall is given up. The
-    // circuits are the same, so refinement ends with every class even.
+    // circuits are the same, so refinement ends with every class even. The
+    // same partition refined again does the same: a run's count is its own.
     const refine = lvs.refine;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -188,10 +189,14 @@ test "however many pieces look alike, parts are looked at a bounded number of ti
     defer other.deinit(gpa);
     var p: refine.Partition = .{};
     defer p.deinit(gpa);
-    try testing.expect(try refine.refineInto(gpa, &one, &other, 1000, 0.01, .{}, &.{}, &.{}, false, &p));
-    try testing.expect(p.looks > refine.trial.free_looks and p.looks <= refine.trial.max_looks);
-    for (p.size.items, p.layout_size.items) |all, layout| try testing.expectEqual(all, 2 * layout);
-    try testing.expect(p.guessed and !p.hopeless);
+    var first: u32 = undefined;
+    for (0..2) |run| {
+        try testing.expect(try refine.refineInto(gpa, &one, &other, 1000, 0.01, .{}, &.{}, &.{}, false, &p));
+        try testing.expect(p.looks > refine.trial.free_looks and p.looks <= refine.trial.max_looks);
+        if (run == 0) first = p.looks else try testing.expectEqual(first, p.looks);
+        for (p.size.items, p.layout_size.items) |all, layout| try testing.expectEqual(all, 2 * layout);
+        try testing.expect(p.guessed and !p.hopeless);
+    }
 }
 
 test "a random block and an edit of it get one verdict in every order, named or not" {

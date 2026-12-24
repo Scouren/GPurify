@@ -174,6 +174,9 @@ pub const Partition = struct {
         p.hopeless = false;
         p.guessed = false;
         p.apart = false;
+        p.looks = 0;
+        p.wait = 0;
+        p.waited = 0;
     }
 
     /// Moves `node` to position `to` of `member`, swapping out what was there.
