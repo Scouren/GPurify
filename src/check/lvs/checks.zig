@@ -130,7 +130,8 @@ pub fn checkSupplies(gpa: Allocator, design: Design, ports: *const PortTable, st
         if (list.len == 0 or found) continue;
         try out.push(gpa, graphViolation(rule, report.no_shape, report.no_shape, 0, 1));
     }
-    try report.recordRun(gpa, runs, out, before, rule, .ran, ports.len());
+    // On a layout with no label at all, the lists found wanting.
+    try report.recordRun(gpa, runs, out, before, rule, .ran, @max(ports.len(), out.len() - before));
 }
 
 /// The `lvs.must_join` row (catalog LVS-002): each pin's ports, one

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - An LVS report says what a match does not cover: where the deck extracts no body or bulk for a model, an `lvs note:` line gives the number of reference devices whose body pins were not compared, also in JSON (`lvs_notes`) and cell by cell.
+- `gpurify lvs` on a layout with no label, under a deck with `lvs power` or `lvs ground`, reports the lists no net carries. A build with safety checks on stopped there.
 - An LVS mismatch that rests on look-alike devices paired by trial says so: an `lvs note:` line states that the mismatch is not proven.
 - LVS tells devices that look alike apart by the circuit part they lie in, so ring oscillators of different lengths, or any repeated blocks of different sizes, match in every order and with no net named.
 - `--write-waivers` writes a file the deck can include after any run. It wrote a line for each `lvs.` finding, which a deck may not waive, so the deck that included it was refused; those are left out now, and a note on stderr says how many and of which rules. A net name with `"` in it is written too.
