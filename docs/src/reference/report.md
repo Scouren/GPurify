@@ -306,7 +306,7 @@ indented for reading and cut to one violation and one rule:
 | `header` | `tool_version`; `deck_path` and `layout_path` as given on the command line; `timestamp`, always `null` so that the bytes depend only on the inputs. |
 | `violations` | One object per violation, in the text report's order. |
 | `waived` | The waived violations, in the same form. Present only when there are any. |
-| `runs` | One object per rule, in the text report's order. |
+| `runs` | One object per rule, in the text report's order. A `floating_gate` rule that took gate nets as ports by their label alone ([ERC-G1](erc/classic.md#erc-g1-floating-gate)) has `ports`: `{"count", "names"}`, at most 64 names. |
 | `thermal` | The thermal map's wires: `{"rule", "wires": [{"layer", "from", "to", "current", "temperature"}]}`, points in nm, `current` in uA, `temperature` in K. Present only when a `thermal_map` row converged. |
 | `dynamic` | The dynamic IR drop tables: `{"rule", "loads": [{"instance", "at", "drop", "time"}], "feeds": [{"at", "current", "current_time", "slew", "slew_time"}]}`, points in nm, `drop` in mV, currents in uA, `slew` in uA/ps, times in ps; `instance` null for a load the currents do not name. Present only when a `dynamic_ir_drop` row walked an RLC circuit. |
 | `pex_notes`, `lvs_notes` | The `pex note:` and `lvs note:` lines of the text report, each as a string. Present only with a note. |

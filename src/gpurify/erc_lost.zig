@@ -40,6 +40,7 @@ pub fn withholdInto(scratch: Allocator, gpa: Allocator, run_arena: Allocator, lo
         bare.intent = null;
         bare.thermal = null;
         bare.dynamic = null;
+        bare.spared = null;
         var found: report.Violations = .{};
         defer found.deinit(scratch);
         var asked: std.ArrayList(report.RuleRun) = .empty;

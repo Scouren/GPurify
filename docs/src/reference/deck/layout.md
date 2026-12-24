@@ -60,6 +60,11 @@ on one net are a short (`lvs.net_seed_conflict`), one name on two nets an open. 
 count with the shapes against the same cap. A hierarchical DRC run reads the flat layout under
 `all`, and says so in its `note: hierarchy` line.
 
+A rule with `labels_are_ports: true` is refused under `all`
+([ERC-G1](../erc/classic.md#erc-g1-floating-gate)): a pin's text would make a port of an undriven
+net. The `port` column of a [`measure`](measure.md) rule over nets is not refused, and reads those
+labels as ports.
+
 The check entry is [LVS-009](../lvs/extraction.md#lvs-009-text-depth).
 
 ## Selection text depth

@@ -1,5 +1,5 @@
 //! The validated and the merged form of a layer, each made once for every
-//! derived layer that reads it. In: the store as the pass over the derived
+//! derived layer that reads it, and the segments of an edge layer. In: the store as the pass over the derived
 //! layers fills it, and the layers each one reads. Out: a form, kept while a
 //! layer still to be computed reads its layer and freed after the last one. A
 //! layer only this pass reads is never stored: its form is all there is of it.
@@ -11,6 +11,7 @@
 //!   `LayerForms.validated(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.keep(f: *LayerForms, at: LayerId, result: *ValidatedLayer, is_merged: bool) void`,
+//!   `LayerForms.edges(f: *const LayerForms, id: LayerId) []const Seg`, `LayerForms.keepEdges(f: *LayerForms, at: LayerId, result: *std.ArrayList(Seg)) void`,
 //!   `LayerForms.release(f: *LayerForms, gpa: Allocator, layers: *const LayerTable, at: LayerId) void`
 
 const std = @import("std");
@@ -19,6 +20,7 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const GeometryStore = geom.GeometryStore;
+const Seg = geom.Seg;
 const ValidatedLayer = geom.ValidatedLayer;
 const layers_mod = @import("deck/layers.zig");
 const LayerTable = layers_mod.LayerTable;
@@ -55,7 +57,7 @@ pub const LayerForms = struct {
         const passing = try gpa.alloc(bool, layers.len());
         for (passing, 0..) |*p, i| {
             const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
-            p.* = i >= from and i < to and layers.useOf(layer) == .operand and !layers.isEdges(layer);
+            p.* = i >= from and i < to and layers.useOf(layer) == .operand;
         }
         for (from..layers.len()) |i| {
             const reader: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
@@ -135,6 +137,25 @@ pub const LayerForms = struct {
         result.* = .empty;
     }
 
+    /// Edge layer `id`'s segments: those `keepEdges` took, or the store's.
+    /// Stops, in every build mode, on a layer whose segments are freed or
+    /// were never made, by the layer's name (`GeometryStore.skip`).
+    pub fn edges(f: *const LayerForms, id: LayerId) []const Seg {
+        if (f.kept.len > 0) if (f.kept[@backingInt(id)].edges) |l| return l.items;
+        return f.store.edgesOnLayer(id);
+    }
+
+    /// Takes the segments just computed as edge layer `at`, which the store
+    /// does not hold (`passes`), leaving `result` empty.
+    pub fn keepEdges(f: *LayerForms, at: LayerId, result: *std.ArrayList(Seg)) void {
+        assert(f.passes(at) and f.store.isSkipped(at));
+        if (!f.readAfter(at, at)) return;
+        const k = &f.kept[@backingInt(at)];
+        assert(k.edges == null and k.whole == null and k.merged == null);
+        k.edges = result.*;
+        result.* = .empty;
+    }
+
     /// Frees the forms `at` was the last to read, once it is computed.
     pub fn release(f: *LayerForms, gpa: Allocator, layers: *const LayerTable, at: LayerId) void {
         if (f.kept.len == 0) return;
@@ -153,10 +174,13 @@ const Kept = struct {
     merged: ?ValidatedLayer = null,
     /// `whole` is its own merge.
     whole_is_merged: bool = false,
+    /// An edge layer's segments, when the store does not hold them.
+    edges: ?std.ArrayList(Seg) = null,
 
     fn deinit(k: *Kept, gpa: Allocator) void {
         if (k.whole) |*l| l.deinit(gpa);
         if (k.merged) |*l| l.deinit(gpa);
+        if (k.edges) |*l| l.deinit(gpa);
         k.* = .{};
     }
 };

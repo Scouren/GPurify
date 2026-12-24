@@ -103,7 +103,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("hvnwell.11", row(.hv_tag, .{ .layer = l("nwell"), .tag = l("hvi").@"or"(l("areaid_hvnwell")) }, .{ .voltage = 1801 }));
     try b.rule("supply_short", row(.supply_short, .{ .tap_a = l("ntap"), .tap_b = l("ptap"), .within = l("pmos_well") }, .{}));
     try b.rule("soft_connection", row(.soft_connection, .{ .layers = &.{ "ntap", "ptap", "nwell", "pwell_iso" } }, .{}));
-    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = false }));
+    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = true }));
     try b.rule("tie_high_low", row(.tie_high_low, .{}, .{}).warned());
     try b.rule("ir_drop", row(.ir_drop, .{}, .{}));
     try b.rule("multiple_drivers", row(.multiple_drivers, .{}, .{ .max_drivers = 1 }));
@@ -123,7 +123,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("m2.density", row(.density_cmp, .{ .layer = l("met2") }, .{ .window_x = 700000, .window_y = 700000, .step_x = 70000, .step_y = 70000, .max_density = 0.7, .include_partial_windows = false }).warned());
     try b.rule("m3.density", row(.density_cmp, .{ .layer = l("met3") }, .{ .window_x = 700000, .window_y = 700000, .step_x = 70000, .step_y = 70000, .max_density = 0.7, .include_partial_windows = false }).warned());
     try b.rule("m4.density", row(.density_cmp, .{ .layer = l("met4") }, .{ .window_x = 700000, .window_y = 700000, .step_x = 70000, .step_y = 70000, .max_density = 0.7, .include_partial_windows = false }).warned());
-    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd", "psd", "ntap", "ptap", "nwell", "pwell_iso", "poly_c", "li_c", "met1", "met2", "met3", "met4", "met5" });
+    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd", "psd", "ntap", "ptap", "nwell", "pwell_iso", "poly_c", "li_c", "met1", "met2", "met3", "met4", "met5", "capm", "cap2m" });
     b.doc.connectivity.intra_layer_touch = true;
     try b.doc.connectivity.vias.append(a, .{ .layer = "licon_nd", .connects = .{ "nsd", "li_c" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "licon_pd", .connects = .{ "psd", "li_c" } });
@@ -139,6 +139,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.vias.append(a, .{ .layer = "via2", .connects = .{ "met2", "met3" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via3_m3", .connects = .{ "met3", "met4" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via4_m4", .connects = .{ "met4", "met5" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "via3_capm", .connects = .{ "capm", "met4" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "via4_cap2m", .connects = .{ "cap2m", "met5" } });
     try b.doc.connectivity.labels.append(a, .{ .layer = "nwell_label", .names = "nwell" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "pwell_label", .names = "pwell_iso" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "pwell_label", .names = "psub" });
@@ -189,8 +191,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pw2nd_05v5_lvt", .model = "sky130_fd_pr__diode_pw2nd_05v5_lvt", .terminals = &.{ "psub", "nsd" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pw2nd_05v5_nvt", .model = "sky130_fd_pr__diode_pw2nd_05v5_nvt", .terminals = &.{ "psub", "nsd" } });
     try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pw2nd_11v0", .model = "sky130_fd_pr__diode_pw2nd_11v0", .terminals = &.{ "psub", "nsd" } });
-    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "capm", .model = "sky130_fd_pr__cap_mim_m3_1", .terminals = &.{ "met4", "met3" } });
-    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap2m", .model = "sky130_fd_pr__cap_mim_m3_2", .terminals = &.{ "met5", "met4" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "capm", .model = "sky130_fd_pr__cap_mim_m3_1", .terminals = &.{ "capm", "met3" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap2m", .model = "sky130_fd_pr__cap_mim_m3_2", .terminals = &.{ "cap2m", "met4" } });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_var_lvt", .model = "sky130_fd_pr__cap_var_lvt", .terminals = &.{ "poly_c", "ntap" } });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_var_hvt", .model = "sky130_fd_pr__cap_var_hvt", .terminals = &.{ "poly_c", "ntap" } });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cap_var_5v", .model = "sky130_fd_pr__cap_var", .terminals = &.{ "poly_c", "ntap" } });
@@ -222,6 +224,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "met4", .row = .{ .thickness_nm = 845.0, .height_nm = 4021.1, .sheet_res_ohm_sq = 0.047, .area_cap_af_um2 = 8.42, .fringe_cap_af_um = 36.68, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "via4_m4", .row = .{ .thickness_nm = 505.0, .height_nm = 4866.1, .sheet_res_ohm_sq = 0.38, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
     try b.doc.pex.append(a, .{ .layer = "met5", .row = .{ .thickness_nm = 1260.0, .height_nm = 5371.1, .sheet_res_ohm_sq = 0.029, .area_cap_af_um2 = 6.32, .fringe_cap_af_um = 38.85, .dielectric_k = 3.9 } });
+    try b.doc.pex.append(a, .{ .layer = "capm", .row = .{ .thickness_nm = 200.0, .height_nm = 3701.1, .sheet_res_ohm_sq = 5.8, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
+    try b.doc.pex.append(a, .{ .layer = "via3_capm", .row = .{ .thickness_nm = 120.0, .height_nm = 3901.1, .sheet_res_ohm_sq = 0.001, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.1 } });
+    try b.doc.pex.append(a, .{ .layer = "cap2m", .row = .{ .thickness_nm = 200.0, .height_nm = 4936.1, .sheet_res_ohm_sq = 5.8, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
+    try b.doc.pex.append(a, .{ .layer = "via4_cap2m", .row = .{ .thickness_nm = 235.0, .height_nm = 5136.1, .sheet_res_ohm_sq = 0.001, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 4.0 } });
     try b.rule("x.10", row(.forbidden, .{ .layer = l("poly_rs").@"or"(l("diff_rs")).group().@"and"(l("licon")) }, .{}));
     try b.rule("dnwell.4", row(.forbidden, .{ .layer = l("dnwell").@"and"(l("pnp")) }, .{}));
     try b.rule("dnwell.5", row(.forbidden, .{ .layer = l("pdiff").overlapping(l("dnwell")).interacting(l("pdiff").not(l("dnwell"))) }, .{}));

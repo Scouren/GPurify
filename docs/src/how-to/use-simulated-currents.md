@@ -90,8 +90,7 @@ shared source net `tail`, with reference netlist `diffpair.spice`.
    ...
      EM.met1_mcon: ran, examined 7 shapes, found 3 violations
    ...
-   violations: 7
-   ...
+   violations: 5
      ir_drop error layer nsd at (2000 nm, 1000 nm) measured 194.3 mV against limit 5 mV on shape 1 loaded most by xm1 s
      ir_drop error layer li_c at (2000 nm, 1000 nm) measured 9.3 mV against limit 5 mV on shape 2 loaded most by xm1 s
      EM.met1_mcon error layer mcon at (500 nm, 1000 nm) measured 500 uA against limit 360 uA on li_c shape 0 and met1 shape 2 loaded most by xm1 d

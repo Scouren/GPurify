@@ -20,6 +20,7 @@
 //!   synthetic layouts with a known DRC report, for `bench-e2e` (testgen/synth/root.zig)
 //! - `hier`: `generate`, `Spec`: random cell hierarchies for the hierarchical DRC (testgen/hier.zig)
 //! - `tiles`: `cellsOf`, `counted`, `Tile`, `deck_text`, `klayout_script`: interacting arrays counted by construction (testgen/tiles.zig)
+//! - `unused_layers`: `padded`, `counts`, `countsFor`: a deck with layers nothing reads (testgen/unused_layers.zig)
 //! - `Counting`: an allocator that counts live, peak and requested bytes (testgen/counting.zig)
 
 pub const Rng = @import("testgen/rng.zig").Rng;
@@ -35,6 +36,7 @@ pub const oracle = @import("testgen/oracle.zig");
 pub const synth = @import("testgen/synth/root.zig");
 pub const hier = @import("testgen/hier.zig");
 pub const tiles = @import("testgen/tiles.zig");
+pub const unused_layers = @import("testgen/unused_layers.zig");
 pub const Counting = @import("testgen/counting.zig").Counting;
 pub const assertClose = assertions.assertClose;
 pub const assertCloseRelative = assertions.assertCloseRelative;

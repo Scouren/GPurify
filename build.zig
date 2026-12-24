@@ -229,11 +229,11 @@ pub fn build(b: *Build) void {
             kept.addArg("kept");
             kept.expectExitCode(0);
             step.dependOn(&kept.step);
-            for ([_][]const u8{ "dropped", "freed" }) |how| {
+            for ([_][2][]const u8{ .{ "dropped", "mid" }, .{ "freed", "mid" }, .{ "dropped_edges", "rim" }, .{ "freed_edges", "rim" } }) |how| {
                 const stops = b.addRunArtifact(left_out);
-                stops.addArg(how);
+                stops.addArg(how[0]);
                 stops.addCheck(.{ .expect_term = .{ .signal = .ABRT } });
-                stops.addCheck(.{ .expect_stderr_match = "derived layer 2 is read, and this run left it out as one nothing would read" });
+                stops.addCheck(.{ .expect_stderr_match = b.fmt("derived layer `{s}` is read, and this run left it out as one nothing would read", .{how[1]}) });
                 step.dependOn(&stops.step);
             }
         };

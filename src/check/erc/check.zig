@@ -99,6 +99,9 @@ pub const Inputs = struct {
     /// Where a rule refused over a net with no known resistance is named,
     /// in `gpa` memory the caller frees; null: nowhere.
     unresolved: ?*std.ArrayList(Unresolved) = null,
+    /// Where a `floating_gate` row names the nets it took as ports by label
+    /// alone, in `gpa` memory the caller frees; null: nowhere.
+    spared: ?*std.ArrayList(report.Spared) = null,
     /// Heat a caller places on the die (`--power`, catalog ERC-E15), each
     /// source in the substrate cell under its point.
     heat: thermal_out.Heat = .{},
@@ -258,6 +261,7 @@ pub fn check(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: Inputs, ou
         .substrate_noise = in.substrate_noise,
         .activity = in.activity,
         .dynamic = in.dynamic,
+        .spared = in.spared,
     }, &scratch, out, runs);
     // Rows over a network that left a net out for its unknown resistance
     // keep what they found on the rest, and have not run.
@@ -291,7 +295,7 @@ fn refuseRows(gpa: Allocator, head: *const RuleHead, net: NetId, runs: []RuleRun
 /// no rule read. Its run examines every net the currents reach.
 fn recordBudgetsUnused(gpa: Allocator, d: Design, c: *const TerminalCurrents, intent: *const IntentMap, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
     const rule = report.ruleId(strings, budget_unused_id);
-    const r: @import("head.zig").Record = .{ .gpa = gpa, .out = out, .runs = runs };
+    const r: @import("head.zig").Record = .{ .gpa = gpa, .out = out, .runs = runs, .spared = null };
     const before = out.len();
     var examined: u64 = 0;
     var i: usize = 0;

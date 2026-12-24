@@ -82,6 +82,12 @@ const Pass = struct {
         d.forms.deinit(d.gpa);
     }
 
+    /// `layer`'s name, for a reader to stop with. Only `deriveLayersInto` and
+    /// `deriveNetLayersInto` leave a layer out, and both have the names.
+    fn nameOf(d: *const Pass, layer: LayerId) []const u8 {
+        return d.strings.resolve(d.layers.name(layer));
+    }
+
     fn clearRings(d: *Pass) void {
         inline for (.{ &d.xs, &d.ys, &d.start, &d.len }) |t| t.clearRetainingCapacity();
     }
@@ -110,11 +116,16 @@ const Pass = struct {
                 d.edges.clearRetainingCapacity();
             },
         };
-        if (edge_layer) return d.store.appendEdges(d.gpa, layer, d.edges.items);
+        if (edge_layer) {
+            if (!d.forms.passes(layer)) return d.store.appendEdges(d.gpa, layer, d.edges.items);
+            try d.store.skip(d.gpa, layer, d.nameOf(layer));
+            if (!d.store.isUncomputed(layer)) d.forms.keepEdges(layer, &d.edges);
+            return;
+        }
         // Its rings lie as the store holds them: each outer, then its holes.
         const f = &d.folded;
         if (d.forms.passes(layer)) {
-            try d.store.skip(d.gpa, layer);
+            try d.store.skip(d.gpa, layer, d.nameOf(layer));
         } else try d.store.appendLayer(d.gpa, layer, f.verts_x.items, f.verts_y.items, f.ring_vert_start.items, f.ring_vert_len.items);
         // At other angles a merge depends on where the operands were cut.
         if (!d.store.isUncomputed(layer)) d.forms.keep(layer, f, f.isRectilinear() and givesMerged(op));
@@ -134,13 +145,13 @@ const Pass = struct {
 
     /// An edge layer's result into `edges`.
     fn edgeLayer(d: *Pass, op: DerivedOp, operands: []const LayerId) Fail!void {
-        // An edge operand is read straight from the store, so its own mark
+        // An edge operand's segments are read as they are, so its own mark
         // is checked here; a polygon operand's is checked by validation.
         for (operands) |id| if (d.store.isUncomputed(id)) return error.Uncomputed;
         const gpa = d.gpa;
         // The one edge operation whose receiver is a polygon layer.
         if (op == .edges) return derive.edgesInto(gpa, try d.merged(operands[0], &d.operand), &d.edges);
-        const receiver = d.store.edgesOnLayer(operands[0]);
+        const receiver = d.forms.edges(operands[0]);
         switch (op) {
             .@"and", .@"or", .not => {
                 const how: derive.EdgeOp = switch (op) {
@@ -151,7 +162,7 @@ const Pass = struct {
                 d.edges.clearRetainingCapacity();
                 try d.edges.appendSlice(gpa, receiver);
                 for (operands[1..]) |next| {
-                    try derive.edgeBooleanInto(gpa, d.edges.items, d.store.edgesOnLayer(next), how, &d.edges_out);
+                    try derive.edgeBooleanInto(gpa, d.edges.items, d.forms.edges(next), how, &d.edges_out);
                     std.mem.swap(std.ArrayList(Seg), &d.edges, &d.edges_out);
                 }
             },
@@ -194,7 +205,7 @@ const Pass = struct {
             },
             .extended => |e| {
                 const by: derive.Extension = .{ .begin = e.begin, .end = e.end, .outside = e.outside, .inside = e.inside };
-                try derive.extendedInto(gpa, d.store.edgesOnLayer(operands[0]), by, &d.folded);
+                try derive.extendedInto(gpa, d.forms.edges(operands[0]), by, &d.folded);
             },
             .extent => {
                 // Every operand's row boxes, never merged: one box around them.
@@ -350,7 +361,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
         selection +%= @intFromBool(op == .in_cells);
         placement +%= @intFromBool(op == .placements);
         if (layers.useOf(layer) == .none) {
-            try store.skip(gpa, layer);
+            try store.skip(gpa, layer, d.nameOf(layer));
             continue;
         }
         // The receiver's rows as drawn, unmerged: a tag belongs to a drawn ring.
@@ -379,7 +390,7 @@ pub fn deriveLayersInto(gpa: Allocator, store: *GeometryStore, layers: *const La
     // Fail closed for a caller that never extracts: every rule reading one refuses.
     for (first_net..layers.len()) |i| {
         const layer: LayerId = @fromBackingInt(@as(u16, @intCast(i)));
-        if (layers.useOf(layer) == .none) try store.skip(gpa, layer) else try store.markUncomputed(gpa, layer);
+        if (layers.useOf(layer) == .none) try store.skip(gpa, layer, d.nameOf(layer)) else try store.markUncomputed(gpa, layer);
     }
 }
 

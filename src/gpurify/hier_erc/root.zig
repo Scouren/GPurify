@@ -29,7 +29,7 @@
 //!
 //! Contents:
 //! - `pub const Trace = struct`, `pub const Done = struct`, `pub const Request = struct`
-//! - `pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *Violations, runs: *std.ArrayList(RuleRun), trace: *Trace) Allocator.Error!?[]const u8`
+//! - `pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *Violations, runs: *std.ArrayList(RuleRun), spared: *std.ArrayList(report.Spared), trace: *Trace) Allocator.Error!?[]const u8`
 //! - `pub fn flatView(arena: Allocator, rs: *const RuleSet) Allocator.Error!RuleSet`
 //! - `kinds`: the route table; `part`, `trace`, `ids`, `path_ids`, `flat_ids`: the steps
 
@@ -85,6 +85,7 @@ pub const Trace = struct {
 pub const Done = struct {
     violations: Violations = .{},
     runs: std.ArrayList(RuleRun) = .empty,
+    spared: std.ArrayList(report.Spared) = .empty,
     trace: Trace = .{},
 };
 
@@ -101,6 +102,7 @@ const Error = trace.Error || part.Error || error{Unproven};
 const Ran = struct {
     found: Violations = .{},
     runs: std.ArrayList(RuleRun) = .empty,
+    spared: std.ArrayList(report.Spared) = .empty,
 };
 
 const Hier = struct {
@@ -114,7 +116,7 @@ const Hier = struct {
     parts: []Part = &.{},
     ran: []Ran = &.{},
 
-    fn run(h: *Hier, out: *Violations, runs: *std.ArrayList(RuleRun), tr: *Trace) Error!void {
+    fn run(h: *Hier, out: *Violations, runs: *std.ArrayList(RuleRun), spared: *std.ArrayList(report.Spared), tr: *Trace) Error!void {
         const ext = h.ext;
         const cells = ext.circuits.len;
         h.classes = try h.scratch.alloc(?Classes, cells);
@@ -138,13 +140,15 @@ const Hier = struct {
         var top: Ran = .{};
         try h.runRows(.{ .store = &traced.store, .nets = &traced.part.nets, .devices = &traced.part.devices }, &traced.part.ports, &top);
         // Placed into tables of its own first: a placement that fails
-        // leaves `out` and `runs` as they were.
+        // leaves `out`, `runs` and `spared` as they were.
         var found: Violations = .{};
         var rows: std.ArrayList(RuleRun) = .empty;
+        var ports: std.ArrayList(report.Spared) = .empty;
         var counts: Trace = .{ .cells = @intCast(ext.order.len), .instances = traced.instances, .traced_nets = traced.part.nets.netCount() };
-        try h.emit(&traced, &top, &found, &rows, &counts);
+        try h.emit(&traced, &top, &found, &rows, &ports, &counts);
         try out.extend(h.scratch, &found);
         try runs.appendSlice(h.scratch, rows.items);
+        try spared.appendSlice(h.scratch, ports.items);
         tr.* = counts;
     }
 
@@ -152,7 +156,7 @@ const Hier = struct {
     fn runRows(h: *Hier, d: Design, ports: *const topology.port.PortTable, into: *Ran) Allocator.Error!void {
         var facts: erc.facts.NetFacts = .{};
         try erc.facts.classifyNetsInto(h.scratch, d.nets, d.devices, &facts);
-        const r: Record = .{ .gpa = h.scratch, .out = &into.found, .runs = &into.runs };
+        const r: Record = .{ .gpa = h.scratch, .out = &into.found, .runs = &into.runs, .spared = &into.spared };
         const t = &h.rs.tables;
         inline for (comptime cellKinds()) |k| switch (k) {
             .floating_gate => try erc.topology.checkFloatingGate(r, d, &facts, ports, &t.floating_gate),
@@ -161,20 +165,26 @@ const Hier = struct {
         };
     }
 
-    /// Per row: the parts' outcomes joined and `examined` summed; the
-    /// traced findings, then each cell's at every instance, when it ran.
-    fn emit(h: *Hier, traced: *const trace.Traced, top: *const Ran, out: *Violations, runs: *std.ArrayList(RuleRun), tr: *Trace) Error!void {
+    /// Per row: the parts' outcomes joined, `examined` summed and the nets
+    /// spared merged; the traced findings, then each cell's at every instance, when it ran.
+    fn emit(h: *Hier, traced: *const trace.Traced, top: *const Ran, out: *Violations, runs: *std.ArrayList(RuleRun), ports: *std.ArrayList(report.Spared), tr: *Trace) Error!void {
         const rows = top.runs.items.len;
         const count = traced.count;
         for (0..rows) |i| {
             var outcome = top.runs.items[i].outcome;
             var examined = top.runs.items[i].examined;
+            var spared: report.Spared = .{ .rule = top.runs.items[i].rule };
+            if (report.Spared.of(top.spared.items, spared.rule)) |s| spared.merge(s);
             for (h.ext.order) |cell| {
                 const k = @backingInt(cell);
                 const ran = h.ran[k].runs.items[i];
                 assert(ran.rule == top.runs.items[i].rule);
                 outcome = try joinOutcome(outcome, ran.outcome);
                 examined +|= ran.examined *| count[k];
+                const own = report.Spared.of(h.ran[k].spared.items, spared.rule) orelse continue;
+                // Labels are the top cell's alone, and it is placed once.
+                assert(count[k] == 1);
+                spared.merge(own);
             }
             const before = out.len();
             if (outcome == .ran) {
@@ -192,6 +202,7 @@ const Hier = struct {
                 tr.cell_findings += out.len() - before - top.runs.items[i].violations;
             }
             try runs.append(h.scratch, .{ .rule = top.runs.items[i].rule, .outcome = outcome, .examined = examined, .violations = @intCast(@min(out.len() - before, std.math.maxInt(u32))) });
+            if (spared.count > 0) try ports.append(h.scratch, spared);
         }
     }
 
@@ -238,11 +249,11 @@ const Hier = struct {
     }
 };
 
-/// The `.cell` rows of `req.rs` checked hierarchically into `out` and
-/// `runs` (module doc), both grown in `scratch` (as `erc.check` grows
+/// The `.cell` rows of `req.rs` checked hierarchically into `out`, `runs`
+/// and `spared` (module doc), all grown in `scratch` (as `erc.check` grows
 /// them); null when they were. Otherwise nothing is appended and the
 /// reason the run is flat returns, in `run_arena` or static.
-pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *Violations, runs: *std.ArrayList(RuleRun), tr: *Trace) Allocator.Error!?[]const u8 {
+pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *Violations, runs: *std.ArrayList(RuleRun), spared: *std.ArrayList(report.Spared), tr: *Trace) Allocator.Error!?[]const u8 {
     const loaded = req.loaded;
     const deck = &loaded.deck.deck;
     if (hier_lvs.flatReason(deck)) |why| return why;
@@ -270,7 +281,7 @@ pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *
         },
     };
     var h: Hier = .{ .scratch = scratch, .rs = req.rs, .loaded = loaded, .ext = ext, .ids = named };
-    h.run(out, runs, tr) catch |err| return switch (err) {
+    h.run(out, runs, spared, tr) catch |err| return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         else => reasonOf(err),
     };

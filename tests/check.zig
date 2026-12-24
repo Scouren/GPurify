@@ -5,6 +5,7 @@ test {
     _ = @import("check/import_order.zig");
     _ = @import("check/report_measurement.zig");
     _ = @import("check/report_rule_run.zig");
+    _ = @import("check/spared.zig");
     _ = @import("check/report_violation_table.zig");
     _ = @import("check/proximity_distance.zig");
     _ = @import("check/proximity_pairs.zig");

@@ -33,6 +33,7 @@ test {
     if (@import("paths").comparison_tests) {
         _ = @import("gpurify/fastcap_3d.zig");
         _ = @import("gpurify/fastcap_fringe.zig");
+        _ = @import("gpurify/fastcap_mim.zig");
         _ = @import("gpurify/gf180_lone_wire.zig");
     }
     if (@import("paths").comparison_tests) _ = @import("gpurify/mos_measure.zig");
@@ -65,6 +66,8 @@ test {
     _ = @import("gpurify/hier_inputs.zig");
     _ = @import("gpurify/hier_flatless.zig");
     _ = @import("gpurify/shape_numbers.zig");
+    _ = @import("gpurify/unused_layers.zig");
+    _ = @import("gpurify/label_ports.zig");
     _ = @import("gpurify/reads.zig");
     _ = @import("gpurify/tile/root.zig");
     _ = @import("gpurify/hier_metamorphic.zig");
@@ -120,6 +123,7 @@ test {
     _ = @import("gpurify/gf180_angles.zig");
     _ = @import("gpurify/gf180_esd.zig");
     _ = @import("gpurify/gf180_mim.zig");
+    _ = @import("gpurify/sky130_mim.zig");
     _ = @import("gpurify/layer_corners.zig");
     _ = @import("gpurify/gf180_rules.zig");
     _ = @import("gpurify/flow.zig");

@@ -50,14 +50,16 @@ pub const operating_temperature: Kelvin = .{ .raw = 358.15 };
 pub const Sink = struct {
     out: Violations = .{},
     runs: std.ArrayList(RuleRun) = .empty,
+    spared: std.ArrayList(check.report.Spared) = .empty,
 
     pub fn deinit(s: *Sink) void {
+        s.spared.deinit(gpa);
         s.out.deinit(gpa);
         s.runs.deinit(gpa);
     }
 
     pub fn record(s: *Sink) Record {
-        return .{ .gpa = gpa, .out = &s.out, .runs = &s.runs };
+        return .{ .gpa = gpa, .out = &s.out, .runs = &s.runs, .spared = &s.spared };
     }
 };
 
