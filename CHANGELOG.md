@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--write-waivers` writes a file the deck can include after any run. It wrote a line for each `lvs.` finding, which a deck may not waive, so the deck that included it was refused; those are left out now, and a note on stderr says how many and of which rules. A net name with `"` in it is written too.
 - LVS could report a mismatch between two circuits that are the same, such as two ring oscillators of different lengths written in another order, because only eight look-alike partners are tried for each device. When the pairing made for the report then pairs everything and leaves no difference, the verdict is now `match`. Every such pairing is checked in full first: one to one, every device and net covered, every name the deck makes count.
 - A `gpurify system` run's text report prints its rule table, what ran, what was refused and why, before the violations, as every other run's does. The JSON report always held it.
 - An LVS mismatch lists what is near the error. When the netlists differ, devices and nets are paired outward from the ones nothing else resembles, so a swapped pair of outputs in a large block is a few rows instead of most of the block. The verdict does not change. No waiver is affected: a deck cannot waive an `lvs.` row.

@@ -138,7 +138,8 @@ fn expectNames(want: []const []const u8, got: []const []const u8) !void {
 fn waiverFile(a: Allocator, r: *const gpurify.Run) ![]const u8 {
     var keys: gpurify.waiver_keys.Keys = .{ .loaded = &r.loaded, .extracted = &r.extracted };
     var w: std.Io.Writer.Allocating = .init(a);
-    try testing.expectEqual(@as(u32, 0), try gpurify.waiver_keys.writeLines(&w.writer, a, &keys, &r.outputs.violations));
+    const left = try gpurify.waiver_keys.writeLines(&w.writer, a, &keys, &r.outputs.violations);
+    try testing.expectEqual(@as(u32, 0), left.unnamed + left.unruled);
     return w.written();
 }
 

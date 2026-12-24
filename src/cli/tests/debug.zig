@@ -49,10 +49,22 @@ const strap_edits =
 
 // ---- private ----
 
+/// The count on a text report's `violations: N` line.
+fn found(report: []const u8) !usize {
+    const at = std.mem.indexOf(u8, report, "\nviolations: ") orelse return error.TestNoCount;
+    const from = at + "\nviolations: ".len;
+    return std.fmt.parseInt(usize, report[from..std.mem.indexOfScalarPos(u8, report, from, '\n').?], 10);
+}
+
 /// Writes `deck` as `d.deck` and, as `l.gds`, a 20 µm × 1 µm VDD rail
 /// with loads at 4 and 16 µm, and with `strap` a met2 strap over 6..14 µm,
 /// one via1 at each end.
 fn written(arena: Allocator, dir: std.Io.Dir, strap: bool) !void {
+    return writtenAs(arena, dir, strap, "VDD");
+}
+
+/// `written`, the rail labelled `name`.
+fn writtenAs(arena: Allocator, dir: std.Io.Dir, strap: bool, name: []const u8) !void {
     const rail = [_]Rect{
         .{ 1, 0, .{ 0, 0, 20_000, 1000 } },
         .{ 5, 0, .{ 3900, -100, 4100, 100 } },
@@ -69,7 +81,7 @@ fn written(arena: Allocator, dir: std.Io.Dir, strap: bool) !void {
     const cells = [_]gds.Structure{.{
         .name = "TOP",
         .rects = rects,
-        .texts = &.{.{ 11, 0, 10_000, 500, "VDD" }},
+        .texts = &.{.{ 11, 0, 10_000, 500, name }},
     }};
     var bytes: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(arena, &cells, &bytes);
@@ -169,4 +181,39 @@ test "--write-waivers writes a file that, included, waives every finding of its 
     const second = try main.runIn(arena, tmp.dir, &.{ "erc", "l.gds", "--deck", "w2.deck" });
     try testing.expectEqual(0, second[0]);
     try expectHas(second, second[1], "waived: 1\n");
+}
+
+test "the file --write-waivers writes loads, whatever the findings are of and however their nets are named" {
+    // Oracle: round trip over `all`: the rail's p2p finding, by the net's
+    // name, and an LVS mismatch, whose `lvs.` rules no deck may waive. With
+    // the file included the deck loads, the p2p finding is waived where a
+    // pattern can state the name, and the rest stay; the note counts them.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const names = [_]struct { []const u8, bool }{ .{ "VDD", true }, .{ "a\"b", true }, .{ "a\\b", true }, .{ "a\\", true }, .{ "a b", true }, .{ "a*", false }, .{ "a?b", false } };
+    for (names) |case| {
+        const name, const stated = case;
+        errdefer std.debug.print("net {s}\n", .{name});
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        try writtenAs(arena, tmp.dir, false, name);
+        const with_lvs = deck ++ "lvs tolerance default relative 2%\n";
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "d.deck", .data = with_lvs });
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "r.spice", .data = ".subckt top a b\nR1 a b 100 load\n.ends\n" });
+        const first = try main.runIn(arena, tmp.dir, &.{ "all", "l.gds", "--deck", "d.deck", "--reference", "r.spice", "--write-waivers", "w.deck" });
+        try expectHas(first, first[1], "lvs: mismatch");
+        const lines = try tmp.dir.readFileAlloc(testing.io, "w.deck", arena, .limited(1 << 16));
+        try testing.expectEqual(@as(usize, @intFromBool(stated)), std.mem.count(u8, lines, "waive "));
+        try testing.expectEqual(@as(usize, @intFromBool(stated)), std.mem.count(u8, lines, "waive p2p net "));
+        // Every finding but the p2p one is of an `lvs.` rule.
+        const kept = try found(first[1]);
+        try expectHas(first, first[2], try std.fmt.allocPrint(arena, "note: --write-waivers: {d} findings are of rules no `rule` line of the deck states, which it cannot waive, and are left out: lvs.", .{kept - 1}));
+        try testing.expectEqual(!stated, std.mem.indexOf(u8, first[2], "1 findings name no net or device") != null);
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "w2.deck", .data = try std.mem.concat(arena, u8, &.{ with_lvs, "include \"w.deck\"\n" }) });
+        const second = try main.runIn(arena, tmp.dir, &.{ "all", "l.gds", "--deck", "w2.deck", "--reference", "r.spice" });
+        try testing.expectEqual(kept - @intFromBool(stated), try found(second[1]));
+        try testing.expectEqual(stated, std.mem.indexOf(u8, second[1], "waived: 1\n") != null);
+        try testing.expect(std.mem.indexOf(u8, second[1], "stale waiver") == null);
+    }
 }

@@ -193,7 +193,7 @@ pub const rows: std.enums.EnumArray(Flag, Row) = .init(.{
     .incremental = .{ .value = "<dir>", .takes = checking, .help = "Keeps the run's state in this directory: the next run over an edited layout re-checks only the DRC regions the edit reached. The report is the same." },
     .whatif = .{ .value = "<file>", .takes = on(&.{ .drc, .erc, .all }), .help = "Runs the checks again with this file's edits, a sheet, add or remove line each, and reports that run with each rule's findings before and after." },
     .floorplan = .{ .value = null, .takes = on(&.{ .erc, .all }), .help = "A floorplan-stage run: refuses each grid or ESD rule over a layer with no shapes, naming it, rather than reading it as clean." },
-    .@"write-waivers" = .{ .value = "<file>", .takes = checking, .help = "Also writes a waiver file, a keyed waive line per finding, that waives every finding of this run when the deck includes it." },
+    .@"write-waivers" = .{ .value = "<file>", .takes = checking, .help = "Also writes a waiver file, a keyed waive line per finding a deck can waive, that waives them when the deck includes it." },
     .rdb = .{ .value = "<file>", .takes = checking, .help = "Also writes every finding with its marker shape as a results database." },
     .@"rdb-format" = .{ .value = "<lyrdb|ascii>", .takes = checking, .help = "The --rdb file's format. Default lyrdb." },
     .heatmap = .{ .value = "<file>", .takes = checking, .help = "Also writes the number of violations per window over the die, as JSON." },

@@ -14,8 +14,9 @@
 //!
 //! Contents:
 //! - `pub const Waiver = union(enum) { layer, key }`
+//! - `pub const LeftOut = struct`: what a waiver file has no line for
 //! - `pub const Keys = struct`, `matches(k, gpa: Allocator, v: *const Violations, row: u32, key: WaiverKey) Allocator.Error!bool`
-//! - `pub fn writeLines(w: *std.Io.Writer, gpa: Allocator, k: *Keys, v: *const Violations) (std.Io.Writer.Error || Allocator.Error)!u32`
+//! - `pub fn writeLines(w: *std.Io.Writer, gpa: Allocator, k: *Keys, v: *const Violations) (std.Io.Writer.Error || Allocator.Error)!LeftOut`
 //! - `pub fn lineOf(arena: Allocator, loaded: *const Loaded, rule: StrId, waiver: Waiver) Allocator.Error![]const u8`
 
 const std = @import("std");
@@ -37,6 +38,18 @@ const layoutName = @import("subckt_build.zig").layoutName;
 
 /// A waiver as `lineOf` prints it: layer-keyed or keyed.
 pub const Waiver = union(enum) { layer: geom.LayerId, key: WaiverKey };
+
+/// The findings a waiver file holds no line for.
+pub const LeftOut = struct {
+    /// Findings no key names: no net or device, or a name no pattern in
+    /// quotes can state (`*`, `?` or a line's end in it).
+    unnamed: u32 = 0,
+    /// Findings of a rule no `rule` line of the deck states, as every
+    /// `lvs.` one is: a deck that waives such a rule is refused.
+    unruled: u32 = 0,
+    /// The rules of the `unruled`, each once, in row order.
+    rules: []const []const u8 = &.{},
+};
 
 /// What a run's keys read, built once per run; the device names on first
 /// use.
@@ -119,32 +132,53 @@ pub const Keys = struct {
 /// What a waiver file keys a finding by.
 const Named = struct { what: report.Subject.What, name: []const u8 };
 
-/// A waiver file for every finding of `v`: one `waive` line per finding,
+/// A waiver file for the findings of `v`: one `waive` line per finding,
 /// keyed by its device when it names one, else by its net (its subject's,
 /// else its first shape's net's first name), else by the device whose
-/// marker it lies on; each line once, in row order. Returns how many
-/// findings no key names (no net or device, or a name with `*`, `?` or
-/// `"`, which a glob in quotes cannot state), which the file leaves out.
-/// The file is deck text: `include` it, or append it to the deck.
-pub fn writeLines(w: *std.Io.Writer, gpa: Allocator, k: *Keys, v: *const Violations) (std.Io.Writer.Error || Allocator.Error)!u32 {
+/// marker it lies on; each line once, in row order. The file is deck text:
+/// `include` it, or append it to the run's deck, which then loads and
+/// waives every finding but those returned, which have no line. `gpa` holds
+/// the lines (an arena: they are never freed).
+pub fn writeLines(w: *std.Io.Writer, gpa: Allocator, k: *Keys, v: *const Violations) (std.Io.Writer.Error || Allocator.Error)!LeftOut {
     var seen: std.StringHashMapUnmanaged(void) = .empty;
     defer seen.deinit(gpa);
-    var left: u32 = 0;
+    var left: LeftOut = .{};
+    var rules: std.ArrayList([]const u8) = .empty;
     for (0..v.len()) |i| {
         const row: u32 = @intCast(i);
-        const id = k.loaded.strings.resolve(v.rule.items[row]);
-        const named = try k.nameOf(gpa, v, row) orelse {
-            left += 1;
-            continue;
-        };
-        if (std.mem.indexOfAny(u8, named.name, "*?\"") != null) {
-            left += 1;
+        const rule = v.rule.items[row];
+        const id = k.loaded.strings.resolve(rule);
+        const stated = for (k.loaded.deck.deck.rules.spec) |r| {
+            if (r.id == rule) break true;
+        } else false;
+        if (!stated) {
+            left.unruled += 1;
+            const again = for (rules.items) |r| {
+                if (std.mem.eql(u8, r, id)) break true;
+            } else false;
+            if (!again) try rules.append(gpa, id);
             continue;
         }
-        const line = try std.fmt.allocPrint(gpa, "waive {s} {s} \"{s}\"\n", .{ id, @tagName(named.what), named.name });
-        if ((try seen.getOrPut(gpa, line)).found_existing) continue;
-        try w.writeAll(line);
+        const named = try k.nameOf(gpa, v, row) orelse {
+            left.unnamed += 1;
+            continue;
+        };
+        if (std.mem.indexOfAny(u8, named.name, "*?\n") != null) {
+            left.unnamed += 1;
+            continue;
+        }
+        var line: std.Io.Writer.Allocating = .init(gpa);
+        line.writer.print("waive {s} {s} \"", .{ id, @tagName(named.what) }) catch return error.OutOfMemory;
+        for (named.name) |c| {
+            if (c == '"' or c == '\\') line.writer.writeByte('\\') catch return error.OutOfMemory;
+            line.writer.writeByte(c) catch return error.OutOfMemory;
+        }
+        line.writer.writeAll("\"\n") catch return error.OutOfMemory;
+        if ((try seen.getOrPut(gpa, line.written())).found_existing) continue;
+        try w.writeAll(line.written());
     }
+    left.rules = rules.items;
+    assert(left.unnamed + left.unruled <= v.len());
     return left;
 }
 

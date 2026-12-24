@@ -903,7 +903,7 @@ the violation's shapes. Each waived violation stays listed under `waived`. After
 applied, every waiver of a rule that ran and covered nothing is named as stale, by its line, in the
 text report and under `stale_waivers` in the JSON one. `--write-waivers <file>` (the library's
 `gpurify.waiver_keys.writeLines`) writes a waiver file from a run's violations, one keyed line each,
-which waives them all when the deck includes it.
+which waives them when the deck includes it.
 
 **In the deck.**
 
@@ -924,7 +924,8 @@ stale waiver: waive short device "R9"
 
 **Status and limits.** Partial. On a layout a device is named by its extracted layout name (`M3`),
 not by a reference instance path, even when LVS pairs it. A finding with no net, device or second
-shape is covered by no key; `--write-waivers` counts those it leaves out on stderr.
+shape is covered by no key, and a deck may waive only a rule one of its `rule` lines states, so no
+`lvs.` finding; `--write-waivers` leaves both out and says on stderr how many of each.
 
 **Sources.** Siemens Calibre Auto-Waivers and Cadence PVS waivers (waivers by net, cell and
 location, and reports of waivers that matched nothing).
