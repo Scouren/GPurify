@@ -150,9 +150,9 @@ fn pairs(c: *const Ctx, first: LayerId, second: LayerId, limit: Dbu, form: Form)
             }
         }
         for (found.items, 0..) |p, n| {
-            if (shielded(p, own.items, near.items, by_outer, limit)) continue;
+            if (shielded(p, own.items, near.items, form, limit)) continue;
             // KLayout returns a set: two edges giving one pair report it once.
-            if (repeated(found.items[0..n], p.pair, own.items, near.items, by_outer, limit)) continue;
+            if (repeated(found.items[0..n], p.pair, own.items, near.items, form, limit)) continue;
             const e = own.items[p.own];
             const f = near.items[p.near];
             if (by_outer) try find(c, first, f, e, p.pair, limit) else try find(c, first, e, f, p.pair, limit);
@@ -173,13 +173,15 @@ fn edgesInto(gpa: Allocator, poly: Polygon, out: *std.ArrayList(Seg)) Allocator.
 /// Whether an edge other than the pair's own two shields `p`: KLayout's
 /// second scanner pass meets an edge only when its box lies closer than
 /// `d` (strictly, each way) to the box of one of the pair's edges.
-fn shielded(p: Found, own: []const Seg, near: []const Seg, by_outer: bool, d: Dbu) bool {
+fn shielded(p: Found, own: []const Seg, near: []const Seg, form: Form, d: Dbu) bool {
     const eb = segBbox(own[p.own]);
     const fb = segBbox(near[p.near]);
-    const subject: inside_pair.Subject = if (by_outer) .outer else .inner;
-    for ([2][]const Seg{ own, near }, [2]u32{ p.own, p.near }) |list, skip| {
-        for (list, 0..) |q, i| {
+    const subject: inside_pair.Subject = if (form == .enclosing) .outer else .inner;
+    for ([2][]const Seg{ own, near }, [2]u32{ p.own, p.near }, [2]bool{ false, form == .separated }) |list, skip, turned| {
+        for (list, 0..) |edge, i| {
             if (i == skip) continue;
+            // The pair test takes a separated edge turned; the shield takes it as drawn.
+            const q: Seg = if (turned) .{ .a = edge.b, .b = edge.a } else edge;
             const qb = segBbox(q);
             if (!scannerMeets(eb, qb, d) and !scannerMeets(fb, qb, d)) continue;
             if (inside_pair.shields(p.pair, subject, q)) return true;
@@ -189,10 +191,10 @@ fn shielded(p: Found, own: []const Seg, near: []const Seg, by_outer: bool, d: Db
 }
 
 /// Whether an earlier unshielded pair of `before` has the same two parts.
-fn repeated(before: []const Found, pair: Pair, own: []const Seg, near: []const Seg, by_outer: bool, d: Dbu) bool {
+fn repeated(before: []const Found, pair: Pair, own: []const Seg, near: []const Seg, form: Form, d: Dbu) bool {
     for (before) |b| {
         const same = std.meta.eql(b.pair.inner, pair.inner) and std.meta.eql(b.pair.outer, pair.outer);
-        if (same and !shielded(b, own, near, by_outer, d)) return true;
+        if (same and !shielded(b, own, near, form, d)) return true;
     }
     return false;
 }

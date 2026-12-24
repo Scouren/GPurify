@@ -254,7 +254,10 @@ fn withIdle(used: ?StrId, idle: []const ?StrId) !Graph {
     defer b.deinit();
     _ = try b.deviceWithParams(.resistor, common.res, &.{ .{ .{ .pin = 0 }, 0 }, .{ .{ .pin = 0 }, 1 } }, &.{.{ value, 5 }});
     if (used) |n| try b.nameNet(0, n);
-    for (idle, 2..) |name, net| if (name) |n| try b.nameNet(@intCast(net), n);
+    for (idle, 2..) |name, net| if (name) |n| {
+        try b.nameNet(@intCast(net), n);
+        try b.port(@intCast(net));
+    };
     return b.finish();
 }
 

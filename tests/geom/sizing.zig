@@ -213,3 +213,33 @@ test "an erosion's memory grows as its shapes" {
         try testing.expect(many <= 2 * few);
     }
 }
+
+test "growing holds its rings once" {
+    // Oracle: relative, a count of live bytes. Growing apart boxes merges one
+    // ring a box, and so does merging the boxes as they are; the layer read
+    // is not counted in either.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const boxes = try arena_state.allocator().alloc(geom.Bbox, 4096);
+    for (boxes, 0..) |*b, n| {
+        const x = 100 * @as(i64, @intCast(n / 64)) + @as(i64, @intCast(n % 64));
+        const y = 100 * @as(i64, @intCast(n % 64));
+        b.* = .{ .xlo = x, .ylo = y, .xhi = x + 20, .yhi = y + 20 };
+    }
+    var a: ValidatedLayer = .empty;
+    try geom.derive.boxesInto(arena_state.allocator(), boxes, &a);
+    var peak: [2]usize = undefined;
+    for (&peak, [_]bool{ false, true }) |*p, grow| {
+        var counting: testgen.Counting = .{ .child = testing.allocator };
+        const gpa = counting.allocator();
+        var out: ValidatedLayer = .empty;
+        defer out.deinit(gpa);
+        if (grow) try geom.derive.sizedInto(gpa, &a, 5, 5, &out) else try geom.derive.mergeInto(gpa, &a, &out);
+        try testing.expectEqual(@as(usize, boxes.len), out.len());
+        p.* = counting.peak;
+    }
+    if (peak[1] > peak[0] + peak[0] / 8) {
+        std.debug.print("growing holds {d} bytes, merging {d}\n", .{ peak[1], peak[0] });
+        return error.TestUnexpectedResult;
+    }
+}

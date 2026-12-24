@@ -2,8 +2,8 @@
 //! reduction, none a deck control: the reference bulk a three-terminal
 //! layout cannot extract, the layout measures no reference card of the
 //! model declares, the reference nets a layout label protects, the
-//! stress-distance pair's and a plate's sides' order, and the count every card
-//! has. In: graphs.
+//! stress-distance pair's and a plate's sides' order, the count every card
+//! has and the folds a resistor's card may leave out. In: graphs.
 //! Out: the same graphs rewritten in place. Ported from
 //! crates/check/src/lvs/graph.rs (`drop_unextracted_bulk`,
 //! `keep_declared_params`), compare.rs (`protect_labelled`, `state_count`)
@@ -11,12 +11,13 @@
 //!
 //! Contents:
 //! - `pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allocator.Error!void`
-//! - `pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, models_aside: bool) Allocator.Error!void`
+//! - `pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, bends: ?StrId, models_aside: bool) Allocator.Error!void`
 //! - `pub fn protectLabelled(gpa: Allocator, layout: *const Graph, reference: *Graph) Allocator.Error!void`
 //! - `pub fn sortPlateSides(g: *Graph, sides: [2]?StrId) void`
 //! - `pub fn sortStressPair(g: *Graph, stress: [2]?StrId) void`
 //! - `pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!void`
-//! - private `Models`, `ModelKey` (which models a layout extracts a bulk for), `KeepCtx`, `CountCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
+//! - `pub fn stateFolds(gpa: Allocator, layout: *const Graph, reference: *Graph, bends: StrId, models_aside: bool) Allocator.Error!void`
+//! - private `Models`, `ModelKey` (which models a layout extracts a bulk for), `KeepCtx`, `CountCtx`, `FoldsCtx`: its `rewrite` is `pub` only because `graph.rewriteParams` looks it up at comptime
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -48,11 +49,12 @@ const Declared = struct {
 
 const KeepCtx = struct {
     declared: []const Declared,
+    bends: ?StrId,
     models_aside: bool,
 
     pub fn rewrite(c: KeepCtx, gpa: Allocator, g: *const Graph, device: u32, out: *std.ArrayList(Param)) Allocator.Error!void {
         for (g.paramsOf(device)) |p| {
-            if (std.sort.binarySearch(Declared, c.declared, declaredOf(g, device, p.name, c.models_aside), Declared.order) != null) try out.append(gpa, p);
+            if (p.name == c.bends or std.sort.binarySearch(Declared, c.declared, declaredOf(g, device, p.name, c.models_aside), Declared.order) != null) try out.append(gpa, p);
         }
     }
 };
@@ -64,6 +66,19 @@ const CountCtx = struct {
         const params = g.paramsOf(device);
         try out.appendSlice(gpa, params);
         if (indexOf(params, c.multiplier) == null) try out.append(gpa, .{ .name = c.multiplier, .value = 1.0 });
+    }
+};
+
+const FoldsCtx = struct {
+    measured: []const Declared,
+    bends: StrId,
+    models_aside: bool,
+
+    pub fn rewrite(c: FoldsCtx, gpa: Allocator, g: *const Graph, device: u32, out: *std.ArrayList(Param)) Allocator.Error!void {
+        const params = g.paramsOf(device);
+        try out.appendSlice(gpa, params);
+        if (indexOf(params, c.bends) != null) return;
+        if (std.sort.binarySearch(Declared, c.measured, declaredOf(g, device, c.bends, c.models_aside), Declared.order) != null) try out.append(gpa, .{ .name = c.bends, .value = 0 });
     }
 };
 
@@ -162,15 +177,16 @@ pub fn dropUnextractedBulk(gpa: Allocator, layout: *const Graph, g: *Graph) Allo
 /// says nothing about another (testing-plan F22), so such a measure must
 /// not block a merge. Which parameters a pair compares is decided per
 /// device after reduction (F68). With `models_aside` (`lvs subtypes
-/// loose`) a kind's models declare for each other.
-pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, models_aside: bool) Allocator.Error!void {
+/// loose`) a kind's models declare for each other. `bends` stays whoever
+/// declares it (`stateFolds`).
+pub fn keepDeclaredParams(gpa: Allocator, reference: *const Graph, layout: *Graph, bends: ?StrId, models_aside: bool) Allocator.Error!void {
     var declared: std.ArrayList(Declared) = .empty;
     defer declared.deinit(gpa);
     for (0..reference.deviceCount()) |d| {
         for (reference.paramsOf(@intCast(d))) |p| try declared.append(gpa, declaredOf(reference, @intCast(d), p.name, models_aside));
     }
     std.mem.sortUnstable(Declared, declared.items, {}, Declared.less);
-    try graph.rewriteParams(gpa, layout, KeepCtx{ .declared = declared.items, .models_aside = models_aside });
+    try graph.rewriteParams(gpa, layout, KeepCtx{ .declared = declared.items, .bends = bends, .models_aside = models_aside });
 }
 
 /// Makes every reference net a layout label names a port of `reference`: a
@@ -215,6 +231,21 @@ pub fn sortStressPair(g: *Graph, stress: [2]?StrId) void {
 /// so per-device presence, F68, does not apply).
 pub fn stateCount(gpa: Allocator, g: *Graph, multiplier: StrId) Allocator.Error!void {
     try graph.rewriteParams(gpa, g, CountCtx{ .multiplier = multiplier });
+}
+
+/// Writes `b = 0` on each reference device that states no folds, where the
+/// layout measures them on its model (`measure folds`): such a card's `l` is
+/// one run, so against a folded body it is of a resistor `b + 1` times
+/// shorter, and saying nothing must not match it.
+pub fn stateFolds(gpa: Allocator, layout: *const Graph, reference: *Graph, bends: StrId, models_aside: bool) Allocator.Error!void {
+    var measured: std.ArrayList(Declared) = .empty;
+    defer measured.deinit(gpa);
+    for (0..layout.deviceCount()) |d| {
+        if (indexOf(layout.paramsOf(@intCast(d)), bends) != null) try measured.append(gpa, declaredOf(layout, @intCast(d), bends, models_aside));
+    }
+    if (measured.items.len == 0) return;
+    std.mem.sortUnstable(Declared, measured.items, {}, Declared.less);
+    try graph.rewriteParams(gpa, reference, FoldsCtx{ .measured = measured.items, .bends = bends, .models_aside = models_aside });
 }
 
 // ---- private ----

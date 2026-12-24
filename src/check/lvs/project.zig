@@ -100,7 +100,7 @@ pub fn fromLayoutInto(gpa: Allocator, nets: *const NetTable, devices: *const Dev
                 .area => area = value,
                 .perimeter => perim = value,
                 .fins, .fingers, .source_area, .drain_area, .source_perimeter, .drain_perimeter, .emitter_area, .emitter_perimeter => {},
-                .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter, .trace_width, .spacing => {},
+                .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter, .trace_width, .spacing, .bends, .fold_gap => {},
                 .source_junction_area, .drain_junction_area, .source_junction_perimeter, .drain_junction_perimeter => {},
                 .sides => coil[0] = value,
                 .quarter_turns => coil[1] = value,

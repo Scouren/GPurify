@@ -87,7 +87,7 @@ pub const fixed = [_]Fixed{
     .{ .name = "ac", .length = 2 },                           .{ .name = "pc", .length = 1 },                           .{ .name = "asej", .length = 2 },
     .{ .name = "adej", .length = 2 },                         .{ .name = "psej", .length = 1 },                         .{ .name = "pdej", .length = 1 },
     .{ .name = "nturns", .length = 0, .replaceable = false }, .{ .name = "nsides", .length = 0, .replaceable = false }, .{ .name = "dout", .length = 1, .replaceable = false },
-    .{ .name = "din", .length = 1, .replaceable = false },    .{ .name = "s", .length = 1, .replaceable = false },
+    .{ .name = "din", .length = 1, .replaceable = false },    .{ .name = "s", .length = 1, .replaceable = false },      .{ .name = "b", .length = 0, .replaceable = false },
 };
 
 /// No fixed measure has the name.

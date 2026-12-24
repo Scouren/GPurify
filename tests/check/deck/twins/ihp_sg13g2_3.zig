@@ -304,9 +304,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.labels.append(a, .{ .layer = "metal5_label", .names = "metal5" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "topmetal1_label", .names = "topmetal1" });
     try b.doc.connectivity.labels.append(a, .{ .layer = "topmetal2_label", .names = "topmetal2" });
-    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rsil_body", .model = "rsil", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rppd_body", .model = "rppd", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rhigh_body", .model = "rhigh", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rsil_body", .model = "rsil", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .measure = .folds, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rppd_body", .model = "rppd", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .measure = .folds, .subckt = true });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rhigh_body", .model = "rhigh", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .measure = .folds, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "mim", .model = "cap_cmim", .terminals = &.{ "topmetal1", "metal5" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "esd_vdd", .model = "diodevdd_2kv", .terminals = &.{ "ntap", "psd_c", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "esd_vss", .model = "diodevss_2kv", .terminals = &.{ "ptap", "nsd_c", "ntap" } });
@@ -367,6 +367,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     for ([_][]const u8{ "sg13_lv_nmos", "sg13_hv_nmos", "sg13_lv_pmos", "sg13_hv_pmos" }) |model| {
         for ([_][]const u8{ "as", "ad", "ps", "pd" }) |param| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = param });
     }
+    for ([_][]const u8{ "rsil", "rppd", "rhigh" }) |model| try b.doc.lvs.ignore_parameter.append(a, .{ .a = model, .b = "r" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dantenna", .b = "w" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dantenna", .b = "l" });
     try b.doc.lvs.ignore_parameter.append(a, .{ .a = "dpantenna", .b = "w" });

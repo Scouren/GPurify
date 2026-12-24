@@ -116,6 +116,7 @@ test {
     _ = @import("foundry/root.zig");
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
+    _ = @import("gpurify/ihp_resistors.zig");
     _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gate_census.zig");
     _ = @import("gpurify/gf180_hv_rings.zig");
@@ -205,6 +206,7 @@ test {
     _ = @import("gpurify/lay_edge_checks.zig");
     _ = @import("gpurify/lay_edge_ops.zig");
     _ = @import("gpurify/lay_enclosure/root.zig");
+    _ = @import("gpurify/lay_exact.zig");
     _ = @import("gpurify/lay_extension.zig");
     _ = @import("gpurify/lay_fill.zig");
     _ = @import("gpurify/lay_flags.zig");

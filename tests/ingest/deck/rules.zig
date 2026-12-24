@@ -379,7 +379,7 @@ test "an inductor states its inductance" {
 test "each kind measures its own way only where its row says measure" {
     // Oracle: the device grammar of docs/src/reference/deck/devices.md
     // (Values a device states): `measure` names the one way each kind
-    // measures (mos edges, resistor path, capacitor plate, bjt emitters,
+    // measures (mos edges, resistor path or folds, capacitor plate, bjt emitters,
     // inductor spiral), given once; a row without it measures by its box; a
     // resistor's `corner` is a fraction of a square, more than none.
     var o = try ok(
@@ -389,15 +389,17 @@ test "each kind measures its own way only where its row says measure" {
         \\device capacitor poly model "c" terminals [li, diff] measure plate
         \\device bjt poly model "q" terminals [li, diff, li] measure emitters
         \\device inductor li model "l" terminals [poly, diff] measure spiral
+        \\device resistor poly model "f" terminals [li, li] measure folds
         \\
     );
     defer o.deinit();
-    try testing.expectEqualSlices(ingest.deck.DeviceGeometry, &.{ .edges, .box, .path, .plate, .emitters, .spiral }, o.d().devices.measure);
+    try testing.expectEqualSlices(ingest.deck.DeviceGeometry, &.{ .edges, .box, .path, .plate, .emitters, .spiral, .folds }, o.d().devices.measure);
     try testing.expectEqual(0.5, o.d().devices.value[2].corner_squares.?);
     const wrong = [_][2][]const u8{
-        .{ "device resistor poly model \"r\" terminals [li, li] measure edges\n", "unknown measure `edges` for a resistor; expected path" },
+        .{ "device resistor poly model \"r\" terminals [li, li] measure edges\n", "unknown measure `edges` for a resistor; expected path or folds" },
         .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure edges measure edges\n", "`measure` is given twice" },
         .{ "device mos diff model \"n\" terminals [poly, diff, diff] measure box\n", "unknown measure `box` for a mos; expected edges" },
+        .{ "device capacitor poly model \"c\" terminals [li, diff] measure folds\n", "unknown measure `folds` for a capacitor; expected plate" },
         .{ "device diode diff model \"d\" terminals [poly, diff] measure path\n", "a diode has no `measure`" },
         .{ "device capacitor poly model \"c\" terminals [li, diff] corner 0.5\n", "`corner` is a resistor's value, not a capacitor's" },
         .{ "device resistor poly model \"r\" terminals [li, li] corner 0\n", "`corner` must be more than 0 and at most 1 square" },

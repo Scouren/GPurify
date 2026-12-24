@@ -46,7 +46,14 @@ const Env = expr.Env;
 
 /// A model's lookup key, the name it is stored under and its device
 /// family, sorted by key for binary search.
-pub const Named = struct { key: StrId, name: StrId, kind: DeviceKind };
+pub const Named = struct {
+    key: StrId,
+    name: StrId,
+    kind: DeviceKind,
+    /// The deck calls it as a subcircuit (`subckt`), so its cards state no
+    /// value.
+    called: bool = false,
+};
 
 /// One subcircuit definition: its name as written, its opening card, the
 /// cards of its body `[first, end)`, and its parameters, rows `[first,

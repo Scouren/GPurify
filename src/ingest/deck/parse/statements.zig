@@ -202,7 +202,8 @@ pub fn device(p: *Parser) PErr!void {
             continue;
         }
         if (eql(key.name, "measure")) {
-            // Each kind measures one way; a diode and a cell none.
+            // Each kind measures one way, a resistor one of two; a diode
+            // and a cell none.
             const own: ?tables.DeviceGeometry = switch (kind) {
                 .mos => .edges,
                 .resistor => .path,
@@ -214,8 +215,9 @@ pub fn device(p: *Parser) PErr!void {
             const want = own orelse return p.fail(key.span, "{s} {s} has no `measure`", .{ article(wordOf(kind)), wordOf(kind) });
             if (measure != null) return p.fail(key.span, "`measure` is given twice", .{});
             const how = try p.ident(@tagName(want));
-            if (!eql(how.name, @tagName(want))) return p.fail(how.span, "unknown measure `{s}` for {s} {s}; expected {t}", .{ how.name, article(wordOf(kind)), wordOf(kind), want });
-            measure = want;
+            const folds = kind == .resistor and eql(how.name, "folds");
+            if (!folds and !eql(how.name, @tagName(want))) return p.fail(how.span, "unknown measure `{s}` for {s} {s}; expected {t}{s}", .{ how.name, article(wordOf(kind)), wordOf(kind), want, if (kind == .resistor) " or folds" else "" });
+            measure = if (folds) .folds else want;
             continue;
         }
         if (eql(key.name, "fins")) {

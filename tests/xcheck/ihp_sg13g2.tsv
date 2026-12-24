@@ -156,8 +156,8 @@ pSD.j	pSD.j	pSD.j	agrees
 pSD.j1	pSD.j1	pSD.j1	agrees	
 pSD.k	pSD.k	pSD.k	differs	Not a deck difference: both decks flag the 0.62 x 0.36 um pSD of sg13g2_fill_1 (0.22 um2 < 0.25, [LR] §5.10 pSD.k, PDF p. 29); the fill cell is clean only abutted to its neighbours, so the clean-cell oracle does not hold for it.
 pSD.l	pSD.l	pSD.l	agrees	
-pSD.m	pSD.m	pSD.m	differs	Foundry-deck reading, not the manual's: [LR] §5.10 (PDF p. 29) pSD.m names n-type poly resistors, whose body [LR] Rsil.a and Rppd.a (§6.2, PDF pp. 51-52) give as GatPoly, and the layer table (PDF p. 12) gives PolyRes as a marker for net resistors. The foundry deck takes GatPoly or PolyRes as resistor poly (GatPoly_res), and the unit cell draws the Rsil body on PolyRes and RES with no GatPoly, which the deck, as the manual, sees as no resistor.
-pSD.n	pSD.n	pSD.n	differs	As pSD.m, for the Rppd body: [LR] pSD.n (§5.10, PDF p. 29) and Rppd.a (§6.2, PDF p. 52) make the body GatPoly; the unit cell draws it on PolyRes alone.
+pSD.m	pSD.m	pSD.m	agrees	
+pSD.n	pSD.n	pSD.n	agrees	
 nSDB.a	nSDB.a	nSDB.a	agrees	
 nSDB.b nSDB.b.notch	nSDB.b	nSDB.b	agrees	
 nSDB.c	nSDB.c	nSDB.c	agrees	
@@ -295,11 +295,11 @@ Pas.b Pas.b.notch	Pas.b	Pas.b	agrees
 Pas.c	Pas.c	Pas.c	agrees	[LR] §5.27 note 1 (PDF p. 47): not checked outside the seal ring, as the foundry deck.
 Rsil.a	Rsil.a	Rsil.a	agrees	
 Rsil.b	Rsil.b	Rsil.b	agrees	
-Rsil.d	Rsil.d	Rsil.d	differs	on structures of other checks only (cross.tsv)
+Rsil.d	Rsil.d	Rsil.d	agrees	
 Rsil.e	Rsil.e	Rsil.e	agrees	
 Rsil.f	Rsil.f	Rsil.f	agrees	
 Rppd.a	Rppd.a	Rppd.a	agrees	
-Rppd.b	Rppd.b	Rppd.b	differs	on structures of other checks only (cross.tsv)
+Rppd.b	Rppd.b	Rppd.b	agrees	
 Rppd.c Rppd.c.max	Rppd.c	Rppd.c	agrees	
 Rppd.d	Rppd.d	Rppd.d	agrees	
 Rppd.e	Rppd.e	Rppd.e	differs	on structures of other checks only (cross.tsv)

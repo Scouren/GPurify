@@ -97,6 +97,21 @@ const snake = [_]Shape{
     rect(.head, 2000, 1000, 2300, 1200),
 };
 
+/// A body 200 wide folded once: two runs of 1000 with 300 between them, both
+/// heads at the same side.
+const hairpin = [_]Shape{
+    .{ .layer = .body, .xs = &.{ 0, 200, 200, 500, 500, 700, 700, 0 }, .ys = &.{ 0, 0, 800, 800, 0, 0, 1000, 1000 } },
+    rect(.head, 0, -300, 200, 0),
+    rect(.head, 500, -300, 700, 0),
+};
+
+/// Folded twice: gaps of 300 and 400, its third run 1200 long.
+const switchback = [_]Shape{
+    .{ .layer = .body, .xs = &.{ 0, 200, 200, 500, 500, 1300, 1300, 1100, 1100, 700, 700, 0 }, .ys = &.{ 0, 0, 800, 800, 0, 0, 1200, 1200, 200, 200, 1000, 1000 } },
+    rect(.head, 0, -300, 200, 0),
+    rect(.head, 1100, 1200, 1300, 1500),
+};
+
 /// A plate 3000 by 2000 between its two terminal plates.
 const plate = [_]Shape{
     rect(.plate, 0, 0, 3000, 2000),
@@ -331,6 +346,22 @@ test "a resistor the path rule does not cover measures no w or l and keeps its a
     // into one region give no w or l; the marker's area by hand.
     for ([_][]const Shape{ &slanted, &overlapping, &joined }, [_]i128{ 400_000, 400_000, 400_000 }) |shapes, area| {
         try expectValues(try measured(deck_text, shapes), &.{ .{ .width, null }, .{ .length, null }, .{ .area, .{ area, 1 } } });
+    }
+}
+
+test "measure folds: the runs, the folds and the gap a serpentine's card states" {
+    // Oracle: closed form on the drawn runs: a bar is one run and no fold;
+    // the hairpin two of 800 straight, 1000 with the turn's 200, and a gap
+    // of 300; the switchback 800, 600 and 1000 straight, 800 in the mean,
+    // and the smaller of its gaps. IHP's cells of up to nine folds, against
+    // their netlists: tests/foundry/ihp_lvs.zig. What is not runs folded back has none of the four.
+    const text = try std.mem.replaceOwned(u8, gpa, deck_text, "measure path", "measure folds");
+    defer gpa.free(text);
+    try expectValues(try measured(text, &straight), &.{ .{ .width, .{ 200, 1 } }, .{ .length, .{ 2000, 1 } }, .{ .bends, .{ 0, 1 } }, .{ .fold_gap, .{ 0, 1 } } });
+    try expectValues(try measured(text, &hairpin), &.{ .{ .width, .{ 200, 1 } }, .{ .length, .{ 1000, 1 } }, .{ .bends, .{ 1, 1 } }, .{ .fold_gap, .{ 300, 1 } } });
+    try expectValues(try measured(text, &switchback), &.{ .{ .width, .{ 200, 1 } }, .{ .length, .{ 1000, 1 } }, .{ .bends, .{ 2, 1 } }, .{ .fold_gap, .{ 300, 1 } } });
+    for ([_][]const Shape{ &bent, &snake, &slanted, &overlapping, &joined }) |shapes| {
+        try expectValues(try measured(text, shapes), &.{ .{ .width, null }, .{ .length, null }, .{ .bends, null }, .{ .fold_gap, null } });
     }
 }
 

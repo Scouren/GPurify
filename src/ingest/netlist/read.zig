@@ -188,7 +188,7 @@ pub fn evalAll(b: *Build, decls: []const Decl, scope: *Scope, protect_from: usiz
 /// The whole read: scan, globals, a default row per definition, then the
 /// rows in turn.
 fn read(b: *Build, files: []const File, dialect: Dialect, devices: *const DeviceRecognition) Error!void {
-    for (devices.model, devices.kind) |m, k| try b.deck.append(b.arena, .{ .key = try b.key(b.strings.resolve(m)), .name = m, .kind = k });
+    for (devices.model, devices.kind) |m, k| try b.deck.append(b.arena, .{ .key = try b.key(b.strings.resolve(m)), .name = m, .kind = k, .called = devices.calls(m) });
     std.mem.sort(build.Named, b.deck.items, {}, build.lessNamed);
     dedup(&b.deck);
     if (b.options.case == .insensitive) for (b.options.layout_names) |name| {

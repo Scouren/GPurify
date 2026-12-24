@@ -20,7 +20,7 @@
 //!    `filterUnusedBy`, `dropIgnoredDevices`, `filterDevices` (filter.zig),
 //!    `sortStressPair`, `sortPlateSides`, `protectLabelled`; on the layout `filterUnused`,
 //!    `dropIgnoredDevices`, `filterDevices`, `renameTraced` (trace.zig),
-//!    `keepDeclaredParams`; both sides `dropIgnoredParams`,
+//!    `keepDeclaredParams`, then `stateFolds` on the reference; both sides `dropIgnoredParams`,
 //!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs
 //!    split_gates`, `reduceWith` (with gates.zig and stacks.zig under `lvs
 //!    recognize_gates`), `stateCount`, `portSeedsInto`, `userNamesInto`

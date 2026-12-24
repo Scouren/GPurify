@@ -26,8 +26,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("mdn_ptap", l("pcomp").@"and"(l("mdn_mk")));
     try b.derived("mdn_group", l("ncomp").@"and"(l("mdn_mk")).group().interacting(l("mvsd")).sized(360).sized(-360).extents());
     try b.derived("mdn_single", l("mdn_mvsd").covering(l("ncomp").notInteracting(l("poly2"))).interactingCount(l("ncomp"), 2, 2));
-    try b.derived("mvsd_sd", l("sd").@"and"(l("nplus")).@"and"(l("mvsd")));
-    try b.derived("mvsd_one", l("mvsd").interactingCount(l("mvsd_sd"), 1, 1));
+    try b.derived("mvsd_sd", l("sd").@"and"(l("mvsd")));
+    try b.derived("mvsd_one", l("mvsd").interactingCount(l("mvsd_sd"), 1, 1).interactingCount(l("mvsd_sd").@"and"(l("nplus")), 1, 1));
     try b.derived("mdn_comp", l("ncomp").interacting(l("mdn_poly")));
     try b.derived("mdn_end", l("mdn_comp").edges().notInteracting(l("poly2")).extended(0, 0, 5, 5));
     try b.derived("mdn_long", l("mdn_comp").edges().interacting(l("mdn_end")).interacting(l("mdn_poly")));
@@ -102,8 +102,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("mdp_ntap", l("ncomp").@"and"(l("mdp_mk")));
     try b.derived("mdp_dnwell", l("dnwell").interacting(l("mvpsd")));
     try b.derived("mdp_ring", l("pcomp").inside(l("ldmos_xtor").interacting(l("mvpsd"))).inside(l("dualgate")).notInteracting(l("mvpsd")));
-    try b.derived("mvpsd_sd", l("sd").@"and"(l("pplus")).@"and"(l("mvpsd")));
-    try b.derived("mvpsd_one", l("mvpsd").interactingCount(l("mvpsd_sd"), 1, 1));
+    try b.derived("mvpsd_sd", l("sd").@"and"(l("mvpsd")));
+    try b.derived("mvpsd_one", l("mvpsd").interactingCount(l("mvpsd_sd"), 1, 1).interactingCount(l("mvpsd_sd").@"and"(l("pplus")), 1, 1));
     try b.derived("mdp_pcomp", l("pcomp").interacting(l("ldmos_xtor")).interacting(l("pcomp").not(l("nplus"))));
     try b.derived("mdp_comp", l("mdp_pcomp").interacting(l("mdp_gate")).interacting(l("mdp_poly")));
     try b.derived("mdp_lap", l("ldmos_xtor").@"and"(l("mdp_pcomp")).@"and"(l("poly2")).@"and"(l("mvpsd")));
@@ -130,8 +130,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("MDP.4", row(.forbidden, .{ .layer = l("pcomp").interacting(l("metal1")).notInteracting(l("pcomp").holes()).group().@"and"(l("mdp_mk")) }, .{}));
     try b.rule("MDP.4.metal", row(.forbidden, .{ .layer = l("pcomp").notInteracting(l("mvpsd")).interacting(l("ldmos_xtor").interacting(l("mvpsd"))).overlapping(l("dualgate")).not(l("metal1")).group().edges().outsidePart(l("metal1")).withLength(&.{.{ .above = 10000 }}) }, .{}));
     try b.rule("MDP.4a", row(.separation_euclidean, .{ .a = l("pcomp").@"and"(l("mdp_mk")), .b = l("dnwell").@"and"(l("mdp_mk")) }, .{ .limit = 2500 }));
-    try b.rule("MDP.4b", row(.forbidden, .{ .layer = l("dnwell").inside(l("mdp_mk")).inside(l("pcomp").holes()).edges().horizontal().extended(0, 0, 15000, 0).notInteracting(l("mdp_ring")) }, .{}));
-    try b.rule("MDP.4b.v", row(.forbidden, .{ .layer = l("dnwell").inside(l("mdp_mk")).inside(l("pcomp").holes()).edges().vertical().extended(0, 0, 15000, 0).notInteracting(l("mdp_ring")) }, .{}));
+    try b.derived("mdp_tub", l("dnwell").inside(l("mdp_mk")).inside(l("pcomp").holes()));
+    try b.derived("mdp_tub_far", l("mdp_tub").edges().outsidePart(l("mdp_ring").not(l("mdp_tub")).group().sized(15000)));
+    try b.rule("MDP.4b", row(.forbidden, .{ .layer = l("mdp_tub_far").horizontal().extended(0, 0, 15000, 0).notInteracting(l("mdp_ring")) }, .{}));
+    try b.rule("MDP.4b.v", row(.forbidden, .{ .layer = l("mdp_tub_far").vertical().extended(0, 0, 15000, 0).notInteracting(l("mdp_ring")) }, .{}));
     try b.rule("MDP.5", row(.forbidden, .{ .layer = l("pcomp").not(l("poly2")).not(l("mvpsd")).group().@"or"(l("pgate").not(l("mvpsd")).group()).@"or"(l("pcomp").@"and"(l("mvpsd")).group()).group().@"and"(l("ldmos_xtor")).not(l("dualgate")) }, .{}));
     try b.rule("MDP.5a", row(.min_enclosure, .{ .inner = l("pcomp").inside(l("ldmos_xtor")), .outer = l("dualgate").@"and"(l("ldmos_xtor")) }, .{ .limit = 500 }));
     try b.rule("MDP.6", row(.forbidden, .{ .layer = l("mvpsd").not(l("ldmos_xtor")) }, .{}));

@@ -196,7 +196,8 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     // The layout's traced names are the reference's from here on (L28).
     try trace.renameTraced(gpa, &w.measured, controls);
     prepare.sortPlateSides(&w.measured, .{ names.width, names.length });
-    try prepare.keepDeclaredParams(gpa, read_as, &w.measured, controls.subtypes == .loose);
+    try prepare.keepDeclaredParams(gpa, read_as, &w.measured, names.bends, controls.subtypes == .loose);
+    if (names.bends) |b| try prepare.stateFolds(gpa, &w.measured, &w.declared, b, controls.subtypes == .loose);
     try retain.dropIgnoredParams(gpa, &w.measured, controls);
     try retain.dropIgnoredParams(gpa, &w.declared, controls);
     try conventions.dropIgnoredPins(gpa, &w.measured, controls);
