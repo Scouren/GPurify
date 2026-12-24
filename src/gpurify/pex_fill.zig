@@ -11,6 +11,7 @@
 //! - `pub const Virtual = union(enum) { none, filled, refused }`, `pub const Filled = struct { shapes, fills }`
 //! - `pub fn layersOf(scratch: Allocator, loaded: *const Loaded) Allocator.Error![]const LayerId`
 //! - `pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, store: *const GeometryStore, poly_net: []const u32, net_count: u32) Allocator.Error!Virtual`
+//! - `pub fn filledOf(scratch: Allocator, run_arena: Allocator, store: *const GeometryStore, poly_net: []const u32, net_count: u32, layers: []const LayerId, treatments: []const extract.fill.Treatment, drawn: []const fill_.Filled) Allocator.Error!Filled`
 //! - `pub fn ignoredOf(arena: Allocator, fills: []const extract.fill.Fill) Allocator.Error![]const u32`
 
 const std = @import("std");
@@ -68,6 +69,14 @@ pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
             else => |e| try std.fmt.allocPrint(run_arena, "pex_fill {s} virtual: its fill's critical nets cannot be extracted: {t}", .{ diag.fill, e }),
         },
     };
+    return .{ .filled = try filledOf(scratch, run_arena, store, poly_net, net_count, layers.items, treatments.items, drawn.items) };
+}
+
+/// `store` and the squares of each of `drawn` on one of `layers`, under
+/// that layer's `treatments` row, in `run_arena`.
+pub fn filledOf(scratch: Allocator, run_arena: Allocator, store: *const GeometryStore, poly_net: []const u32, net_count: u32, layers: []const LayerId, treatments: []const extract.fill.Treatment, drawn: []const fill_.Filled) Allocator.Error!Filled {
+    assert(poly_net.len == store.polyCount());
+    assert(layers.len == treatments.len);
     var builder: geom.GeometryStoreBuilder = .empty;
     for (0..store.polyCount()) |row| {
         const poly: geom.PolyId = @fromBackingInt(@as(u32, @intCast(row)));
@@ -75,23 +84,22 @@ pub fn virtualShapes(scratch: Allocator, run_arena: Allocator, loaded: *const Lo
         _ = try builder.push(scratch, store.polyLayer(poly), ring.xs, ring.ys);
     }
     var fills: std.ArrayList(extract.fill.Fill) = .empty;
-    for (drawn.items) |f| {
-        const at = std.mem.findScalar(LayerId, layers.items, f.layer) orelse continue;
+    for (drawn) |f| {
+        const at = std.mem.findScalar(LayerId, layers, f.layer) orelse continue;
         for (f.squares) |b| {
             _ = try builder.push(scratch, f.layer, &.{ b.xlo, b.xhi, b.xhi, b.xlo }, &.{ b.ylo, b.ylo, b.yhi, b.yhi });
-            try fills.append(run_arena, .{ .net = net_count + @as(u32, @intCast(fills.items.len)), .treatment = treatments.items[at] });
+            try fills.append(run_arena, .{ .net = net_count + @as(u32, @intCast(fills.items.len)), .treatment = treatments[at] });
         }
     }
     const out = try run_arena.create(Shapes);
     out.* = .{};
     var permutation: std.ArrayList(u32) = .empty;
-    try builder.finish(run_arena, @intCast(store.layerCount()), &out.store, &permutation);
-    try out.store.skipAs(run_arena, store);
+    try builder.finishAs(run_arena, store, &out.store, &permutation);
     try out.poly_net.resize(run_arena, permutation.items.len);
     const old = store.polyCount();
     for (out.poly_net.items, permutation.items) |*n, from| n.* = if (from < old) poly_net[from] else net_count + (from - old);
     try out.nets.buildInto(run_arena, out.poly_net.items, net_count + @as(u32, @intCast(fills.items.len)));
-    return .{ .filled = .{ .shapes = out, .fills = fills.items } };
+    return .{ .shapes = out, .fills = fills.items };
 }
 /// The nets of `fills` the deck ignores, ascending as `fills` is, in
 /// `arena`: an extraction reads them as not drawn.

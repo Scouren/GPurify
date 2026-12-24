@@ -120,7 +120,7 @@ Four decks ship in `pdks/`:
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
 | `ihp_sg13g2` | 268 | 645 | 17 |
-| `gf180mcu` | 105 | 882 | 50 |
+| `gf180mcu` | 105 | 903 | 51 |
 | `sky130` | 391 | 415 | 32 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
@@ -154,7 +154,7 @@ Against other tools:
 |---|---|
 | ngspice | Agrees: Liberty delays and transitions within 0.13 %, leakage within 0.0003 % (`-Dngspice-tests=true`) |
 | KLayout | asap7 DRC against OpenROAD-flow-scripts' `asap7.lydrc` on nine ASAP7 cells, rule by rule against the ledger [tests/xcheck/asap7.tsv](tests/xcheck/asap7.tsv): 197 paired rules, two that differ |
-| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`). A rule agrees when both sides flag the same structures, those drawn for other rules too: sky130 149 rules agree and 15 differ, gf180mcu 493 and 83, ihp_sg13g2 417 and 63 (the `.cross.tsv` files name the structures) |
+| KLayout, foundry decks | sky130, gf180mcu and ihp_sg13g2 DRC against each PDK's own KLayout deck on the foundry's test structures and standard cells, rule by rule against the ledgers in [tests/xcheck](tests/xcheck) (checkouts by `tests/foundry/fetch.sh`). A rule agrees when both sides flag the same structures, those drawn for other rules too: sky130 149 rules agree and 15 differ, gf180mcu 498 and 78, ihp_sg13g2 417 and 63 (the `.cross.tsv` files name the structures) |
 | KLayout, translated scripts | `gpurify deck --from klayout-drc` translations of sky130A_mr.drc, OpenRAM's freepdk45.lydrc and asap7.lydrc, run by GPurify against the script in KLayout on the PDK's cells and a random layout, rule by rule against [tests/xcheck](tests/xcheck) `klayout_<deck>.tsv`: 147 agree and 11 differ, 72 and 5, 103 and 6; every difference named, those of projection separations being false violations of ours |
 | Magic, translated tech file | `gpurify deck --from magic` of open_pdks' sky130.tech against Magic's own DRC on six sky130_fd_sc_hd cells and a random layout ([tests/xcheck/klayout_sky130_magic.tsv](tests/xcheck/klayout_sky130_magic.tsv)): 37 rules agree, 23 of them finding nothing on either side, and 69 differ; on the cells, by Magic's square corner reach and by gaps other types fill, on the random layout mostly by its paint order, each row saying how much; a rule that can report fewer places than Magic says so when the deck is translated |
 | JKU PEX bench | The shipped decks' PEX against the hand-computed values of iic-jku's PEX bench (ground, overlap and sidewall C, sheet R, n cuts in parallel) at the bench's 0.05 %, row by row against [tests/xcheck/pex_bench.tsv](tests/xcheck/pex_bench.tsv): sky130 27 rows agree and 12 differ, gf180mcu 24 and 14, ihp_sg13g2 20 and 26; where a sky130 or gf180mcu capacitance differs, the row states a field solver's value beside both, the bench's own being Magic's fitted formula; the rest is a stack the bench reads otherwise and pads with resistance |

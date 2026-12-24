@@ -87,6 +87,9 @@ pub const DeviceTable = struct {
     kind: std.ArrayList(DeviceKind) = .empty,
     marker: std.ArrayList(PolyId) = .empty,
     model: std.ArrayList(StrId) = .empty,
+    /// The deck's `device` row that recognised it; a table built by hand
+    /// may leave it short.
+    recogniser: std.ArrayList(u32) = .empty,
     terminal_start: std.ArrayList(u32) = .empty,
     terminal_net: std.ArrayList(NetId) = .empty,
     terminal_role: std.ArrayList(TerminalRole) = .empty,
@@ -296,11 +299,7 @@ fn lessPoly(_: void, a: PolyId, b: PolyId) bool {
 }
 
 fn containsPoly(sorted: []const PolyId, p: PolyId) bool {
-    return std.sort.binarySearch(PolyId, sorted, p, struct {
-        fn order(want: PolyId, item: PolyId) std.math.Order {
-            return std.math.order(@backingInt(want), @backingInt(item));
-        }
-    }.order) != null;
+    return std.sort.binarySearch(PolyId, sorted, p, orderPoly) != null;
 }
 
 /// Binds every marker of one recogniser row, appending the bound ones to
@@ -555,6 +554,7 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
     try out.kind.append(gpa, kind);
     try out.marker.append(gpa, m.marker);
     try out.model.append(gpa, recognition.model[m.row]);
+    try out.recogniser.append(gpa, m.row);
     try out.terminal_net.appendSlice(gpa, nets_of);
     try out.terminal_role.appendSlice(gpa, w.role.items[span_from..][0..span_len]);
     try out.terminal_start.append(gpa, @intCast(out.terminal_net.items.len));

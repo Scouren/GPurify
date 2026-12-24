@@ -3,8 +3,9 @@
 //! program", ICCAD 1988, doi:10.1109/ICCAD.1988.122520. In: the two reduced
 //! graphs. Out: a class per layout node and per-class tallies in a
 //! `Partition`. Classes split by a hash of their neighbours' classes until
-//! stable (partition.zig); a balanced stall is broken by a trial
-//! pairing (trial.zig), and refinement resumes. Ported from
+//! stable (partition.zig), then by sizes no tolerance bridges (sizes.zig); a
+//! balanced stall is broken by a trial pairing (trial.zig), and refinement
+//! resumes. Ported from
 //! crates/check/src/lvs/refine.rs (`refine_into`, `publish`).
 //!
 //! Contents:
@@ -20,6 +21,7 @@ const Graph = graph.Graph;
 const no_net = graph.no_net;
 const ParamNames = @import("../reduce/root.zig").law.ParamNames;
 const part = @import("partition.zig");
+const sizes = @import("sizes.zig");
 const trial = @import("trial.zig");
 pub const partition = part;
 
@@ -40,13 +42,25 @@ pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph,
     var pass_no: u32 = 0;
     var cursor: u32 = 0;
     if (!try trial.settle(out, gpa, sides, max_rounds, &pass_no)) return false;
+    var uneven: std.ArrayList(u32) = .empty;
+    defer uneven.deinit(gpa);
+    if (!try sizes.splitBySize(out, gpa, sides, max_rounds, tolerance, &pass_no, &uneven)) return false;
+    // A size too many on one side: the devices of that size that do have a
+    // partner take it first, so the one without is what is left.
+    var without: usize = 0;
+    for (uneven.items) |node| {
+        if (without == trial.tries) break;
+        if (!trial.stalled(out, node)) continue;
+        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no, false)) return false;
+        without += @intFromBool(trial.stalled(out, node));
+    }
     while (true) {
         while (cursor < split and trial.settled(out, cursor)) cursor += 1;
         const node = for (cursor..split) |n| (if (trial.stalled(out, @intCast(n))) break @as(u32, @intCast(n))) else {
             try publish(gpa, out, split);
             return true;
         };
-        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no)) return false;
+        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no, true)) return false;
     }
 }
 

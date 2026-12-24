@@ -369,4 +369,16 @@ Standard error carries:
 | 0 | Pass. Every selected check ran, no rule was skipped or refused, and no error was found. Warnings do not fail a run. For `lib`, every file was written. For `compare`, every compared value is within the tolerance and both files hold the same nets. For `deck`, the deck compiled and the whole dump was written. For `serve`, the stream ended or `shutdown` came, whatever the checks found: each answer says how its own request went. |
 | 1 | Anything else: an error found, a rule or check skipped or refused, an input missing or refused, a command line refused. For `serve`, a command line refused, a deck that cannot be read, or standard input that cannot be read. |
 
+A run that cannot finish exits 1 and says why in one `error:` line on
+standard error, `error: out of memory: <stage>` when it ran out of memory,
+where the stage is `load`, `layers` (the derived layers), `nets`, `DRC`,
+`ERC`, `LVS`, `PEX` or `report`. It prints no part of a report, unless
+standard output itself fails. Each file it was to write is whole, or the
+one that was there before, or not there: a file is written under a
+temporary name in the same directory and renamed at the end, with the
+permissions of the file it replaces. A path that is a device, a FIFO or a
+symlink stays what it is and is written in place: `--rdb /dev/stdout` prints,
+and a symlink's target is overwritten where it stands, so a full disk can
+leave part of a file there.
+
 [How a run passes](../explanation/outcomes.md) explains why a skipped rule fails the run.

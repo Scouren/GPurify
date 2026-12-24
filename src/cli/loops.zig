@@ -20,6 +20,7 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const assert = std.debug.assert;
 const gpurify = @import("gpurify");
+const replaceFile = @import("files.zig").replace;
 
 /// The most frequencies one solve takes, `--frequency` and `--sweep`
 /// together: each is a dense solve in the sub-filaments.
@@ -150,7 +151,7 @@ fn writeSolved(io: std.Io, dir: std.Io.Dir, arena: Allocator, files: Files, text
 
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
     assert(path.len > 0 and data.len > 0);
-    dir.writeFile(io, .{ .sub_path = path, .data = data }) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    replaceFile(io, dir, path, data) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
     try err.print("wrote {s}\n", .{path});
 }
 

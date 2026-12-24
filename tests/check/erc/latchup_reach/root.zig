@@ -36,7 +36,7 @@ pub fn runMarked(arena: Allocator, f: *const Fixture) ![]const Marked {
     var runs: std.ArrayList(report.RuleRun) = .empty;
     defer runs.deinit(gpa);
     const die: geom.Bbox = .{ .xlo = -1_000_000_000, .ylo = -1_000_000_000, .xhi = 1_000_000_000, .yhi = 1_000_000_000 };
-    try erc.check(gpa, &b.cd.erc, .{
+    try erc.check(gpa, gpa, &b.cd.erc, .{
         .design = b.design(),
         .ports = &b.ports,
         .intent = if (b.intent) |*i| i else null,

@@ -32,6 +32,7 @@ test {
     _ = @import("extract/closed_forms.zig");
     _ = @import("extract/coupling.zig");
     _ = @import("extract/overlap.zig");
+    _ = @import("extract/capacitors.zig");
     _ = @import("extract/facing/root.zig");
     _ = @import("extract/facing/strips.zig");
     _ = @import("extract/facing/window.zig");

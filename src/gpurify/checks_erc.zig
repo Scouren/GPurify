@@ -29,7 +29,7 @@
 //!
 //! Contents:
 //! - `pub const How = struct { dynamic_waves, hierarchical, noise_map }`
-//! - `pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How,
+//! - `pub fn runErc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How,
 //!   out: *Outputs) Allocator.Error!StageStatus`
 //! - `pub fn designExtent(loaded: *const Loaded) Bbox`
 
@@ -82,7 +82,7 @@ const Key = struct {
     }
 };
 
-pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How, out: *Outputs) Allocator.Error!StageStatus {
+pub fn runErc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: CompareOptions, simulator: ?Simulator, deselected: []const StrId, how: How, out: *Outputs) Allocator.Error!StageStatus {
     if (loaded.netlist_only) return runNetlistErc(scratch, run_arena, loaded, out);
     if (loaded.erc_cells) |*done| return reportCells(run_arena, loaded, done, out);
     if (loaded.intent != null) if (extracted.ports.shortedNet()) |net| {
@@ -152,13 +152,13 @@ pub fn runErc(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, e
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
-    try checkRules(scratch, run_arena, loaded, inputs, how.hierarchical, &violations, &runs, out);
+    try checkRules(scratch, gpa, run_arena, loaded, inputs, how.hierarchical, &violations, &runs, out);
     for (unresolved.items) |u| {
         const row = for (extracted.bridged.items) |b| (if (b.net == u.net) break b) else unreachable; // a net of `process.bridged`
         const cause = try pex_unstated.netRefusal(run_arena, loaded, extracted, row);
         try out.refusals.append(run_arena, .{ .rule = u.rule, .why = if (u.certain) cause else try std.fmt.allocPrint(run_arena, "a net it follows may be the cause: {s}", .{cause}) });
     }
-    try erc_lost.withholdInto(scratch, run_arena, loaded, inputs, &violations, runs.items, &out.refusals);
+    try erc_lost.withholdInto(scratch, gpa, run_arena, loaded, inputs, &violations, runs.items, &out.refusals);
     try run_.appendStage(run_arena, out, &violations, runs.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);
@@ -190,18 +190,18 @@ pub fn designExtent(loaded: *const Loaded) Bbox {
 /// Every ERC row into `violations` and `runs`: flat, or the `.cell` kinds
 /// cell by cell and the rest flat (`hier_erc`), which skips the flat
 /// check when no row, `measure` rule or simulated current is left for it.
-fn checkRules(scratch: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, hierarchical: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun), out: *Outputs) Allocator.Error!void {
+fn checkRules(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, hierarchical: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun), out: *Outputs) Allocator.Error!void {
     const rs = &loaded.deck.erc;
-    if (!hierarchical) return erc.check(scratch, rs, inputs, violations, runs);
+    if (!hierarchical) return erc.check(gpa, scratch, rs, inputs, violations, runs);
     if (try hier_erc.checkCells(scratch, run_arena, .{ .rs = rs, .loaded = loaded }, violations, runs, &out.erc_trace)) |why| {
         out.erc_flat_because = why;
         out.erc_trace = .{};
         assert(violations.len() == 0 and runs.items.len == 0);
-        return erc.check(scratch, rs, inputs, violations, runs);
+        return erc.check(gpa, scratch, rs, inputs, violations, runs);
     }
     const view = try hier_erc.flatView(scratch, rs);
     if (view.isEmpty() and rs.measures.rule.items.len == 0 and inputs.currents == null) return;
-    try erc.check(scratch, &view, inputs, violations, runs);
+    try erc.check(gpa, scratch, &view, inputs, violations, runs);
 }
 
 /// `--vcd` and `--windows` placed on the instances `--currents` names

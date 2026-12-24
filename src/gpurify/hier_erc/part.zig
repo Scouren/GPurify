@@ -163,6 +163,7 @@ pub fn copyRow(arena: Allocator, src: *const DeviceTable, d: usize, out: *Device
     try out.kind.append(arena, src.kind.items[d]);
     try out.marker.append(arena, src.marker.items[d]);
     try out.model.append(arena, src.model.items[d]);
+    if (d < src.recogniser.items.len) try out.recogniser.append(arena, src.recogniser.items[d]);
     try out.value.append(arena, src.value.items[d]);
     try out.terminal_start.append(arena, @intCast(out.terminal_net.items.len));
     const p = src.paramsOf(@fromBackingInt(@as(u32, @intCast(d))));

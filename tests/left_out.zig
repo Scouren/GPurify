@@ -1,9 +1,12 @@
 //! A run that reads a derived layer its load left out stops, in every build
 //! mode: `left_out kept` computes three layers and exits 0; `left_out
 //! dropped` plants a missing reader (the layer the third is made from is
-//! said to be read by nothing) and must stop with the layer's number. A
-//! program and not a test, since the stop ends the process; build.zig runs
-//! both in the build's mode and in ReleaseFast (`test-ingest`).
+//! said to be read by nothing) and must stop with the layer's number;
+//! `left_out freed` says only the third layer reads it, so the derivation
+//! succeeds and frees it, and a read of it after must stop the same way, not
+//! find an empty layer. A program and not a test, since the stop ends the
+//! process; build.zig runs all three in the build's mode and in ReleaseFast
+//! (`test-ingest`).
 //!
 //! Contents: `main`
 
@@ -22,7 +25,9 @@ pub fn main(init: std.process.Init) !void {
     var strings: geom.StrTable = .empty;
     var diag: ingest.deck.Diag = .{};
     var deck = try ingest.deck.parseDeck(arena, arena, text, try .init(1000), &strings, &diag);
-    if (std.mem.eql(u8, args[1], "dropped")) deck.layers.unread = &.{ false, false, true, false };
+    const freed = std.mem.eql(u8, args[1], "freed");
+    if (std.mem.eql(u8, args[1], "dropped")) deck.layers.uses = &.{ .check, .check, .none, .check };
+    if (freed) deck.layers.uses = &.{ .check, .check, .operand, .check };
     var builder: geom.GeometryStoreBuilder = .empty;
     for ([_]i32{ 0, 50 }, 0..) |x, l| {
         _ = try builder.push(arena, @fromBackingInt(@as(u16, @intCast(l))), &.{ x, x + 100, x + 100, x }, &.{ 0, 0, 100, 100 });
@@ -32,4 +37,6 @@ pub fn main(init: std.process.Init) !void {
     try builder.finish(arena, @intCast(deck.layers.len()), &store, &order);
     try ingest.layout.deriveLayersInto(arena, &store, &deck.layers, &.{}, &strings, &.{});
     if (store.polysOnLayer(@as(LayerId, @fromBackingInt(3))).len() != 1) return error.WrongLayer;
+    // What a missing reader would see; it must not return.
+    if (freed) std.debug.print("a freed layer read as {d} shapes\n", .{store.polysOnLayer(@as(LayerId, @fromBackingInt(2))).len()});
 }

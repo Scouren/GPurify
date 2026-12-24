@@ -63,8 +63,7 @@ pub fn subInto(gpa: Allocator, flat: *const GeometryStore, polys: []const u32, n
     }
     var perm: std.ArrayList(u32) = .empty;
     defer perm.deinit(gpa);
-    try b.finish(gpa, @intCast(flat.layerCount()), &out.store, &perm);
-    try out.store.skipAs(gpa, flat);
+    try b.finishAs(gpa, flat, &out.store, &perm);
     // Ascending flat rows are ascending layers: the stable sort keeps them.
     for (perm.items, 0..) |old, new| assert(old == new);
     try out.poly_net.resize(gpa, nets.len);

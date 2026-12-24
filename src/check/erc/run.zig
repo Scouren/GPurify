@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const RunInputs = struct`
-//! - `pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn run(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -132,7 +132,7 @@ const no_power_intent: PowerIntent = .{};
 
 /// Runs every table once, appending to `out` and `runs`. Asserts each
 /// table keeps its row invariants (one assembled by hand can break them).
-pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+pub fn run(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
     const r: Record = .{ .gpa = gpa, .out = out, .runs = runs };
     const t = &rs.tables;
     const d = in.design;
@@ -169,11 +169,17 @@ pub fn run(gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch,
     try supply.checkFloatingSupply(r, d, in.ports, in.intent, in.process, &t.floating_supply);
     try supply.checkMixedTag(r, d, &t.mixed_tag);
 
-    try antenna.checkAntenna(r, d, in.antenna_pins, &t.antenna, rs.stack(), scratch);
-    try antenna.checkAntennaElectrical(r, d, in.antenna_pins, grid, &t.antenna_electrical, rs.stack(), scratch);
-    try antenna.checkDensityCmp(r, d, in.die, &t.density_cmp, scratch);
-    try antenna.checkAntennaWell(r, d, &t.antenna_well, rs.stack(), scratch);
-    try antenna.checkAntennaTechnology(r, d, &t.antenna_technology, rs.stack(), scratch);
+    {
+        // The rows hold the layout's metal between them, so they work in
+        // memory that is given back, all of it before the grids are read.
+        var held: antenna.Held = .init(work, d, rs.stack());
+        defer held.deinit();
+        try antenna.checkAntenna(r, &held, in.antenna_pins, &t.antenna);
+        try antenna.checkAntennaElectrical(r, &held, in.antenna_pins, grid, &t.antenna_electrical);
+        try antenna.checkDensityCmp(r, d, in.die, &t.density_cmp, scratch);
+        try antenna.checkAntennaWell(r, &held, &t.antenna_well);
+        try antenna.checkAntennaTechnology(r, &held, &t.antenna_technology);
+    }
 
     try electrical.checkP2pResistance(r, d, in.networks, &t.p2p_resistance, scratch);
     const ir = in.ir orelse in.power;

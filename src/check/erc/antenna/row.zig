@@ -11,7 +11,7 @@
 //! - `pub const Par = struct`, `pub const Judged = struct { value: f64, limit: f64, fix: ?DbuArea }`, `pub const Row = struct`
 //! - `pub fn pwl(points: []const AreaPoint, area: i128) f64`, `pub fn areaTimes(per: DbuArea, ratio: f64) i128`
 //! - `pub const Credit = struct`, `credited(c, area: i128) f64`, `limit(c, area: i128) f64`, `leastDiode(c, present: i128) ?i128`
-//! - `pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64`
+//! - `pub fn antennaRow(r: Record, held: *Held, pins: []const MacroPinAntenna, row: Row, judge: anytype) Allocator.Error!?u64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -28,7 +28,6 @@ const NetId = @import("../../topology/net.zig").NetId;
 const head_ = @import("../head.zig");
 const Record = head_.Record;
 const Design = head_.Design;
-const Scratch = @import("../scratch.zig").Scratch;
 const antenna = @import("tables.zig");
 const Stack = antenna.Stack;
 const MacroPinAntenna = antenna.MacroPinAntenna;
@@ -37,6 +36,7 @@ const AreaPoint = antenna.AreaPoint;
 const stage_ = @import("stage.zig");
 const hint = @import("hint.zig");
 const Figures = stage_.Figures;
+const Held = @import("held.zig").Held;
 
 /// LEF's partial ratio of one collector layer on a gate's node:
 /// `(factor * area * reduce(diode) - minus * diode) / (gate + plus * diode)`.
@@ -138,10 +138,11 @@ pub const Credit = struct {
 /// One row's buffers, freed together.
 const Work = struct {
     gpa: Allocator,
-    gates: Figures = .{},
-    collected: std.ArrayList(Figures) = .empty,
-    diodes: Figures = .{},
-    exempts: Figures = .{},
+    /// Figures are `Held`'s, borrowed.
+    gates: *const Figures = &.{},
+    collected: std.ArrayList(*const Figures) = .empty,
+    diodes: *const Figures = &.{},
+    exempts: *const Figures = &.{},
     read_layer: std.ArrayList(LayerId) = .empty,
     read_measure: std.ArrayList(AntennaMeasure) = .empty,
     gate_pins: std.ArrayList(MacroPinAntenna) = .empty,
@@ -166,20 +167,17 @@ const Work = struct {
     order: std.ArrayList(usize) = .empty,
 
     fn deinit(w: *Work) void {
-        w.gates.deinit(w.gpa);
-        for (w.collected.items) |*f| f.deinit(w.gpa);
-        w.diodes.deinit(w.gpa);
-        w.exempts.deinit(w.gpa);
         w.terms.deinit(w.gpa);
         inline for (.{ "collected", "read_layer", "read_measure", "gate_pins", "etched", "stages", "ratio", "key", "diode_area", "exempted", "net_of", "here", "layers", "gate_area", "on_net", "exempt_on", "collect", "mine", "own", "excluded", "car", "order" }) |f| @field(w, f).deinit(w.gpa);
     }
 
-    fn run(w: *Work, r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64 {
+    fn run(w: *Work, r: Record, held: *Held, pins: []const MacroPinAntenna, row: Row, judge: anytype) Allocator.Error!?u64 {
         const gpa = w.gpa;
-        const store = design.store;
+        const store = held.design.store;
+        const stack = held.stack;
         // With no gate there is nothing to measure, whatever the collectors
         // hold (a collector that cannot merge refuses only a row reading it).
-        if (!try stage_.mergedInto(gpa, design, row.gate, scratch, &w.gates)) return null;
+        w.gates = try held.figuresOf(row.gate) orelse return null;
         for (pins) |pin| for (pin.values) |v| if (v.kind == .gate and v.oxide == row.oxide and v.value > 0.0) {
             try w.gate_pins.append(gpa, pin);
             break;
@@ -191,12 +189,9 @@ const Work = struct {
             try w.read_measure.append(gpa, measure);
         };
         const read = w.read_layer.items;
-        for (read) |layer| {
-            try w.collected.append(gpa, .{});
-            if (!try stage_.mergedInto(gpa, design, layer, scratch, &w.collected.items[w.collected.items.len - 1])) return null;
-        }
-        if (row.diode) |l| if (!try stage_.mergedInto(gpa, design, l, scratch, &w.diodes)) return null;
-        if (row.exempt) |l| if (!try stage_.mergedInto(gpa, design, l, scratch, &w.exempts)) return null;
+        for (read) |layer| try w.collected.append(gpa, try held.figuresOf(layer) orelse return null);
+        if (row.diode) |l| w.diodes = try held.figuresOf(l) orelse return null;
+        if (row.exempt) |l| w.exempts = try held.figuresOf(l) orelse return null;
 
         // Each collector's etch stage; the row's is the highest, and a layer
         // the stack does not place is etched with it. No conductors: every
@@ -251,7 +246,7 @@ const Work = struct {
             for (pins) |pin| try w.layers.append(gpa, store.polyLayer(pin.poly));
             std.mem.sortUnstable(LayerId, w.layers.items, {}, lessLayer);
             w.layers.shrinkRetainingCapacity(dedupLayers(w.layers.items));
-            const count = try stage_.stageNetsInto(gpa, design, stack, stage, w.layers.items, &scratch.staged_nets, net_of, scratch) orelse return null;
+            const count = try held.netsInto(stage, w.layers.items, net_of) orelse return null;
 
             w.gate_area.clearRetainingCapacity();
             try w.gate_area.appendNTimes(gpa, 0, count);
@@ -276,7 +271,7 @@ const Work = struct {
             try zeroed(gpa, &w.excluded, total);
             const on_net = w.on_net.items;
             for (w.here.items) |c| {
-                const figures = &w.collected.items[c];
+                const figures = w.collected.items[c];
                 try zeroed(gpa, &w.mine, count);
                 const mine = w.mine.items;
                 for (0..figures.len()) |f| {
@@ -379,21 +374,21 @@ const Work = struct {
                 const p = if (g < n) w.gates.rows(g)[0] else w.gate_pins.items[g - n].poly;
                 if (@backingInt(p) < @backingInt(poly)) poly = p;
             }
-            try r.out.push(gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
+            try r.out.push(r.gpa, .{ .rule = row.rule, .layer = store.polyLayer(poly), .severity = row.severity, .at = geom.ops.centre(store.polyBbox(poly)), .measured = measured, .limit = limit, .shape_a = poly, .shape_b = report.no_shape });
             const at_row = r.out.len() - 1;
             if (!moving) {
-                if (judged.fix) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+                if (judged.fix) |fix| try r.out.setFix(r.gpa, at_row, Measurement.area(fix));
                 continue;
             }
             const diode = @divTrunc(w.diode_area.items[first], 2);
-            if (hint.leastDiode(&w.terms, group, row.par.?, judge, diode, 0)) |fix| try r.out.setFix(gpa, at_row, Measurement.area(fix));
+            if (hint.leastDiode(&w.terms, group, row.par.?, judge, diode, 0)) |fix| try r.out.setFix(r.gpa, at_row, Measurement.area(fix));
             // Where a router wires the diode on a higher layer, it joins
             // the net only from that layer's stage: the area it then needs.
             if (stages.len < 2 or stack.names.len == 0) continue;
             for (stages, 0..) |stage, from| {
                 const layer = stack.conductors[stage orelse continue];
                 const need = hint.leastDiode(&w.terms, group, row.par.?, judge, diode, from) orelse continue;
-                try r.out.addProperty(gpa, at_row, .{ .name = stack.names[@backingInt(layer)], .value = Measurement.area(need) });
+                try r.out.addProperty(r.gpa, at_row, .{ .name = stack.names[@backingInt(layer)], .value = Measurement.area(need) });
             }
         }
         return examined;
@@ -465,11 +460,12 @@ pub fn areaTimes(per: DbuArea, ratio: f64) i128 {
 /// diode_area)` returns a `Judged`, or null for a gate the row does not
 /// hold. Gates on one net at every stage are judged once, at their lowest
 /// gate polygon's box centre. Returns the groups judged, or null (refused)
-/// for a layer that will not validate.
-pub fn antennaRow(r: Record, design: Design, pins: []const MacroPinAntenna, row: Row, stack: Stack, judge: anytype, scratch: *Scratch) Allocator.Error!?u64 {
-    var w: Work = .{ .gpa = r.gpa };
+/// for a layer that will not validate. Everything but the findings is in
+/// `held.gpa` and given back before it returns, `held`'s own aside.
+pub fn antennaRow(r: Record, held: *Held, pins: []const MacroPinAntenna, row: Row, judge: anytype) Allocator.Error!?u64 {
+    var w: Work = .{ .gpa = held.gpa };
     defer w.deinit();
-    return w.run(r, design, pins, row, stack, judge, scratch);
+    return w.run(r, held, pins, row, judge);
 }
 
 // ---- private ----

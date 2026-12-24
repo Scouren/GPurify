@@ -27,6 +27,7 @@ const Writer = std.Io.Writer;
 const assert = std.debug.assert;
 const gpurify = @import("gpurify");
 const args = @import("args.zig");
+const replaceFile = @import("files.zig").replace;
 
 /// `Reported`: the refusal is already on stderr.
 pub const Error = error{ Reported, OutOfMemory, WriteFailed };
@@ -179,14 +180,8 @@ fn selected(arena: Allocator, runs: Runs) Allocator.Error!Runs {
     return kept.items;
 }
 
-/// Writes `data` under a temporary name and renames it onto `path`: a run
-/// stopped midway leaves the old file or none, never a prefix of the new.
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
-    assert(path.len > 0);
-    var file = dir.createFileAtomic(io, path, .{ .replace = true }) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
-    defer file.deinit(io);
-    file.file.writePositionalAll(io, data, 0) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
-    file.replace(io) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    replaceFile(io, dir, path, data) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
     try err.print("wrote {s}\n", .{path});
 }
 

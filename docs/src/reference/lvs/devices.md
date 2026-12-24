@@ -193,7 +193,8 @@ included. With `area_cap` and `fringe_cap` on the `device` line,
 of the terms given. A 5 µm by 5 µm plate at 2 fF/µm² gives 50 fF. With `measure plate` on the
 `device` line, a plate that is a rectangle also measures `w`, its shorter side, and `l`, its
 longer one. Any other plate, an L shape or one with a hole, measures only `area` and `perim`, and
-a card that states `w` or `l` is reported as `lvs.undeclared_param`. A card's `A` and `P` are read as
+a card that states `w` or `l` is reported as `lvs.undeclared_param`. A card may write a plate's
+sides either way round: a card's `w` and `l` too are read the shorter first. A card's `A` and `P` are read as
 `area` and `perim`. A card's positional value is read as `c`, and a card that names no model
 is the deck's one capacitor.
 

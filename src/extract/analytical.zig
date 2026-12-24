@@ -30,7 +30,7 @@
 //!
 //! Contents:
 //! - `pub const CutLaw = struct { layer: LayerId, ohm_um2: f64 }`
-//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps, patterns, cut_laws, fill }`
+//! - `pub const Problem = struct { store, nets, conductors, global, vias, stack, halo, grid, resistance, effects, clamps, patterns, cut_laws, fill, absent, capacitors }`
 //! - `pub const Error = error{ Undescribed, UndescribedVia, InvalidGeometry, TooManyTerminals, MeshTooLarge, EffectsUnmodelled, PatternEffects } || process.Error || Allocator.Error`
 //! - `pub const Refusal = struct { layer: LayerId }`
 //! - `pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, refusal: *Refusal) Error!void`
@@ -58,6 +58,7 @@ const NodeId = network_mod.NodeId;
 const ParasiticNetwork = network_mod.ParasiticNetwork;
 const RectStore = @import("rects.zig").RectStore;
 const Shares = @import("shares.zig").Shares;
+const capacitors_mod = @import("capacitors.zig");
 const joins = @import("joins.zig");
 const lateral = @import("lateral.zig");
 const overlap = @import("overlap.zig");
@@ -109,6 +110,9 @@ pub const Problem = struct {
     /// Nets read as not drawn, ascending: fill the deck ignores. Their
     /// shapes stand in no coupling's way and couple to nothing.
     absent: []const u32 = &.{},
+    /// The recognised capacitors: inside one its plates do not couple, the
+    /// device's model holding that (capacitors.zig).
+    capacitors: capacitors_mod.Capacitors = .{},
 };
 
 /// Why the closed forms refused a design; `Refusal.layer` names the layer
@@ -122,7 +126,8 @@ pub const Error = error{
     UndescribedVia,
     /// A net's shapes on the layer are not simple rings with every edge
     /// horizontal, vertical or at 45 degrees, so they cannot be merged into
-    /// conductors exactly (`nodeRectsInto`: not rectilinear).
+    /// conductors exactly (`nodeRectsInto`: not rectilinear); or a
+    /// recognised capacitor's marker is not.
     InvalidGeometry,
     /// A region on the layer has more terminals than
     /// `resist.max_terminals` for its resistance to be solved between.
@@ -206,6 +211,10 @@ pub fn extractInto(gpa: Allocator, problem: Problem, out: *ParasiticNetwork, ref
     try rects.build(gpa, problem.store, problem.vias.cut, &regions, node_of);
     rects.region_colour = colour;
     rects.absent = problem.absent;
+    var own: capacitors_mod.Own = .{};
+    defer own.deinit(gpa);
+    try own.build(gpa, problem.capacitors, &refusal.layer);
+    rects.own = &own;
     var shares: Shares = try .init(gpa, regions.len());
     defer shares.deinit(gpa);
     try lateral.coupleInto(gpa, &rects, problem, &shares, refusal);
@@ -372,7 +381,7 @@ fn boxLess(box: []const Bbox, a: u32, b: u32) bool {
 
 /// `rects` as the pattern lookup reads them.
 fn rectsOf(rects: *const RectStore) pattern.Rects {
-    return .{ .store = &rects.store, .net = rects.net.items, .node = rects.node.items };
+    return .{ .store = &rects.store, .net = rects.net.items, .node = rects.node.items, .own = rects.own };
 }
 
 /// The lowest non-global layer that holds a net's shape and is not

@@ -238,6 +238,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("PL.3a.corner", row(.min_width, .{ .layer = l("poly2_notp").interacting(l("poly2_notp").sized(5).not(l("poly2_notp")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("poly2_notp")) }, .{ .limit = 5 }));
     try b.rule("NP.2.corner", row(.min_width, .{ .layer = l("nplus").interacting(l("nplus").sized(5).not(l("nplus")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("nplus")) }, .{ .limit = 5 }));
     try b.rule("PP.2.corner", row(.min_width, .{ .layer = l("pplus").interacting(l("pplus").sized(5).not(l("pplus")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("pplus")) }, .{ .limit = 5 }));
+    try b.rule("CO.2a.corner", row(.min_width, .{ .layer = l("contact").interacting(l("contact").sized(5).not(l("contact")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("contact")) }, .{ .limit = 5 }));
     try b.rule("SB.2.corner", row(.min_width, .{ .layer = l("sab_main").interacting(l("sab_main").sized(5).not(l("sab_main")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("sab_main")) }, .{ .limit = 5 }));
     try b.rule("HRES.1.corner", row(.min_width, .{ .layer = l("resistor_h").interacting(l("resistor_h").sized(5).not(l("resistor_h")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("resistor_h")) }, .{ .limit = 5 }));
     try b.rule("HRES.3.corner", row(.min_width, .{ .layer = l("hres_poly").interacting(l("hres_poly").sized(5).not(l("hres_poly")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("hres_poly")) }, .{ .limit = 5 }));
@@ -251,6 +252,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("V3.2a.corner", row(.min_width, .{ .layer = l("via3").interacting(l("via3").sized(5).not(l("via3")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("via3")) }, .{ .limit = 5 }));
     try b.rule("V4.2a.corner", row(.min_width, .{ .layer = l("via4").interacting(l("via4").sized(5).not(l("via4")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("via4")) }, .{ .limit = 5 }));
     try b.rule("V5.2a.corner", row(.min_width, .{ .layer = l("via5").interacting(l("via5").sized(5).not(l("via5")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("via5")) }, .{ .limit = 5 }));
+    try b.rule("DV.2.corner", row(.min_width, .{ .layer = l("dualgate").interacting(l("dualgate").sized(5).not(l("dualgate")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("dualgate")) }, .{ .limit = 5 }));
+    try b.rule("ESD.2.corner", row(.min_width, .{ .layer = l("esd").interacting(l("esd").sized(5).not(l("esd")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("esd")) }, .{ .limit = 5 }));
+    try b.rule("MT.2a.corner", row(.min_width, .{ .layer = l("metaltop").interacting(l("metaltop").sized(5).not(l("metaltop")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("metaltop")) }, .{ .limit = 5 }));
+    try b.rule("MIMTM.6.corner", row(.min_width, .{ .layer = l("fusetop").interacting(l("fusetop").sized(5).not(l("fusetop")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("fusetop")) }, .{ .limit = 5 }));
+    try b.rule("MIMTM.9.corner", row(.min_width, .{ .layer = l("via5_in_top").interacting(l("via5_in_top").sized(5).not(l("via5_in_top")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("via5_in_top")) }, .{ .limit = 5 }));
+    try b.rule("NAT.7.corner", row(.min_width, .{ .layer = l("nat").interacting(l("nat").sized(5).not(l("nat")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("nat")) }, .{ .limit = 5 }));
     try b.rule("M1.2b.diag", row(.min_spacing_diff, .{ .a = l("metal1").withWidth(&.{.{ .above = 10000 }}), .b = l("metal1").not(l("metal1").withWidth(&.{.{ .above = 10000 }})) }, .{ .limit = 300 }));
     try b.rule("M1.2b.diag2", row(.min_spacing, .{ .layer = l("metal1").withWidth(&.{.{ .above = 10000 }}) }, .{ .limit = 300 }));
     try b.rule("M2.2b.diag", row(.min_spacing_diff, .{ .a = l("metal2").withWidth(&.{.{ .above = 10000 }}), .b = l("metal2").not(l("metal2").withWidth(&.{.{ .above = 10000 }})) }, .{ .limit = 300 }));
@@ -396,6 +403,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "cap_pmos_03v3_g", .model = "cap_pmos_03v3", .terminals = &.{ "poly2_con", "sd" } });
     try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "cap_nmos_06v0_g", .model = "cap_nmos_06v0", .terminals = &.{ "poly2_con", "sd" } });
     try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "cap_pmos_06v0_g", .model = "cap_pmos_06v0", .terminals = &.{ "poly2_con", "sd" } });
+    try b.derived("mim_cap", l("fusetop").interacting(l("cap_mk")).interacting(l("mim_l_mk")).not(l("efuse_mk")).not(l("plfuse")));
+    try b.derived("mim_other", l("fusetop").not(l("mim_cap")));
+    try b.doc.devices.append(b.arena, .{ .kind = .capacitor, .marker = "mim_cap", .model = "cap_mim_2f0fF", .terminals = &.{ "fusetop", "metal5" }, .value = .{ .area_cap_af_um2 = 1990.0, .fringe_cap_af_um = 238.3 }, .measure = .plate });
     try b.derived("gate_plain_other", l("gate").not(l("nfet_03v3_g")).not(l("pfet_03v3_g")).not(l("nfet_05v0_g")).not(l("pfet_05v0_g")).not(l("nfet_06v0_g")).not(l("pfet_06v0_g")).not(l("nfet_06v0_nvt_g")));
     try b.derived("gate_mos_other", l("gate_plain_other").not(l("nfet_03v3_dss_g")).not(l("pfet_03v3_dss_g")).not(l("nfet_06v0_dss_g")).not(l("pfet_06v0_dss_g")));
     try b.derived("gate_cap_other", l("gate_mos_other").not(l("cap_nmos_03v3_b_g")).not(l("cap_pmos_03v3_b_g")).not(l("cap_nmos_06v0_b_g")).not(l("cap_pmos_06v0_b_g")));
