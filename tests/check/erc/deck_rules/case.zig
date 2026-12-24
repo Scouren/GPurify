@@ -111,7 +111,7 @@ pub fn run(s: Setup) !Result {
     defer out.deinit(gpa);
     var runs: std.ArrayList(report.RuleRun) = .empty;
     defer runs.deinit(gpa);
-    try erc.run_.run(gpa, &cd.erc, .{
+    try erc.run_.run(gpa, gpa, &cd.erc, .{
         .design = e.design(),
         .facts = &e.facts,
         .ports = &ports,

@@ -499,9 +499,11 @@ tell apart, such as the two halves of a differential pair. A wrong choice there 
 parameter mismatch, or hide a real one.
 
 **How GPurify measures it.** GPurify pairs devices and nets by how they connect, refining groups of
-look-alikes until each holds one part per side. When a group stops splitting with several parts on
-each side, GPurify picks one layout part and pairs it with the reference part whose parameters are
-closest. For a net, the closest is the pairing that puts the paired transistors' diffusions closest at
+look-alikes until each holds one part per side. When a group of devices stops splitting with several
+on each side, GPurify first splits it by size: devices whose `w`, `l` or other compared parameter
+differ by more than the tolerance cannot pair. A size one side holds more of stays grouped with the
+size it lacks, so a wrong size is reported as that. When a group still holds several parts, GPurify picks
+one layout part and pairs it with the reference part whose parameters are closest. For a net, the closest is the pairing that puts the paired transistors' diffusions closest at
 each channel end. On a tie, the net whose name its layout label carries wins, then the first. The
 choice is a trial: if refinement then shows it wrong, GPurify undoes it and tries the next closest, up
 to eight per stall.
@@ -537,6 +539,9 @@ mismatch, not two. With `M2` at 1 µm the same run reports `lvs: Match`.
 
 **Status and limits.** Implemented. A trial is judged only against what follows it directly: a wrong
 pairing that a later stall exposes is kept, and so is one whose right partner ranks past the eighth.
+Splitting by size does not read `as`, `ad`, `ps` and `pd`, which swap with a transistor's ends, and it
+cannot tell apart sizes joined by a run of others, each within the tolerance of the next. Where a size
+is wrong and another device could as well stand in for the wrong one, either is named.
 
 **Sources.** KLayout LVS `consider_net_names`
 (<https://www.klayout.de/doc/about/lvs_ref_netter.html>); Netgen symmetry resolution by property value

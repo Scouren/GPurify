@@ -121,11 +121,11 @@ fn bridged(two_islands: bool) !struct { Drawn, ?[2]PolyId } {
     return .{ d, if (halves) |h| .{ d.ids.of(h[0]), d.ids.of(h[1]) } else null };
 }
 
-fn softConnection(d: *const Drawn, id: StrId, connectivity: Connectivity, s: *common.Sink) !void {
+fn softConnection(d: *const Drawn, id: StrId, body: LayerId, connectivity: Connectivity, s: *common.Sink) !void {
     var t: tables.SoftConnectionTable = .{ .head = try common.head(id) };
     defer erc.rule_set.deinitTable(gpa, &t);
     try t.soft_start.appendSlice(gpa, &.{ 0, 1 });
-    try t.soft.append(gpa, l(2));
+    try t.soft.append(gpa, body);
     var scratch: erc.scratch.Scratch = .{};
     defer scratch.deinit(gpa);
     try supply.checkSoftConnection(s.record(), d.design(), &t, &connectivity, &scratch);
@@ -320,7 +320,7 @@ test "a net held together only by a resistive body is flagged on both halves" {
     const id = common.rule(57);
     var s: common.Sink = .{};
     defer s.deinit();
-    try softConnection(&b[0], id, layouts.viaConnectivity(1, &.{2}), &s);
+    try softConnection(&b[0], id, l(2), layouts.viaConnectivity(1, &.{2}), &s);
     try testing.expectEqual(@as(u32, 1), s.out.len());
     try testing.expectEqual(id, s.out.rule.items[0]);
     const named = [2]PolyId{ s.out.shape_a.items[0], s.out.shape_b.items[0] };
@@ -336,8 +336,43 @@ test "a net that survives losing its soft layer is clean" {
     const id = common.rule(58);
     var s: common.Sink = .{};
     defer s.deinit();
-    try softConnection(&b[0], id, layouts.viaConnectivity(1, &.{2}), &s);
+    try softConnection(&b[0], id, l(2), layouts.viaConnectivity(1, &.{2}), &s);
     try testgen.assertClean(s.runs.items, &s.out, id);
+}
+
+test "empty layers below the stack change no soft connection" {
+    // Oracle: construct-from-answer, and metamorphic: a layer that holds no
+    // shape says nothing about any net. Two metal islands joined by a
+    // resistive body are one finding; with an upper metal strapping them as
+    // well, none; at every number of empty layers below them.
+    for (0..64) |empty| for ([_]bool{ true, false }) |strapped| {
+        const m1: u16 = @intCast(empty);
+        const cut, const body, const via, const m2 = .{ m1 + 1, m1 + 2, m1 + 3, m1 + 4 };
+        const connectivity: Connectivity = .{
+            .conductors = &.{ l(m1), l(body), l(m2) },
+            .via_cut = &.{ l(cut), l(via) },
+            .via_connects = &.{ .{ l(m1), l(body) }, .{ l(m1), l(m2) } },
+        };
+        var lb = LayoutBuilder.init(m2 + 1);
+        for ([_]i64{ 0, 3_000 }) |x| {
+            _ = try lb.rect(gpa, m1, x, 0, x + 1_000, 1_000);
+            _ = try lb.rect(gpa, cut, x + 100, 100, x + 200, 200);
+            _ = try lb.rect(gpa, via, x + 400, 400, x + 500, 500);
+        }
+        _ = try lb.rect(gpa, body, 0, 0, 4_000, 300);
+        if (strapped) _ = try lb.rect(gpa, m2, 0, 300, 4_000, 600);
+        var d = try Drawn.init(&lb, connectivity);
+        defer d.deinit();
+        const id = common.rule(57);
+        var s: common.Sink = .{};
+        defer s.deinit();
+        try softConnection(&d, id, l(body), connectivity, &s);
+        testing.expectEqual(@as(u32, @intFromBool(!strapped)), s.out.len()) catch |err| {
+            std.debug.print("{d} empty layers, strapped {}\n", .{ empty, strapped });
+            return err;
+        };
+        try testing.expectEqual(@as(u64, 1), (try testgen.assertRuleRan(s.runs.items, id)).examined);
+    };
 }
 
 test "a rail reaching a gate is flagged" {
@@ -437,7 +472,7 @@ test "two overlapping shapes left by the soft layer are one piece" {
     const id = common.rule(59);
     var s: common.Sink = .{};
     defer s.deinit();
-    try softConnection(&d, id, connectivity, &s);
+    try softConnection(&d, id, l(2), connectivity, &s);
     try testgen.assertClean(s.runs.items, &s.out, id);
     try testing.expectEqual(@as(u64, 1), (try testgen.assertRuleRan(s.runs.items, id)).examined);
 }

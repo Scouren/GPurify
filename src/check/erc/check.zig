@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const Inputs = struct`
-//! - `pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
+//! - `pub fn check(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub const boltzmann_ev_per_k: f64`, `pub const budget_unused_id: []const u8`, `pub const Unresolved = struct`
 
 const std = @import("std");
@@ -130,8 +130,11 @@ const path_kinds = [_]Kind{ .esd_path, .esd_window, .esd_bump_p2p, .esd_transien
 
 /// Runs every row of `rs` over one extracted design, appending to `out`
 /// and exactly one `RuleRun` per row to `runs`. Every shared table is built
-/// once, in `gpa` scratch freed on return.
-pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
+/// once and freed on return: the supply networks, like the antenna rows'
+/// rectangles, in `work`, which must give back what is freed in it (they
+/// hold the layout's metal over again for each row or conductor); the rest
+/// and the findings in `gpa`, which may be an arena.
+pub fn check(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
     const d = in.design;
     const first_run = runs.items.len;
     var net_facts: facts.NetFacts = .{};
@@ -182,19 +185,19 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
 
     var diag: PowerDiag = .{};
     var networks: NetNetworks = .{};
-    defer networks.deinit(gpa);
-    const built = if (power_nets.extractNetsInto(gpa, d.store, d.nets, d.devices, in.process, &networks, &diag)) true else |e| switch (e) {
+    defer networks.deinit(work);
+    const built = if (power_nets.extractNetsInto(work, d.store, d.nets, d.devices, in.process, &networks, &diag)) true else |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
         else => false,
     };
     var scratch: Scratch = .{};
     defer scratch.deinit(gpa);
     var grid: PowerGrid = .{};
-    defer grid.deinit(gpa);
+    defer grid.deinit(work);
     var solution: PowerSolution = .{};
     defer solution.deinit(gpa);
     // No declared supply: no grid, and the electrical rules skip.
-    const power = try buildAndSolve(gpa, d, &intent, .{}, in.process, &scratch, &grid, &solution);
+    const power = try buildAndSolve(work, gpa, d, &intent, .{}, in.process, &scratch, &grid, &solution);
 
     // The AC current rules' grids: the supply grid again, each net loaded
     // with its RMS, then its peak, current in place of its budget; built
@@ -208,7 +211,7 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
     var more_grid: [4]PowerGrid = @splat(.{});
     var more_solution: [4]PowerSolution = @splat(.{});
     defer for (&more_grid, &more_solution) |*g, *s| {
-        g.deinit(gpa);
+        g.deinit(work);
         s.deinit(gpa);
     };
     const picks = [4]grid_.Pick{ .rms, .peak, .avg, .em };
@@ -223,10 +226,10 @@ pub fn check(gpa: Allocator, rs: *const RuleSet, in: Inputs, out: *Violations, r
     var more: [4]Power = @splat(.no_supply);
     for (0..4) |k| if (wanted[k]) {
         const loads: Loads = if (in.currents) |c| c.loads(picks[k]) else .{};
-        more[k] = try buildAndSolve(gpa, d, more_intent[k], loads, in.process, &scratch, &more_grid[k], &more_solution[k]);
+        more[k] = try buildAndSolve(work, gpa, d, more_intent[k], loads, in.process, &scratch, &more_grid[k], &more_solution[k]);
     };
 
-    try run_.run(gpa, rs, .{
+    try run_.run(work, gpa, rs, .{
         .design = d,
         .facts = &net_facts,
         .ports = in.ports,
@@ -304,10 +307,10 @@ fn recordBudgetsUnused(gpa: Allocator, d: Design, c: *const TerminalCurrents, in
 }
 
 /// One supply grid built from `intent` and `loads` and solved: what its
-/// rules read.
-fn buildAndSolve(gpa: Allocator, d: Design, intent: *const IntentMap, loads: Loads, process: Process, scratch: *Scratch, grid: *PowerGrid, solution: *PowerSolution) Allocator.Error!Power {
+/// rules read. The grid is in `work`, its solve in `gpa`.
+fn buildAndSolve(work: Allocator, gpa: Allocator, d: Design, intent: *const IntentMap, loads: Loads, process: Process, scratch: *Scratch, grid: *PowerGrid, solution: *PowerSolution) Allocator.Error!Power {
     var diag: PowerDiag = .{};
-    power_extract.extractInto(gpa, d.store, d.nets, d.devices, intent, loads, process, grid, &diag) catch |e| return switch (e) {
+    power_extract.extractInto(work, d.store, d.nets, d.devices, intent, loads, process, grid, &diag) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         else => |pe| .{ .failed = pe },
     };

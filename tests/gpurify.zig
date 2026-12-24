@@ -57,6 +57,7 @@ test {
     _ = @import("gpurify/liberty/root.zig");
     _ = @import("gpurify/synth_drc.zig");
     _ = @import("gpurify/drc_memory.zig");
+    _ = @import("gpurify/erc_memory.zig");
     _ = @import("gpurify/schedule.zig");
     _ = @import("gpurify/checkpoint.zig");
     _ = @import("gpurify/early/root.zig");

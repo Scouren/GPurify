@@ -89,7 +89,9 @@ pub fn checkSoftConnection(r: Record, design: Design, t: *const SoftConnectionTa
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const is_soft = try arena.alloc(bool, design.store.layerCount());
+    // Not in the arena, which every row empties.
+    const is_soft = try gpa.alloc(bool, design.store.layerCount());
+    defer gpa.free(is_soft);
     var soft_nets: std.ArrayList(u32) = .empty;
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         _ = arena_state.reset(.retain_capacity);

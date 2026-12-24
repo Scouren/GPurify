@@ -16,6 +16,7 @@ const Writer = std.Io.Writer;
 const assert = std.debug.assert;
 const gpurify = @import("gpurify");
 const args = @import("args.zig");
+const replaceFile = @import("files.zig").replace;
 const xref = gpurify.xref.write;
 
 /// `Reported`: the refusal is already on stderr.
@@ -58,7 +59,7 @@ pub fn writeLvsReport(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *cons
 
 fn save(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8, err: *Writer) Error!void {
     assert(path.len > 0);
-    dir.writeFile(io, .{ .sub_path = path, .data = data }) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
+    replaceFile(io, dir, path, data) catch |e| return refuse(err, "{s}: {t}", .{ path, e });
     try err.print("wrote {s}\n", .{path});
 }
 

@@ -135,6 +135,9 @@ pub const Diagnostic = struct {
     /// Which format `record` and `offset` are in: a GDSII tag, or an OASIS
     /// record id at an offset of the file (a `CBLOCK`'s, for a record in one).
     format: Format = .gds,
+    /// The layout was read and its derived layers were being computed
+    /// (`OutOfMemory`).
+    deriving: bool = false,
 };
 
 /// The layout file formats the reader takes, told apart by their first bytes.

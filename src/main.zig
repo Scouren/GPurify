@@ -30,6 +30,7 @@ const compare = @import("cli/compare.zig");
 const deck_cli = @import("cli/deck.zig");
 const characterise_cli = @import("cli/characterise.zig");
 const errors = @import("cli/errors.zig");
+const replaceFile = @import("cli/files.zig").replace;
 const help = @import("cli/help.zig");
 const loops = @import("cli/loops.zig");
 const markers = @import("cli/markers.zig");
@@ -67,8 +68,7 @@ pub fn main(init: std.process.Init) u8 {
     var out = std.Io.File.stdout().writer(init.io, &out_buf);
     var err = std.Io.File.stderr().writer(init.io, &err_buf);
     const env: Env = .{ .gpa = init.gpa, .io = init.io, .dir = std.Io.Dir.cwd(), .environ = init.environ_map };
-    const code = cli(env, argv, &out.interface, &err.interface);
-    out.interface.flush() catch {};
+    const code = finish(cli(env, argv, &out.interface, &err.interface), &out.interface, &err.interface);
     err.interface.flush() catch {};
     return code;
 }
@@ -83,7 +83,9 @@ fn cli(env: Env, argv: []const []const u8, out: *Writer, err: *Writer) u8 {
     return dispatch(env, arena, argv, out, err) catch |e| switch (e) {
         error.Reported => 1,
         error.OutOfMemory => fail(err, "out of memory", .{}),
-        error.WriteFailed => 1,
+        // A text held in memory fails the same way as standard output
+        // does; only the second is still failing, and `finish` says so.
+        error.WriteFailed => if (out.flush()) |_| fail(err, "out of memory", .{}) else |_| 1,
     };
 }
 
@@ -135,7 +137,18 @@ fn dispatch(env: Env, arena: Allocator, argv: []const []const u8, out: *Writer, 
         },
         .check, .xor => {},
     }
-    const summary = try render(env, arena, &parsed, out, err);
+    const summary = render(env, arena, &parsed, out, err) catch |e| switch (e) {
+        error.Reported => return e,
+        // Every stage before the report says for itself that it ran out.
+        error.OutOfMemory => {
+            try errors.writeMemory(err, .report);
+            return error.Reported;
+        },
+        error.WriteFailed => {
+            if (out.flush()) |_| try errors.writeMemory(err, .report) else |_| {} // `finish` says so
+            return error.Reported;
+        },
+    };
     return @intFromBool(!summary.passed());
 }
 
@@ -322,7 +335,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
 /// `--incremental` the state is read before the load and written after the
 /// checks (cli/incremental.zig).
 fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) Failure!gpurify.Run {
-    var diag: gpurify.RunDiagnostic = .{};
+    var diag: gpurify.RunDiagnostic = .{ .at = .load };
     var out: gpurify.Run = undefined;
     // `--incremental` with `--checkpoint` or `--resume`: refused first.
     if (cli_.checkpoint) |ck| if (cli_.incremental != null) {
@@ -374,11 +387,15 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
     run_options.deselected = select.deselectedOf(arena, &out.loaded, run_options.checks, cli_.selection, &why) catch |e| return selectRefusal(e, why, err);
     select.checkRecipe(arena, &out.loaded, run_options.recipe, cli_.selection.rules, &why) catch |e| return selectRefusal(e, why, err);
     // Without a flat store there is nothing to extract, and nothing reads it.
+    diag.at = .nets;
     out.extracted = if (out.loaded.hierarchy != null) .{} else gpurify.extract(env.gpa, arena, &out.loaded, &diag.extract) catch |e| {
         try errors.writeRun(err, e, &diag);
         return error.Reported;
     };
-    try gpurify.deriveByNet(arena, &out.loaded, &out.extracted);
+    gpurify.deriveByNet(arena, &out.loaded, &out.extracted) catch |e| {
+        try errors.writeRun(err, e, &diag);
+        return error.Reported;
+    };
     // `--checkpoint` or `--resume`: refused before any check runs, its
     // notes on stderr whether the checks finish or fail.
     var session: ?gpurify.checkpoint.Session = null;
@@ -392,6 +409,7 @@ fn selectedRun(env: Env, arena: Allocator, cli_: *const args.Cli, err: *Writer) 
         run_options.checkpoint = &session.?;
     }
     out.outputs = .{};
+    run_options.stage = &diag.at;
     out.summary = gpurify.runChecks(env.gpa, arena, &out.loaded, &out.extracted, run_options, &out.outputs) catch |e| {
         if (session) |*s| try s.writeNotes(err);
         try errors.writeRun(err, e, &diag);
@@ -557,7 +575,7 @@ fn liberty(env: Env, arena: Allocator, inputs: gpurify.Inputs, lib: args.Lib, ou
         for (generated.files) |file| {
             const path = try std.fs.path.join(arena, &.{ dir, file.path });
             if (std.fs.path.dirname(path)) |parent| env.dir.createDirPath(env.io, parent) catch |e| return fail(err, "{s}: {t}", .{ parent, e });
-            env.dir.writeFile(env.io, .{ .sub_path = path, .data = file.text }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+            replaceFile(env.io, env.dir, path, file.text) catch |e| return fail(err, "{s}: {t}", .{ path, e });
             try out.print("{s}: wrote {s}\n", .{ name, path });
         }
         for (generated.notes) |note| try out.print("{s}: note: {s}\n", .{ name, note });
@@ -566,6 +584,14 @@ fn liberty(env: Env, arena: Allocator, inputs: gpurify.Inputs, lib: args.Lib, ou
         env.dir.deleteTree(env.io, work) catch {};
     }
     return 0;
+}
+
+/// The exit code of a run that ended with `code`, once what `out` still
+/// holds is written: a report cut short is no pass, however the checks
+/// ended.
+fn finish(code: u8, out: *Writer, err: *Writer) u8 {
+    out.flush() catch return fail(err, "standard output cannot be written: the report is not whole", .{});
+    return code;
 }
 
 /// `error: ` and the message on stderr; the exit code of a failure.
@@ -617,11 +643,22 @@ pub fn rectsGds(arena: Allocator, rects: []const struct { u16, u16, i32, i32 }) 
 /// Runs `argv` through `cli` in `dir`; the exit code, stdout and stderr.
 /// For the CLI's test files too.
 pub fn runIn(arena: Allocator, dir: std.Io.Dir, argv: []const []const u8) !struct { u8, []const u8, []const u8 } {
-    var environ: std.process.Environ.Map = .init(arena);
+    const ran = try runWith(std.testing.allocator, arena, dir, argv);
+    return .{ ran[0], ran[1], ran[2] };
+}
+
+/// `runIn` with the run's memory from `gpa`, its texts in `arena`.
+pub fn runWith(gpa: Allocator, arena: Allocator, dir: std.Io.Dir, argv: []const []const u8) !struct { u8, []const u8, []const u8 } {
     var out: Writer.Allocating = .init(arena);
     var err: Writer.Allocating = .init(arena);
-    const code = cli(.{ .gpa = std.testing.allocator, .io = std.testing.io, .dir = dir, .environ = &environ }, argv, &out.writer, &err.writer);
+    const code = runInto(gpa, arena, dir, argv, &out.writer, &err.writer);
     return .{ code, out.written(), err.written() };
+}
+
+/// `argv` run as `main` runs it, over any two writers.
+pub fn runInto(gpa: Allocator, arena: Allocator, dir: std.Io.Dir, argv: []const []const u8, out: *Writer, err: *Writer) u8 {
+    var environ: std.process.Environ.Map = .init(arena);
+    return finish(cli(.{ .gpa = gpa, .io = std.testing.io, .dir = dir, .environ = &environ }, argv, out, err), out, err);
 }
 
 test {
@@ -636,6 +673,7 @@ test {
     _ = options;
     _ = select;
     _ = serve;
+    _ = @import("cli/files.zig");
     _ = @import("cli/tests/checkpoint.zig");
     _ = @import("cli/tests/corners.zig");
     _ = @import("cli/tests/debug.zig");
@@ -655,6 +693,7 @@ test {
     _ = @import("cli/tests/shorts.zig");
     _ = @import("cli/tests/recipe.zig");
     _ = @import("cli/tests/syntax.zig");
+    _ = @import("cli/tests/unfinished.zig");
     _ = @import("cli/tests/unplaced.zig");
     _ = @import("cli/tests/unwritten.zig");
     _ = @import("cli/tests/xref.zig");

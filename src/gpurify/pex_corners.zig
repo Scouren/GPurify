@@ -109,8 +109,7 @@ pub fn editedInto(gpa: Allocator, store: *const GeometryStore, poly_net: []const
     }
     var permutation: std.ArrayList(u32) = .empty;
     defer permutation.deinit(gpa);
-    try builder.finish(gpa, @intCast(layer_count), &out.store, &permutation);
-    try out.store.skipAs(gpa, store);
+    try builder.finishAs(gpa, store, &out.store, &permutation);
     try out.poly_net.resize(gpa, permutation.items.len);
     for (out.poly_net.items, permutation.items) |*n, old| n.* = nets.items[old];
     try out.nets.buildInto(gpa, out.poly_net.items, net_count);
@@ -395,23 +394,69 @@ test "a bias widens a wire by twice itself both ways, and a shift moves it" {
     try testing.expectEqual(Bbox{ .xlo = 5, .ylo = -7, .xhi = 105, .yhi = 993 }, out.store.polyBbox(@fromBackingInt(0)));
 }
 
-test "a layer the load left out is left out of the corner's shapes" {
-    // Oracle: `GeometryStore.skip`: an empty layer in the copy would read
-    // as one with no shapes.
-    const gpa = testing.allocator;
-    var store: GeometryStore = .empty;
-    defer store.deinit(gpa);
-    try rectStore(gpa, &.{.{ 0, .{ .xlo = 0, .ylo = 0, .xhi = 100, .yhi = 1000 } }}, 3, &store);
-    try store.skip(gpa, @fromBackingInt(1));
-    var out: Shapes = .{};
-    defer {
-        out.store.deinit(gpa);
-        out.poly_net.deinit(gpa);
-        out.nets.deinit(gpa);
+/// The five stores PEX makes out of the loaded one, each with its own call.
+const copies = struct {
+    const wire: LayerId = @fromBackingInt(0);
+
+    pub fn corner(arena: Allocator, store: *const GeometryStore) !*const GeometryStore {
+        const out = try arena.create(Shapes);
+        out.* = .{};
+        try testing.expectEqual(null, try editedInto(arena, store, &.{0}, 1, &.{.{ .layer = wire, .bias = 10 }}, out));
+        return &out.store;
     }
-    const biased = [_]CornerEdit{.{ .layer = @fromBackingInt(0), .bias = 10 }};
-    try testing.expectEqual(null, try editedInto(gpa, &store, &.{0}, 1, &biased, &out));
-    for ([_]bool{ false, true, false }, 0..) |left_out, l| try testing.expectEqual(left_out, out.store.isSkipped(@fromBackingInt(@as(u16, @intCast(l)))));
+
+    pub fn excluded(arena: Allocator, store: *const GeometryStore) !*const GeometryStore {
+        const out = try arena.create(Shapes);
+        out.* = .{};
+        try testing.expectEqual(null, try @import("pex_exclude.zig").erasedInto(arena, store, &.{0}, 1, &.{@fromBackingInt(2)}, out));
+        return &out.store;
+    }
+
+    pub fn filled(arena: Allocator, store: *const GeometryStore) !*const GeometryStore {
+        const square: Bbox = .{ .xlo = 500, .ylo = 0, .xhi = 600, .yhi = 100 };
+        const f = try @import("pex_fill.zig").filledOf(arena, arena, store, &.{0}, 1, &.{wire}, &.{.floating}, &.{.{ .layer = wire, .squares = &.{square} }});
+        try testing.expectEqual(2, f.shapes.store.polyCount());
+        return &f.shapes.store;
+    }
+
+    pub fn network(arena: Allocator, store: *const GeometryStore) !*const GeometryStore {
+        const networks = @import("hier_pex/networks.zig");
+        const out = try arena.create(networks.Sub);
+        out.* = .{};
+        try networks.subInto(arena, store, &.{0}, &.{0}, 1, out);
+        return &out.store;
+    }
+
+    pub fn pieces(arena: Allocator, store: *const GeometryStore) !*const GeometryStore {
+        var out: @import("hier_pex/pieces.zig").Pieces = undefined;
+        try @import("hier_pex/pieces.zig").piecesInto(arena, store, &.{wire}, &out);
+        try testing.expect(out.store != store);
+        return out.store;
+    }
+};
+
+test "a layer the load left out is left out of every store PEX makes of it" {
+    // Oracle: `GeometryStore.skip`: an empty layer in the copy would read as
+    // one with no shapes. The wire is an L, so that its pieces are cut.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var b: GeometryStoreBuilder = .empty;
+    _ = try b.push(arena, copies.wire, &.{ 0, 300, 300, 100, 100, 0 }, &.{ 0, 0, 100, 100, 1000, 1000 });
+    var store: GeometryStore = .empty;
+    var permutation: std.ArrayList(u32) = .empty;
+    try b.finish(arena, 4, &store, &permutation);
+    try store.skip(arena, @fromBackingInt(1));
+    inline for (@typeInfo(copies).@"struct".decl_names) |name| {
+        const copy = @field(copies, name)(arena, &store) catch |err| {
+            std.debug.print("{s}: {t}\n", .{ name, err });
+            return err;
+        };
+        for ([_]bool{ false, true, false, false }, 0..) |left_out, l| testing.expectEqual(left_out, copy.isSkipped(@fromBackingInt(@as(u16, @intCast(l))))) catch |err| {
+            std.debug.print("{s}: layer {d}\n", .{ name, l });
+            return err;
+        };
+    }
 }
 
 test "a bias that joins two nets is refused at the join" {

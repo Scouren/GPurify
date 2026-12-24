@@ -83,7 +83,7 @@ fn optionsDigest(gpa: Allocator, inputs: Inputs, options: *const RunOptions) All
     const w = &bytes.writer;
     // An allocating writer fails only for memory.
     encodeExcept(gpa, w, Inputs, &inputs, &.{ "layout", "lef", "deck", "reference", "intent", "currents", "power", "vcd", "windows", "short_labels" }) catch return error.OutOfMemory;
-    encodeExcept(gpa, w, RunOptions, options, &.{ "device", "schedule", "simulator", "checkpoint", "incremental" }) catch return error.OutOfMemory;
+    encodeExcept(gpa, w, RunOptions, options, &.{ "device", "schedule", "stage", "simulator", "checkpoint", "incremental" }) catch return error.OutOfMemory;
     const program: ?[]const u8 = if (options.simulator) |s| s.program else null;
     codec.encode(gpa, w, ?[]const u8, &program) catch return error.OutOfMemory;
     assert(bytes.written().len != 0);

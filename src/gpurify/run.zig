@@ -16,7 +16,7 @@
 //! - `pub const Checks = struct { drc, erc, lvs, pex }`, `Checks.all`
 //! - `pub const RunOptions = struct`, `pub const LoopOptions = struct`, `pub const Outputs = struct`, `pub const Loops = struct`, `pub const Corner = struct`, `pub const Variation = struct`
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain`, `pub const Refusal` (export/text.zig's)
-//! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Run = struct`
+//! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Stage`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
 //! - `pub fn requestOf(options: RunOptions) hier_drc.need.Request`
 //! - `pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary`
@@ -164,6 +164,9 @@ pub const RunOptions = struct {
     /// The `substrate_noise` rows also write their transfer impedances,
     /// noise and face map (`Outputs.noise_map`), for `--noise-map`.
     noise_map: bool = false,
+    /// Where the run writes which check it is in, for a caller told
+    /// `OutOfMemory` (`Diagnostic.at`).
+    stage: ?*?Stage = null,
     /// The checkpoint every DRC rule and every ERC, LVS and PEX stage is a
     /// unit of (checkpoint/root.zig): restored when the session holds it,
     /// stored the moment it finishes. Null: none. The report is the same.
@@ -335,7 +338,15 @@ pub const RunError = load_.Error || extracted_.Error || Error;
 pub const Diagnostic = struct {
     load: load_.Diagnostic = .{},
     extract: extracted_.Diagnostic = .none,
+    /// The stage the run was in (`OutOfMemory`); null when the caller did
+    /// not say.
+    at: ?Stage = null,
 };
+
+/// The stages of a run, in the order they run. `layers`: the deck's
+/// derived layers, computed inside the load; `nets`: extraction; `report`:
+/// all that follows the last check.
+pub const Stage = enum { load, layers, nets, drc, erc, lvs, pex, report };
 
 /// Everything one run produced, in the run arena.
 pub const Run = struct { loaded: Loaded, extracted: Extracted, outputs: Outputs, summary: Summary };
@@ -351,6 +362,9 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     var asked = inputs;
     // By cell, the run checks LVS alone (`Inputs.lvs_by_cell`).
     assert(!inputs.lvs_by_cell or std.meta.eql(options.checks, Checks{ .lvs = true }));
+    var staged = options;
+    staged.stage = &diag.at;
+    diag.at = .load;
     asked.request = requestOf(options);
     asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
@@ -360,11 +374,12 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     if (out.loaded.hierarchy != null or out.loaded.netlist_only) {
         out.extracted = .{};
     } else {
+        diag.at = .nets;
         out.extracted = try extracted_.extract(gpa, run_arena, &out.loaded, &diag.extract);
         try extracted_.deriveByNet(run_arena, &out.loaded, &out.extracted);
     }
     out.outputs = .{};
-    out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, options, &out.outputs);
+    out.summary = try runChecks(gpa, run_arena, &out.loaded, &out.extracted, staged, &out.outputs);
     return out;
 }
 
@@ -431,21 +446,26 @@ pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, ex
     const prefilter = off.len != 0 and !staged;
     const kept = if (prefilter) try selection.without(run_arena, loaded, off) else loaded;
     const drc_mode = hier_drc.modeOf(options.drc_mode, &loaded.deck.deck.hierarchy);
+    if (options.stage) |s| s.* = .drc;
     const drc: StageStatus = if (options.checks.drc) try domain(gpa, checks_drc.runDrc, .{ gpa, run_arena, options.device, options.schedule, checks_drc.How{ .mode = drc_mode, .tile = .{ .size = tile.edgeOf(options.tile_um, loaded.grid) }, .checkpoint = options.checkpoint, .incremental = options.incremental }, check.drc.Request{ .markers = options.markers }, &resident, kept, extracted, out }) else .not_selected;
     if (options.checks.drc and prefilter) for (unrun) |u| try selection.recordUnrunAs(run_arena, loaded, u[0], u[1], out);
     try tagRuns(run_arena, out, .drc);
     const ck = options.checkpoint;
-    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = hier_drc.modeOf(options.erc_mode, &loaded.deck.deck.hierarchy) == .hierarchical, .noise_map = options.noise_map }, out }) else .not_selected;
+    if (options.stage) |s| s.* = .erc;
+    const erc: StageStatus = if (options.checks.erc) try unit(gpa, run_arena, ck, .erc, out, checks_erc.runErc, .{ gpa, run_arena, loaded, extracted, options.lvs, options.simulator, deselected, checks_erc.How{ .dynamic_waves = options.dynamic_waves, .hierarchical = hier_drc.modeOf(options.erc_mode, &loaded.deck.deck.hierarchy) == .hierarchical, .noise_map = options.noise_map }, out }) else .not_selected;
     if (!staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
     try tagRuns(run_arena, out, .erc);
     if (options.floorplan and options.checks.erc) try floorplan.refuseMissingInto(run_arena, loaded, out);
     if (staged) try checks_after.holdBackLaterStages(run_arena, loaded, out);
     if (staged) for (unrun) |u| try selection.withholdAs(run_arena, u[0], u[1], out);
+    if (options.stage) |s| s.* = .lvs;
     const lvs_status: StageStatus = if (options.checks.lvs) try unit(gpa, run_arena, ck, .lvs, out, checks_lvs.runLvs, .{ gpa, run_arena, loaded, extracted, options.lvs, options.shorts, options.markers, lvs_result.How{ .mode = options.lvs_mode, .report = options.lvs_report }, out }) else .not_selected;
     try tagRuns(run_arena, out, .lvs);
     const pex_args = .{ run_arena, options.device, loaded, extracted, options.quasistatic_nets, options.random_walk, options.loops, out };
+    if (options.stage) |s| s.* = .pex;
     const pex: StageStatus = if (!options.checks.pex) .not_selected else if (options.pex_hierarchical) try unit(gpa, run_arena, ck, .pex, out, hier_pex.runPex, pex_args) else try unit(gpa, run_arena, ck, .pex, out, checks_pex.runPex, pex_args);
     try tagRuns(run_arena, out, .pex);
+    if (options.stage) |s| s.* = .report;
     // A short between labelled nets fails every run, with its row: LVS's
     // layout checks record it when they run, and this does when they do not.
     // A run's temporary labels may make a short of their own.

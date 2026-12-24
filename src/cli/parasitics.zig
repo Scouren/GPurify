@@ -43,6 +43,7 @@ const ex = @import("gpurify").@"export";
 const ParasiticNetwork = gpurify.foreign.ParasiticNetwork;
 const NodeId = gpurify.foreign.NodeId;
 const args = @import("args.zig");
+const replaceFile = @import("files.zig").replace;
 
 /// `Reported`: the error is already on stderr.
 pub const Failure = error{ Reported, OutOfMemory, WriteFailed };
@@ -118,7 +119,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
             state.temperature_k = if (ran.loaded.deck.deck.temperature) |t| t.raw else null;
             try writeOne(arena, r, ran, network, "nominal", &state, &s, &nets, &bytes.writer, err);
             const path = try std.fmt.allocPrint(arena, "{s}.flat", .{file});
-            r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+            replaceFile(r.io, r.dir, path, bytes.written()) catch |e| return fail(err, "{s}: {t}", .{ path, e });
             try err.print("wrote {s}: the flat network\n", .{path});
         }
     } else switch (r.format) {
@@ -153,7 +154,7 @@ pub fn write(arena: Allocator, r: Request, ran: Ran, text: *Writer, err: *Writer
         var bytes: Writer.Allocating = .init(arena);
         try writeOne(arena, r, ran, &c.network, corner, &state, &s, &nets, &bytes.writer, err);
         const path = try std.fmt.allocPrint(arena, "{s}.{s}", .{ file, corner });
-        r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+        replaceFile(r.io, r.dir, path, bytes.written()) catch |e| return fail(err, "{s}: {t}", .{ path, e });
         try err.print("wrote {s}: corner {s}\n", .{ path, corner });
     }
     if (o.variations.items.len > 0) try writeSensitivities(arena, r, ran, network, &head, &nets, file, err);
@@ -218,7 +219,7 @@ fn writeHier(arena: Allocator, r: Request, ran: Ran, hp: *const gpurify.hier_pex
                 var bytes: Writer.Allocating = .init(arena);
                 try refusal(err, .spef, ex.hier_spef.writeMasterSpef(&bytes.writer, arena, hp, &plan, cards, k, head, &diag), &diag);
                 const path = try std.fmt.allocPrint(arena, "{s}.cell.{s}", .{ file, m.name });
-                r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+                replaceFile(r.io, r.dir, path, bytes.written()) catch |e| return fail(err, "{s}: {t}", .{ path, e });
                 try err.print("wrote {s}: cell {s}\n", .{ path, m.name });
             }
             try refusal(err, .spef, ex.hier_spef.writeTopSpef(w, arena, hp, flat, &plan, cards, ports, head, &diag), &diag);
@@ -262,7 +263,7 @@ fn writeSensitivities(arena: Allocator, r: Request, ran: Ran, nominal: *const Pa
             ex.variation.writeTable(&bytes.writer, arena, nominal, parameters, ends, nets.*, &diag);
         try refusal(err, .spef, written, &diag);
         const path = try std.fmt.allocPrint(arena, "{s}.sensitivity.{s}", .{ file, f[0] });
-        r.dir.writeFile(r.io, .{ .sub_path = path, .data = bytes.written() }) catch |e| return fail(err, "{s}: {t}", .{ path, e });
+        replaceFile(r.io, r.dir, path, bytes.written()) catch |e| return fail(err, "{s}: {t}", .{ path, e });
         try err.print("wrote {s}: {s}\n", .{ path, f[1] });
     }
 }
