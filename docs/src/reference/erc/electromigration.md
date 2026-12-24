@@ -140,7 +140,7 @@ its left end, joined by one 0.2 µm via1 cut. The pad is the feed, and one load 
 rules:
   EM.met1_via1: ran, examined 3 shapes, found 1 violations
 violations: 1
-  EM.met1_via1 error layer via1 at (1000 nm, 500 nm) measured 1000 uA against limit 290 uA on shape 0 and shape 1
+  EM.met1_via1 error layer via1 at (1000 nm, 500 nm) measured 1000 uA against limit 290 uA on met1 shape 0 and met2 shape 0
 ...
 ```
 
@@ -621,7 +621,7 @@ rules:
   pdn.em: ran, examined 8 shapes, found 2 violations
 violations: 2
   pdn.em error layer met1 at (1000 nm, 500 nm) measured 1999.9999999998483 uA against limit 1500.0000000000002 uA on shape 0 and shape 0
-  pdn.em error layer via1 at (1000 nm, 500 nm) measured 1999.999999999899 uA against limit 1500 uA on shape 0 and shape 2
+  pdn.em error layer via1 at (1000 nm, 500 nm) measured 1999.999999999899 uA against limit 1500 uA on met1 shape 0 and met2 shape 0
 ...
 ```
 

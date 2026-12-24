@@ -1,0 +1,43 @@
+entry DRC-110
+expect 2
+run drc layout.gds --deck example.deck
+file example.deck block 1
+rect topmetal2 0 0 10000 100000
+rect topmetal2 13000 0 23000 100000
+
+# Three pairs of lines, 190, 200 and 210 nm apart.
+entry DRC-111
+expect 2
+rect metal1 0 0 1000 200
+rect metal1 0 390 1000 590
+rect metal1 0 2000 1000 2200
+rect metal1 0 2400 1000 2600
+rect metal1 0 4000 1000 4200
+rect metal1 0 4410 1000 4610
+
+entry DRC-113
+expect 3
+file cmp.deck block 1
+layout cmp.gds
+cell TOP
+rect prBoundary 0 0 20000 10000
+rect met1 0 0 10000 9000
+rect met1 10000 0 20000 2000
+
+entry DRC-116
+expect 2
+poly met1 0 0 100 0 100 20
+rect met1 -20 7 10 37
+
+# A single cut with room for a second, one on small pads, and a double.
+entry DRC-117
+expect 2
+rect met1 0 0 1000 550
+rect via 200 200 350 350
+rect met2 0 0 1000 550
+rect met1 3000 0 3290 290
+rect via 3070 70 3220 220
+rect met2 3000 0 3290 290
+rect met1 6000 0 7000 550
+rect via 6200 200 6350 350 2 1 320 0
+rect met2 6000 0 7000 550

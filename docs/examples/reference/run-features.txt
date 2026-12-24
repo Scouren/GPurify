@@ -1,0 +1,32 @@
+entry FLOW-001
+expect 3
+file waive.deck block 1
+layout waive.gds
+cell TOP
+rect met1 0 0 2000 100
+rect met1 5000 0 7000 100
+rect waive_m1 5900 0 6100 200
+
+entry FLOW-002
+expect 3
+file stage.deck block 1
+layout waive.gds
+cell TOP
+rect met1 0 0 2000 100
+rect met1 5000 0 7000 100
+
+entry FLOW-004
+expect 1
+file soc.deck grid 5nm\nlayer met1 = gds(68, 20)\nlayer met2 = gds(69, 20)\nrule m1.w width(met1) >= 140nm\nrule m2.s space(met2) >= 200nm
+file tech.lef VERSION 5.8 ;\nUNITS DATABASE MICRONS 1000 ; END UNITS\nLAYER met1 TYPE ROUTING ; WIDTH 0.2 ; END met1\nLAYER met2 TYPE ROUTING ; WIDTH 0.4 ; END met2\nMACRO BLK CLASS BLOCK ; SIZE 5 BY 5 ;\nPIN A PORT LAYER met1 ; RECT 1 1 2 2 ; END END A\nOBS LAYER met2 ; RECT 0 0 5 5 ; END\nEND BLK\nEND LIBRARY
+file iface.def VERSION 5.8 ;\nDESIGN iface ;\nUNITS DISTANCE MICRONS 1000 ;\nDIEAREA ( 0 0 ) ( 30000 30000 ) ;\nCOMPONENTS 1 ;\n- u BLK + PLACED ( 10000 10000 ) N ;\nEND COMPONENTS\nSPECIALNETS 1 ;\n- VDD + ROUTED met2 400 ( 15300 10000 ) ( * 15000 ) ;\nEND SPECIALNETS\nEND DESIGN
+
+entry FLOW-010
+expect 3
+file cluster.deck block 1
+layout cluster.gds
+cell TOP
+rect met1 0 0 1000 100
+rect met1 3000 0 4000 100
+rect met1 6000 0 7000 100
+rect met1 46000 0 47000 100

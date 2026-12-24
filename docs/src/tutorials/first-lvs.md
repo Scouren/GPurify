@@ -42,7 +42,7 @@ rules:
   lvs.terminal_net: ran, examined 8 shapes, found 0 violations
   lvs.terminal_count: ran, examined 2 shapes, found 0 violations
 violations: 0
-lvs: Match
+lvs: match
 summary:
   drc: not selected
   erc: not selected
@@ -58,7 +58,7 @@ The exit code is 0. The report has two parts that matter for LVS.
 - **The `lvs.` rules** check the layout's own connectivity before any comparison: no floating
   net, no label on two nets, no net with two labels, every device terminal on a net, and every
   device with its full set of terminals.
-- **The line `lvs: Match`** is the verdict of the comparison. GPurify found two transistors on
+- **The line `lvs: match`** is the verdict of the comparison. GPurify found two transistors on
   six nets in the layout, the same two in the netlist, wired the same way, with the same model,
   width and length.
 
@@ -82,7 +82,8 @@ gpurify lvs diffpair.gds --deck sky130 --reference diffpair.spice
 ...
 violations: 1
   lvs.model_mismatch error at (0 nm, 0 nm) measured 1 against limit 0
-lvs: Mismatch([ModelMismatch { layout_device: 1, ref_device: 1, layout_model: "sky130_fd_pr__nfet_01v8", ref_model: "sky130_fd_pr__nfet_01v8_lvt" }])
+lvs: mismatch, 1 discrepancies:
+  layout device 1 and reference device 1 differ in model: sky130_fd_pr__nfet_01v8 against sky130_fd_pr__nfet_01v8_lvt
 summary:
   drc: not selected
   erc: not selected
@@ -97,13 +98,13 @@ The exit code is 1.
 
 ## Read the mismatch
 
-The verdict is now `Mismatch`, and it lists each discrepancy it found. Here there is one,
-`ModelMismatch`:
+The verdict is now `mismatch`, and a line below it names each discrepancy. Here there is one, of
+model:
 
-- `layout_device: 1` and `ref_device: 1` are the two devices GPurify paired, counted from 0. On
+- layout device 1 and reference device 1 are the two devices GPurify paired, counted from 0. On
   the reference side, device 1 is the second card, `XM2`.
-- `layout_model` is what the layout draws, a standard thin-oxide transistor, and `ref_model` is
-  what the schematic asks for, the low-threshold one.
+- The first model is what the layout draws, a standard thin-oxide transistor. The second is what the
+  schematic asks for, the low-threshold one.
 
 GPurify reports a model mismatch, rather than two unpaired devices, because the two transistors are
 wired the same way and nothing else about them differs. The same discrepancy appears as an error row
@@ -112,7 +113,7 @@ discrepancy was found against a limit of none allowed.
 
 To fix a model mismatch, change whichever side is wrong. Here the layout would need the SKY130
 low-threshold implant (`lvtn`) over `XM2`'s channel, or the schematic goes back to
-`sky130_fd_pr__nfet_01v8`. Put the netlist back and compare once more to see `lvs: Match` again.
+`sky130_fd_pr__nfet_01v8`. Put the netlist back and compare once more to see `lvs: match` again.
 
 ## What you did
 

@@ -1,0 +1,114 @@
+entry DRC-040
+expect 2
+rect met1 0 0 400 400
+rect mcon 20 100 190 270
+rect mcon 600 0 770 170
+
+entry DRC-041
+expect 2
+rect met1 0 0 180 180
+rect via1 40 40 140 140
+rect met1 450 0 650 100
+rect via1 500 0 600 100
+
+entry DRC-042
+expect 2
+rect met1 0 0 260 260
+rect mcon 60 60 230 230
+rect met1 1000 0 1290 230
+rect mcon 1060 30 1230 200
+
+entry DRC-043
+expect 4
+file example.deck block 1
+run drc layout.gds --deck example.deck
+rect metal1 0 0 300 300
+rect contact 40 40 260 260
+rect metal1 2000 0 3000 1000
+rect contact 2040 40 2260 260
+
+entry DRC-044
+expect 2
+rect licon 95 95 265 265
+rect npc 0 0 400 360
+rect licon 1095 95 1265 265
+rect npc 1000 0 1360 360
+
+entry DRC-045
+expect 2
+rect diff 0 0 1000 500
+rect poly 200 -130 350 630
+rect poly 600 -100 750 630
+
+entry DRC-046
+expect 2
+rect m1_c1 0 0 206 40
+rect m1_c2 200 0 400 40
+
+entry DRC-047
+expect 2
+rect diff 0 0 1000 500
+rect poly 400 -130 550 630
+rect poly 1050 0 1200 500
+
+entry DRC-048
+expect 3
+file example.deck block 1
+run drc layout.gds --deck example.deck
+rect tap 0 0 500 500
+rect licon 165 165 335 335
+rect tap 1000 0 1500 500
+rect licon 1415 165 1585 335
+
+expect 4
+file example.deck block 2
+run drc layout.gds --deck example.deck
+rect poly 0 0 1200 400
+rect npc 0 0 800 400
+rect licon 100 100 270 270
+rect licon 700 100 870 270
+
+entry DRC-049
+expect 2
+rect res_terminal 0 0 350 1000
+rect licon 90 200 260 370
+rect licon 90 600 260 770
+
+entry DRC-050
+expect 2
+rect diff 0 0 1000 600
+rect poly 400 -130 700 730
+rect licon 450 200 620 370
+
+# An L-shaped poly on a box of diff, and a straight poly on an L-shaped diff.
+entry DRC-052
+expect 2
+rect diff 0 0 1000 1000
+poly poly 400 -130 550 -130 550 150 1130 150 1130 300 400 300
+poly diff 2000 0 3000 0 3000 500 2500 500 2500 1000 2000 1000
+rect poly 2400 -130 2600 1130
+
+entry DRC-053
+expect 2
+rect M2 0 0 400 18
+rect V1 100 0 118 18
+rect V1 300 2 318 16
+
+entry DRC-054
+expect 2
+rect nwell 0 0 1500 1500
+rect lvtn 400 400 1100 1100
+rect nwell 3000 0 4500 1500
+rect lvtn 3000 300 4000 1100
+
+entry DRC-055
+expect 2
+rect diff 0 0 1000 500
+rect poly 400 -130 550 630
+rect lvtn 700 100 900 400
+rect lvtn 100 600 300 800
+
+entry DRC-130
+expect 2
+rect met3 0 0 1500 1500
+rect met3 3000 0 5100 1200

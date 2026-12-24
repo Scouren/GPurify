@@ -1,0 +1,65 @@
+entry Steps
+expect 2
+run system stack.json --reference system.spice
+file die.deck grid 5nm\nlayer poly = gds(66, 20)\nlayer res = gds(66, 13)\nlayer cont = gds(66, 44)\nlayer met1 = gds(68, 20)\nlayer via = gds(68, 44)\nlayer bump = gds(100, 0)\nlayer met1_label = gds(68, 5)\nlayer body = poly and res\nlayer poly_c = poly not res\nconnect conductors [poly_c, met1, bump]\nconnect touch_within_layer\nconnect via cont [met1, poly_c]\nconnect via via [bump, met1]\nconnect label met1_label names met1\ndevice resistor body model "rpoly" terminals [poly_c, poly_c] sheet 100ohm\nlvs tolerance default relative 1%
+file system.spice of Before you start block 0
+file stack.json block 0
+layout XA.gds
+cell TOP
+rect poly 2500 -500 9500 500
+rect res 3500 -500 8500 500
+rect cont 2800 -100 3000 100
+rect cont 9000 -100 9200 100
+rect met1 2500 -300 3300 300
+rect met1 8700 -300 9500 300
+text met1_label 2900 0 in
+text met1_label 9100 0 mid
+rect met1 9000 -300 10300 300
+rect via 9900 -100 10100 100
+rect bump 9000 -1000 11000 1000
+layout XB.gds
+cell TOP
+rect poly 10500 -500 17500 500
+rect res 11500 -500 16500 500
+rect cont 10800 -100 11000 100
+rect cont 17000 -100 17200 100
+rect met1 10500 -300 11300 300
+rect met1 16700 -300 17500 300
+text met1_label 10900 0 mid
+text met1_label 17100 0 out
+rect met1 9700 -300 10500 300
+rect via 9900 -100 10100 100
+rect bump 9000 -1000 11000 1000
+
+expect 4
+run system shifted.json --reference system.spice
+file die.deck grid 5nm\nlayer poly = gds(66, 20)\nlayer res = gds(66, 13)\nlayer cont = gds(66, 44)\nlayer met1 = gds(68, 20)\nlayer via = gds(68, 44)\nlayer bump = gds(100, 0)\nlayer met1_label = gds(68, 5)\nlayer body = poly and res\nlayer poly_c = poly not res\nconnect conductors [poly_c, met1, bump]\nconnect touch_within_layer\nconnect via cont [met1, poly_c]\nconnect via via [bump, met1]\nconnect label met1_label names met1\ndevice resistor body model "rpoly" terminals [poly_c, poly_c] sheet 100ohm\nlvs tolerance default relative 1%
+file system.spice of Before you start block 0
+file shifted.json block 0
+swap shifted.json "deck": "die.deck", "mirror" => "deck": "die.deck", "origin_nm": [400, 0], "mirror"
+layout XA.gds
+cell TOP
+rect poly 2500 -500 9500 500
+rect res 3500 -500 8500 500
+rect cont 2800 -100 3000 100
+rect cont 9000 -100 9200 100
+rect met1 2500 -300 3300 300
+rect met1 8700 -300 9500 300
+text met1_label 2900 0 in
+text met1_label 9100 0 mid
+rect met1 9000 -300 10300 300
+rect via 9900 -100 10100 100
+rect bump 9000 -1000 11000 1000
+layout XB.gds
+cell TOP
+rect poly 10500 -500 17500 500
+rect res 11500 -500 16500 500
+rect cont 10800 -100 11000 100
+rect cont 17000 -100 17200 100
+rect met1 10500 -300 11300 300
+rect met1 16700 -300 17500 300
+text met1_label 10900 0 mid
+text met1_label 17100 0 out
+rect met1 9700 -300 10500 300
+rect via 9900 -100 10100 100
+rect bump 9000 -1000 11000 1000

@@ -1,0 +1,15 @@
+use tutorials/first-layout.txt
+entry Steps
+expect 1
+run lvs diffpair.gds --deck sky130 --reference diffpair.spice
+file diffpair.spice of tutorials/first-lvs.md Write the schematic block 0
+layout diffpair.gds
+top diffpair
+
+expect 5
+run erc diffpair.gds --deck sky130 --reference diffpair.spice --intent intent.json --currents diffpair.emir.json
+file diffpair.spice of tutorials/first-lvs.md Write the schematic block 0
+file diffpair.emir.json block 2
+file intent.json block 3
+layout diffpair.gds
+top diffpair

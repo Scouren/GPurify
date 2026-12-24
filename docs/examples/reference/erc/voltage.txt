@@ -1,0 +1,260 @@
+# An inverter: supplies on the left, input pad at the gate, output on the right.
+cell INV
+rect diff 0 0 3200 1000
+rect nwell -500 2500 3700 6500
+rect diff 0 3000 3200 4000
+rect poly 1400 -300 1600 4300
+rect poly 1300 2000 1700 2400
+rect cont 1400 2100 1600 2300
+rect cont 400 500 600 700
+rect cont 400 3500 600 3700
+rect cont 2400 500 2600 700
+rect cont 2400 3500 2600 3700
+rect met1 1200 1900 1800 2500
+rect met1 200 300 800 900
+rect met1 200 3300 800 3900
+rect met1 2300 300 2700 3900
+
+# A transistor used as a switch: its gate pad is below it.
+cell SWITCH
+rect diff 0 0 3200 1000
+rect poly 1400 -1000 1600 1300
+rect poly 1300 -1400 1700 -1000
+rect cont 1400 -1300 1600 -1100
+rect cont 400 500 600 700
+rect cont 2400 500 2600 700
+rect met1 1300 -1400 1700 -1000
+rect met1 200 300 800 900
+rect met1 2300 300 2700 900
+
+# A tap that ties an inverter's n-well.
+cell WELLTIE
+rect tap 1000 5700 2000 6300
+rect cont 1400 5900 1600 6100
+rect met1 1200 5700 1800 6300
+
+# A switch that drives net X, the input of an inverter.
+cell SWITCHED
+place INV 0 0
+place SWITCH 6000 -6000
+rect met1 8300 -5700 8700 -3100
+rect met1 -1200 -3500 8300 -3100
+rect met1 -1200 -3100 -800 2400
+rect met1 -800 2000 1200 2400
+
+# Two inverters in a row.
+cell BUFFER
+place INV 0 0
+place INV 6000 0
+rect met1 2700 2000 7200 2400
+
+entry ERC-F1
+expect 4
+run erc pass_open.gds --deck switch.deck --intent two.json
+file switch.deck block 1
+file two.json block 2
+layout pass_open.gds
+cell TOP
+place SWITCHED 0 0
+text text 500 600 VSS
+text text 500 3600 VDD
+text text 6500 -5400 VDDH
+text text 7500 -7200 EN
+
+expect 5
+run erc pass_off.gds --deck switch.deck --intent two.json
+file switch.deck block 1
+file two.json block 2
+layout pass_off.gds
+cell TOP
+place SWITCHED 0 0
+text text 500 600 VSS
+text text 500 3600 VDD
+text text 6500 -5400 VDDH
+rect met1 7700 -7400 9500 -7000
+rect met1 9100 -7000 9500 -600
+rect met1 200 -1000 9100 -600
+rect met1 200 -600 600 300
+
+entry ERC-F2
+expect 4
+file oxide.deck block 1
+file io.json block 2
+layout buffer.gds
+cell TOP
+place BUFFER 0 0
+text text 1500 2200 A
+text text 500 600 VSS
+text text 6500 600 VSS
+text text 500 3600 VDD
+text text 8500 600 Y
+text text 6500 3600 VDD
+
+entry ERC-F3
+expect 3
+file vds.deck block 1
+file io.json of ERC-F2 block 2
+layout buffer.gds
+cell TOP
+place BUFFER 0 0
+text text 1500 2200 A
+text text 500 600 VSS
+text text 6500 600 VSS
+text text 500 3600 VDD
+text text 8500 600 Y
+text text 6500 3600 VDD
+
+entry ERC-F4
+expect 4
+file hci.deck block 1
+file core.json block 2
+layout hc.gds
+cell TOP
+place INV 0 0
+place SWITCH 4000 1500
+place INV 9000 0
+rect met1 2700 2000 4200 2400
+rect met1 6300 -1000 6700 1800
+rect met1 6700 -1000 11700 -600
+rect met1 11300 -600 11700 300
+text text 500 600 VSS
+text text 500 3600 VDD
+text text 9500 600 VSS
+text text 9500 3600 VDD
+text text 5400 300 EN
+
+entry ERC-F5
+expect 4
+file life.deck block 1
+file hot.json block 2
+layout inv.gds
+cell TOP
+place INV 0 0
+text text 500 600 VSS
+text text 500 3600 VDD
+
+entry ERC-F6
+expect 3
+file shifter.deck block 1
+file two.json of ERC-F1 block 2
+layout domains.gds
+cell TOP
+place BUFFER 0 0
+text text 1500 2200 A
+text text 500 600 VSS
+text text 6500 600 VSS
+text text 500 3600 VDD
+text text 8500 600 Y
+text text 6500 3600 VDDH
+
+entry ERC-F7
+expect 4
+file isolation.deck block 1
+file tri.json block 2
+layout tristate.gds
+cell TOP
+place SWITCHED 0 0
+text text 500 600 VSS
+text text 500 3600 VDD
+text text 6500 -5400 VDD2
+text text 7500 -7200 EN
+
+entry ERC-F8
+expect 3
+file undriven.deck block 1
+file tri.json of ERC-F7 block 2
+layout tristate.gds
+cell TOP
+place SWITCHED 0 0
+text text 500 600 VSS
+text text 500 3600 VDD
+text text 6500 -5400 VDD2
+text text 7500 -7200 EN
+
+entry ERC-F9
+expect 3
+file crossing.deck block 1
+file two.json of ERC-F1 block 2
+layout crossing.gds
+cell TOP
+place BUFFER 0 0
+text text 1500 2200 A
+text text 500 600 VSS
+text text 6500 600 VSS
+text text 500 3600 VDD
+text text 8500 600 Y
+text text 6500 3600 VDDH
+place SWITCH 3000 8000
+text text 3500 8600 VDD
+text text 5500 8600 VDDH
+text text 4400 6800 EN
+
+entry ERC-F10
+expect 3
+file hv.deck block 1
+file two.json of ERC-F1 block 2
+layout hv.gds
+cell TOP
+place BUFFER 0 0
+text text 1500 2200 A
+text text 500 600 VSS
+text text 6500 600 VSS
+text text 500 3600 VDD
+text text 8500 600 Y
+text text 6500 3600 VDDH
+place WELLTIE 0 0
+place WELLTIE 6000 0
+rect met1 1800 5700 7200 6300
+rect hv 5500 2500 9500 6500
+text text 1500 6000 VDDH
+text text 7500 6000 VDDH
+
+entry ERC-F11
+expect 3
+file vspace.deck block 1
+file two.json of ERC-F1 block 2
+layout lines.gds
+cell TOP
+rect met1 0 0 10000 500
+rect met1 0 800 10000 1300
+rect met1 0 1600 10000 2100
+text text 500 250 VDDH
+text text 500 1050 VSS
+text text 500 1850 VDD
+
+entry ERC-F12
+expect 3
+file well.deck block 1
+file two.json of ERC-F1 block 2
+layout well.gds
+cell TOP
+place INV 0 0
+place WELLTIE 0 0
+text text 500 600 VSS
+text text 500 3600 VDDH
+text text 1500 6000 VDD
+
+entry ERC-F13
+expect 3
+file field.deck block 1
+file two.json of ERC-F1 block 2
+layout lines.gds
+cell TOP
+rect met1 0 0 10000 500
+rect met1 0 800 10000 1300
+rect met1 0 1600 10000 2100
+text text 500 250 VDDH
+text text 500 1050 VSS
+text text 500 1850 VDD
+
+entry ERC-F14
+expect 4
+file header.deck block 1
+file sleep.json block 2
+layout header.gds
+cell TOP
+place SWITCH 3000 8000
+rect nwell 2500 7500 6500 10500
+text text 3500 8600 VDD
+text text 5500 8600 VDD_SW
+text text 4400 6800 EN

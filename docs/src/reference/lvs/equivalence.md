@@ -56,14 +56,18 @@ gpurify lvs invcap.gds --deck example.deck --reference invcap_swap.spice
 ```
 
 ```text
-violations: 14
+violations: 4
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "cmim" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedDevice { side: Layout, device: 2, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("VSS") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("Y") }, UnpairedNet { side: Layout, net: 3, name: Some("VDD") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "pfet" }, UnpairedDevice { side: Reference, device: 2, model: "cmim" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("Y") }, UnpairedNet { side: Reference, net: 2, name: Some("VDD") }, UnpairedNet { side: Reference, net: 3, name: Some("VSS") }])
+lvs: mismatch, 4 discrepancies:
+  layout device 0 and reference device 2 disagree on the net at pin 0
+  layout device 0 and reference device 2 disagree on the net at pin 0
+  layout device 0 and reference device 2 disagree on the net at pin 1
+  layout device 0 and reference device 2 disagree on the net at pin 1
 ```
 
-The capacitor's top plate is on `VSS` in the reference and on `Y` in the layout, so no device or net
-pairs. With the plates written `C1 Y VSS`, the same run reports `lvs: Match`: `M1`'s swapped source
-and drain pass. With `lvs permute "cmim" top bottom`, the run above also reports `lvs: Match`.
+The capacitor's top plate is on `VSS` in the reference and on `Y` in the layout: a row for each side
+of each pin. Everything else pairs. With the plates written `C1 Y VSS`, the same run reports `lvs: match`: `M1`'s swapped source
+and drain pass. With `lvs permute "cmim" top bottom`, the run above also reports `lvs: match`.
 
 **Status and limits.** Implemented. Devices whose interchangeable pins are other than a transistor's
 source and drain merge in parallel either way round, and never in series. `lvs swappable "<cell>"
@@ -121,13 +125,20 @@ gpurify lvs inv.gds --deck example.deck --reference inv_sd.spice
 ```
 
 ```text
-violations: 12
+violations: 6
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("VSS") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("Y") }, UnpairedNet { side: Layout, net: 3, name: Some("VDD") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "pfet" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("Y") }, UnpairedNet { side: Reference, net: 2, name: Some("VDD") }, UnpairedNet { side: Reference, net: 3, name: Some("VSS") }])
+lvs: mismatch, 6 discrepancies:
+  layout device 0 and reference device 0 disagree on the net at source
+  layout device 0 and reference device 0 disagree on the net at source
+  layout device 0 and reference device 0 disagree on the net at drain
+  layout device 0 and reference device 0 disagree on the net at drain
+  layout net 0 (VSS) has no partner
+  reference net 3 (VSS) has no partner
 ```
 
-The `nfet`'s source is on `VSS` in the layout and on `Y` in the reference, so nothing pairs. Without
-`lvs asymmetric`, the same run reports `lvs: Match`, and so does this deck against the reference
+The `nfet`'s source is on `VSS` in the layout and on `Y` in the reference. The transistors pair, their
+ends disagree, and `VSS` hangs on another end on each side. Without
+`lvs asymmetric`, the same run reports `lvs: match`, and so does this deck against the reference
 `inv.spice`, which writes `M1 Y A VSS VSS`.
 
 **Status and limits.** Implemented. Asymmetric transistors never merge in series, so a stack of them
@@ -196,15 +207,23 @@ gpurify lvs pair_crossed.gds --deck example.deck --reference pair.spice
 ```
 
 ```text
-violations: 14
+violations: 8
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedNet { side: Layout, net: 0, name: Some("T") }, UnpairedNet { side: Layout, net: 1, name: Some("INP") }, UnpairedNet { side: Layout, net: 2, name: Some("OUTN") }, UnpairedNet { side: Layout, net: 3, name: Some("INN") }, UnpairedNet { side: Layout, net: 4, name: Some("OUTP") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "nfet" }, UnpairedNet { side: Reference, net: 0, name: Some("P") }, UnpairedNet { side: Reference, net: 1, name: Some("N") }, UnpairedNet { side: Reference, net: 2, name: Some("X") }, UnpairedNet { side: Reference, net: 3, name: Some("Z") }, UnpairedNet { side: Reference, net: 4, name: Some("T") }])
+lvs: mismatch, 8 discrepancies:
+  layout device 0 and reference device 0 disagree on the net at drain
+  layout device 0 and reference device 0 disagree on the net at drain
+  layout device 1 and reference device 1 disagree on the net at drain
+  layout device 1 and reference device 1 disagree on the net at drain
+  layout net 1 (OUTN) has no partner
+  layout net 3 (OUTP) has no partner
+  reference net 2 (X) has no partner
+  reference net 3 (Z) has no partner
 ```
 
 `INP` is held to `P` and `OUTP` to `X`, but `INP`'s transistor drives `OUTN`, so the seeds disagree
-with the wiring and nothing pairs. Without the two `same_nets` lines the same run reports
-`lvs: Match`: the crossed pair is the same circuit with two nets renamed. Against a reference that
-wires `P`'s transistor to `Z` and `N`'s to `X`, the lines hold and the run reports `lvs: Match`.
+with the wiring: the four outputs have no partner. Without the two `same_nets` lines the same run reports
+`lvs: match`: the crossed pair is the same circuit with two nets renamed. Against a reference that
+wires `P`'s transistor to `Z` and `N`'s to `X`, the lines hold and the run reports `lvs: match`.
 
 **Status and limits.** Implemented. Every `same_nets` row is held: KLayout's plain `same_nets`, a
 hint whose disagreement is not an error, has no separate form here. A row whose label names no layout
@@ -273,15 +292,19 @@ gpurify lvs bbox.gds --deck example.deck --reference bbox_swap.spice
 ```
 
 ```text
-violations: 17
+violations: 6
 ...
-lvs unpaired instances:
-  X1 (macro): none of its 1 devices has a partner in the layout
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "pfet" }, UnpairedDevice { side: Layout, device: 2, model: "macro" }, UnpairedNet { side: Layout, net: 0, name: Some("VSS") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("Y") }, UnpairedNet { side: Layout, net: 3, name: Some("VDD") }, UnpairedNet { side: Layout, net: 4, name: Some("Z") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "pfet" }, UnpairedDevice { side: Reference, device: 2, model: "macro" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("Y") }, UnpairedNet { side: Reference, net: 2, name: Some("Z") }, UnpairedNet { side: Reference, net: 3, name: Some("VDD") }, UnpairedNet { side: Reference, net: 4, name: Some("VSS") }])
+lvs: mismatch, 6 discrepancies:
+  layout device 2 and reference device 2 disagree on the net at pin 1
+  layout device 2 and reference device 2 disagree on the net at pin 0
+  layout device 2 and reference device 2 disagree on the net at pin 0
+  layout device 2 and reference device 2 disagree on the net at pin 1
+  layout net 4 (Z) has no partner
+  reference net 2 (Z) has no partner
 ```
 
-The reference puts `Y` on the box's pin `N` and the layout on pin `P`, so the box and its nets don't
-pair, and instance `X1` is named. With `X1 Y Z macro` the run reports `lvs: Match`, the resistor
+The reference puts `Y` on the box's pin `N` and the layout on pin `P`, so the box pairs with both
+pins in conflict, and each side's `Z` has no partner. With `X1 Y Z macro` the run reports `lvs: match`, the resistor
 inside the box left out. Without `lvs blackbox`, the layout's resistor has no partner in the empty
 `macro`, and the run is a mismatch.
 
@@ -346,21 +369,22 @@ gpurify lvs invdecap.gds --deck example.deck --reference inv.spice
 Without the `lvs ignore` line:
 
 ```text
-violations: 13
+violations: 1
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "cmim" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedDevice { side: Layout, device: 2, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("VSS") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("Y") }, UnpairedNet { side: Layout, net: 3, name: Some("VDD") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "pfet" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("Y") }, UnpairedNet { side: Reference, net: 2, name: Some("VDD") }, UnpairedNet { side: Reference, net: 3, name: Some("VSS") }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 (cmim) has no partner
 ```
 
 With it:
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
-The layout's decap has no partner, and the comparison reports every device and net unpaired. With
+The layout's decap has no partner. With
 `lvs ignore "cmim"`, or `lvs min_caps 100fF` in its place, the decap is left out and the run reports
-`lvs: Match`; `lvs min_caps 40fF` keeps the 50 fF decap. Likewise, a 3 kΩ poly resistor from `VDD`
+`lvs: match`; `lvs min_caps 40fF` keeps the 50 fF decap. Likewise, a 3 kΩ poly resistor from `VDD`
 to `VSS` matches the inverter under `lvs max_res 1kohm` and not under `lvs max_res 5kohm`.
 
 **Status and limits.** Implemented. The layout's own checks still see an ignored device. Magic's
@@ -409,16 +433,17 @@ gpurify lvs invdummy.gds --deck example.deck --reference inv.spice
 Without the `lvs ignore_shorted` line:
 
 ```text
-violations: 13
+violations: 1
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedDevice { side: Layout, device: 2, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("VSS") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("Y") }, UnpairedNet { side: Layout, net: 3, name: Some("VDD") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "pfet" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("Y") }, UnpairedNet { side: Reference, net: 2, name: Some("VDD") }, UnpairedNet { side: Reference, net: 3, name: Some("VSS") }])
+lvs: mismatch, 1 discrepancies:
+  layout device 1 (nfet) has no partner
 ```
 
 With it:
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
 The dummy is a third transistor the reference lacks, so the comparison fails;
@@ -473,9 +498,14 @@ gpurify lvs split.gds --deck example.deck --reference split.spice
 Without the `lvs split_gates` line:
 
 ```text
-violations: 17
+violations: 5
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedDevice { side: Layout, device: 2, model: "nfet" }, UnpairedDevice { side: Layout, device: 3, model: "nfet" }, UnpairedNet { side: Layout, net: 0, name: Some("Y") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("B") }, UnpairedNet { side: Layout, net: 3, name: Some("VSS") }, UnpairedNet { side: Layout, net: 4, name: None }, UnpairedNet { side: Layout, net: 5, name: None }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "nfet" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("B") }, UnpairedNet { side: Reference, net: 2, name: Some("Y") }, UnpairedNet { side: Reference, net: 3, name: Some("VSS") }, UnpairedNet { side: Reference, net: 4, name: Some("n1") }])
+lvs: mismatch, 5 discrepancies:
+  layout device 0 and reference device 0 differ in w: 0.000001 against 0.000002
+  layout device 1 and reference device 1 differ in w: 0.000001 against 0.000002
+  layout device 2 (nfet) has no partner
+  layout device 3 (nfet) has no partner
+  layout net 5 (unnamed) has no partner
 ```
 
 With it:
@@ -485,11 +515,11 @@ violations: 0
 lvs merges:
   layout parallel: 2 devices of nfet (0, 2) are one
   layout parallel: 2 devices of nfet (1, 3) are one
-lvs: Match
+lvs: match
 ```
 
-Without the line, four 1 µm transistors and two inner nets face two 2 µm transistors and one, and
-nothing pairs. With it, the two inner nets are joined, layout devices 0 and 2 merge into the 2 µm
+Without the line, four 1 µm transistors and two inner nets face two 2 µm transistors and one: one
+finger pairs, at half the width, and the other is left over. With it, the two inner nets are joined, layout devices 0 and 2 merge into the 2 µm
 `A` transistor and 1 and 3 into the `B` one, and the run matches.
 
 The ASAP7 cell `AOI21x1_ASAP7_75t_R` draws its 6-fin `A1`-`A2` stack as two 3-fin stacks. Against
@@ -508,7 +538,7 @@ lvs merges:
   layout parallel: 2 devices of pmos_rvt (6, 11) are one
   layout parallel: 2 devices of pmos_rvt (7, 10) are one
   layout parallel: 2 devices of pmos_rvt (8, 9) are one
-lvs: Match
+lvs: match
 ```
 
 The same run on a copy of the deck without `lvs split_gates` reports a mismatch.

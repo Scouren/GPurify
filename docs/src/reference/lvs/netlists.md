@@ -56,7 +56,7 @@ gpurify lvs inv.gds --deck example.deck --reference inv.cdl
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
 The same inverter written with a parameterised pull-down cell in an included file reads to the same two devices and matches too:
@@ -124,7 +124,7 @@ gpurify lvs inv.gds --deck example.deck --reference inv.scs
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
 Without the `model` cards, with each instance calling the `bsim4` master directly:
@@ -158,7 +158,7 @@ error: reference inv_primitive.scs: NoModel
 
 **What it catches.** A reference written as a hierarchy of subcircuits that no flat comparison could read as it stands. GPurify takes the one subcircuit nothing places as the top and expands every instance below it, at any depth, so the layout's flat devices meet the reference's flat devices. A hierarchy that places itself, directly or through other subcircuits, is refused, since it never ends.
 
-**How GPurify measures it.** Each `X` card is replaced by the devices of the subcircuit it calls, all the way down. A flattened device is named by its instance path, a dot and its card name (`X2.M1`), and an inner net by its instance path and net name (`X1.n1`). The top's ports and nets keep their names. A subcircuit called as a device model, or kept whole by `lvs blackbox`, is not expanded. A reference with more than one subcircuit that nothing places has no top, and the comparison ends `Inconclusive(AmbiguousTop)`.
+**How GPurify measures it.** Each `X` card is replaced by the devices of the subcircuit it calls, all the way down. A flattened device is named by its instance path, a dot and its card name (`X2.M1`), and an inner net by its instance path and net name (`X1.n1`). The top's ports and nets keep their names. A subcircuit called as a device model, or kept whole by `lvs blackbox`, is not expanded. A reference with more than one subcircuit that nothing places has no top, and the comparison ends `inconclusive`.
 
 ![Hierarchical netlist of cells pd and pu placed in inv, flattened to X1.M1 nfet and X2.M1 pfet; X2.M1 is boxed, w 3 µm against the drawn 2 µm](../../diagrams/lvs-072.svg)
 
@@ -186,7 +186,8 @@ gpurify lvs inv.gds --deck example.deck --reference inv_hier_w.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 1, ref_device: 1, param: "w", layout_value: 2e-6, ref_value: 3e-6 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 1 and reference device 1 differ in w: 0.000002 against 0.000003
 ```
 
 `inv` is the top. Flattened, its devices are `X1.M1` and `X2.M1`, and reference device 1, `X2.M1`, pairs with the drawn 2 µm pfet but states 3 µm. With `W=2u` the same hierarchy matches.
@@ -271,7 +272,7 @@ gpurify system system.json --reference buf.spice
 ```text
 violations: 0
 ...
-  3 rules clean
+  5 rules clean
   0 violations: 0 errors, 0 warnings
 ```
 
@@ -282,15 +283,15 @@ gpurify system system_open.json --reference buf.spice
 ```
 
 ```text
-violations: 22
+violations: 6
 ...
-  system.unbonded_bump error layer met2 at (-1000 nm, -2000 nm) measured 0 against limit 1 on shape 40
-  system.unbonded_bump error layer met2 at (-1000 nm, -1200 nm) measured 0 against limit 1 on shape 40
-  system.open error layer 65535 at (-1000 nm, -1200 nm) measured 2 against limit 1 on shape 4294967295
+  system.unbonded_bump error at (-700 nm, -1700 nm) measured 0 against limit 1 on Xa.met2 shape 0
+  system.unbonded_bump error at (-700 nm, -900 nm) measured 0 against limit 1 on Xb.met2 shape 0
+  system.open error at (-700 nm, -900 nm) measured 2 against limit 1
 ...
 ```
 
-`Xa`'s VSS bump at (−1000 nm, −2000 nm) and `Xb`'s at (−1000 nm, −1200 nm) bond nothing, so the system net `VSS` lands on two assembled nets; the `system.open` row sits at `Xb`'s bump. The 19 rows cut above are the device comparison, which the split supply unpairs.
+`Xa`'s VSS bump, centred at (−700 nm, −1700 nm), and `Xb`'s at (−700 nm, −900 nm) bond nothing, so the system net `VSS` lands on two assembled nets; the `system.open` row sits at `Xb`'s bump. The three rows cut above are the device comparison: `Xb`'s piece of `VSS` has no partner, and its nfet's source is on it.
 
 **Options.** The keys of the system description:
 
@@ -352,7 +353,7 @@ gpurify lvs inv.gds --deck example.deck --reference inv.spice --reference top.v
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
 The same top over the Spectre library `inv.scs` matches too. Tied to a constant instead, `.VSS(1'b0)` on line 5 of `top_const.v`, it is refused when no tie net is named:

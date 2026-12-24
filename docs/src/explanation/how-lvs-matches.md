@@ -53,7 +53,7 @@ gpurify lvs diffpair.gds --deck sky130 --reference dp_swap.spice
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
 Both circuits are two transistors that share one channel net, each with its own gate and its own other channel net. Rename the reference's `outp` as `tail` and its `tail` as `outp` and the two are identical, so they match. The labels `tail` and `outp` are only tie-breakers.
@@ -93,7 +93,8 @@ gpurify lvs chain3.gds --deck example.deck --reference chain3_l.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 5, ref_device: 5, param: "l", layout_value: 1.4999999999999997e-7, ref_value: 3e-7 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 5 and reference device 5 differ in l: 0.00000014999999999999997 against 0.0000003
 ```
 
 The layout's sixth device, its 0.15 µm pfet, pairs with the reference's sixth and differs from it in `l`.

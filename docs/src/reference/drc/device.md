@@ -45,7 +45,7 @@ rule rpm.1g contains(prec_term, licon) <= 1
 rules:
   rpm.1g: ran, examined 1 shapes, found 1 violations
 violations: 1
-  rpm.1g error layer prec_term at (175 nm, 3000 nm) measured 2 against limit 1 on shape 5
+  rpm.1g error layer prec_term at (175 nm, 3000 nm) measured 2 against limit 1 on shape 0
 ...
 ```
 
@@ -152,7 +152,7 @@ if not check_cells {
 rules:
   m1.1: ran, examined 1 shapes, found 1 violations
 violations: 1
-  m1.1 error layer met1_core at (50 nm, 1000 nm) measured 100 nm against limit 140 nm on shape 3
+  m1.1 error layer met1_core at (50 nm, 1000 nm) measured 100 nm against limit 140 nm on shape 0
 ...
 ```
 

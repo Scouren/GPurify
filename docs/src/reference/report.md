@@ -45,7 +45,7 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  338 rules clean
+  ...
   4 violations: 4 errors, 0 warnings
 ```
 
@@ -192,8 +192,8 @@ lvs names no net carries:
   VDD, a port of the reference: its label at (5, 5) um on met1_label in cell TOP lies on no shape
 ```
 
-`lvs: ` gives the verdict: `Match`; `Mismatch([...])` with every discrepancy; or
-`Inconclusive(<reason>)` when the comparison could not decide. Each discrepancy of a mismatch is
+`lvs: ` gives the verdict: `match`; `mismatch, <n> discrepancies:` with one line for each; or
+`inconclusive, <why>` when the comparison could not decide. Each discrepancy of a mismatch is
 also a violation row, under the rule named for its kind. [LVS checks](lvs/README.md) lists the
 kinds.
 

@@ -227,6 +227,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
             try out.writeAll(held.written());
         },
         .text, .spice, .gpdb, .rail => {
+            try gpurify.@"export".text.writeRuns(out, &ran.strings, o.runs.items, o.refusals.items);
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },
@@ -656,6 +657,14 @@ pub fn runWith(gpa: Allocator, arena: Allocator, dir: std.Io.Dir, argv: []const 
     return .{ code, out.written(), err.written() };
 }
 
+/// `runIn` under the environment `environ`.
+pub fn runUnder(arena: Allocator, dir: std.Io.Dir, environ: *const std.process.Environ.Map, argv: []const []const u8) !struct { u8, []const u8, []const u8 } {
+    var out: Writer.Allocating = .init(arena);
+    var err: Writer.Allocating = .init(arena);
+    const code = cli(.{ .gpa = std.testing.allocator, .io = std.testing.io, .dir = dir, .environ = environ }, argv, &out.writer, &err.writer);
+    return .{ code, out.written(), err.written() };
+}
+
 /// `argv` run as `main` runs it, over any two writers.
 pub fn runInto(gpa: Allocator, arena: Allocator, dir: std.Io.Dir, argv: []const []const u8, out: *Writer, err: *Writer) u8 {
     var environ: std.process.Environ.Map = .init(arena);
@@ -680,6 +689,7 @@ test {
     _ = @import("cli/tests/debug.zig");
     _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");
+    _ = @import("cli/tests/examples.zig");
     _ = @import("cli/tests/foreign.zig");
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/hierarchy.zig");

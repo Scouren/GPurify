@@ -1,0 +1,31 @@
+entry DRC-120
+expect 2
+rect diff 0 0 1000 600
+rect poly 400 -130 700 730
+rect licon 415 215 585 385
+rect licon 100 215 270 385
+
+entry DRC-121
+expect 2
+poly capm 0 0 2000 0 2000 1000 1000 1000 1000 2000 0 2000
+rect met3 -500 -500 2500 2500
+rect capm 4000 0 6000 2000
+rect met3 3900 -200 6500 2200
+
+entry DRC-122
+expect 2
+rect diff 0 0 1000 200
+rect tap 1000 0 2000 200
+rect licon 1030 15 1200 185
+
+entry DRC-123
+expect 2
+file example.deck block 1
+run drc layout.gds --deck example.deck
+layout layout.gds
+cell PAIR
+rect via 0 0 150 150
+rect via 290 0 440 150
+cell TOP
+place PAIR 0 0
+place PAIR 5000 0 90

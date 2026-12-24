@@ -1,0 +1,6 @@
+use tutorials/first-layout.txt
+entry Text report
+expect 0
+run drc diffpair.gds --deck sky130
+layout diffpair.gds
+top diffpair_bad
