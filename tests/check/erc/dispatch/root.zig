@@ -7,6 +7,9 @@
 //! crates/check/tests/erc/dispatch.rs (its `RuleSet::run` half; the
 //! `RuleSet::from_deck` half is deck.zig). Rust writes `every_kind`
 //! out table by table; here it is a deck of one row per kind, compiled.
+//!
+//! Contents:
+//! - `pub const every_kind_deck`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,27 +32,9 @@ const Answer = erc.substrate_noise.Answer;
 const common = @import("../common.zig");
 const gpa = common.gpa;
 
-/// The kinds that cannot answer their question without design intent.
-const intent_gated = [_][]const u8{
-    "combinational_loop", "dielectric_field", "domain_crossing",    "drain_source",
-    "dynamic_ir_drop",    "electromigration", "em_current_density", "em_peak",
-    "em_rms",             "esd_cross_domain", "esd_exposed",        "esd_ground_coupling",
-    "em_thermal",         "esd_latchup",      "esd_path",           "esd_pin_pair",
-    "esd_topological",    "floating_supply",  "forward_diode",      "gate_oxide",
-    "gate_path",          "guard_ring_bias",  "hot_carrier",        "hv_domain",
-    "hv_tag",             "ir_drop",          "missing_isolation",  "missing_level_shifter",
-    "multiple_drivers",   "net_type",         "power_switch",       "reliability",
-    "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
-    "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
-    "domain_supply",      "esd_stage",        "rail_clamp",         "pattern_bounds",
-} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window", "sim_dc_path", "sim_floating_gate", "sim_operating", "esd_transient", "pocket_spacing", "thermal_map" };
-
-/// The kinds that read the solved supply grid.
-const grid_kinds = [_][]const u8{ "ir_drop", "dynamic_ir_drop", "em_current_density", "electromigration", "em_thermal", "reliability", "thermal_map" };
-
 /// Two conductors `a` and `b` joined by the cut `c`, a channel marker `m`,
 /// and one row of every kind, each named for its kind.
-const every_kind_deck =
+pub const every_kind_deck =
     \\grid 1nm
     \\layer a = gds(1, 0)
     \\layer b = gds(2, 0)
@@ -153,6 +138,24 @@ const every_kind_deck =
     \\rule substrate_noise substrate_noise(; aggressors: ["a"], currents: [1uA], victims: ["b"], max: 1mV)
     \\
 ;
+
+/// The kinds that cannot answer their question without design intent.
+const intent_gated = [_][]const u8{
+    "combinational_loop", "dielectric_field", "domain_crossing",    "drain_source",
+    "dynamic_ir_drop",    "electromigration", "em_current_density", "em_peak",
+    "em_rms",             "esd_cross_domain", "esd_exposed",        "esd_ground_coupling",
+    "em_thermal",         "esd_latchup",      "esd_path",           "esd_pin_pair",
+    "esd_topological",    "floating_supply",  "forward_diode",      "gate_oxide",
+    "gate_path",          "guard_ring_bias",  "hot_carrier",        "hv_domain",
+    "hv_tag",             "ir_drop",          "missing_isolation",  "missing_level_shifter",
+    "multiple_drivers",   "net_type",         "power_switch",       "reliability",
+    "supply_path",        "tie_high_low",     "undriven_gate",      "voltage_spacing",
+    "well_bias",          "retention_supply", "isolation_supply",   "always_on_supply",
+    "domain_supply",      "esd_stage",        "rail_clamp",         "pattern_bounds",
+} ++ [_][]const u8{ "hot_carrier_stress", "safe_operating_area", "esd_window", "sim_dc_path", "sim_floating_gate", "sim_operating", "esd_transient", "pocket_spacing", "thermal_map" };
+
+/// The kinds that read the solved supply grid.
+const grid_kinds = [_][]const u8{ "ir_drop", "dynamic_ir_drop", "em_current_density", "electromigration", "em_thermal", "reliability", "thermal_map" };
 
 /// Everything a run borrows: the compiled every-kind deck over two
 /// rectangles (one on `a`, one on `b`) and empty extraction tables.

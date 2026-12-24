@@ -1650,7 +1650,10 @@ for (n, m, below, den) in thin_metals {
 # The same rows along a line's own sides: a gap that one shape closes elsewhere,
 # a slot in a line, two lines joined at their ends, a stub folded back. A side of
 # a line's wide part reaches the row's space out from it, and what metal it meets
-# there may not face it over more than the row's run.
+# there may not face it over more than the row's run. Only level and upright sides
+# are read. On a metal with a 45-degree side M{n}.e, M{n}.f and TM2.bR refuse by
+# name; M{n}.i above holds M{n}.e's space there, and no rule holds M{n}.f's 0.6 um
+# or TM2.bR's 5 um, which IHP's KLayout deck does.
 layer metal1_wide_side = (metal1.sized(-150nm).sized(150nm) and metal1).edges() and metal1.edges()
 layer metal2_wide_side = (metal2.sized(-195nm).sized(195nm) and metal2).edges() and metal2.edges()
 layer metal3_wide_side = (metal3.sized(-195nm).sized(195nm) and metal3).edges() and metal3.edges()

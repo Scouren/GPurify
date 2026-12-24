@@ -41,6 +41,7 @@ const device_ = @import("../topology/device.zig");
 const DeviceTable = device_.DeviceTable;
 const DeviceId = device_.DeviceId;
 const TerminalRole = device_.TerminalRole;
+const isBody = @import("../topology/ends.zig").isBody;
 const PortTable = @import("../topology/port.zig").PortTable;
 
 /// Which terminal roles land on a net, one bit each. Every `pin` is one
@@ -306,16 +307,21 @@ pub fn resolveStatesInto(gpa: Allocator, intent: ?*const DesignIntent, ports: *c
 }
 
 /// Folds every device terminal into its net's role mask; `out` is refilled
-/// to `nets.netCount()` rows. A terminal on no net, or past `nets`, drops.
+/// to `nets.netCount()` rows. A terminal on no net, or past `nets`, drops,
+/// and so does a resistor's or a capacitor's body, which drives nothing.
 pub fn classifyNetsInto(gpa: Allocator, nets: *const NetTable, devices: *const DeviceTable, out: *NetFacts) Allocator.Error!void {
     // A scrap row past the end takes `.none` (and any id past this
     // extraction) so its roles cannot leak onto a real net.
     const scrap = nets.netCount();
     out.role.clearRetainingCapacity();
     try out.role.appendNTimes(gpa, .{}, scrap + 1);
-    for (devices.terminal_net.items, devices.terminal_role.items) |net, role| {
-        const row = @min(@backingInt(net), scrap);
-        out.role.items[row] = out.role.items[row].merge(.of(role));
+    for (devices.kind.items, 0..) |kind, d| {
+        const t = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d))));
+        for (t.nets, t.roles) |net, role| {
+            if (isBody(kind, role)) continue;
+            const row = @min(@backingInt(net), scrap);
+            out.role.items[row] = out.role.items[row].merge(.of(role));
+        }
     }
     out.role.shrinkRetainingCapacity(scrap);
 }

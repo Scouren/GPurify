@@ -20,6 +20,7 @@
 //! - `pub const Ran = struct`, `pub fn run(arena: Allocator, f: *const Fixture) !Ran`
 //! - `pub fn brokenInto(arena: Allocator, f: *const Fixture, ran: anyerror!Ran, out: *std.ArrayList([]const u8)) !void`
 //! - `pub fn unusedInto(arena: Allocator, f: *const Fixture, ran: anyerror!Ran, out: *std.ArrayList([]const u8)) !void`
+//! - `pub fn bodied(arena: Allocator, f: *const Fixture) !?Fixture`, `pub fn bodiedInto(arena: Allocator, f: *const Fixture, ran: anyerror!Ran, out: *std.ArrayList([]const u8)) !void`
 //! - `pub fn checkAll(fixtures: []const Fixture) !void`
 //! - `pub fn same(a: Measurement, b: Measurement) bool`
 
@@ -224,6 +225,9 @@ pub const Built = struct {
         return .{ .grid = b.grid, .stack = &b.cd.deck.stack, .connectivity = &b.cd.deck.connectivity };
     }
 };
+
+/// The conductor layer `bodied` draws bodies on.
+const body_layer = "zz_body";
 
 /// Builds a fixture's design into `out` (`.{}` on entry; `deinit` it even
 /// on error). A stage that refuses the inputs is an error, its cause printed.
@@ -448,8 +452,75 @@ pub fn unusedInto(arena: Allocator, f: *const Fixture, ran_in: anyerror!Ran, out
     }
 }
 
-/// Runs every fixture, and again with unused layers in its deck; fails
-/// with every broken claim printed.
+/// `f` with a body under each two-terminal resistor its deck recognises: a
+/// third terminal on a net of its own, drawn over each marker on a layer
+/// nothing else is on. Null when the deck has no such row or no conductors
+/// to list it with, or the layout no marker of one.
+pub fn bodied(arena: Allocator, f: *const Fixture) !?Fixture {
+    var deck: std.ArrayList(u8) = .empty;
+    var markers: std.ArrayList([]const u8) = .empty;
+    var listed = false;
+    var lines = std.mem.splitScalar(u8, f.deck, '\n');
+    while (lines.next()) |line| {
+        var at: usize = line.len;
+        if (std.mem.startsWith(u8, line, "device resistor ")) {
+            const open = std.mem.indexOf(u8, line, "terminals [").? + "terminals [".len;
+            const close = std.mem.indexOfScalarPos(u8, line, open, ']').?;
+            if (std.mem.count(u8, line[open..close], ",") == 1) {
+                var words = std.mem.tokenizeScalar(u8, line["device resistor ".len..], ' ');
+                try markers.append(arena, words.next().?);
+                at = close;
+            }
+        } else if (!listed and std.mem.startsWith(u8, line, "connect conductors [")) {
+            at = std.mem.indexOfScalar(u8, line, ']').?;
+            listed = true;
+        }
+        try deck.appendSlice(arena, line[0..at]);
+        if (at < line.len) try deck.appendSlice(arena, ", " ++ body_layer);
+        try deck.appendSlice(arena, line[at..]);
+        try deck.append(arena, '\n');
+        // Numbered by name, last, so no other layer's id moves.
+        if (std.mem.startsWith(u8, line, "grid ")) try deck.appendSlice(arena, "layer " ++ body_layer ++ " = gds(251, 7)\n");
+    }
+    // A grid solve refuses a conductor of no stated resistance.
+    if (std.mem.indexOf(u8, f.deck, "\npex ") != null) {
+        if (deck.items[deck.items.len - 1] != '\n') try deck.append(arena, '\n');
+        try deck.appendSlice(arena, "pex " ++ body_layer ++ " thickness 100nm height 1nm sheet 1000ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um");
+        if (std.mem.startsWith(u8, f.deck, "temperature ") or std.mem.indexOf(u8, f.deck, "\ntemperature ") != null) try deck.appendSlice(arena, " tc1 0/K tc2 0/K2");
+        try deck.append(arena, '\n');
+    }
+    var out = f.*;
+    out.deck = deck.items;
+    out.layout.shapes = try f.layout.shapes.clone(arena);
+    for (f.layout.shapes.items) |sh| for (markers.items) |m| if (std.mem.eql(u8, sh.layer, m)) {
+        try out.layout.shapes.append(arena, .{ .layer = body_layer, .xs = sh.xs, .ys = sh.ys });
+    };
+    const drawn = out.layout.shapes.items.len > f.layout.shapes.items.len;
+    return if (listed and drawn) out else null;
+}
+
+/// Appends whether `f`'s findings, `ran_in`'s, change when its resistors
+/// have a body: it conducts to neither end, so only the body's own net can
+/// say more, and what it says lies on `body_layer`.
+pub fn bodiedInto(arena: Allocator, f: *const Fixture, ran_in: anyerror!Ran, out: *std.ArrayList([]const u8)) !void {
+    const ran = ran_in catch return; // `brokenInto` says so
+    const with = (try bodied(arena, f)) orelse return;
+    const again = run(arena, &with) catch |e| {
+        try out.append(arena, try std.fmt.allocPrint(arena, "with bodies the run did not complete: {t}", .{e}));
+        return;
+    };
+    var others: std.ArrayList(Found) = .empty;
+    for (again.findings) |fd| if (!std.mem.eql(u8, fd.layer, body_layer)) try others.append(arena, fd);
+    testing.expectEqualDeep(ran.findings, @as([]const Found, others.items)) catch {
+        try out.append(arena, "a body under its resistors changes the findings");
+    };
+    for (ran.rows, again.rows) |a, b| if (std.meta.activeTag(a.outcome) != std.meta.activeTag(b.outcome)) {
+        try out.append(arena, try std.fmt.allocPrint(arena, "a body under its resistors changes the outcome of {s}", .{a.id}));
+    };
+}
+
+/// Runs every fixture, again with unused layers in its deck, and again with
+/// a body under its resistors; fails with every broken claim printed.
 pub fn checkAll(fixtures: []const Fixture) !void {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -464,6 +535,7 @@ pub fn checkAll(fixtures: []const Fixture) !void {
         const ran = run(arena, f);
         try brokenInto(arena, f, ran, &broken);
         try unusedInto(arena, f, ran, &broken);
+        try bodiedInto(arena, f, ran, &broken);
         if (broken.items.len == 0) continue;
         failed += 1;
         std.debug.print("{s}:", .{f.name});

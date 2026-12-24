@@ -1053,19 +1053,31 @@ layer m1_huge = met1.sized(-1.5um).sized(1.5um) and met1
 layer m2_huge = met2.sized(-1.5um).sized(1.5um) and met2
 layer m3_huge = met3.sized(-1.5um).sized(1.5um) and met3
 layer m4_huge = met4.sized(-1.5um).sized(1.5um) and met4
-layer m1_beside = m1_huge.sized(280nm) not met1
-layer m2_beside = m2_huge.sized(280nm) not met2
-layer m3_beside = m3_huge.sized(400nm) not met3
-layer m4_beside = m4_huge.sized(400nm) not met4
-# (metal, id prefix, width = space, huge-metal rule id, huge-metal space, huge metal, beside).
-let metals = [(met1, m1, 140nm, m1.3b, 280nm, m1_huge, m1_beside), (met2, m2, 140nm, m2.3b, 280nm, m2_huge, m2_beside),
-              (met3, m3, 300nm, m3.3d, 400nm, m3_huge, m3_beside), (met4, m4, 300nm, m4.5b, 400nm, m4_huge, m4_beside)]
-for (m, id, w, huge, hs, part, beside) in metals {
+# `sized` moves a 45-degree side by sqrt(2) times its number, so huge metal at 45
+# degrees is the part 1.06um each way keeps: 1.06um * sqrt(2) is 1.4991um, and no
+# 45-degree width on the grid lies between twice that and 3um. Its right-angle
+# corners lose 1.5um of each side that way, where [S3] keeps them.
+layer m1_slant = met1.sized(-1.06um).sized(1.06um) and met1
+layer m2_slant = met2.sized(-1.06um).sized(1.06um) and met2
+layer m3_slant = met3.sized(-1.06um).sized(1.06um) and met3
+layer m4_slant = met4.sized(-1.06um).sized(1.06um) and met4
+layer m1_side = (m1_huge.edges() or ((m1_slant.edges() not m1_slant.edges().horizontal()) not m1_slant.edges().vertical())) and met1.edges()
+layer m2_side = (m2_huge.edges() or ((m2_slant.edges() not m2_slant.edges().horizontal()) not m2_slant.edges().vertical())) and met2.edges()
+layer m3_side = (m3_huge.edges() or ((m3_slant.edges() not m3_slant.edges().horizontal()) not m3_slant.edges().vertical())) and met3.edges()
+layer m4_side = (m4_huge.edges() or ((m4_slant.edges() not m4_slant.edges().horizontal()) not m4_slant.edges().vertical())) and met4.edges()
+layer m1_beside = (m1_huge or m1_slant).sized(280nm) not met1
+layer m2_beside = (m2_huge or m2_slant).sized(280nm) not met2
+layer m3_beside = (m3_huge or m3_slant).sized(400nm) not met3
+layer m4_beside = (m4_huge or m4_slant).sized(400nm) not met4
+# (metal, id prefix, width = space, huge-metal rule id, huge-metal space, huge metal's own sides, beside).
+let metals = [(met1, m1, 140nm, m1.3b, 280nm, m1_side, m1_beside), (met2, m2, 140nm, m2.3b, 280nm, m2_side, m2_beside),
+              (met3, m3, 300nm, m3.3d, 400nm, m3_side, m3_beside), (met4, m4, 300nm, m4.5b, 400nm, m4_side, m4_beside)]
+for (m, id, w, huge, hs, side, beside) in metals {
     rule {id}.1 width(m) >= w
     rule {id}.2 space(m) >= w
     rule {id}.2.notch notch(m) >= w
     rule {huge} wide_space(m; width: 3010nm) >= hs
-    rule {huge}.notch enclosure(part.edges() and m.edges(), beside, euclidean) >= hs
+    rule {huge}.notch enclosure(side, beside, euclidean) >= hs
 }
 # Features attached to huge metal within 0.28um (met1, met2) or 0.4um (met3, met4).
 rule m1.3a wide_space(met1; width: 3010nm, attached: 280nm) >= 280nm

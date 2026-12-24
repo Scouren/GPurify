@@ -566,6 +566,16 @@ fn tagPads(arena: Allocator, joined: []const u8) !Layout {
     return l;
 }
 
+/// The two pads joined through the resistor, whose body is a poly strip
+/// that reaches a third pad.
+fn bodiedPads(arena: Allocator) !Layout {
+    var l = try tagPads(arena, "resistor");
+    try rect(&l, arena, "poly", .{ 1900, -2000, 2100, 700 });
+    try rect(&l, arena, "pcont", .{ 1950, -1900, 2050, -1800 });
+    try rect(&l, arena, "met1", .{ 1500, -2100, 2500, -1600 });
+    return l;
+}
+
 /// `mixed_tag(met1, hvi)` (ERC-F10, sky130 hvnwell.10): a met1 figure
 /// sharing no area with `hvi`, on a net (nets joined through a resistor
 /// counted as one) that holds a figure sharing area with it, is reported
@@ -624,5 +634,23 @@ test "mixed tag reports untagged figures on tagged nets" {
     const arena = arena_state.allocator();
     var all: std.ArrayList(Fixture) = .empty;
     try mixedTag(arena, &all);
+    try fixture.checkAll(all.items);
+}
+
+// Oracle: by hand: the resistor carries its two pads' nets into one, and
+// never its body's: with `hvi` over the third pad alone no pad shares a net
+// with a tagged one, and with it over the left pad the right one does.
+test "mixed tag joins a resistor's ends and not its body" {
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var all: std.ArrayList(Fixture) = .empty;
+    const deck = try std.mem.replaceOwned(u8, arena, tag_deck, "model \"r\" terminals [met1, met1]", "model \"r\" terminals [met1, met1, poly]");
+    try std.testing.expect(!std.mem.eql(u8, deck, tag_deck));
+    for ([_]Rect{ .{ 1400, -2200, 2600, -1500 }, .{ -100, -100, 1100, 600 } }, 0..) |hvi, i| {
+        var l = try bodiedPads(arena);
+        try rect(&l, arena, "hvi", hvi);
+        try all.append(arena, .{ .name = if (i == 0) "erc/mixed_tag/body" else "erc/mixed_tag/bodied_ends", .deck = deck, .layout = l, .expect = try expect1(arena, "mix", if (i == 0) &.{} else &.{count(1)}) });
+    }
     try fixture.checkAll(all.items);
 }

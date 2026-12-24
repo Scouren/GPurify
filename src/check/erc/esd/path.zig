@@ -45,6 +45,7 @@ const PowerDiag = grid_.PowerDiag;
 const power_extract = @import("../power/root.zig").extract;
 const StressGrid = power_extract.StressGrid;
 const solveInto = @import("../power/root.zig").solve.solveInto;
+const conductsOn = @import("../../topology/ends.zig").conductsOn;
 const clamp_reach = @import("../clamp_reach.zig");
 const allowedCurrent = @import("../em_allowed.zig").allowedCurrent;
 const electrical = @import("../electrical/root.zig").tables;
@@ -162,7 +163,7 @@ pub fn clampDevicesInto(gpa: Allocator, design: Design, intent: *const IntentMap
     out.clearRetainingCapacity();
     for (path) |on| for (devices.devicesOn(on)) |d| {
         if (std.mem.indexOfScalar(StrId, clamps, devices.model.items[@backingInt(d)]) == null) continue;
-        if (!clamp_reach.reverseBiased(design, intent, d)) continue;
+        if (!conductsOn(devices, d, on) or !clamp_reach.reverseBiased(design, intent, d)) continue;
         try out.append(gpa, d);
     };
     std.mem.sortUnstable(DeviceId, out.items, {}, struct {

@@ -49,6 +49,8 @@ const Process = power.grid.Process;
 const PowerSolution = power.grid.PowerSolution;
 const PowerDiag = power.grid.PowerDiag;
 const StressGrid = power.extract.StressGrid;
+const conductsOn = @import("../../topology/ends.zig").conductsOn;
+const currentNets = @import("../../topology/ends.zig").currentNets;
 const clamp_reach = @import("../clamp_reach.zig");
 const Scratch = @import("../scratch.zig").Scratch;
 const path = @import("path.zig");
@@ -168,7 +170,7 @@ pub fn protectedInto(gpa: Allocator, design: Design, protected: []const StrId, p
     const ds = design.devices;
     const clamps = out.items.len;
     for (path_nets) |on| for (ds.devicesOn(on)) |d| {
-        if (std.mem.indexOfScalar(StrId, protected, ds.model.items[@backingInt(d)]) == null) continue;
+        if (std.mem.indexOfScalar(StrId, protected, ds.model.items[@backingInt(d)]) == null or !conductsOn(ds, d, on)) continue;
         if (std.mem.indexOfScalar(DeviceId, out.items, d) != null) continue;
         try out.append(gpa, d);
     };
@@ -294,7 +296,7 @@ fn lowestFailure(design: Design, v: Values, pair: [2]NetId, worst: *const Worst)
     for (0..ds.len()) |d| {
         const k = std.mem.indexOfScalar(StrId, v.protected, ds.model.items[d]) orelse continue;
         if (worst.across.items[d] == null) continue;
-        const nets = ds.terminalsOf(@fromBackingInt(@as(u32, @intCast(d)))).nets;
+        const nets = currentNets(ds, @fromBackingInt(@as(u32, @intCast(d))));
         if (std.mem.indexOfScalar(NetId, nets, pair[0]) == null or std.mem.indexOfScalar(NetId, nets, pair[1]) == null) continue;
         out = if (out) |o| @min(o, v.failure[k].raw) else v.failure[k].raw;
     }
@@ -302,9 +304,9 @@ fn lowestFailure(design: Design, v: Values, pair: [2]NetId, worst: *const Worst)
     return out;
 }
 
-/// A clamp's first two distinct terminal nets; null with fewer.
+/// The first two distinct nets a clamp conducts between; null with fewer.
 fn twoNets(design: Design, d: u32) ?[2]NetId {
-    const nets = design.devices.terminalsOf(@fromBackingInt(d)).nets;
+    const nets = currentNets(design.devices, @fromBackingInt(d));
     for (nets, 0..) |a, i| for (nets[i + 1 ..]) |b| if (a != b and a != .none and b != .none) return .{ a, b };
     return null;
 }
