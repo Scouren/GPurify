@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A layer's drawn shapes are freed once its merged ones are kept, and `and`, `or` and `not` read the merged ones. Peak memory of a flat DRC, one thread, of a routed gf180mcu block with 68,000 transistor pairs goes from 2,143 to 1,957 MB. No finding changes.
 - `sized` with a negative length shrinks a merged layer's boxes directly, and only its other shapes through the complement. Peak memory of a flat DRC, one thread, of a routed ihp_sg13g2 block with 30,083 cells goes from 525 to 443 MB. No finding changes.
 - A merge binds each hole to its outer ring in one sweep instead of by a search per hole, and sizing, `holes` and `gaps` write their shapes straight into the sweep instead of into a layer first. In the flat DRC of a routed gf180mcu block, one thread, the binding goes from 27.0 to 2.8 s of CPU. No finding changes.
 - The sky130, gf180mcu and ihp_sg13g2 decks take a gate net that the top cell labels as an input driven from outside: `floating_gate` flagged every input of every block. On a routed sky130 block of 32,020 transistors it goes from 48 findings, all inputs, to 0, and still finds the one net whose driver is removed. The rule's line in the report counts the nets passed for their label alone and names up to 64 of them (`ports` in the JSON), because a label on an internal net that nothing drives hides it too. A deck that states both `labels_are_ports: true` and `layout text_depth all` is refused: every cell's pin texts would then hide undriven nets.

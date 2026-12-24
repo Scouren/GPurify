@@ -138,6 +138,11 @@ const Pass = struct {
         return try d.forms.validated(d.gpa, id, d.at, scratch) orelse error.Uncomputed;
     }
 
+    /// Layer `id` drawn or merged, whichever is kept, for a boolean.
+    fn region(d: *Pass, id: LayerId, scratch: *ValidatedLayer) Fail!*const ValidatedLayer {
+        return try d.forms.region(d.gpa, id, d.at, scratch) orelse error.Uncomputed;
+    }
+
     /// An operand's polygons, merged: selections and sizing read whole shapes.
     fn merged(d: *Pass, id: LayerId, scratch: *ValidatedLayer) Fail!*const ValidatedLayer {
         return try d.forms.merged(d.gpa, id, d.at, scratch) orelse error.Uncomputed;
@@ -191,9 +196,17 @@ const Pass = struct {
         switch (op) {
             .@"and", .@"or", .not => {
                 assert(operands.len >= 2);
-                var left = try d.validated(operands[0], &d.folded);
-                for (operands[1..]) |next| {
-                    const right = try d.validated(next, &d.operand);
+                // Between horizontal and vertical edges only, a boolean gives
+                // the same rings however the covered area was drawn. A slanted
+                // edge cuts its sweep where drawn vertices lie, and a ring can
+                // start at a cut, so then both are read as drawn.
+                var left = try d.region(operands[0], &d.folded);
+                for (operands[1..], 0..) |next, k| {
+                    var right = try d.region(next, &d.operand);
+                    if (!left.isRectilinear() or !right.isRectilinear()) {
+                        if (k == 0) left = try d.validated(operands[0], &d.folded);
+                        right = try d.validated(next, &d.operand);
+                    }
                     switch (op) {
                         .@"and" => try boolean.intersectionInto(gpa, left, right, &d.combined),
                         .@"or" => try boolean.unionInto(gpa, left, right, &d.combined),

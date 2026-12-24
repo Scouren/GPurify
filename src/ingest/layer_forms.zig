@@ -9,6 +9,7 @@
 //!   `LayerForms.init(gpa: Allocator, store: *const GeometryStore, layers: *const LayerTable, from: usize, to: usize) Allocator.Error!LayerForms`,
 //!   `LayerForms.deinit`, `LayerForms.passes(f: *const LayerForms, id: LayerId) bool`,
 //!   `LayerForms.validated(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
+//!   `LayerForms.region(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.keep(f: *LayerForms, at: LayerId, result: *ValidatedLayer, is_merged: bool) void`,
 //!   `LayerForms.edges(f: *const LayerForms, id: LayerId) []const Seg`, `LayerForms.keepEdges(f: *LayerForms, at: LayerId, result: *std.ArrayList(Seg)) void`,
@@ -104,7 +105,19 @@ pub const LayerForms = struct {
         return null;
     }
 
+    /// Layer `id` as `validated` gives it, or merged when that is the form
+    /// kept: for a reader the area alone matters to. Null when it has a defect.
+    pub fn region(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer {
+        if (f.kept.len > 0) {
+            const k = &f.kept[@backingInt(id)];
+            if (k.whole == null) if (k.merged) |*l| if (l.isRectilinear()) return l;
+        }
+        return f.validated(gpa, id, at, scratch);
+    }
+
     /// Layer `id` merged, kept as `validated`'s is. Null when it has a defect.
+    /// A stored layer's drawn form is freed once a rectilinear merged one is
+    /// kept: `region` gives that, and `validated` can read the store again.
     pub fn merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer {
         var whole: *const ValidatedLayer = &f.raw;
         if (f.kept.len > 0) {
@@ -123,6 +136,11 @@ pub const LayerForms = struct {
             out = &k.merged.?;
         }
         try geom.derive.mergeInto(gpa, whole, out);
+        if (out != scratch and out.isRectilinear() and !f.passes(id)) {
+            const k = &f.kept[@backingInt(id)];
+            if (k.whole) |*l| l.deinit(gpa);
+            k.whole = null;
+        }
         return out;
     }
 
