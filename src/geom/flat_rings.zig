@@ -7,6 +7,7 @@
 //! - `pub const Op = enum { unite, intersect, subtract }`, `Op.apply(op: Op, in_a: bool, in_b: bool) bool`
 //! - `pub const Rings = struct`, `Rings.deinit`, `Rings.reset(r: *Rings, gpa: Allocator) Allocator.Error!void`,
 //!   `Rings.push(r: *Rings, gpa: Allocator, x: i64, y: i64) Allocator.Error!void`,
+//!   `Rings.pushRing(r: *Rings, gpa: Allocator, xs: []const i64, ys: []const i64) Allocator.Error!void`,
 //!   `Rings.closeRing(r: *Rings, gpa: Allocator) Allocator.Error!void`, `Rings.count(r: *const Rings) u32`,
 //!   `Rings.range(r: *const Rings, k: usize) [2]usize`, `Rings.scale(r: *Rings, by: i64) void`
 
@@ -55,6 +56,15 @@ pub const Rings = struct {
     pub fn push(r: *Rings, gpa: Allocator, x: i64, y: i64) Allocator.Error!void {
         try r.xs.append(gpa, x);
         try r.ys.append(gpa, y);
+    }
+
+    /// One whole ring; `.{}` takes one without a `reset`.
+    pub fn pushRing(r: *Rings, gpa: Allocator, xs: []const i64, ys: []const i64) Allocator.Error!void {
+        assert(xs.len == ys.len);
+        if (r.start.items.len == 0) try r.start.append(gpa, 0);
+        try r.xs.appendSlice(gpa, xs);
+        try r.ys.appendSlice(gpa, ys);
+        try r.closeRing(gpa);
     }
 
     /// Ends the ring whose vertices were pushed since the last one ended.

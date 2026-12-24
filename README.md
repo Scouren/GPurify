@@ -111,6 +111,8 @@ with general deck operations. Open work is tracked in
 
 A deck is a text file of layers, rules, connectivity and devices.
 There are 101 design-rule kinds and 87 electrical-rule kinds.
+One of the 101, `slot_pattern`, is never checked: no public source states its
+geometry, so a deck that uses it is refused when it loads.
 The [deck language reference](https://openfat.github.io/GPurify/reference/deck/README.html)
 covers the language, and `gpurify deck <deck> --format json` shows what a
 deck compiles to.
