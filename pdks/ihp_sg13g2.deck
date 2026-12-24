@@ -163,8 +163,6 @@ layer edgeseal_bound = gds(39, 4)
 layer radhard = gds(68, 0)
 # Device recognition.
 layer activ_lvs = gds(1, 19)
-layer heattrans = gds(51, 0)
-layer heatres = gds(52, 0)
 layer fbe = gds(54, 0)
 layer digisub = gds(60, 0)
 layer memcap = gds(69, 0)
@@ -382,6 +380,10 @@ ignore gds(46, 3)     # PWell.net
 ignore gds(49, 3)     # Via3.net
 ignore gds(50, 1)     # Metal4.label
 ignore gds(50, 3)     # Metal4.net
+# [LR] §4's layer table: "Defines heat source for transistors" and "Defines
+# heat source for resistors". Neither [DRC] nor [LVS] reads one.
+ignore gds(51, 0)     # HeatTrans.drawing
+ignore gds(52, 0)     # HeatRes.drawing
 ignore gds(66, 3)     # Via4.net
 ignore gds(67, 1)     # Metal5.label
 ignore gds(67, 3)     # Metal5.net
@@ -514,6 +516,8 @@ layer esd_vss = recog_esd.interacting(nsd_c).not_interacting(psd_c).not_interact
 
 # TopVia1 on MIM lands on the MIM top plate, not on Metal5 ([LVS] cap_derivations).
 layer topvia1_m5 = topvia1 not mim
+# [LR] §6.11: "Within MIM capacitor layer Vmim can be used instead of TopVia1".
+layer mim_via = (topvia1 or vmim) and mim
 
 # Density layers ([DRC] density.drc: drawing or filler, less slits).
 layer activ_den     = (activ or activ_filler) or activ_mask
@@ -1487,7 +1491,7 @@ rule unconnected_conductor unconnected_pin(gatpoly_c, metal1, metal2, metal3, me
 # ======================= Connectivity =======================
 
 # Bottom-up: the antenna rows cut the stack at each etch step in this order.
-connect conductors [nsd_c, psd_c, ntap, ptap, nwell, nbl, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
+connect conductors [nsd_c, psd_c, ntap, ptap, nwell, nbl, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, mim, topmetal1, topmetal2]
 connect touch_within_layer
 connect global psub
 connect via psub_tie [ptap, psub]
@@ -1506,6 +1510,7 @@ connect via via1 [metal1, metal2]
 connect via via2 [metal2, metal3]
 connect via via3 [metal3, metal4]
 connect via via4 [metal4, metal5]
+connect via mim_via [mim, topmetal1]
 connect via topvia1_m5 [metal5, topmetal1]
 connect via topvia2 [topmetal1, topmetal2]
 connect label metal1_label names metal1
@@ -1574,12 +1579,12 @@ device resistor ptap1 model "ptap1" terminals [ptap, pwell_own] subckt
 lvs ignore_parameter "rsil" r
 lvs ignore_parameter "rppd" r
 lvs ignore_parameter "rhigh" r
-# Top plate reaches TopMetal1 through TopVia1 on the MIM; bottom plate is Metal5.
+# Top plate, which `mim_via` joins to TopMetal1; bottom plate is Metal5.
 # A MIM in a PWell:block is the RF capacitor, whose shield is a third terminal
 # ([LVS] cap_derivations.lvs, rfmim_area).
 layer mim_rf = mim and pwell_block.covering(mim)
 layer cmim   = mim not mim_rf
-device capacitor cmim model "cap_cmim" terminals [topmetal1, metal5]
+device capacitor cmim model "cap_cmim" terminals [mim, metal5]
 # The PNP ([LVS] bjt_derivations): P+ and a base tie in an NWell over drawn
 # nBuLay, in a hole of a substrate tie. [LVS] reads the P+ beside a gate as an
 # emitter too; here a MOS keeps its source and drain.
@@ -1661,6 +1666,8 @@ pex ptap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0a
 # none, and Magic's ihp-sg13g2-extract.tech:75 says "TBD values for nwell".
 pex nwell sheet unstated
 pex nbl sheet unstated
+# No source states the MIM plate's sheet either.
+pex mim sheet unstated
 # A p-well's 3 kohm/sq is an average, that file's lines 68-77 from an earlier
 # [LR] (Rev. 0.3, 6.5), not a [PS] target. It states no contact from a tap to
 # its well, so the tie stands in with its tap's sheet.
@@ -1915,10 +1922,10 @@ unwritten probe.unrecognised [
     metal5_iprobe, metal5_diffprb, recog_iprobe, recog_diffprb, topmetal1_iprobe,
     topmetal1_diffprb, topmetal2_iprobe, topmetal2_diffprb] devices ["iprobe", "diffprb"]
 unwritten special.unrecognised [
-    activ_lvs, heattrans, heatres, fbe, digisub, memcap, varicap, smos, recog, recog_tsv,
-    recog_pillar, recog_sbump, recog_otp, recog_pdiode, recog_mom, recog_momf, recog_pcm, vmim,
+    activ_lvs, fbe, digisub, memcap, varicap, smos, recog, recog_tsv,
+    recog_pillar, recog_sbump, recog_otp, recog_pdiode, recog_mom, recog_momf, recog_pcm,
     ind, radhard] devices [
-    "SVaricap", "the inductors", "the heaters", "the OTP cell", "the MoM capacitors",
+    "SVaricap", "the inductors", "the OTP cell", "the MoM capacitors",
     "the photodiode", "the memory cells", "the isolated digital substrate"]
 unwritten norcx.unrecognised [
     activ_noqrc, gatpoly_noqrc, metal1_noqrc, metal2_noqrc, backmetal1_noqrc, metal3_noqrc,

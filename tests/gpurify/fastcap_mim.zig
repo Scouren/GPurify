@@ -6,8 +6,8 @@
 //! multipole order moves none by 0.3 %. Built only with
 //! `-Dcomparison-tests=true`; a missing `fastcap` fails.
 //!
-//! IHP's deck has no `MIM` conductor, since no source states its sheet
-//! resistance, so W couples past the plate to Metal5. The row holds that
+//! IHP's deck gives its `MIM` plate no height (`pex mim sheet unstated`),
+//! since no source states one, so W couples past the plate to Metal5. The row holds that
 //! error at the size the reference states (docs, "Inside a capacitor
 //! device"). Without the MIM the same wire is 24 % under FastCap in total:
 //! the closed forms' own error 2.8 um over a wide metal.

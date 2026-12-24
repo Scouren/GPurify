@@ -323,7 +323,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("Ant.i", row(.forbidden, .{ .layer = l("pact").not(l("gatpoly")).group().@"and"(l("recog_diode")).group().not(l("recog_esd")).group().not(l("nwell").@"or"(l("pwell_block")).group()) }, .{}));
     try b.rule("Gat.f", row(.forbidden, .{ .layer = l("gate").not(l("svaricap")).group().nonRectangles() }, .{}));
     const a = b.arena;
-    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "nwell", "nbl", "pwell_own", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2" });
+    try b.doc.connectivity.conductors.appendSlice(a, &.{ "nsd_c", "psd_c", "ntap", "ptap", "nwell", "nbl", "pwell_own", "gatpoly_c", "metal1", "metal2", "metal3", "metal4", "metal5", "mim", "topmetal1", "topmetal2" });
     b.doc.connectivity.intra_layer_touch = true;
     try b.doc.connectivity.global.append(a, "psub");
     try b.doc.connectivity.vias.append(a, .{ .layer = "psub_tie", .connects = .{ "ptap", "psub" } });
@@ -339,6 +339,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.connectivity.vias.append(a, .{ .layer = "via2", .connects = .{ "metal2", "metal3" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via3", .connects = .{ "metal3", "metal4" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "via4", .connects = .{ "metal4", "metal5" } });
+    try b.doc.connectivity.vias.append(a, .{ .layer = "mim_via", .connects = .{ "mim", "topmetal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "topvia1_m5", .connects = .{ "metal5", "topmetal1" } });
     try b.doc.connectivity.vias.append(a, .{ .layer = "topvia2", .connects = .{ "topmetal1", "topmetal2" } });
     try b.doc.connectivity.labels.append(a, .{ .layer = "metal1_label", .names = "metal1" });
@@ -354,7 +355,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ntap1", .model = "ntap1", .terminals = &.{ "ntap", "nwell" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ptap1", .model = "ptap1", .terminals = &.{ "ptap", "psub" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ptap1", .model = "ptap1", .terminals = &.{ "ptap", "pwell_own" }, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cmim", .model = "cap_cmim", .terminals = &.{ "topmetal1", "metal5" } });
+    try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cmim", .model = "cap_cmim", .terminals = &.{ "mim", "metal5" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "pnp_mpa", .model = "pnpMPA", .terminals = &.{ "ntap", "psd_c", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "esd_vdd2", .model = "diodevdd_2kv", .terminals = &.{ "ntap", "psd_c", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "esd_vdd4", .model = "diodevdd_4kv", .terminals = &.{ "ntap", "psd_c", "ptap" } });
@@ -377,6 +378,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.pex.append(a, .{ .layer = "ptap", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.connectivity.unstated.append(a, "nwell");
     try b.doc.connectivity.unstated.append(a, "nbl");
+    try b.doc.connectivity.unstated.append(a, "mim");
     try b.doc.pex.append(a, .{ .layer = "pwell_own", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 3000.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "pwell_tie", .row = .{ .thickness_nm = 400.0, .height_nm = 0.0, .sheet_res_ohm_sq = 1.0, .area_cap_af_um2 = 0.0, .fringe_cap_af_um = 0.0, .dielectric_k = 3.95 } });
     try b.doc.pex.append(a, .{ .layer = "gatpoly_c", .row = .{ .thickness_nm = 160.0, .height_nm = 400.0, .sheet_res_ohm_sq = 7.0, .area_cap_af_um2 = 87.43, .fringe_cap_af_um = 44.537, .dielectric_k = 4.1 } });

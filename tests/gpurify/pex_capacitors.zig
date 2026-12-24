@@ -36,8 +36,8 @@ const Plates = struct {
     }
 };
 
-/// The deck's own rows: Metal5's top 5580 to TopMetal1's 6430. The deck has
-/// no `MIM` conductor. sky130's plates are ones: sky130_mim.zig.
+/// The deck's own rows: Metal5's top 5580 to TopMetal1's 6430. The deck gives
+/// its `MIM` plate no height. sky130's plates have one: sky130_mim.zig.
 const shipped: Plates = .{ .deck = gpurify.pdks.ihp_sg13g2, .bottom = "metal5", .top = "topmetal1", .marker = "mim", .cut = "topvia1", .cut_nm = 420, .labels = .{ "metal5_label", "topmetal1_label" }, .gap_um = 0.850, .k = 4.1 };
 
 /// A deck of three metals with a capacitor of `m2` over `m1`.

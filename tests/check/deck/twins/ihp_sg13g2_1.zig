@@ -153,6 +153,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("esd_vdd", l("recog_esd").interacting(l("psd_c")).notInteracting(l("gatpoly")).notInteracting(l("nbulay")));
     try b.derived("esd_vss", l("recog_esd").interacting(l("nsd_c")).notInteracting(l("psd_c")).notInteracting(l("gatpoly")).notInteracting(l("nbulay")));
     try b.derived("topvia1_m5", l("topvia1").not(l("mim")));
+    try b.derived("mim_via", l("topvia1").@"or"(l("vmim")).group().@"and"(l("mim")));
     try b.derived("activ_den", l("activ").@"or"(l("activ_filler")).group().@"or"(l("activ_mask")));
     try b.derived("gatpoly_den", l("gatpoly").@"or"(l("gatpoly_filler")));
     try b.derived("metal1_den", l("metal1").@"or"(l("metal1_filler")).group().not(l("metal1_slit")));

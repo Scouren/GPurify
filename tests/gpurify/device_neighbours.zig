@@ -117,7 +117,6 @@ fn run(a: Allocator, c: *const Case, card: []const u8) !gpurify.Run {
 }
 
 fn matches(a: Allocator, c: *const Case, model: ?[]const u8) !bool {
-    // Every card of `cases` has one `{s}`, the model's place.
     const card = if (model) |m| try std.mem.replaceOwned(u8, a, c.card, "{s}", m) else "";
     const r = try run(a, c, card);
     // A device the run calls malformed is no match, whatever the graphs say.
@@ -181,5 +180,24 @@ test "a device of no row is not read as the plain one it resembles, and its run 
             if (std.mem.eql(u8, r.loaded.strings.resolve(x.rule), c.rule)) break x.outcome != .ran;
         } else false;
         try testing.expect(named);
+    }
+}
+
+test "Vmim alone joins an IHP MIM's plate to TopMetal1, and no via leaves it alone" {
+    // Oracle: the layout rules, §6.11: "Within MIM capacitor layer Vmim can be
+    // used instead of TopVia1"; cap_derivations.lvs: mim_via is either, on
+    // the MIM. Two plates under one TopMetal1 share its net through their vias.
+    const plates = [_]Rect{
+        .{ "metal5", 0, 0, 4000, 4000 },          .{ "mim", 1000, 1000, 3000, 3000 },
+        .{ "metal5", 6000, 0, 10000, 4000 },      .{ "mim", 7000, 1000, 9000, 3000 },
+        .{ "topmetal1", 1000, 1000, 9000, 3000 },
+    };
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]?[]const u8{ "topvia1", "vmim", null }) |cut| {
+        var c: Case = .{ .pdk = .ihp_sg13g2, .model = "cap_cmim", .neighbour = "", .card = "C1 t a {s}\nC2 t b {s}", .rects = &plates };
+        if (cut) |v| c.rects = try std.mem.concat(a, Rect, &.{ &plates, &.{ .{ v, 1800, 1800, 2220, 2220 }, .{ v, 7800, 1800, 8220, 2220 } } });
+        try testing.expectEqual(cut != null, try matches(a, &c, c.model));
     }
 }
