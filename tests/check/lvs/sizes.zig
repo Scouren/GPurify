@@ -273,3 +273,44 @@ test "sizes within the tolerance stay together wherever a value falls" {
     defer r.deinit(gpa);
     try common.expectMatch(&r);
 }
+
+test "sizes joined by a run of others part no pair that agrees" {
+    // Oracle: construct-from-answer: reference copy `i` is layout copy `i`,
+    // its first width within 0.4 % under a tolerance of 1 %, the other two
+    // equal, so the circuits match. The first widths make one run in steps
+    // of 0.9 % and 0.4 %. A line through it, 1 % above the lowest, leaves
+    // three copies of each side below, and of each other width as many on
+    // both sides, but not of the two together: of (2, 5) and (3, 6) the
+    // layout's, of (2, 6) and (3, 5) the reference's. In turn each
+    // transistor of a copy has each width.
+    const Copy = struct { [2]f64, f64, f64 };
+    const drawn = [_]Copy{
+        .{ .{ 1.000e-6, 1.000e-6 }, 4e-6, 7e-6 },
+        .{ .{ 1.009e-6, 1.013e-6 }, 2e-6, 5e-6 },
+        .{ .{ 1.009e-6, 1.013e-6 }, 3e-6, 6e-6 },
+        .{ .{ 1.013e-6, 1.009e-6 }, 2e-6, 6e-6 },
+        .{ .{ 1.013e-6, 1.009e-6 }, 3e-6, 5e-6 },
+    };
+    const chains = struct {
+        fn f(side: usize, turn: [3]u2) !Graph {
+            var b = common.GraphBuilder.init(1 + 4 * drawn.len);
+            defer b.deinit();
+            for (drawn, 0..) |c, i| for (turn, 0..) |which, k| {
+                const w = [3]f64{ c[0][side], c[1], c[2] };
+                const from: u32 = @intCast(1 + 4 * i + k);
+                _ = try b.deviceWithParams(.mos, nch, &.{ .{ .gate, from }, .{ .source, 0 }, .{ .drain, from + 1 } }, &.{.{ common.width, w[which] }});
+            };
+            return b.finish();
+        }
+    }.f;
+    for ([_][3]u2{ .{ 0, 1, 2 }, .{ 0, 2, 1 }, .{ 1, 0, 2 }, .{ 2, 0, 1 }, .{ 1, 2, 0 }, .{ 2, 1, 0 } }) |turn| {
+        errdefer std.debug.print("{any}\n", .{turn});
+        var a = try chains(0, turn);
+        defer a.deinit(gpa);
+        var b = try chains(1, turn);
+        defer b.deinit(gpa);
+        var r = try common.compare(&a, &b, options(0.01));
+        defer r.deinit(gpa);
+        try common.expectMatch(&r);
+    }
+}
