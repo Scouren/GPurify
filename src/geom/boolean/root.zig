@@ -16,6 +16,8 @@
 //! - `pub fn unionInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn intersectionInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn subtractionInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLayer, out: *ValidatedLayer) Allocator.Error!void`
+//! - `pub fn collectRings(gpa: Allocator, layer: *const ValidatedLayer, rings: *Rings) Allocator.Error!void`
+//! - `pub fn mergeRingsInto(gpa: Allocator, rings: *Rings, out: *ValidatedLayer) Allocator.Error!void`
 //! - `pub fn canonicalRingsInto(gpa: Allocator, xs: []const i64, ys: []const i64, out: *Rings) Allocator.Error!void`
 
 const std = @import("std");
@@ -35,6 +37,32 @@ pub const Rings = flat.Rings;
 
 /// The layer of the one-layer store `emitRings` builds.
 const result_layer: u16 = 0;
+
+/// The steepest edges a sweep has to take.
+const Angles = enum {
+    rectilinear,
+    octilinear,
+    any,
+
+    /// Every edge of `rings`.
+    fn of(rings: *const Rings) Angles {
+        var most: Angles = .rectilinear;
+        for (0..rings.count()) |k| {
+            const lo, const hi = rings.range(k);
+            const xs = rings.xs.items[lo..hi];
+            const ys = rings.ys.items[lo..hi];
+            for (xs, ys, 0..) |x, y, i| {
+                const j = if (i + 1 < xs.len) i + 1 else 0;
+                const dx = xs[j] - x;
+                const dy = ys[j] - y;
+                if (dx == 0 or dy == 0) continue;
+                if (@abs(dx) != @abs(dy)) return .any;
+                most = .octilinear;
+            }
+        }
+        return most;
+    }
+};
 
 /// The union of two validated layers into `out` (cleared and refilled),
 /// merged: overlapping and abutting polygons come out as one.
@@ -80,6 +108,33 @@ pub fn subtractionInto(gpa: Allocator, a: *const ValidatedLayer, b: *const Valid
     return combineInto(gpa, a, b, .subtract, out);
 }
 
+/// Every ring of every polygon of `layer`, after those `rings` holds.
+pub fn collectRings(gpa: Allocator, layer: *const ValidatedLayer, rings: *Rings) Allocator.Error!void {
+    if (rings.start.items.len == 0) try rings.reset(gpa);
+    for (0..layer.len()) |idx| {
+        const poly = layer.get(@intCast(idx));
+        for (0..poly.ringCount()) |k| {
+            const r = poly.ring(@intCast(k));
+            try rings.pushRing(gpa, r.xs, r.ys);
+        }
+    }
+}
+
+/// The union of closed rings, each adding its winding (an outer runs CCW, a
+/// hole CW), into `out`, merged as `unionInto`'s. `rings` is freed and left
+/// empty: what a caller builds only to merge it is held once.
+pub fn mergeRingsInto(gpa: Allocator, rings: *Rings, out: *ValidatedLayer) Allocator.Error!void {
+    var result: Rings = .{};
+    defer result.deinit(gpa);
+    if (rings.count() > 0) {
+        var none: Rings = .{};
+        try overRings(gpa, rings, &none, .unite, .of(rings), &result);
+    }
+    rings.deinit(gpa);
+    rings.* = .{};
+    try emitRings(gpa, &result, out);
+}
+
 /// The canonical rings of one raw GDS ring, outers CCW and holes CW, into
 /// `out` (cleared and refilled). GDSII writes a polygon with holes as one
 /// weakly simple keyhole ring, which validation refuses as self-intersecting;
@@ -89,29 +144,13 @@ pub fn subtractionInto(gpa: Allocator, a: *const ValidatedLayer, b: *const Valid
 /// Asserts parallel columns within ±`max_abs_dbu`.
 pub fn canonicalRingsInto(gpa: Allocator, xs: []const i64, ys: []const i64, out: *Rings) Allocator.Error!void {
     assert(xs.len == ys.len);
-    var skew = false;
-    var steep = false;
-    for (xs, ys, 0..) |x, y, i| {
-        assert(dbu.inDomain(x) and dbu.inDomain(y));
-        const j = if (i + 1 < xs.len) i + 1 else 0;
-        const dx = xs[j] - x;
-        const dy = ys[j] - y;
-        skew = skew or (dx != 0 and dy != 0);
-        steep = steep or (dx != 0 and dy != 0 and @abs(dx) != @abs(dy));
-    }
+    for (xs, ys) |x, y| assert(dbu.inDomain(x) and dbu.inDomain(y));
     var ring: Rings = .{};
     defer ring.deinit(gpa);
     try ring.reset(gpa);
-    try ring.xs.appendSlice(gpa, xs);
-    try ring.ys.appendSlice(gpa, ys);
-    try ring.closeRing(gpa);
-    const none: Rings = .{};
-    if (steep) return anyangle.combineInto(gpa, &ring, &none, .unite, out);
-    if (skew) {
-        ring.scale(2);
-        return octilinearRings(gpa, &ring, &none, .unite, out);
-    }
-    return rectilinear.combineInto(gpa, &ring, &none, .unite, out);
+    try ring.pushRing(gpa, xs, ys);
+    var none: Rings = .{};
+    return overRings(gpa, &ring, &none, .unite, .of(&ring), out);
 }
 
 // ---- private ----
@@ -130,30 +169,23 @@ fn combineInto(gpa: Allocator, a: *const ValidatedLayer, b: *const ValidatedLaye
         defer rb.deinit(gpa);
         try collectRings(gpa, a, &ra);
         try collectRings(gpa, b, &rb);
-        if (!(a.isOctilinear() and b.isOctilinear())) {
-            try anyangle.combineInto(gpa, &ra, &rb, op, &result);
-        } else if (!(a.isRectilinear() and b.isRectilinear())) {
-            ra.scale(2);
-            rb.scale(2);
-            try octilinearRings(gpa, &ra, &rb, op, &result);
-        } else {
-            try rectilinear.combineInto(gpa, &ra, &rb, op, &result);
-        }
+        const angles: Angles = if (a.isRectilinear() and b.isRectilinear()) .rectilinear else if (a.isOctilinear() and b.isOctilinear()) .octilinear else .any;
+        try overRings(gpa, &ra, &rb, op, angles, &result);
     }
     try emitRings(gpa, &result, out);
 }
 
-/// Every ring of every polygon of one operand, flattened.
-fn collectRings(gpa: Allocator, layer: *const ValidatedLayer, rings: *Rings) Allocator.Error!void {
-    try rings.reset(gpa);
-    for (0..layer.len()) |idx| {
-        const poly = layer.get(@intCast(idx));
-        for (0..poly.ringCount()) |k| {
-            const r = poly.ring(@intCast(k));
-            try rings.xs.appendSlice(gpa, r.xs);
-            try rings.ys.appendSlice(gpa, r.ys);
-            try rings.closeRing(gpa);
-        }
+/// The rings of `op(a, b)` by the sweep `angles` allows, into `out`; the
+/// operands may come back at doubled scale.
+fn overRings(gpa: Allocator, a: *Rings, b: *Rings, op: Op, angles: Angles, out: *Rings) Allocator.Error!void {
+    switch (angles) {
+        .rectilinear => try rectilinear.combineInto(gpa, a, b, op, out),
+        .octilinear => {
+            a.scale(2);
+            b.scale(2);
+            try octilinearRings(gpa, a, b, op, out);
+        },
+        .any => try anyangle.combineInto(gpa, a, b, op, out),
     }
 }
 

@@ -34,12 +34,12 @@ const ops = @import("../ops.zig");
 const Point = ops.Point;
 const Seg = ops.Seg;
 const Twice = ops.Twice;
-const GeometryStoreBuilder = @import("../store.zig").GeometryStoreBuilder;
-const LayerId = @import("../ids.zig").LayerId;
 const ValidatedLayer = @import("../view.zig").ValidatedLayer;
 const relation = @import("../relation.zig");
 const relate = @import("relate.zig");
 const size = @import("size.zig");
+const boolean = @import("../boolean/root.zig");
+const Rings = boolean.Rings;
 const width = @import("../width.zig");
 const Error = size.Error;
 
@@ -68,7 +68,7 @@ pub fn gapsInto(gpa: Allocator, a: *const ValidatedLayer, b: ?*const ValidatedLa
     defer pairs.deinit(gpa);
     try relate.boxPairs(gpa, near, boxes, &pairs);
 
-    var found: GeometryStoreBuilder = .empty;
+    var found: Rings = .{};
     defer found.deinit(gpa);
     var count: usize = 0;
     const bound: Twice = .whole(2 * dbu.mulWide(distance, distance));
@@ -83,7 +83,7 @@ pub fn gapsInto(gpa: Allocator, a: *const ValidatedLayer, b: ?*const ValidatedLa
         if (isAxis(e) and isAxis(f)) try pushBox(gpa, &found, between(e, f)) else try pushStretches(gpa, &found, e, f, distance);
     }
     if (count == 0) return;
-    try size.mergedInto(gpa, &found, out);
+    try boolean.mergeRingsInto(gpa, &found, out);
     // Every gap drawn covers some area.
     assert(out.len() > 0);
 }
@@ -158,15 +158,15 @@ fn between(e: Seg, f: Seg) Bbox {
     return box;
 }
 
-fn pushBox(gpa: Allocator, out: *GeometryStoreBuilder, box: Bbox) Error!void {
+fn pushBox(gpa: Allocator, out: *Rings, box: Bbox) Error!void {
     if (!dbu.inDomain(box.xlo) or !dbu.inDomain(box.ylo) or !dbu.inDomain(box.xhi) or !dbu.inDomain(box.yhi)) return error.OutOfRange;
-    try size.pushRect(gpa, out, box);
+    try size.pushBox(gpa, out, box);
 }
 
 /// The quadrilateral of the stretches of `e` and `f` nearer than `d` to the
 /// other, counter-clockwise; where it has no area (two corners), the box of
 /// its points, one unit to each side where they are level.
-fn pushStretches(gpa: Allocator, out: *GeometryStoreBuilder, e: Seg, f: Seg, d: Dbu) Error!void {
+fn pushStretches(gpa: Allocator, out: *Rings, e: Seg, f: Seg, d: Dbu) Error!void {
     const p = stretch(e, f, d);
     const q = stretch(f, e, d);
     // Each stretch lies on one side of the other, so the two are opposite
@@ -180,8 +180,7 @@ fn pushStretches(gpa: Allocator, out: *GeometryStoreBuilder, e: Seg, f: Seg, d: 
             xs[i] = c.x;
             ys[i] = c.y;
         }
-        const layer: LayerId = @fromBackingInt(0);
-        _ = try out.push(gpa, layer, xs[0..corners.len], ys[0..corners.len]);
+        try out.pushRing(gpa, xs[0..corners.len], ys[0..corners.len]);
         return;
     }
     var box = Bbox.empty;
