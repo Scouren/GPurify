@@ -182,9 +182,9 @@ sheet "blocks", gap: 8_000, width: 300_000 do
 end
 
 # 6.2 to 6.4 The poly resistors: `w` wide, its marks `past` the GatPoly, the Cont `cont` from the body's end at y = 1 um, the body `l` long.
-resistor = lambda do |pen, kind, w: 1_000, l: 3_000, cont: 200, ext: 200, imp: 200, nimp: imp|
-  pen.rect :gatpoly, 0, 0, w, l + 2_000
-  pen.rect :polyres, 0, 1_000, w, 1_000 + l
+resistor = lambda do |pen, kind, w: 1_000, l: 3_000, cont: 200, ext: 200, imp: 200, nimp: imp, body: %i[gatpoly polyres]|
+  [0, l + 1_000].each { |y| pen.rect :gatpoly, 0, y, w, y + 1_000 }
+  body.each { |layer| pen.rect layer, 0, 1_000, w, 1_000 + l }
   pen.rect :extblock, -ext, -200, w + 200, l + 2_200
   pen.rect :cont, w / 2 - 80, 840 - cont, w / 2 + 80, 1_000 - cont
   next pen.rect(:res, 0, 1_000, w, 1_000 + l) if kind == :rsil
@@ -199,7 +199,8 @@ sheet "resistors", gap: 6_000, width: 200_000 do
     rhigh: { "Rhi.a" => :a, "Rhi.c" => :imp, "Rhi.d" => :cont, "Rhi.e" => :ext, "Rhi.f" => :l } }.each do |kind, rules|
     rules.each do |id, which|
       what, at = least.fetch(which, which)
-      pair(id, at, at - 5) { |v| resistor.(self, kind, what => v) }
+      # The body on GatPoly, as "Device recognition" names it, on PolyRes, as IHP's own cells draw it, and on both.
+      [%i[gatpoly polyres], %i[gatpoly], %i[polyres]].each { |body| pair(id, at, at - 5) { |v| resistor.(self, kind, what => v, body: body) } }
       pair(id, at, at + 5) { |v| resistor.(self, kind, what => v) } if what == :cont && kind != :rsil  # "Min. and max."
     end
   end

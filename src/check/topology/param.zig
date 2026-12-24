@@ -64,6 +64,10 @@ pub const DeviceParam = enum(u8) {
     trace_width,
     /// `s`: the spiral's spacing between neighbouring turns.
     spacing,
+    /// `b`: a resistor's folds under `measure folds`, 0 for a straight one.
+    bends,
+    /// `ps`: the least gap between two runs of a folded resistor.
+    fold_gap,
     /// `asej`: a finned MOS's source junction area under `fin_width`, the
     /// BSIM-CMG instance term (measure/finfet.zig).
     source_junction_area,
@@ -115,6 +119,8 @@ pub fn spiceName(param: DeviceParam) []const u8 {
         .inner_diameter => "din",
         .trace_width => "w",
         .spacing => "s",
+        .bends => "b",
+        .fold_gap => "ps",
         .source_junction_area => "asej",
         .drain_junction_area => "adej",
         .source_junction_perimeter => "psej",

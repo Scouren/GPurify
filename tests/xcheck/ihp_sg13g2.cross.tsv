@@ -94,10 +94,12 @@ Pad.gR	foundry	pads	fail	Pad.kR	606001 255006 678999 325004	the via abuts the ed
 Padb.a	foundry	bumps	fail	padb.f	329996 120001 489994 279999	a bump of 12 sides: two opposite sides are 57.96 um apart, the corners 60 um; [LR] 6.9.1 says only "SBumpPad size 60.00", not across what; ours measures the box and flags the shape by Padb.f, "Octagon Circle"
 Rhi.b	gpurify	members	fail	Rhi.c	-5999 132001 7399 149399	the pSD past the nSD: IHP reports the nSD past the pSD only (the row's note)
 Rhi.b	gpurify	members	pass	Rhi.c	482831 80001 496229 97399	the pSD past the nSD: IHP reports the nSD past the pSD only (the row's note)
-Rhi.f	foundry	resistors	fail	Rhi.a	149846 -2999 156739 8399	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rhi.a flags; the block is 3 um long
-Rppd.b	foundry	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005	IHP takes PolyRes alone for resistor poly; here no GatPoly lies under it (the ledger's pSD.n)
-Rppd.e	foundry	resistors	fail	Rppd.a	62051 -2999 68944 8399	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rppd.a flags; the block is 3 um long
-Rsil.d	foundry	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005	IHP takes PolyRes alone for resistor poly; here no GatPoly lies under it (the ledger's pSD.m)
+Rhi.f	foundry	resistors	fail	Rhi.a	11301 19801 18194 31199	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rhi.a flags; the block is 3 um long
+Rhi.f	foundry	resistors	fail	Rhi.a	25096 19801 31989 31199	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rhi.a flags; the block is 3 um long
+Rhi.f	foundry	resistors	fail	Rhi.a	38891 19801 45784 31199	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rhi.a flags; the block is 3 um long
+Rppd.e	foundry	resistors	fail	Rppd.a	178351 -2999 185244 8399	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rppd.a flags; the block is 3 um long
+Rppd.e	foundry	resistors	fail	Rppd.a	192146 -2999 199039 8399	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rppd.a flags; the block is 3 um long
+Rppd.e	foundry	resistors	fail	Rppd.a	3901 8401 10794 19799	IHP measures SalBlock within the GatPoly, whose width of 0.495 um Rppd.a flags; the block is 3 um long
 Sdiod.a	gpurify	schottkydiode	fail	Sdiod.d	0 -77990 21840 -57780	the block is 0.255 um round one side of the ContBar: [LR] 6.7 has min. and max. 0.25 um, IHP's deck holds the minimum only
 Sdiod.a	gpurify	schottkydiode	fail	Sdiod.e	0 -90560 21840 -77990	the block is 0.255 um round one side of the ContBar: [LR] 6.7 has min. and max. 0.25 um, IHP's deck holds the minimum only
 TV1.a	gpurify	members	fail	topvia1_drw_Angle90	358201 132001 373199 146999	a via that lost a corner at 45 degrees is no square of the size asked; IHP measures its width, which holds

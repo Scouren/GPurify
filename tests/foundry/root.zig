@@ -105,6 +105,7 @@ test {
         _ = @import("decks.zig");
         _ = @import("pex_bench.zig");
         _ = @import("gf180_mim.zig");
+        _ = @import("ihp_lvs.zig");
         _ = @import("sky130_mim.zig");
         _ = @import("sky130_core.zig");
         _ = @import("magic_stack.zig");

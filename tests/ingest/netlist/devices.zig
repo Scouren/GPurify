@@ -31,7 +31,12 @@ const Flat = struct {
 const Model = struct { []const u8, DeviceKind };
 
 /// The deck a netlist is read against: its models and reading switches.
-const Deck = struct { models: []const Model, positional_wl: bool = false };
+const Deck = struct {
+    models: []const Model,
+    positional_wl: bool = false,
+    /// Every model called as a subcircuit (`subckt`).
+    called: bool = false,
+};
 
 // ---- private ----
 
@@ -47,7 +52,9 @@ fn read(text: []const u8, dialect: nl.Dialect, deck: Deck, diag: *nl.Diagnostic)
         kinds[k] = m[1];
         ids[k] = try strings.intern(gpa, m[0]);
     }
-    const devices: DeviceRecognition = .{ .kind = kinds[0..models.len], .model = ids[0..models.len], .netlist_positional_wl = deck.positional_wl };
+    var called: [8]StrId = ids;
+    std.mem.sortUnstable(StrId, called[0..models.len], {}, lessId);
+    const devices: DeviceRecognition = .{ .called = if (deck.called) called[0..models.len] else &.{}, .kind = kinds[0..models.len], .model = ids[0..models.len], .netlist_positional_wl = deck.positional_wl };
     var n = try nl.readFiles(gpa, gpa, &.{.{ .path = "t", .text = text }}, dialect, &strings, &devices, .{}, diag);
     defer n.deinit(gpa);
     var f: Flat = .{ .arena = .init(gpa) };
@@ -71,6 +78,10 @@ fn read(text: []const u8, dialect: nl.Dialect, deck: Deck, diag: *nl.Diagnostic)
 
 fn lessText(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.order(u8, a, b) == .lt;
+}
+
+fn lessId(_: void, a: StrId, b: StrId) bool {
+    return @backingInt(a) < @backingInt(b);
 }
 
 /// The two texts read to the same flat devices.
@@ -187,4 +198,21 @@ test "a call of a PDK resistor or capacitor model may name its body" {
     try gives(".subckt top n1 n2\nR1 n1 n2 2k rhigh\n.ends\n", .spice, .{ .models = &models }, &.{"rhigh resistor n1 n2 r=2.00000e3"});
     var diag: nl.Diagnostic = .{};
     try testing.expectError(error.TerminalCount, read(".subckt top n1 n2 n3 n4\nXR1 n1 n2 n3 n4 rhigh\n.ends\n", .spice, .{ .models = &models }, &diag));
+}
+
+test "an R card of a model the deck calls as a subcircuit has a body where another has its value" {
+    // Oracle: SG13G2's own netlist, res_devices/netlist/rppd.cdl: its four
+    // spellings of one resistor, each a call of the model with three nets
+    // (resistors_mod.lib: `.subckt rppd 1 2 bn`). A model called by an R card
+    // keeps its value there, so a name is no value and is refused.
+    const deck: Deck = .{ .models = &.{ .{ "rppd", .resistor }, .{ "cap", .capacitor } }, .called = true };
+    const call = ".subckt top a b s\nX1 a b s rppd w=0.7u l=1.2u\n.ends\n";
+    try same(".SUBCKT top a b s\nRp3 a b s rppd l=1.2u w=0.7u\n.ENDS\n", .spice, ".subckt top a b s\nX1 a b s rppd l=1.2u w=0.7u\n.ends\n", .spice, deck);
+    try same(".SUBCKT top a b s\nRp3 a b $SUB=s $[rppd] w=0.7u l=1.2u\n.ENDS\n", .spice, call, .spice, deck);
+    try same(".SUBCKT top a b s\nRp3 a b 520 $SUB=s $[rppd] w=0.7u l=1.2u\n.ENDS\n", .spice, ".subckt top a b s\nX1 a b s rppd r=520 w=0.7u l=1.2u\n.ends\n", .spice, deck);
+    try same(".SUBCKT top a b s\nC1 a b s cap w=1u\n.ENDS\n", .spice, ".subckt top a b s\nX1 a b s cap w=1u\n.ends\n", .spice, deck);
+    var diag: nl.Diagnostic = .{};
+    const plain: Deck = .{ .models = deck.models };
+    try testing.expectError(error.UndefinedParam, read(".SUBCKT top a b s\nR1 a b s rppd w=1u\n.ENDS\n", .spice, plain, &diag));
+    try testing.expectError(error.Unsupported, read(".SUBCKT top a b s\nR1 a b 5 $SUB=s $[rppd]\n.ENDS\n", .spice, plain, &diag));
 }

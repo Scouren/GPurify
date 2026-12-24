@@ -309,7 +309,7 @@ fn bindRow(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable, r
     const width = terminals.len;
     const kind = recognition.kind[row];
     const how: DeviceGeometry = if (row < recognition.measure.len) recognition.measure[row] else .box;
-    assert(how == .box or how == params.ownGeometry(kind));
+    assert(how == .box or how == params.ownGeometry(kind) or (how == .folds and kind == .resistor));
     const markers = store.polysOnLayer(recognition.marker[row]);
     if (markers.len() == 0) return;
     try w.bind.resize(gpa, markers.len() * width);
@@ -588,6 +588,7 @@ fn emitDevice(gpa: Allocator, store: *const GeometryStore, nets: *const NetTable
     try pushParam(gpa, out, .area, .{ .area = own.area });
     try pushParam(gpa, out, .perimeter, .{ .length = own.perimeter });
     if (m.how != .box and m.how != .edges) try params.measuredInto(gpa, store, &nets.holes, &w.measurer, .{
+        .how = m.how,
         .kind = kind,
         .marker = m.marker,
         .shapes = w.bound_shape.items[m.at..][0..span_len],

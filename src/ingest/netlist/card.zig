@@ -201,6 +201,9 @@ fn spiceCard(b: *Build, card: []const Tok, ports: []const Tok, env: *const Env) 
     // `R1 a b 1k rpoly`: two nets, the value, the model; a two-pin card may
     // leave its model out (testing-plan F86), CDL may give it as `$[model]`.
     const valued = kind == .resistor or kind == .capacitor or kind == .inductor;
+    // `R1 a b sub rppd w=...`: a model the deck calls as a subcircuit states
+    // no value, so the third name is its body, as IHP's netlists write it.
+    if (positional.len == 4 and c.model == null and !isValue(positional[2]) and try bodied(b, kind, positional[3])) return element(b, head, kind, positional[0..3], null, positional[3], pairs, env, &c);
     if (valued and positional.len == 4 and c.model == null) return element(b, head, kind, positional[0..2], positional[2], positional[3], pairs, env, &c);
     if (valued and positional.len == 3 and isValue(positional[2])) return element(b, head, kind, positional[0..2], positional[2], c.model, pairs, env, &c);
     if (positional.len == 2 and (valued or kind == .diode)) return element(b, head, kind, positional, null, c.model, pairs, env, &c);
@@ -241,14 +244,24 @@ fn positionalSizes(b: *Build, values: []const Tok, order: []const []const u8) Er
     return out;
 }
 
-/// A device card: `$SUB=` is a bipolar transistor's substrate; a model a
+/// Whether `model` is a resistor or a capacitor the deck calls as a
+/// subcircuit, whose third pin is its body.
+fn bodied(b: *Build, kind: DeviceKind, model: Tok) Error!bool {
+    if (kind != .resistor and kind != .capacitor) return false;
+    const m = b.findModel(b.deck.items, try b.key(model.text)) orelse return false;
+    return m.called and m.kind == kind;
+}
+
+/// A device card: `$SUB=` is a bipolar transistor's substrate, or the body
+/// of a resistor or capacitor the deck calls as a subcircuit; a model a
 /// `.model` card gives another family is refused.
 fn element(b: *Build, head: Tok, kind: DeviceKind, nets: []const Tok, value: ?Tok, model: ?Tok, pairs: []const Pair, env: *const Env, c: *const Clean) Error!void {
     var terminals = nets;
     if (c.sub) |s| {
-        // The deck's two-terminal devices and transistors have no pin a
+        // No other two-terminal device and no transistor has a pin a
         // substrate net could be compared on.
-        if (kind != .bjt or nets.len != 3) return b.fail(error.Unsupported, s);
+        const body = nets.len == 2 and model != null and try bodied(b, kind, model.?);
+        if (!body and (kind != .bjt or nets.len != 3)) return b.fail(error.Unsupported, s);
         terminals = try std.mem.concat(b.arena, Tok, &.{ nets, &.{s} });
     }
     if (model) |m| if (b.findModel(b.models.items, try b.key(m.text))) |named| if (named.kind != kind) {

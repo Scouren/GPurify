@@ -377,6 +377,28 @@ test "a model the deck extracts no bulk for drops the reference's beside a model
     try testing.expectEqual(@as(usize, 4), g.terminalsOf(2).nets.len);
 }
 
+test "a net only an unextracted body names is no discrepancy, and is one as a port" {
+    // Oracle: construct-from-answer (IHP's rppd.cdl, a well per resistor and
+    // no device else on it): a layout whose resistor has no body pin can hold
+    // no such net to pair, and the two circuits are one. A port is a pin of
+    // the cell the layout lacks.
+    var one = common.GraphBuilder.init(2);
+    defer one.deinit();
+    _ = try one.device(.resistor, common.res, &.{ .{ .{ .pin = 0 }, 0 }, .{ .{ .pin = 0 }, 1 } });
+    var layout = try one.finish();
+    defer layout.deinit(gpa);
+    for ([_]bool{ false, true }) |is_port| {
+        var b = common.GraphBuilder.init(3);
+        defer b.deinit();
+        _ = try b.device(.resistor, common.res, &.{ .{ .{ .pin = 0 }, 0 }, .{ .{ .pin = 0 }, 1 }, .{ .bulk, 2 } });
+        try b.nameNet(2, common.id(43));
+        if (is_port) try b.port(2);
+        var reference = try b.finish();
+        defer reference.deinit(gpa);
+        if (is_port) try expectNotMatchOf(&layout, &reference, common.decisive()) else try expectMatchOf(&layout, &reference, common.decisive());
+    }
+}
+
 test "a bipolar's emitter and collector are not interchangeable" {
     // Oracle: physics. Emitter and collector keep distinct codes; the MOS on
     // net 2 gives that net a degree the emitter's net lacks, so the swap is
@@ -406,6 +428,26 @@ test "a parameter only one side declares is not evidence of agreement" {
     var b = try common.stackedPairWithParams(&.{.{ width, 1.0 }}, &.{});
     defer b.deinit(gpa);
     try expectSameOf(&a, &b, common.decisive(), &.{.{ .undeclared_param = .{ .side = .reference, .layout_device = 0, .ref_device = 0, .param = width } }});
+}
+
+test "a folded resistor and a card that states no folds are not the same resistor" {
+    // Oracle: a serpentine card's `l` is one run (SG13G2's resistors_mod.lib:
+    // leff = (b+1)*l + ..., b = 0 when a call leaves it out), so a layout of
+    // one fold is twice the card's resistor. A straight one, and a run whose
+    // names have no `b`, agree.
+    const l = common.id(41);
+    const b = common.id(42);
+    var o = common.decisive();
+    o.params.bends = b;
+    var folded = try common.stackedPairWithParams(&.{ .{ l, 1.0 }, .{ b, 1.0 } }, &.{.{ b, 0.0 }});
+    defer folded.deinit(gpa);
+    var straight = try common.stackedPairWithParams(&.{ .{ l, 1.0 }, .{ b, 0.0 } }, &.{.{ b, 0.0 }});
+    defer straight.deinit(gpa);
+    var card = try common.stackedPairWithParams(&.{.{ l, 1.0 }}, &.{});
+    defer card.deinit(gpa);
+    try expectSameOf(&folded, &card, o, &.{pm(0, 0, b, 1.0, 0.0)});
+    try expectMatchOf(&straight, &card, o);
+    try expectMatchOf(&folded, &card, common.decisive());
 }
 
 test "a measure the paired card omits is not compared" {

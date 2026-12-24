@@ -1,11 +1,12 @@
-//! The parameters a `measure path`, `plate`, `emitters` or `spiral` row
+//! The parameters a `measure path`, `folds`, `plate`, `emitters` or `spiral` row
 //! adds to a device, appended to its row of the device table, and the
 //! rules the device builder asks of a measuring row. In: the measurer, the
 //! device's kind, marker, bound terminal shapes, emitter shapes and its
 //! row's corner value. Out: `DeviceTable` parameter rows, after the
 //! marker's `area` and `perim`.
 //!
-//! - A resistor (`path`): `w`, `l` from its centre path (resistor.zig).
+//! - A resistor (`path`): `w`, `l` from its centre path; (`folds`): `w`,
+//!   an end run `l`, the folds `b` and the gap `ps` (resistor.zig).
 //! - A capacitor (`plate`): `w` and `l` the sides of a rectangular plate,
 //!   shorter first (the capacitance `ca w l + cp 2 (w + l)` reads both the
 //!   same way); none for a plate that is no rectangle, whose `area` and
@@ -55,6 +56,7 @@ const lengthOver = @import("root.zig").lengthOver;
 
 /// One device as bound.
 pub const Input = struct {
+    how: DeviceGeometry,
     kind: DeviceKind,
     marker: PolyId,
     /// Each terminal position's shape, `region.none` where it bound none.
@@ -68,8 +70,8 @@ pub const Input = struct {
 };
 
 /// Appends `in`'s measures (module doc) to the device row being built in
-/// `out`. Asserts the kind measures by `path`, `plate`, `emitters` or
-/// `spiral`.
+/// `out`. Asserts the kind measures by `path`, `folds`, `plate`,
+/// `emitters` or `spiral`.
 pub fn measuredInto(gpa: Allocator, store: *const GeometryStore, holes: *const Holes, m: *Measurer, in: Input, out: *DeviceTable) Allocator.Error!void {
     assert(in.area >= 0);
     switch (in.kind) {
@@ -77,6 +79,13 @@ pub fn measuredInto(gpa: Allocator, store: *const GeometryStore, holes: *const H
             // The two ends, then a PDK resistor's body, which the path ignores.
             assert(in.shapes.len == 2 or in.shapes.len == 3);
             if (in.shapes[0] == region.none or in.shapes[1] == region.none) return;
+            if (in.how == .folds) {
+                const f = try resistor.folded(m, gpa, store, holes, in.marker, .{ in.shapes[0], in.shapes[1] }) orelse return;
+                try push(gpa, out, .width, f.width);
+                try push(gpa, out, .length, f.length);
+                try push(gpa, out, .bends, .{ .count = f.bends });
+                return push(gpa, out, .fold_gap, .{ .length = f.gap });
+            }
             const p = try resistor.path(m, gpa, store, holes, in.marker, .{ in.shapes[0], in.shapes[1] }, in.corner_milli);
             if (p.width) |v| try push(gpa, out, .width, v);
             if (p.length) |v| try push(gpa, out, .length, v);
@@ -175,7 +184,7 @@ pub fn emittersOf(pairs: []const [2]u32, marker: PolyId) []const [2]u32 {
 pub fn readsRegions(how: DeviceGeometry, measured: bool, role: TerminalRole) bool {
     return switch (how) {
         .edges => measured,
-        .path => true,
+        .path, .folds => true,
         .emitters => role != .pin,
         .box, .plate, .spiral => false,
     };
