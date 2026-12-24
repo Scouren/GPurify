@@ -16,7 +16,7 @@
 //! - `pub const tries: usize`
 //! - `pub fn settle(p: *Partition, gpa: Allocator, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool`
 //! - `pub fn stalled(p: *const Partition, node: u32) bool`, `pub fn settled(p: *const Partition, node: u32) bool`
-//! - `pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32) Allocator.Error!bool`
+//! - `pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32, last: bool) Allocator.Error!bool`
 //! - private `EndCtx`: its `visit` is `pub` only because `Sides.forEachNeighbour` looks it up at comptime
 
 const std = @import("std");
@@ -116,8 +116,9 @@ pub fn settled(p: *const Partition, node: u32) bool {
 
 /// Breaks the stall at layout node `node`. False when a settle runs out of
 /// rounds. When nothing tried fits, the closest is kept and no later stall
-/// tries again, since a match is then out of reach.
-pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32) Allocator.Error!bool {
+/// tries again, since a match is then out of reach; unless `last` is false,
+/// which leaves the stall for later.
+pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32, last: bool) Allocator.Error!bool {
     const closest = closestOf(p, node, sides);
     if (p.hopeless or p.deficit > 0) {
         try pair(p, gpa, node, closest, sides.split);
@@ -149,6 +150,7 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         mate = ranked.items[tried].mate;
         tried += 1;
     }
+    if (!last) return true;
     p.hopeless = true;
     try pair(p, gpa, node, closest, sides.split);
     return settle(p, gpa, sides, max_rounds, pass_no);

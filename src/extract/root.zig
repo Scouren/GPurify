@@ -53,6 +53,7 @@
 //! - `tsv`: `Tsv`, `Depletion`, `linerCapacitanceFf`, `depletionRadiusUm`, `capacitanceFf`, `cylindersFf`, `cutLawsInto`, `addInto` (tsv.zig)
 //! - `bond_stack`: `Side`, `Joined`, `joinInto`, two dies' stacks joined at a face-to-face bond (bond_stack.zig)
 //! - `process`: `Effects`, `Layer`, `Via`, `Profile`, `Colour`, `Density`, `Clamps`, the tables (process/root.zig)
+//! - `capacitors`: `Capacitors`, `Own`, `keepClosedForm`, where a coupling is a device's (capacitors.zig)
 //! - `device_region`: `Mos`, `addInto` (device_region.zig)
 //! - `substrate`: `Profile`, `Admittance`, `linesInto`, `admittanceInto`, `addInto` (substrate/root.zig)
 //! - `resist`: region resistance along the current path and by mesh (resist/root.zig)
@@ -114,6 +115,8 @@ pub const tsv = @import("tsv.zig");
 /// Two dies' stacks joined face to face (PEX-015).
 pub const bond_stack = @import("bond_stack.zig");
 pub const process = @import("process/root.zig");
+/// Where two plates' coupling is a recognised capacitor's.
+pub const capacitors = @import("capacitors.zig");
 pub const device_region = @import("device_region.zig");
 pub const substrate = @import("substrate/root.zig");
 pub const resist = @import("resist/root.zig");

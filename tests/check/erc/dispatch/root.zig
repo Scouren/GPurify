@@ -250,7 +250,7 @@ fn cell(unused: u16) !Cell {
 fn runOnce(c: *const Cell, power: Power, r: *Ran) !void {
     var scratch: erc.scratch.Scratch = .{};
     defer scratch.deinit(gpa);
-    try erc.run_.run(gpa, &c.cd.erc, c.inputs(power), &scratch, &r.out, &r.runs);
+    try erc.run_.run(gpa, gpa, &c.cd.erc, c.inputs(power), &scratch, &r.out, &r.runs);
 }
 
 fn contains(list: []const []const u8, name: []const u8) bool {
@@ -370,7 +370,7 @@ test "a kind the deck did not configure produces no run row" {
     defer r.deinit();
     var scratch: erc.scratch.Scratch = .{};
     defer scratch.deinit(gpa);
-    try erc.run_.run(gpa, &empty, c.inputs(.no_supply), &scratch, &r.out, &r.runs);
+    try erc.run_.run(gpa, gpa, &empty, c.inputs(.no_supply), &scratch, &r.out, &r.runs);
     try testing.expectEqual(@as(usize, 0), r.runs.items.len);
     try testing.expectEqual(@as(u32, 0), r.out.len());
 }

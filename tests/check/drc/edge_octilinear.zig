@@ -288,6 +288,24 @@ test "edge width where a bar bends is its inner corner against the cut outside" 
     try testing.expectEqual(@as(usize, 0), outside.found.items.len);
 }
 
+test "edge width does not reach through a slot to its far 45 degree side" {
+    // Oracle: hand-derived. A bar's bottom, `y = 0` with the shape above, and
+    // the far side of a slot in it, (100, 30)-(200, 130) with the shape above
+    // it: the 30 between them is empty at the far side's end. Its near side,
+    // `y = 20` with the shape below, is the bar's width, 20, whichever edge is
+    // listed first. KLayout 0.30's edge `width` with the Euclidean metric
+    // pairs the same edges (klayout_45.zig draws the whole slot four ways).
+    const bottom = seg(0, 0, 400, 0);
+    const near = seg(400, 20, 100, 20);
+    const far = seg(100, 30, 200, 130);
+    const bar20: Found = .{ .m = 20, .x = 250, .y = 10 };
+    for ([_][3]Seg{ .{ bottom, near, far }, .{ far, near, bottom } }) |sides| {
+        var w = try runOne(&sides, &.{}, &.{}, .{ .edge_width = .{ .layer = E, .limit = 50 } });
+        defer w.deinit();
+        try testing.expectEqualSlices(Found, &.{bar20}, w.found.items);
+    }
+}
+
 test "edge facing space judges a 45 degree run against prl" {
     // Oracle: hand-derived. Two bars' facing sides `40/√2 ≈ 28.28` apart
     // ((0, 0)-(100, 100) with its shape above, and (140, 100)-(40, 0) one

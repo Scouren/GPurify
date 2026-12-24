@@ -18,7 +18,7 @@
 //! 7. `compareTraced` (compare.zig), itself a spine: on the reference
 //!    `applyConventions` (conventions.zig), `dropUnextractedBulk`,
 //!    `filterUnusedBy`, `dropIgnoredDevices`, `filterDevices` (filter.zig),
-//!    `sortStressPair`, `protectLabelled`; on the layout `filterUnused`,
+//!    `sortStressPair`, `sortPlateSides`, `protectLabelled`; on the layout `filterUnused`,
 //!    `dropIgnoredDevices`, `filterDevices`, `renameTraced` (trace.zig),
 //!    `keepDeclaredParams`; both sides `dropIgnoredParams`,
 //!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs
@@ -35,7 +35,7 @@
 //! - verdict.zig: `Verdict`, `Inconclusive`, `Side`, `Discrepancy`
 //! - split.zig: `joinSplitGates`
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
-//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
+//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
 //! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,

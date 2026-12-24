@@ -1,4 +1,4 @@
-rules 815, per cell 695 (by the flat store's derived ids 360); flat: 120 (flat kind on drawn layers 5, flat kind on a derived layer 30, local kind on a derived layer 85)
+rules 835, per cell 713 (by the flat store's derived ids 367); flat: 122 (flat kind on drawn layers 5, flat kind on a derived layer 31, local kind on a derived layer 86)
 deck level: measure_rule
 angle flat drawn ACUTE
 edge_enclosure local derived MDN.10b (extended)
@@ -176,10 +176,12 @@ forbidden local ids MDN.13d (extent, extended, chain GR.2@1: 17 drawn, 9 derived
 forbidden local ids MDN.13d.butt (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.13d.multi (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.15b (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
+forbidden local ids MDN.5b.butt (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.5b.on (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.6 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.7 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.7a (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
+forbidden local ids MDN.8a.on (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDN.8b.on (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDP.10.max (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 forbidden local ids MDP.10.out (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
@@ -244,6 +246,7 @@ max_distance_to_tap flat derived DF.14_5V
 min_area local ids O.DF.9 (extended)
 min_area local ids O.SB.13_LV (extended)
 min_area local ids O.SB.13_MV (extended)
+min_enclosure local derived MDN.12 (extended)
 min_enclosure local derived MDP.11 (extended)
 min_enclosure local ids DCF.6a.in (extent, extended)
 min_enclosure local ids DCF.6b.in (extent, extended)
@@ -253,7 +256,6 @@ min_enclosure local ids DPF.6a.in (extent, extended)
 min_enclosure local ids DPF.6b.in (extent, extended)
 min_enclosure local ids DPF.6c.in (extent, extended)
 min_enclosure local ids DPF.6d.in (extent, extended)
-min_enclosure local ids MDN.12 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_enclosure local ids MDN.6a (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_enclosure local ids MDP.12 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_enclosure local ids MDP.5a (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
@@ -385,6 +387,7 @@ min_spacing_diff local ids SB.15a (extent, extended, chain GR.2@1: 17 drawn, 9 d
 min_spacing_diff local ids SB.15b (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_spacing_diff local ids Y.DF.16_LV (extended)
 min_spacing_diff local ids Y.DF.16_MV (extended)
+min_width local ids CO.2a.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids DCF.2b.corner (extent, extended)
 min_width local ids DF.11 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids DF.3a_3.3V.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
@@ -398,9 +401,11 @@ min_width local ids DM5.2b.corner (extent, extended)
 min_width local ids DM6.2b.corner (extent, extended)
 min_width local ids DN.2a.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids DPF.2b.corner (extent, extended)
+min_width local ids DV.2.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids EF.10.corner (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids EF.11.corner (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids EF.17.corner (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
+min_width local ids ESD.2.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids GR.4_M1 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids GR.4_M2 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids GR.4_M3 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
@@ -425,6 +430,10 @@ min_width local ids MDP.10 (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids MDP.10a.corner (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids MDP.16a (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids MDP.9a (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
+min_width local ids MIMTM.6.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
+min_width local ids MIMTM.9.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
+min_width local ids MT.2a.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
+min_width local ids NAT.7.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids NP.2.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids NW.2a_3.3V.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
 min_width local ids NW.2a_5V.corner (corners, extent, with_rect, with_length, extended, chain GR.2@1: 17 drawn, 9 derived)
@@ -451,6 +460,7 @@ net_spacing flat derived LPW.2a_5V
 net_spacing flat derived LPW.2a_5V.mixed
 net_spacing flat derived MDN.2a
 net_spacing flat derived MDN.2b
+net_spacing flat derived MDN.8a
 net_spacing flat derived MDN.8b
 net_spacing flat derived MDP.10a
 net_spacing flat derived MDP.10b
@@ -464,7 +474,6 @@ net_spacing flat derived NW.2b_5V.mixed
 net_spacing flat drawn DN.2b
 notch local ids EF.10.notch (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 notch local ids EF.11.notch (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
-notch local ids MDN.5b.butt (extent, extended, chain GR.2@1: 17 drawn, 9 derived)
 notch local ids O.DF.3a.notch (extended)
 notch local ids O.PL.3a.notch (extended)
 notch local ids O.SB.2.notch (extended)

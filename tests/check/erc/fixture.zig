@@ -354,7 +354,7 @@ pub fn run(arena: Allocator, f: *const Fixture) !Ran {
     defer out.deinit(gpa);
     var runs: std.ArrayList(report.RuleRun) = .empty;
     defer runs.deinit(gpa);
-    try erc.check(gpa, &cd.erc, .{
+    try erc.check(gpa, gpa, &cd.erc, .{
         .design = b.design(),
         .ports = &b.ports,
         .intent = if (b.intent) |*i| i else null,

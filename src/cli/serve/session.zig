@@ -31,6 +31,7 @@ const options = @import("../options.zig");
 const select = @import("../select.zig");
 const request = @import("request.zig");
 const answer_ = @import("answer.zig");
+const replaceFile = @import("../files.zig").replace;
 const Code = request.Code;
 const Finding = answer_.Finding;
 
@@ -217,7 +218,7 @@ fn handle(s: *Session, arena: Allocator, req: request.Request, w: *Writer) Failu
         },
         .save => |path| {
             const bytes = s.resident.bytes();
-            s.dir.writeFile(s.io, .{ .sub_path = path, .data = bytes }) catch |e| return s.refuse(arena, .E4809, "{s}: {t}", .{ path, e });
+            replaceFile(s.io, s.dir, path, bytes) catch |e| return s.refuse(arena, .E4809, "{s}: {t}", .{ path, e });
             try w.writeAll(",\"layout\":");
             try gpurify.@"export".json.writeString(w, path);
             try w.print(",\"bytes\":{d}", .{bytes.len});

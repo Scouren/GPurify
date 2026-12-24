@@ -6,6 +6,7 @@
 //! Contents:
 //! - `pub fn writeLoad(w: *std.Io.Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) std.Io.Writer.Error!void`
 //! - `pub fn writeRun(w: *std.Io.Writer, err: anyerror, d: *const gpurify.RunDiagnostic) std.Io.Writer.Error!void`
+//! - `pub fn writeMemory(w: *std.Io.Writer, at: ?gpurify.RunStage) std.Io.Writer.Error!void`
 //! - `pub fn writeExtract(w: *std.Io.Writer, err: anyerror, d: *const gpurify.ExtractDiagnostic) std.Io.Writer.Error!void`
 //! - `pub fn writeSystem(w: *std.Io.Writer, err: anyerror, d: *const gpurify.system.Diagnostic) std.Io.Writer.Error!void`
 
@@ -18,7 +19,7 @@ const max_named_roots = 8;
 
 /// A load failure: the input at fault, then its reader's detail.
 pub fn writeLoad(w: *Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) Writer.Error!void {
-    if (err == error.OutOfMemory) return w.writeAll("error: out of memory\n");
+    if (err == error.OutOfMemory) return writeMemory(w, if (d.gds.deriving) .layers else .load);
     if (inSet(gpurify.top_cell.Error, err)) return writeTop(w, err, d);
     if (err == error.UnknownLayer and d.unknown.len > 0) return writeUnknown(w, d);
     try w.print("error: {t} {s}: {t}\n", .{ d.stage, d.path, err });
@@ -46,10 +47,25 @@ pub fn writeLoad(w: *Writer, err: anyerror, d: *const gpurify.LoadDiagnostic) Wr
 
 /// A run failure: loading, extracting, or the checks themselves.
 pub fn writeRun(w: *Writer, err: anyerror, d: *const gpurify.RunDiagnostic) Writer.Error!void {
-    if (err == error.OutOfMemory) return w.writeAll("error: out of memory\n");
+    if (err == error.OutOfMemory) return writeMemory(w, if (d.at == .load and d.load.gds.deriving) .layers else d.at);
     if (inSet(gpurify.LoadError, err)) return writeLoad(w, err, &d.load);
     if (inSet(gpurify.ExtractError, err)) return writeExtract(w, err, &d.extract);
     try w.print("error: checks: {t}\n", .{err});
+}
+
+/// A run out of memory and, where known, the stage it was in.
+pub fn writeMemory(w: *Writer, at: ?gpurify.RunStage) Writer.Error!void {
+    const stage = at orelse return w.writeAll("error: out of memory\n");
+    try w.print("error: out of memory: {s}\n", .{switch (stage) {
+        .load => "load",
+        .layers => "layers",
+        .nets => "nets",
+        .drc => "DRC",
+        .erc => "ERC",
+        .lvs => "LVS",
+        .pex => "PEX",
+        .report => "report",
+    }});
 }
 
 /// An extraction failure and the channel or geometry at fault.

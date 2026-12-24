@@ -123,11 +123,17 @@ const copied_cells = [_]gds.Structure{
 
 /// `text` over `cells`, loaded for a run of `options`.
 fn loadFor(a: Allocator, dir: std.Io.Dir, text: []const u8, cells: []const gds.Structure, options: gpurify.RunOptions, rules: []const []const u8) !gpurify.Loaded {
+    return loadBeside(a, dir, text, cells, options, rules, .{ .layout = "t.gds", .deck = "t.deck" });
+}
+
+/// `loadFor` with the files beside the layout that `beside` names.
+fn loadBeside(a: Allocator, dir: std.Io.Dir, text: []const u8, cells: []const gds.Structure, options: gpurify.RunOptions, rules: []const []const u8, beside: gpurify.Inputs) !gpurify.Loaded {
     var bytes: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(a, cells, &bytes);
     try dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
     try dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
-    var inputs: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck", .request = gpurify.requestOf(options) };
+    var inputs = beside;
+    inputs.request = gpurify.requestOf(options);
     if (inputs.request.?.select) |*sel| sel.rules = rules else std.debug.assert(rules.len == 0);
     var diag: gpurify.LoadDiagnostic = .{};
     return gpurify.load(gpa, a, io, dir, inputs, &.{}, &diag);
@@ -227,6 +233,60 @@ test "a run that reads a layer its load left out is refused by the layer's name"
     }
 }
 
+test "a well-antenna rule reads the finished nets past a layer the run left out" {
+    // Oracle: by hand, the base layout of tests/check/erc/antenna_wells.zig:
+    // a 1 um2 gate in one well, strapped to a junction in a well of 25 um2,
+    // so the imbalance is 25: over a limit of 24 and under one of 26.
+    // `spare`, on every net's poly and read by nothing, is not computed.
+    const text =
+        \\grid 1nm
+        \\layer poly = gds(1, 0)
+        \\layer diff = gds(2, 0)
+        \\layer well = gds(3, 0)
+        \\layer cont = gds(5, 0)
+        \\layer met1 = gds(6, 0)
+        \\layer gate = gds(7, 0)
+        \\layer spare = poly.sized(5nm)
+        \\connect conductors [diff, well, poly, met1]
+        \\connect touch_within_layer
+        \\connect via cont [diff, met1]
+        \\connect via cont [poly, met1]
+        \\device mos gate model "nfet" terminals [poly, diff, diff]
+        \\rule over antenna_well(gate, well, diff; measure: imbalance, max_ratio: 24)
+        \\rule under antenna_well(gate, well, diff; measure: imbalance, max_ratio: 26)
+        \\
+    ;
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    const a = state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{
+        .{ 1, 0, .{ 0, 0, 1000, 3000 } },
+        .{ 7, 0, .{ 0, 0, 1000, 1000 } },
+        .{ 5, 0, .{ 400, 2500, 600, 2700 } },
+        .{ 6, 0, .{ 300, 2400, 12500, 2800 } },
+        .{ 3, 0, .{ 10000, 0, 15000, 5000 } },
+        .{ 2, 0, .{ 11000, 2000, 13000, 3000 } },
+        .{ 5, 0, .{ 11900, 2500, 12100, 2700 } },
+        .{ 3, 0, .{ -1500, -1500, 2500, 3500 } },
+    } }};
+    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true } };
+    const loaded = try loadFor(a, tmp.dir, text, &cells, options, &.{});
+    try testing.expect(loaded.store.isSkipped(loaded.deck.deck.layers.id(&loaded.strings, "spare").?));
+    var why: gpurify.ExtractDiagnostic = .none;
+    const extracted = try gpurify.extract(gpa, a, &loaded, &why);
+    var out: gpurify.Outputs = .{};
+    _ = try gpurify.runChecks(gpa, a, &loaded, &extracted, options, &out);
+    var over: usize = 0;
+    for (out.violations.rule.items) |rule| {
+        const name = loaded.strings.resolve(rule);
+        try testing.expect(!std.mem.eql(u8, name, "under"));
+        over += @intFromBool(std.mem.eql(u8, name, "over"));
+    }
+    try testing.expectEqual(1, over);
+}
+
 test "a run that may read any layer has every one derived" {
     // Oracle: the options' own docs. Writing the layout out, keeping results
     // for the next run and weighing each rule by its layers' rows read
@@ -241,4 +301,44 @@ test "a run that may read any layer has every one derived" {
         const loaded = try loadFor(state.allocator(), tmp.dir, deck, &crossing, options, &.{});
         for (names) |name| try testing.expect(!loaded.store.isSkipped(loaded.deck.deck.layers.id(&loaded.strings, name).?));
     }
+}
+
+test "a file beside the layout names no layer, so the run leaves out what it does without it" {
+    // Oracle: metamorphic: the same load without the file. Every input that
+    // may be a file's path is a row, taken from `Inputs` itself, so one
+    // added there does not compile here until its text is written, and
+    // whether that text can name a layer the deck does not read is the
+    // question to answer then (reads.zig walks the deck alone). A temporary
+    // label names a conductor, `by_net` here: every run reads those.
+    const texts = .{
+        .intent = "{\"domains\":{\"core\":{\"voltage_mv\":1800}},\"supplies\":[{\"net\":\"by_nothing\",\"domain\":\"core\",\"role\":\"power\"}]}",
+        .currents = "instance terminal avg em_avg rms peak\nby_nothing d 1e-6 1e-6 1e-6 1e-6\n",
+        .power = "instance power\nby_nothing 1e-3\n",
+        .vcd = "$timescale 1ns $end\n$enddefinitions $end\n",
+        .windows = "instance start end\nby_nothing 0 1e-9\n",
+        .short_labels = "by_nothing by_net 0.1 0.05\n",
+    };
+    const options: gpurify.RunOptions = .{ .checks = .{ .erc = true } };
+    comptime var files = 0;
+    inline for (@typeInfo(gpurify.Inputs).@"struct".field_names) |field| {
+        if (@FieldType(gpurify.Inputs, field) != ?[]const u8) continue;
+        files += 1;
+        errdefer std.debug.print("{s}\n", .{field});
+        var state: std.heap.ArenaAllocator = .init(gpa);
+        defer state.deinit();
+        const a = state.allocator();
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        try tmp.dir.writeFile(io, .{ .sub_path = "beside", .data = @field(texts, field) });
+        var beside: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck" };
+        const without = try loadBeside(a, tmp.dir, deck, &crossing, options, &.{}, beside);
+        @field(beside, field) = "beside";
+        const with = try loadBeside(a, tmp.dir, deck, &crossing, options, &.{}, beside);
+        for (names) |name| {
+            const layer = with.deck.deck.layers.id(&with.strings, name).?;
+            try testing.expectEqual(without.store.isSkipped(layer), with.store.isSkipped(layer));
+        }
+        try testing.expect(with.store.isSkipped(with.deck.deck.layers.id(&with.strings, "by_nothing").?));
+    }
+    comptime std.debug.assert(files == @typeInfo(@TypeOf(texts)).@"struct".field_names.len);
 }

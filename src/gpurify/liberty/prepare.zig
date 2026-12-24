@@ -18,6 +18,7 @@ const Loaded = @import("../load.zig").Loaded;
 const Extracted = @import("../extracted.zig").Extracted;
 const checks_pex = @import("../checks_pex.zig");
 const pex_unstated = @import("../pex_unstated.zig");
+const pex_capacitors = @import("../pex_capacitors.zig");
 const spec = @import("spec.zig");
 const Accuracy = spec.Accuracy;
 const MacroSpec = spec.MacroSpec;
@@ -67,6 +68,7 @@ pub fn prepare(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
         .stack = .{ .thickness_nm = deck.stack.thickness_nm, .height_nm = deck.stack.height_nm, .sheet_res_ohm_sq = deck.stack.sheet_res_ohm_sq, .area_cap_af_um2 = deck.stack.area_cap_af_um2, .fringe_cap_af_um = deck.stack.fringe_cap_af_um, .dielectric_k = deck.stack.dielectric_k, .side_k = deck.stack.side_k },
         .halo = halo,
         .grid = loaded.grid,
+        .capacitors = try pex_capacitors.capacitorsOf(arena, loaded, extracted),
     };
     const analytical = try arena.create(ParasiticNetwork);
     analytical.* = .empty;
@@ -90,6 +92,7 @@ pub fn prepare(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
                     if (!extracted.nets.isGlobalOnly(net)) try selected.append(arena, @backingInt(net));
                 };
                 field.fieldSolve(arena, loaded, extracted, selected.items, field.field_mesh, solved, diag) catch |err| return mapField(err);
+                try extract.capacitors.keepClosedForm(arena, problem.capacitors, analytical, solved);
                 try extract.quasistatic.overlay(arena, analytical, solved);
             }
             var per_net: std.ArrayList(f64) = .empty;
@@ -100,6 +103,7 @@ pub fn prepare(arena: Allocator, loaded: *const Loaded, extracted: *const Extrac
         .spice, .statistical => {
             for (0..extracted.nets.netCount()) |n| if (!extracted.nets.isGlobalOnly(@fromBackingInt(@intCast(n)))) try selected.append(arena, @intCast(n));
             field.fieldSolve(arena, loaded, extracted, selected.items, field.spice_mesh, solved, diag) catch |err| return mapField(err);
+            try extract.capacitors.keepClosedForm(arena, problem.capacitors, analytical, solved);
             out.circuit = try circuit.build(arena, loaded, extracted, macro, .{ .distributed = .{ .analytical = analytical, .problem = problem, .field = solved } }, diag);
         },
     }

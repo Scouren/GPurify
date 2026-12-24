@@ -70,6 +70,7 @@ test {
     _ = @import("check/lvs/gates.zig");
     _ = @import("check/lvs/rules.zig");
     _ = @import("check/lvs/filters.zig");
+    _ = @import("check/lvs/sizes.zig");
     _ = @import("check/lvs/stacks.zig");
     _ = @import("check/lvs/names.zig");
     _ = @import("check/lvs/checks.zig");
@@ -184,6 +185,7 @@ test {
     _ = @import("check/erc/antenna_hints.zig");
     _ = @import("check/erc/antenna_wells.zig");
     _ = @import("check/erc/antenna_repair.zig");
+    _ = @import("check/erc/antenna_shared.zig");
     _ = @import("check/erc/antenna_technology.zig");
     _ = @import("check/erc/closed_form/root.zig");
     _ = @import("check/erc/ported_antenna/root.zig");

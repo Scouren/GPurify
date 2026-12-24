@@ -335,7 +335,9 @@ pub fn layoutInto(
     var tags: std.ArrayList(u64) = .empty;
     defer tags.deinit(scratch);
     try walkInto(scratch, gpa, lib, layers, strings, unknown, depth, &work, provenance, &tags, diag);
+    diag.deriving = true;
     try deriveLayersInto(scratch, &work, layers, provenance, strings, tags.items);
+    diag.deriving = false;
     const exact = try work.moveExact(scratch, gpa);
     store.deinit(gpa);
     store.* = exact;

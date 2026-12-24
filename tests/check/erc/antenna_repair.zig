@@ -45,10 +45,10 @@ const par_met1 = "rule par antenna(gate, met1; max_ratio: 10, sidewall: none, di
 const JumperPlan = struct {
     hop: bool,
 
-    fn into(p: JumperPlan, b: *const fixture.Built, gate: PolyId, scratch: *check.erc.scratch.Scratch, out: *repair.Delta) !bool {
+    fn into(p: JumperPlan, b: *const fixture.Built, gate: PolyId, out: *repair.Delta) !bool {
         const layers = &b.cd.deck.layers;
         const j: repair.Jumper = .{ .wire = layers.id(&b.strings, "met1").?, .upper = layers.id(&b.strings, "met2").?, .cut = layers.id(&b.strings, "via1").?, .cut_side = 200, .enclosure = 50, .gap = 400, .hop = p.hop };
-        return repair.jumperInto(testing.allocator, b.design(), b.cd.erc.stack(), j, gate, scratch, out);
+        return repair.jumperInto(testing.allocator, b.design(), b.cd.erc.stack(), j, gate, out);
     }
 };
 
@@ -56,10 +56,10 @@ const JumperPlan = struct {
 const DiodePlan = struct {
     area: i128,
 
-    fn into(p: DiodePlan, b: *const fixture.Built, gate: PolyId, scratch: *check.erc.scratch.Scratch, out: *repair.Delta) !bool {
+    fn into(p: DiodePlan, b: *const fixture.Built, gate: PolyId, out: *repair.Delta) !bool {
         const layers = &b.cd.deck.layers;
         const d: repair.Diode = .{ .layers = &.{layers.id(&b.strings, "diff").?}, .conductor = layers.id(&b.strings, "met1").?, .cut = layers.id(&b.strings, "cont").?, .cut_side = 200, .enclosure = 50 };
-        return repair.diodeInto(testing.allocator, b.design(), b.cd.erc.stack(), d, gate, p.area, scratch, out);
+        return repair.diodeInto(testing.allocator, b.design(), b.cd.erc.stack(), d, gate, p.area, out);
     }
 };
 
@@ -108,12 +108,10 @@ fn repaired(a: Allocator, f: *const Fixture, plan: anytype) !?Layout {
     var b: fixture.Built = .{};
     defer b.deinit();
     try fixture.build(a, f, &b);
-    var scratch: check.erc.scratch.Scratch = .{};
-    defer scratch.deinit(testing.allocator);
     var delta: repair.Delta = .{};
     defer delta.deinit(testing.allocator);
     const gate = try polyAt(&b, &.{"gate"}, .{ 500, 500 });
-    if (!try plan.into(&b, gate, &scratch, &delta)) return null;
+    if (!try plan.into(&b, gate, &delta)) return null;
     var l: Layout = .{};
     for (f.layout.shapes.items) |s| try l.shapes.append(a, s);
     for (delta.layer.items, delta.box.items, delta.op.items) |id, box, op| {
