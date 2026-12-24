@@ -217,7 +217,9 @@ const Ran = struct {
 
 // ---- private ----
 
-fn cell() !Cell {
+/// The two rectangles under the every-kind deck, `unused` layers nothing
+/// reads numbered before `a`.
+fn cell(unused: u16) !Cell {
     var c: Cell = .{ .arena = .init(gpa), .cd = undefined };
     errdefer {
         c.strings.deinit(gpa);
@@ -225,7 +227,7 @@ fn cell() !Cell {
     }
     const grid = common.manufacturingGrid();
     var diag: check.deck.compile.Diag = .{};
-    const parsed = ingest.deck.parseDeck(c.arena.allocator(), gpa, every_kind_deck, grid, &c.strings, &diag.deck) catch |e| {
+    const parsed = ingest.deck.parseDeck(c.arena.allocator(), gpa, try testgen.unused_layers.padded(c.arena.allocator(), every_kind_deck, unused), grid, &c.strings, &diag.deck) catch |e| {
         for (diag.deck.diagnostics) |d| std.debug.print("deck: {s}\n", .{d.message});
         std.debug.print("deck: {s}\n", .{diag.deck.malformed});
         return e;
@@ -235,10 +237,10 @@ fn cell() !Cell {
         return e;
     };
     errdefer c.cd.deinit(gpa);
-    var lb = testgen.shapes.LayoutBuilder.init(4);
+    var lb = testgen.shapes.LayoutBuilder.init(unused + 4);
     defer lb.deinit(gpa);
-    _ = try lb.rect(gpa, 0, 0, 0, 1_000, 2_000);
-    _ = try lb.rect(gpa, 1, 1_200, 200, 1_800, 800);
+    _ = try lb.rect(gpa, unused, 0, 0, 1_000, 2_000);
+    _ = try lb.rect(gpa, unused + 1, 1_200, 200, 1_800, 800);
     var ids: testgen.shapes.Ids = .{};
     defer ids.deinit(gpa);
     try lb.finish(gpa, &c.store, &ids);
@@ -261,7 +263,7 @@ test "every configured rule row produces exactly one run row" {
     // per kind, each attributable to its own rule id: the comparison
     // `RuleSet.len` names as catching a transform that returns early
     // without recording itself, the shape of a false-clean result.
-    var c = try cell();
+    var c = try cell(0);
     defer c.deinit();
     var r: Ran = .{};
     defer r.deinit();
@@ -276,7 +278,7 @@ test "without intent exactly the gated kinds record themselves skipped" {
     // say so and the others run anyway: a gated rule reporting clean is the
     // failure this module is built against, and an ungated rule skipping
     // would stop checking a design that needs no intent file.
-    var c = try cell();
+    var c = try cell(0);
     defer c.deinit();
     var r: Ran = .{};
     defer r.deinit();
@@ -297,12 +299,45 @@ test "without intent exactly the gated kinds record themselves skipped" {
     try testing.expectEqual(@as(u32, 0), failures);
 }
 
+test "layers nothing reads change no kind's rows" {
+    // Oracle: metamorphic (testgen's unused_layers.zig). The deck with 1,
+    // 2, 3, 7 and 64 empty layers more reports what it reports alone: every
+    // run row, and every finding by its rule, its layer's name and its place.
+    var alone = try cell(0);
+    defer alone.deinit();
+    var want: Ran = .{};
+    defer want.deinit();
+    try runOnce(&alone, .no_supply, &want);
+    try testing.expect(want.out.len() != 0);
+    for (testgen.unused_layers.counts) |count| {
+        errdefer std.debug.print("{d} layers\n", .{count});
+        var padded = try cell(count);
+        defer padded.deinit();
+        var got: Ran = .{};
+        defer got.deinit();
+        try runOnce(&padded, .no_supply, &got);
+        try testing.expectEqual(want.runs.items.len, got.runs.items.len);
+        for (want.runs.items, got.runs.items) |w, g| {
+            errdefer std.debug.print("{s}\n", .{alone.strings.resolve(w.rule)});
+            try testing.expectEqualStrings(alone.strings.resolve(w.rule), padded.strings.resolve(g.rule));
+            try testing.expectEqualDeep(.{ w.outcome, w.examined, w.violations }, .{ g.outcome, g.examined, g.violations });
+        }
+        for (0..want.out.len()) |i| {
+            const w = want.out.get(@intCast(i));
+            const g = got.out.get(@intCast(i));
+            errdefer std.debug.print("{s}\n", .{alone.strings.resolve(w.rule)});
+            try testing.expectEqualDeep(.{ w.at, w.measured, w.limit }, .{ g.at, g.measured, g.limit });
+            try testing.expectEqualStrings(alone.strings.resolve(alone.cd.deck.layers.name(w.layer)), padded.strings.resolve(padded.cd.deck.layers.name(g.layer)));
+        }
+    }
+}
+
 test "a failed solve refuses only the grid rules" {
     // Oracle: `Power`'s contract ("those rows are refused; every other rule
     // still runs"), as a differential against the same rule set with no
     // supply: the seven grid kinds turn refused, every other outcome is the
     // first run's.
-    var c = try cell();
+    var c = try cell(0);
     defer c.deinit();
     var solved: Ran = .{};
     defer solved.deinit();
@@ -326,7 +361,7 @@ test "a kind the deck did not configure produces no run row" {
     // Oracle: construct-from-answer. An empty rule set claims nothing was
     // checked: a different silence from a skip, which claims the rule was
     // wanted and could not run.
-    var c = try cell();
+    var c = try cell(0);
     defer c.deinit();
     const empty: erc.RuleSet = .{};
     try testing.expect(empty.isEmpty());
@@ -343,7 +378,7 @@ test "a kind the deck did not configure produces no run row" {
 test "run appends to the buffers it is given" {
     // Oracle: construct-from-answer. `run` appends rather than clears,
     // which lets a caller accumulate several cells into one report.
-    var c = try cell();
+    var c = try cell(0);
     defer c.deinit();
     var r: Ran = .{};
     defer r.deinit();
@@ -367,7 +402,7 @@ test "run appends to the buffers it is given" {
 test "running one rule set twice produces identical rows" {
     // Oracle: determinism. One rule set over one cell, run twice, produces
     // the same rows in the same order (the family order `run` states).
-    var c = try cell();
+    var c = try cell(0);
     defer c.deinit();
     var first: Ran = .{};
     defer first.deinit();

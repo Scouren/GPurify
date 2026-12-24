@@ -157,7 +157,7 @@ rules:
   M1.S.same: ran, examined 1 shapes, found 1 violations
   M1.S.diff: ran, examined 0 shapes, found 0 violations
 violations: 1
-  M1.S.same error layer m1_mask1 at (70 nm, 200 nm) measured 60 nm against limit 80 nm on shape 4 and shape 5
+  M1.S.same error layer m1_mask1 at (70 nm, 200 nm) measured 60 nm against limit 80 nm on shape 0 and shape 1
 ...
 ```
 
@@ -206,7 +206,7 @@ rule M1.ST.ov overlap(m1_c1, m1_c2) >= 10nm
 rules:
   M1.ST.ov: ran, examined 1 shapes, found 1 violations
 violations: 1
-  M1.ST.ov error layer m1_c1 at (20 nm, 402 nm) measured 5 nm against limit 10 nm on shape 1 and shape 2
+  M1.ST.ov error layer m1_c1 at (20 nm, 402 nm) measured 5 nm against limit 10 nm on m1_c1 shape 0 and m1_c2 shape 0
 ...
 ```
 
@@ -306,7 +306,7 @@ rule GCUT.AUX.1 forbidden(lone_gcut)
 rules:
   GCUT.AUX.1: ran, examined 1 shapes, found 1 violations
 violations: 1
-  GCUT.AUX.1 error layer lone_gcut at (100 nm, 240 nm) measured 2400 nm^2 against limit 0 nm^2 on shape 3
+  GCUT.AUX.1 error layer lone_gcut at (100 nm, 240 nm) measured 2400 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 

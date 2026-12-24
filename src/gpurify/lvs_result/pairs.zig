@@ -161,7 +161,7 @@ pub fn pairsInto(arena: Allocator, extracted: *const Extracted, origin: *const O
     const ref_devices = traced.reference_row_start.items.len -| 1;
     const lay_devices = traced.layout_row_start.items.len -| 1;
     const ref_nets = traced.reference_net_origin.items.len;
-    assert(traced.reference_mate.items.len == ref_devices + ref_nets);
+    assert(traced.foundMate().len == ref_devices + ref_nets);
     const s = try Sides.alloc(arena, extracted, reference);
     // Reduced devices a discrepancy names, per side.
     const differs = try arena.alloc(bool, ref_devices + lay_devices);
@@ -181,7 +181,7 @@ pub fn pairsInto(arena: Allocator, extracted: *const Extracted, origin: *const O
     for (0..ref_devices) |j| {
         const ref_rows = traced.referenceRowsOf(@intCast(j));
         for (ref_rows) |row| s.ref_dev_status[row] = .unpaired;
-        const mate = traced.reference_mate.items[j];
+        const mate = traced.foundMate()[j];
         if (mate == lvs.compare.unpaired) continue;
         const status: Status = if (differs[j] or differs[ref_devices + mate]) .mismatch else .match;
         const lay_rows = traced.layoutRowsOf(mate);
@@ -204,7 +204,7 @@ pub fn pairsInto(arena: Allocator, extracted: *const Extracted, origin: *const O
     for (0..ref_nets) |n| {
         const row = traced.reference_net_origin.items[n];
         s.ref_net_status[row] = .unpaired;
-        const mate = traced.reference_mate.items[ref_devices + n];
+        const mate = traced.foundMate()[ref_devices + n];
         if (mate == lvs.compare.unpaired) continue;
         assert(mate >= lay_devices);
         const given = traced.layout_net_origin.items[mate - lay_devices];

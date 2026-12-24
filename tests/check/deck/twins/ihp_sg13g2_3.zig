@@ -228,7 +228,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("VDS.lv", row(.drain_source, .{}, .{ .model = &.{ "sg13_lv_nmos", "sg13_lv_pmos" }, .max_voltage = 1200.0 }));
     try b.rule("VDS.hv", row(.drain_source, .{}, .{ .model = &.{ "sg13_hv_nmos", "sg13_hv_pmos" }, .max_voltage = 3300.0 }));
     try b.rule("ESD.pad", row(.esd_topological, .{ .pad = l("dfpad") }, .{ .clamp = &.{ "diodevdd_2kv", "diodevss_2kv", "nmoscl_2", "nmoscl_4" } }));
-    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = false }));
+    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = true }));
     try b.rule("tie_high_low", row(.tie_high_low, .{}, .{}).warned());
     try b.rule("multiple_drivers", row(.multiple_drivers, .{}, .{ .max_drivers = 1 }));
     try b.rule("ir_drop", row(.ir_drop, .{}, .{}));

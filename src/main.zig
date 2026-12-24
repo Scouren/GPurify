@@ -227,6 +227,7 @@ fn system(env: Env, arena: Allocator, cli_: *const args.Cli, path: []const u8, o
             try out.writeAll(held.written());
         },
         .text, .spice, .gpdb, .rail => {
+            try gpurify.@"export".text.writeRuns(out, &ran.strings, o.runs.items, o.refusals.items, o.spared.items);
             try gpurify.@"export".text.writeViolations(out, &ran.strings, &no_layers, ran.grid, &o.violations, &o.waived);
             try gpurify.@"export".text.writeSummary(out, ran.summary);
         },
@@ -318,7 +319,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             try out.writeAll(held.written());
             try gpurify.whatif.writeText(out, strings, whatif_rows);
         },
-        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items, .whatif = whatif_rows, .pex_notes = o.left_out }) catch |e| switch (e) {
+        .json => gpurify.@"export".json.writeReportExtra(out, &header, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, ran.summary, .{ .spared = o.spared.items, .thermal = &o.thermal, .dynamic = &o.dynamic, .debug = &o.debug, .stale_waivers = o.stale_waivers.items, .whatif = whatif_rows, .pex_notes = o.left_out, .lvs_notes = o.lvs_notes }) catch |e| switch (e) {
             // Checked above, before the marker files.
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
@@ -448,18 +449,19 @@ fn writeText(w: *Writer, ran: Ran) Writer.Error!void {
     const text = gpurify.@"export".text;
     const o = ran.outputs;
     const strings = &ran.loaded.strings;
-    try text.writeRuns(w, strings, o.runs.items, o.refusals.items);
+    try text.writeRuns(w, strings, o.runs.items, o.refusals.items, o.spared.items);
     try text.writeViolations(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.violations, &o.waived);
     try gpurify.@"export".thermal.writeText(w, strings, &ran.loaded.deck.deck.layers, &o.thermal);
     try gpurify.@"export".dynamic.writeText(w, strings, &o.dynamic);
     try gpurify.@"export".debug.writeText(w, strings, &ran.loaded.deck.deck.layers, ran.loaded.grid, &o.debug);
     try gpurify.@"export".stale.writeText(w, o.stale_waivers.items);
-    try gpurify.@"export".pex_notes.writeText(w, o.left_out);
+    try gpurify.@"export".notes.writeText(w, "pex", o.left_out);
     const none: @typeInfo(@TypeOf(o.lvs)).optional.child = .{};
     const traced = if (o.lvs) |*t| t else &none;
     const placements = if (ran.loaded.reference) |*r| r.placements.items else &.{};
     try text.writeMerges(w, strings, placements, o.lvs_unpaired.items, &traced.layout_merges, &traced.reference_merges);
     try text.writeVerdict(w, strings, if (o.lvs) |t| t.verdict else null, traced.found.items, o.lost, o.lvs_mode == .early);
+    try gpurify.@"export".notes.writeText(w, "lvs", o.lvs_notes);
     try text.writeSummary(w, ran.summary);
 }
 
@@ -655,6 +657,14 @@ pub fn runWith(gpa: Allocator, arena: Allocator, dir: std.Io.Dir, argv: []const 
     return .{ code, out.written(), err.written() };
 }
 
+/// `runIn` under the environment `environ`.
+pub fn runUnder(arena: Allocator, dir: std.Io.Dir, environ: *const std.process.Environ.Map, argv: []const []const u8) !struct { u8, []const u8, []const u8 } {
+    var out: Writer.Allocating = .init(arena);
+    var err: Writer.Allocating = .init(arena);
+    const code = cli(.{ .gpa = std.testing.allocator, .io = std.testing.io, .dir = dir, .environ = environ }, argv, &out.writer, &err.writer);
+    return .{ code, out.written(), err.written() };
+}
+
 /// `argv` run as `main` runs it, over any two writers.
 pub fn runInto(gpa: Allocator, arena: Allocator, dir: std.Io.Dir, argv: []const []const u8, out: *Writer, err: *Writer) u8 {
     var environ: std.process.Environ.Map = .init(arena);
@@ -679,10 +689,12 @@ test {
     _ = @import("cli/tests/debug.zig");
     _ = @import("cli/tests/dynamic.zig");
     _ = @import("cli/tests/edit.zig");
+    _ = @import("cli/tests/examples.zig");
     _ = @import("cli/tests/foreign.zig");
     _ = @import("cli/tests/help.zig");
     _ = @import("cli/tests/hierarchy.zig");
     _ = @import("cli/tests/incremental.zig");
+    _ = @import("cli/tests/label_ports.zig");
     _ = @import("cli/tests/loops.zig");
     _ = @import("cli/tests/magnified.zig");
     _ = @import("cli/tests/net_names.zig");

@@ -271,9 +271,9 @@ rules:
   capm.7: ran, examined 2 shapes, found 2 violations
   licon.sq: ran, examined 1 shapes, found 1 violations
 violations: 3
-  capm.7 error layer capm_odd at (6000 nm, 1000 nm) measured 2000000 nm^2 against limit 0 nm^2 on shape 7
-  capm.7 error layer capm_odd at (3000 nm, 2000 nm) measured 3000000 nm^2 against limit 0 nm^2 on shape 6
-  licon.sq error layer licon_slot at (1000 nm, 4500 nm) measured 85000 nm^2 against limit 0 nm^2 on shape 8
+  capm.7 error layer capm_odd at (6000 nm, 1000 nm) measured 2000000 nm^2 against limit 0 nm^2 on shape 1
+  capm.7 error layer capm_odd at (3000 nm, 2000 nm) measured 3000000 nm^2 against limit 0 nm^2 on shape 0
+  licon.sq error layer licon_slot at (1000 nm, 4500 nm) measured 85000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -323,7 +323,7 @@ rule hvntm.only_in_hvi forbidden(hvntm_outside)
 rules:
   hvntm.only_in_hvi: ran, examined 1 shapes, found 1 violations
 violations: 1
-  hvntm.only_in_hvi error layer hvntm_outside at (10000 nm, 4000 nm) measured 4000000 nm^2 against limit 0 nm^2 on shape 2
+  hvntm.only_in_hvi error layer hvntm_outside at (10000 nm, 4000 nm) measured 4000000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -374,8 +374,8 @@ rules:
   x.5: ran, examined 1 shapes, found 1 violations
   x.17: ran, examined 1 shapes, found 1 violations
 violations: 2
-  x.5 error layer met1_pin at (2000 nm, 250 nm) measured 250000 nm^2 against limit 0 nm^2 on shape 1
-  x.17 error layer floating at (4000 nm, 250 nm) measured 1 nm^2 against limit 0 nm^2 on shape 2
+  x.5 error layer met1_pin at (2000 nm, 250 nm) measured 250000 nm^2 against limit 0 nm^2 on shape 0
+  x.17 error layer floating at (4000 nm, 250 nm) measured 1 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 

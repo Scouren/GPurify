@@ -50,8 +50,8 @@ rules:
   x.19: ran, examined 2 shapes, found 1 violations
   Seal.l: ran, examined 1 shapes, found 1 violations
 violations: 2
-  x.19 error layer seal at (1000 nm, 1000 nm) measured 1414 nm against limit 0 nm on shape 2
-  Seal.l error layer met1_outside at (53000 nm, 30000 nm) measured 20000000 nm^2 against limit 0 nm^2 on shape 6
+  x.19 error layer seal at (1000 nm, 1000 nm) measured 1414 nm against limit 0 nm on shape 0
+  Seal.l error layer met1_outside at (53000 nm, 30000 nm) measured 20000000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -183,7 +183,7 @@ rule cell.name forbidden(long_named)
 rules:
   cell.name: ran, examined 1 shapes, found 1 violations
 violations: 1
-  cell.name error layer long_named at (5000 nm, 0 nm) measured 1000000 nm^2 against limit 0 nm^2 on shape 2
+  cell.name error layer long_named at (5000 nm, 0 nm) measured 1000000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 

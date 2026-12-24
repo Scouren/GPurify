@@ -309,7 +309,7 @@ rule m1.3a wide_space(met1; width: 3um, attached: 280nm) >= 280nm
 rules:
   m1.3a: ran, examined 2 shapes, found 1 violations
 violations: 1
-  m1.3a error layer met1 at (4280 nm, 1300 nm) measured 200 nm against limit 280 nm on shape 1 and shape 2
+  m1.3a error layer met1 at (4280 nm, 1300 nm) measured 200 nm against limit 280 nm on shape 0 and shape 1
 ...
 ```
 
@@ -493,7 +493,7 @@ rule M2.eolext eol_extension_space(met2; eol_width: [90nm], extension: [50nm], e
 
 ```text
 rules:
-  M2.eolext: ran, examined 4 shapes, found 1 violations
+  M2.eolext: ran, examined 2 shapes, found 1 violations
 violations: 1
   M2.eolext error layer met2 at (40 nm, 1075 nm) measured 50 nm against limit 100 nm on shape 0 and shape 1
 ...
@@ -628,8 +628,10 @@ rule M1.cs corner_space(M1; corner: convex, width: [0nm, 200nm], space: [50nm, 1
 ```text
 rules:
   M1.S.6: ran, examined 1 shapes, found 1 violations
-violations: 1
+  M1.cs: ran, examined 8 shapes, found 1 violations
+violations: 2
   M1.S.6 error layer M1 at (115 nm, 120 nm) measured 40 nm against limit 50 nm on shape 0 and shape 1
+  M1.cs error layer M1 at (115 nm, 120 nm) measured 40 nm against limit 50 nm on shape 0 and shape 1
 ...
 ```
 
@@ -702,12 +704,12 @@ rule M2.tw forbidden_space(met2; min: 100nm, max: 150nm, prl: 200nm, span: (min:
 rules:
   M2.fs: ran, examined 1 shapes, found 1 violations
 violations: 1
-  M2.fs error layer met2 at (160 nm, 500 nm) measured 120 nm against limit 150 nm on shape 0 and shape 1
+  M2.fs error layer met2 at (160 nm, 500 nm) measured 120 nm against limit 151 nm on shape 0 and shape 1
 ...
 ```
 
 Two wires 120 nm apart over a 1 µm run sit inside the forbidden range of 100 nm to 150 nm. The limit
-is the range's upper end; the point is midway across the gap.
+is the first legal gap above the range, 1 nm past its upper end; the point is midway across the gap.
 
 **Options.**
 

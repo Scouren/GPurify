@@ -46,7 +46,7 @@ rule licon.17 forbidden(licon_on_gate)
 rules:
   licon.17: ran, examined 1 shapes, found 1 violations
 violations: 1
-  licon.17 error layer licon_on_gate at (415 nm, 385 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 6
+  licon.17 error layer licon_on_gate at (415 nm, 385 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -139,8 +139,8 @@ rules:
   capm.7: ran, examined 1 shapes, found 1 violations
   capm.side: ran, examined 1 shapes, found 1 violations
 violations: 2
-  capm.7 error layer capm_bent at (0 nm, 2000 nm) measured 3000000 nm^2 against limit 0 nm^2 on shape 4
-  capm.side error layer capm_out at (3860 nm, 2000 nm) measured 80000 nm^2 against limit 0 nm^2 on shape 7
+  capm.7 error layer capm_bent at (0 nm, 2000 nm) measured 3000000 nm^2 against limit 0 nm^2 on shape 0
+  capm.side error layer capm_out at (3860 nm, 2000 nm) measured 80000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -216,7 +216,7 @@ rules:
   butt.licon: ran, examined 1 shapes, found 1 violations
 violations: 2
   difftap.4 error layer butt at (1000 nm, 100 nm) measured 200 nm against limit 290 nm
-  butt.licon error layer licon_near_butt at (1030 nm, 185 nm) measured 5100 nm^2 against limit 0 nm^2 on shape 4
+  butt.licon error layer licon_near_butt at (1030 nm, 185 nm) measured 5100 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 

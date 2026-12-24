@@ -90,14 +90,14 @@ Every comparison ends in one of three verdicts, printed on the report's `lvs:` l
 
 | Verdict | Exit code | Meaning |
 |---|---|---|
-| `Match` | 0 | After reduction, every device and every named or connected net pairs one to one, and each pair agrees on kind, model, terminals and parameters. |
-| `Mismatch([...])` | 1 | At least one difference. Each one is listed in the brackets and reported as an error row. |
-| `Inconclusive(...)` | 1 | The comparison could not decide. `AmbiguousTop`: the reference has more than one subcircuit no other places, so there is no top to compare. `RoundLimit`: matching ran 1000 passes in a row without settling. Neither says the circuits differ. |
+| `match` | 0 | After reduction, every device and every named or connected net pairs one to one, and each pair agrees on kind, model, terminals and parameters. |
+| `mismatch, <n> discrepancies:` | 1 | At least one difference. Each one is listed on a line of its own below and reported as an error row. |
+| `inconclusive, <why>` | 1 | The comparison could not decide. No unique top: the reference has more than one subcircuit no other places, so there is no top to compare. Round limit: matching ran 1000 passes in a row without settling. Neither says the circuits differ. |
 
 An inconclusive run reports the LVS stage as refused, so it never passes. With two top-level subcircuits in the reference, the report reads:
 
 ```text
-lvs: Inconclusive(AmbiguousTop)
+lvs: inconclusive, the reference has no unique top subcircuit
 summary:
   drc: not selected
   erc: not selected
@@ -141,7 +141,8 @@ violations: 1
 ...
 lvs merges:
   reference parallel: 2 devices of nfet (0, 2) are one
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "w", layout_value: 1e-6, ref_value: 2e-6 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in w: 0.000001 against 0.000002
 ```
 
 The reference's cards 0 and 2 merge into one 2 µm transistor, which pairs with the drawn 1 µm one; their `w` differs by 50%, beyond the 2% tolerance.

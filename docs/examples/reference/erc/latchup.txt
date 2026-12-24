@@ -1,0 +1,159 @@
+entry ERC-D1:
+expect 3
+file tap.deck block 1
+layout tap_far.gds
+cell TOP
+rect nwell 0 0 57000 5000
+rect tap 1000 2000 3000 3000
+rect diff 5000 2000 55000 3000
+
+entry ERC-D1a
+expect 3
+file band.deck block 1
+layout tap_band.gds
+cell TOP
+rect nwell 0 0 27000 5000
+rect tap 1000 2000 3000 3000
+rect diff 5000 2000 25000 3000
+rect diff 5000 -1500 25000 -500
+
+entry ERC-D1b
+expect 3
+file area.deck block 1
+layout tie_area.gds
+cell TOP
+rect nwell 0 0 20000 10000
+rect tap 1000 1000 2000 2000
+rect cont 1350 1350 1650 1650
+rect diff 4000 2000 18000 8000
+rect poly 5000 1000 5500 9000 5 1 2500 0
+
+entry ERC-D2
+expect 3
+file ring.deck block 1
+layout pad_ring.gds
+cell TOP
+ring nwell 0 0 40000 40000 2000
+ring tap 500 500 39500 39500 1000
+rect diff 10000 10000 14000 14000
+rect cont 11900 11900 12100 12100
+rect met1 11000 11000 13000 13000
+rect pad 11000 11000 13000 13000
+
+entry ERC-D3
+expect 4
+file bias.deck block 1
+file io.json block 2
+layout well_rail.gds
+cell TOP
+rect nwell 0 2000 10000 6000
+rect tap 1000 4000 2000 5000
+rect cont 1400 4400 1600 4600
+rect met1 1200 4200 1800 4800
+text text 1500 4500 VDD
+rect diff 4000 4000 7200 5000
+rect poly 5400 3700 5600 5300
+rect cont 4400 4400 4600 4600
+rect met1 4200 4200 4800 4800
+text text 4500 4500 VDDIO
+
+entry ERC-D4
+expect 4
+file inject.deck block 1
+file vdd.json block 2
+layout ring_inject.gds
+cell TOP
+ring met1 0 0 12000 12000 2000
+text text 1000 6000 VDD
+rect via 800 5800 1200 6200
+rect met2 500 5500 22500 6500
+rect padv 21800 5800 22200 6200
+rect pad 20000 4000 24000 8000
+
+entry ERC-D5
+expect 4
+file victim.deck block 2
+file io.json of ERC-D3 block 2
+layout victim.gds
+cell TOP
+rect nwell 0 0 8000 10000
+rect tap 1000 5000 2000 8000
+rect cont 1400 6400 1600 6600
+rect met1 1200 6200 1800 6800
+text text 1500 6500 VDD
+rect diff 4000 5000 7000 8000
+rect cont 5400 6400 5600 6600
+rect met1 5200 6200 5800 6800
+text text 5500 6500 VDDIO
+rect diff 12000 8000 14000 9000
+rect tap 30000 7000 31000 10000
+
+entry ERC-D6
+expect 3
+file pockets.deck block 1
+file domains.json {"domains": {"core": {"voltage_mv": 1800}}, "supplies": [{"net": "VDD1", "domain": "core", "role": "power"}, {"net": "VSS1", "domain": "core", "role": "ground"}]}
+layout pockets.gds
+cell TOP
+rect nwell 0 0 5000 5000
+text text 2500 2500 VDD1
+rect nwell 9000 0 14000 5000
+text text 11500 2500 VSS1
+
+expect 8
+file hv.deck block 5
+file core.json block 6
+layout hv_ring.gds
+cell TOP
+rect diff 10000 10000 14000 14000
+rect hv 9500 9500 14500 14500
+ring tap 5000 5000 19000 19000 1000
+rect cont 5400 9900 5600 10100
+rect met1 5200 9700 5800 10300
+text text 5500 10000 VSS
+
+entry ERC-D7
+expect 3
+file native.deck block 1
+layout native.gds
+cell TOP
+rect diff 5000 5000 9000 9000
+rect nat 4500 4500 9500 9500
+rect diff 12000 5000 14000 9000
+ring tap 0 0 20000 20000 1000
+rect nwell 40000 0 50000 20000
+
+entry ERC-D8
+expect 3
+file diode.deck block 1
+file io.json of ERC-D3 block 2
+layout fwd_diode.gds
+cell TOP
+rect nwell 0 0 8000 5000
+rect tap 1000 2500 2000 3500
+rect cont 1400 2900 1600 3100
+rect met1 1200 2700 1800 3300
+text text 1500 3000 VDD
+rect diff 3500 2500 5500 3500
+rect dio 3500 2500 5500 3500
+rect cont 4400 2900 4600 3100
+rect met1 4200 2700 4800 3300
+text text 4500 3000 VDDIO
+
+entry ERC-D9
+expect 3
+file share.deck block 1
+layout well_share.gds
+cell TOP
+rect nwell 0 2000 15000 6000
+rect tap 1000 4000 2000 5000
+rect cont 1400 4400 1600 4600
+rect met1 1200 4200 4800 4800
+text text 1500 4500 VDD
+rect diff 4000 4000 7200 5000
+rect poly 5400 3700 5600 5300
+rect cont 4400 4400 4600 4600
+rect diff 9000 4000 12200 5000
+rect poly 10400 3700 10600 5300
+rect cont 9400 4400 9600 4600
+rect met1 9200 4200 9800 4800
+text text 9500 4500 VDD2

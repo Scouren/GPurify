@@ -3,9 +3,9 @@
 //! and this forbids them: a file imports only files at or above its own level
 //! in report → marker → box_tree → rects → proximity/ → topology/ → drc/ → erc/ → lvs/ → deck/, and
 //! no leaf imports root.zig. The report level holds report.zig,
-//! canonical.zig, the table and its order, which import each other, and
-//! shape_layers.zig, what a report calls a shape. Greps every file under
-//! src/check.
+//! canonical.zig, the table and its order, which import each other,
+//! shape_layers.zig, what a report calls a shape, and spared.zig, the nets a
+//! rule took as ports. Greps every file under src/check.
 
 const std = @import("std");
 const testing = std.testing;
@@ -15,7 +15,7 @@ const gpa = testing.allocator;
 
 /// Levels in the documented order, each the names it takes; a file
 /// matching none is unplaced.
-const levels = [_][]const []const u8{ &.{ "report", "canonical", "shape_layers" }, &.{"marker"}, &.{"box_tree"}, &.{"rects"}, &.{"proximity/"}, &.{"topology/"}, &.{"drc/"}, &.{"erc/"}, &.{"lvs/"}, &.{"deck/"} };
+const levels = [_][]const []const u8{ &.{ "report", "canonical", "shape_layers", "spared" }, &.{"marker"}, &.{"box_tree"}, &.{"rects"}, &.{"proximity/"}, &.{"topology/"}, &.{"drc/"}, &.{"erc/"}, &.{"lvs/"}, &.{"deck/"} };
 
 // ---- private ----
 

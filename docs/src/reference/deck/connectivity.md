@@ -183,12 +183,13 @@ gpurify erc conn.gds --deck conn.deck
 
 ```text
 rules:
-  lvs.net_seed_conflict: ran, examined 3 shapes, found 1 violations
+  lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 2 violations
-violations: 3
-  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
-  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on met1 shape 0 and met2 shape 0
-  lvs.short_path error layer met2 at (1750 nm, -200 nm) measured 2 against limit 2 on met2 shape 0 and met1 shape 1
+...
+violations: 11
+  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1 labels A and B
+  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on met1 shape 0 and met2 shape 0 labels A and B
+  lvs.short_path error layer met2 at (1750 nm, -200 nm) measured 2 against limit 2 on met2 shape 0 and met1 shape 1 labels A and B
 ...
 ```
 

@@ -1,0 +1,30 @@
+entry Steps
+expect 4
+run drc routing.gds --deck fill.deck
+file fill.deck tree pdks/sky130.deck
+add fill.deck block 0
+add fill.deck block 1
+layout routing.gds
+cell TOP
+rect 235/4 0 0 100000 100000
+rect met1 5000 10000 95000 10500 1 9 0 10000
+
+expect 6
+run fill routing.gds routing_filled.gds --deck fill.deck
+file fill.deck tree pdks/sky130.deck
+add fill.deck block 0
+add fill.deck block 1
+layout routing.gds
+cell TOP
+rect 235/4 0 0 100000 100000
+rect met1 5000 10000 95000 10500 1 9 0 10000
+
+expect 7
+run fill routing.gds routing_filled.gds --deck fill.deck
+file fill.deck tree pdks/sky130.deck
+add fill.deck block 0
+add fill.deck block 1
+layout routing.gds
+cell TOP
+rect 235/4 0 0 100000 100000
+rect met1 5000 10000 95000 10500 1 9 0 10000

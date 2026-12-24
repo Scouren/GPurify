@@ -112,6 +112,9 @@ pub const RunInputs = struct {
     /// Where the first walked RLC `dynamic_ir_drop` row leaves its report
     /// (power/drops.zig), in `gpa` memory the caller frees; null: nowhere.
     dynamic: ?*power_.drops.DynamicOut = null,
+    /// Where a `floating_gate` row names the nets it took as ports by label
+    /// alone, in `gpa` memory the caller frees; null: nowhere.
+    spared: ?*std.ArrayList(report.Spared) = null,
     /// What a circuit simulator answered for the simulated kinds' benches
     /// (sim/bench.zig); null refuses those rows (skipped without intent).
     simulated: ?*const sim.Simulated = null,
@@ -133,7 +136,7 @@ const no_power_intent: PowerIntent = .{};
 /// Runs every table once, appending to `out` and `runs`. Asserts each
 /// table keeps its row invariants (one assembled by hand can break them).
 pub fn run(work: Allocator, gpa: Allocator, rs: *const RuleSet, in: RunInputs, scratch: *Scratch, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void {
-    const r: Record = .{ .gpa = gpa, .out = out, .runs = runs };
+    const r: Record = .{ .gpa = gpa, .out = out, .runs = runs, .spared = in.spared };
     const t = &rs.tables;
     const d = in.design;
     const grid = in.process.grid;

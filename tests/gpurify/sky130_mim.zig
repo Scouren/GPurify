@@ -167,7 +167,9 @@ test "a net through sky130's MiM top plate has the plate's resistance, and none 
 test "a capacitor marker that is no device is named by PEX alone, as LVS names it" {
     // Oracle: the marker over no met3 has one of its two plates; LVS's
     // `lvs.terminal_net` finding is at the same place, measured 1 against 2.
-    // Seventeen of them are sixteen notes and a count.
+    // Seventeen of them are sixteen notes and a count. A resistor body with
+    // no head is refused too, and is no capacitor: LVS alone names it, at
+    // the first point of its outline, the upper left of a derived shape.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -177,6 +179,7 @@ test "a capacitor marker that is no device is named by PEX alone, as LVS names i
             const x: i64 = 3000 + 20_000 * @as(i64, @intCast(i));
             try cell.rect(a, "capm", x, 2000, x + 5000, 7000);
         }
+        for ([_][]const u8{ "li", "li_rs" }) |layer| try cell.rect(a, layer, 3000, 20_000, 5000, 20_500);
         var l: Layout = .{};
         try l.cell(a, "plates", cell);
         try l.place(a, "plates", .identity, 0, 0);
@@ -196,10 +199,18 @@ test "a capacitor marker that is no device is named by PEX alone, as LVS names i
     }
     var l: Layout = .{};
     try l.rect(a, "capm", 3000, 2000, 8000, 7000);
+    for ([_][]const u8{ "li", "li_rs" }) |layer| try l.rect(a, layer, 3000, 20_000, 5000, 20_500);
     const both = try runOf(a, gpurify.pdks.sky130, .{ .pex = true, .lvs = true }, l);
     const v = &both.outputs.violations;
-    const row = for (0..v.len()) |i| {
-        if (std.mem.eql(u8, both.loaded.strings.resolve(v.rule.items[i]), "lvs.terminal_net")) break v.get(@intCast(i));
-    } else return error.TestNoRow;
-    try testing.expectEqual([2]i64{ 3000, 2000 }, .{ row.at.x, row.at.y });
+    var at: std.ArrayList([2]i64) = .empty;
+    for (0..v.len()) |i| {
+        const row = v.get(@intCast(i));
+        if (std.mem.eql(u8, both.loaded.strings.resolve(row.rule), "lvs.terminal_net")) try at.append(a, .{ row.at.x, row.at.y });
+    }
+    std.mem.sortUnstable([2]i64, at.items, {}, struct {
+        fn lower(_: void, p: [2]i64, q: [2]i64) bool {
+            return p[1] < q[1];
+        }
+    }.lower);
+    try testing.expectEqualSlices([2]i64, &.{ .{ 3000, 2000 }, .{ 3000, 20_500 } }, at.items);
 }

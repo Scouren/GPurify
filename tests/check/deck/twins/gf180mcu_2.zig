@@ -36,7 +36,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("LU.9_10", row(.supply_short, .{ .tap_a = l("ntap"), .tap_b = l("ptap") }, .{}));
     try b.rule("floating_nwell", row(.floating_well, .{ .well = l("nwell"), .tap = l("ntap") }, .{}));
     try b.rule("floating_lvpwell", row(.floating_well, .{ .well = l("lvpwell_in_dn"), .tap = l("pcomp_lvp") }, .{}));
-    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = false }));
+    try b.rule("floating_gate", row(.floating_gate, .{}, .{ .labels_are_ports = true }));
     try b.rule("tie_high_low", row(.tie_high_low, .{}, .{}).warned());
     try b.rule("multiple_drivers", row(.multiple_drivers, .{}, .{ .max_drivers = 1 }));
     try b.rule("ir_drop", row(.ir_drop, .{}, .{}));

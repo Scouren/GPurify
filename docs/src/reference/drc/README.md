@@ -35,7 +35,7 @@ layer met1 = gds(68, 20)
 layer met2 = gds(69, 20)
 rule m1.1 width(met1) >= 140nm
 rule m1.2 space(met1) >= 140nm
-rule m1.3b wide_space(met1; width: 3um) >= 280nm
+rule m1.max width(met1) <= 4um
 rule m2.1 width(met2) >= 140nm
 rule m1.2r warning space(met1) >= 250nm
 ```
@@ -46,7 +46,7 @@ On a layout with two met1 wires and one 45° met1 strip, and nothing on met2:
 rules:
   m1.1: ran, examined 3 shapes, found 2 violations
   m1.2: ran, examined 0 shapes, found 0 violations
-  m1.3b: refused, examined 0 shapes, found 0 violations
+  m1.max: refused, examined 0 shapes, found 0 violations
   m2.1: ran, examined 0 shapes, found 0 violations
   m1.2r: ran, examined 1 shapes, found 1 violations
 violations: 3
@@ -69,7 +69,7 @@ Read the report in this order:
 2. **The violation lines.** Each gives the rule id, `error` or `warning`, the layer, a point in nm,
    the measured value, the limit, and the shape or shapes it is on. Lengths are in `nm`, areas in
    `nm^2`, and counts and ratios bare. The 45° strip's sharp corner has a width of 0.
-3. **The summary.** The summary counts refused rules with the skipped ones, here `m1.3b`.
+3. **The summary.** The summary counts refused rules with the skipped ones, here `m1.max`.
 
 > [!WARNING]
 > A rule reported `skipped` or `refused` looked at nothing. Its zero violations prove nothing, and

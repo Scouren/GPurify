@@ -31,6 +31,7 @@ const Report = lvs_result.Report;
 const places = lvs_result.places;
 const counts = lvs_result.counts;
 const writeString = @import("json.zig").writeString;
+const notes = @import("notes.zig");
 
 /// The inputs as the report names them: file names as given.
 pub const Header = struct { layout: []const u8, reference: []const u8 };
@@ -43,6 +44,7 @@ pub fn writeText(w: *Writer, header: Header, r: *const Report, strings: *const S
     const how = if (by_cell) " (compared cell by cell)" else if (r.flat_because != null) " (compared flat: " else "";
     try w.print("lvs report\nlayout: {s}{s}{s}{s}\nreference: {s}, top {s}\n", .{ header.layout, how, r.flat_because orelse "", if (r.flat_because != null) ")" else "", header.reference, strings.resolve(r.reference_top) });
     try w.print("verdict: {s}{s}\n", .{ verdictName(r), if (r.mode == .early) " (early: blocks and top-level connectivity only)" else "" });
+    try notes.writeText(w, "lvs", r.notes);
 
     if (r.lost.len > 0) {
         try w.writeAll("\nnames no net carries:\n");
@@ -196,7 +198,9 @@ pub fn writeJson(w: *Writer, header: Header, r: *const Report, strings: *const S
         }
         try w.writeAll("]}");
     }
-    try w.writeAll("]}\n");
+    try w.writeByte(']');
+    try notes.writeJson(w, "lvs", r.notes);
+    try w.writeAll("}\n");
 }
 
 // ---- private ----
@@ -234,7 +238,9 @@ fn cellPairsJson(w: *Writer, r: *const Report, strings: *const StrTable) Writer.
         }
         try w.writeAll("]}");
     }
-    try w.writeAll("]}\n");
+    try w.writeByte(']');
+    try notes.writeJson(w, "lvs", r.notes);
+    try w.writeAll("}\n");
 }
 
 fn plural(n: u32) []const u8 {

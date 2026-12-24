@@ -275,7 +275,7 @@ rules:
 violations: 3
   m1.cmp error layer met1 at (5000 nm, 5000 nm) measured 160 nm against limit 100 nm on shape 0
   m1.cmp error layer met1 at (5000 nm, 5000 nm) measured 0.7 against limit 0.5 on shape 0
-  m1.cmp error layer met1 at (15000 nm, 5000 nm) measured 120 nm against limit 100 nm on shape 1
+  m1.cmp error layer met1 at (15000 nm, 5000 nm) measured 120 nm against limit 100 nm on shape 0
 ...
 ```
 
@@ -564,8 +564,8 @@ rules:
   via.double: ran, examined 4 shapes, found 2 violations
 violations: 3
   via.rate error layer via at (3145 nm, 145 nm) measured 0.6666666666666667 against limit 0.9
-  via.double error layer via at (3145 nm, 145 nm) measured 1 against limit 2 on shape 7
-  via.double error layer via at (275 nm, 275 nm) measured 1 against limit 2 on shape 6
+  via.double error layer via at (3145 nm, 145 nm) measured 1 against limit 2 on shape 1
+  via.double error layer via at (275 nm, 275 nm) measured 1 against limit 2 on shape 0
 ...
 ```
 

@@ -44,6 +44,7 @@ const ParasiticNetwork = extract_.network.ParasiticNetwork;
 const NodeId = extract_.network.NodeId;
 const testgen = @import("testgen");
 const gpurify = @import("gpurify");
+const paths = @import("paths");
 const Checks = gpurify.Checks;
 const gpa = testing.allocator;
 const io = testing.io;
@@ -480,7 +481,8 @@ pub fn check(arena: Allocator, f: *const Fixture) !?[]const u8 {
 }
 
 /// Every fixture has a unique name, proves a row and claims something;
-/// then runs each, and fails listing every broken one (the first 60).
+/// then runs each, and fails listing every broken one (the first 60). Under
+/// `-Dslow-tests` its claims must also hold with layers nothing reads.
 pub fn checkAll(fixtures: []const Fixture) !void {
     var keep: std.heap.ArenaAllocator = .init(gpa);
     defer keep.deinit();
@@ -499,7 +501,17 @@ pub fn checkAll(fixtures: []const Fixture) !void {
     for (fixtures) |*f| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        if (try check(arena.allocator(), f)) |failure| try failures.append(keep.allocator(), try keep.allocator().dupe(u8, failure));
+        const a = arena.allocator();
+        if (try check(a, f)) |failure| {
+            try failures.append(keep.allocator(), try keep.allocator().dupe(u8, failure));
+            continue;
+        }
+        if (!paths.slow_tests) continue;
+        // Oracle: metamorphic (testgen's unused_layers.zig).
+        const count = testgen.unused_layers.countsFor(f.name, false)[0];
+        var more = f.*;
+        more.deck = try testgen.unused_layers.padded(a, f.deck, count);
+        if (try check(a, &more)) |failure| try failures.append(keep.allocator(), try std.fmt.allocPrint(keep.allocator(), "with {d} layers nothing reads: {s}", .{ count, failure }));
     }
     if (failures.items.len == 0) return;
     std.mem.sort([]const u8, failures.items, {}, lessString);

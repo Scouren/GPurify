@@ -8,7 +8,7 @@ check each wire and cut with the current that really flows through it.
 ## Before you start
 
 - GPurify is installed. See [Install GPurify](install.md).
-- You have a layout and its reference netlist, and LVS reports `lvs: Match` for them. See
+- You have a layout and its reference netlist, and LVS reports `lvs: match` for them. See
   [Run LVS against a SPICE or CDL netlist](run-lvs.md). GPurify places each simulated current
   through the device pairing LVS finds, so a layout that does not match is refused.
 - You have a current file in the `espice-emir/1` format, written by ESPice's `--emir` option from
@@ -29,7 +29,7 @@ shared source net `tail`, with reference netlist `diffpair.spice`.
 
    ```text
    ...
-   lvs: Match
+   lvs: match
    ...
    ```
 
@@ -90,13 +90,12 @@ shared source net `tail`, with reference netlist `diffpair.spice`.
    ...
      EM.met1_mcon: ran, examined 7 shapes, found 3 violations
    ...
-   violations: 7
-   ...
-     ir_drop error layer nsd at (2000 nm, 1000 nm) measured 194.3 mV against limit 5 mV on shape 40 loaded most by xm1 s
-     ir_drop error layer li_c at (2000 nm, 1000 nm) measured 9.3 mV against limit 5 mV on shape 53 loaded most by xm1 s
-     EM.met1_mcon error layer mcon at (500 nm, 1000 nm) measured 500 uA against limit 360 uA on shape 51 and shape 21 loaded most by xm1 d
-     EM.met1_mcon error layer mcon at (2000 nm, 1000 nm) measured 1000 uA against limit 360 uA on shape 53 and shape 22 loaded most by xm1 s
-     EM.met1_mcon error layer mcon at (3500 nm, 1000 nm) measured 500 uA against limit 360 uA on shape 55 and shape 23 loaded most by xm2 d
+   violations: 5
+     ir_drop error layer nsd at (2000 nm, 1000 nm) measured 194.3 mV against limit 5 mV on shape 1 loaded most by xm1 s
+     ir_drop error layer li_c at (2000 nm, 1000 nm) measured 9.3 mV against limit 5 mV on shape 2 loaded most by xm1 s
+     EM.met1_mcon error layer mcon at (500 nm, 1000 nm) measured 500 uA against limit 360 uA on li_c shape 0 and met1 shape 2 loaded most by xm1 d
+     EM.met1_mcon error layer mcon at (2000 nm, 1000 nm) measured 1000 uA against limit 360 uA on li_c shape 2 and met1 shape 3 loaded most by xm1 s
+     EM.met1_mcon error layer mcon at (3500 nm, 1000 nm) measured 500 uA against limit 360 uA on li_c shape 4 and met1 shape 4 loaded most by xm2 d
    summary:
    ...
    ```

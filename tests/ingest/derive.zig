@@ -128,6 +128,16 @@ const shared_deck =
     \\layer a_not_crossed = a not crossed
     \\layer crossed_on_a = crossed.interacting(a)
     \\layer a_on_crossed = a.interacting(crossed)
+    \\layer sides = ab.edges()
+    \\layer long = sides.with_length(>= 25nm)
+    \\layer short = sides not long
+    \\layer long_flat = long.horizontal()
+    \\layer some = long_flat or short
+    \\layer some_on_c = some.interacting(c)
+    \\layer some_in_b = sides.inside_part(b)
+    \\layer bands = some_on_c.extended(begin: 0nm, end: 0nm, out: 0nm, in: 4nm)
+    \\layer refused_sides = refused.edges()
+    \\layer refused_long = refused_sides.with_length(>= 25nm)
     \\
 ;
 
@@ -576,6 +586,7 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
     defer d.deinit();
     const layers = &d.deck.layers;
     var freed: usize = 0;
+    var freed_edges: usize = 0;
     for (0..60) |seed| {
         var rng: testgen.Rng = .init(seed);
         var stores: [3]GeometryStore = @splat(.empty);
@@ -619,12 +630,15 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
                 try testing.expectEqualSlices(i64, want.xs, got.xs);
                 try testing.expectEqualSlices(i64, want.ys, got.ys);
             }
+            try testing.expectEqualSlices(geom.Seg, stores[1].edgesOnLayer(id), stores[0].edgesOnLayer(id));
             try testing.expectEqual(stores[1].isUncomputed(id), stores[2].isUncomputed(id));
             if (stores[2].isSkipped(id)) {
                 freed += 1;
+                freed_edges += @intFromBool(layers.isEdges(id));
                 try testing.expect(uses[i] == .operand);
                 continue;
             }
+            try testing.expectEqualSlices(geom.Seg, stores[1].edgesOnLayer(id), stores[2].edgesOnLayer(id));
             const kept = stores[2].polysOnLayer(id);
             try testing.expectEqual(rows.len(), kept.len());
             for (rows.start..rows.end, kept.start..) |row, at| {
@@ -634,10 +648,52 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
                 try testing.expectEqualSlices(i64, want.ys, got.ys);
             }
         }
-        for ([_][]const u8{ "refused", "refused_or_a", "refused_and_b", "a_not_refused", "refused_on_a", "a_on_refused", "crossed_or_a", "crossed_and_b", "a_not_crossed", "crossed_on_a", "a_on_crossed" }) |name| {
+        for ([_][]const u8{ "refused", "refused_or_a", "refused_and_b", "a_not_refused", "refused_on_a", "a_on_refused", "crossed_or_a", "crossed_and_b", "a_not_crossed", "crossed_on_a", "a_on_crossed", "refused_sides", "refused_long" }) |name| {
             try testing.expect(stores[0].isUncomputed(d.id(name)));
         }
         try testing.expect(!stores[0].isUncomputed(d.id("slanted_small")));
     }
     try testing.expect(freed > 60);
+    try testing.expect(freed_edges > 60);
+}
+
+test "a chain of edge steps holds as much memory however long it is" {
+    // Oracle: metamorphic: a step after the first hands on the same segments,
+    // so with only the band read by a check, 24 steps need what 3 do. The
+    // slack is half a step's segments; keeping every step takes 21 times one.
+    const squares = 2000;
+    const one_step = squares * 4 * @sizeOf(geom.Seg);
+    var peaks: [2]usize = undefined;
+    for (&peaks, [_]usize{ 3, 24 }) |*peak, steps| {
+        var text: std.Io.Writer.Allocating = .init(gpa);
+        defer text.deinit();
+        try text.writer.writeAll("grid 1nm\nlayer a = gds(2, 0)\nlayer s0 = a.edges()\n");
+        for (1..steps) |k| try text.writer.print("layer s{d} = s{d}.with_length(>= 1nm)\n", .{ k, k - 1 });
+        try text.writer.print("layer band = s{d}.extended(begin: 0nm, end: 0nm, out: 0nm, in: 2nm)\n", .{steps - 1});
+        var d: Deck = try .init(text.written());
+        defer d.deinit();
+        const uses = try gpa.alloc(ingest.deck.LayerTable.Use, d.deck.layers.len());
+        defer gpa.free(uses);
+        for (uses, 0..) |*u, l| u.* = if (d.deck.layers.isEdges(lid(@intCast(l)))) .operand else .check;
+        d.deck.layers.uses = uses;
+
+        var counting: testgen.Counting = .{ .child = gpa };
+        const counted = counting.allocator();
+        var store: GeometryStore = .empty;
+        defer store.deinit(counted);
+        var builder: geom.GeometryStoreBuilder = .empty;
+        defer builder.deinit(gpa);
+        for (0..squares) |k| {
+            const x: i64 = @intCast(100 * k);
+            _ = try builder.push(gpa, d.id("a"), &.{ x, x + 50, x + 50, x }, &.{ 0, 0, 50, 50 });
+        }
+        var order: std.ArrayList(u32) = .empty;
+        defer order.deinit(gpa);
+        try builder.finish(counted, @intCast(d.deck.layers.len()), &store, &order);
+        try ingest.layout.deriveLayersInto(counted, &store, &d.deck.layers, &.{}, &d.strings, &.{});
+        try testing.expectEqual(4 * squares, store.polysOnLayer(d.id("band")).len());
+        peak.* = counting.peak;
+    }
+    errdefer std.debug.print("peaks {any}, one step {d}\n", .{ peaks, one_step });
+    try testing.expect(peaks[1] < peaks[0] + one_step / 2);
 }

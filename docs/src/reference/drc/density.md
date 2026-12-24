@@ -126,7 +126,7 @@ rule M1Fil.h density(metal1, prboundary; window: 800um, step: 400um) >= 25%
 rules:
   M1Fil.h: ran, examined 9 shapes, found 1 violations
 violations: 1
-  M1Fil.h error layer metal1 at (1200000 nm, 1200000 nm) measured 0.0625 against limit 0.25 on shape 2
+  M1Fil.h error layer metal1 at (1200000 nm, 1200000 nm) measured 0.0625 against limit 0.25 on shape 3
 ...
 ```
 
@@ -246,8 +246,8 @@ rules:
   M1Fil.a2: ran, examined 2 shapes, found 0 violations
   M1Fil.c: ran, examined 1 shapes, found 1 violations
 violations: 2
-  M1Fil.a1 error layer metal1_filler at (4400 nm, 1900 nm) measured 800 nm against limit 1000 nm on shape 2
-  M1Fil.c error layer metal1_filler at (1000 nm, 1150 nm) measured 300 nm against limit 420 nm on shape 1 and shape 0
+  M1Fil.a1 error layer metal1_filler at (4400 nm, 1900 nm) measured 800 nm against limit 1000 nm on shape 1
+  M1Fil.c error layer metal1_filler at (1000 nm, 1150 nm) measured 300 nm against limit 420 nm on metal1_filler shape 0 and metal1 shape 0
 ...
 ```
 
@@ -295,7 +295,7 @@ rule M1.nofill forbidden(fill_in_nofill)
 rules:
   M1.nofill: ran, examined 1 shapes, found 1 violations
 violations: 1
-  M1.nofill error layer fill_in_nofill at (9000 nm, 6000 nm) measured 2000000 nm^2 against limit 0 nm^2 on shape 3
+  M1.nofill error layer fill_in_nofill at (9000 nm, 6000 nm) measured 2000000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -365,9 +365,9 @@ rules:
   m1.slot: ran, examined 2 shapes, found 1 violations
   m1.slit_density: ran, examined 2 shapes, found 1 violations
 violations: 3
-  Slt.c.M1 error layer metal1_wide at (20000 nm, 20000 nm) measured 40000 nm against limit 30000 nm on shape 3
-  m1.slot error layer metal1_wide at (20000 nm, 20000 nm) measured 1600000000 nm^2 against limit 1000000000 nm^2 on shape 3
-  m1.slit_density error layer metal1_plate at (20000 nm, 20000 nm) measured 0 against limit 0.05 on shape 6
+  Slt.c.M1 error layer metal1_wide at (20000 nm, 20000 nm) measured 40000 nm against limit 30000 nm on shape 0
+  m1.slot error layer metal1_wide at (20000 nm, 20000 nm) measured 1600000000 nm^2 against limit 1000000000 nm^2 on shape 0
+  m1.slit_density error layer metal1_plate at (20000 nm, 20000 nm) measured 0 against limit 0.05 on shape 0
 ...
 ```
 

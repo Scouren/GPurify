@@ -1,0 +1,184 @@
+use reference/lvs/extraction.txt
+# One nfet, W 1 um and L 0.15 um.
+cell NFET
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect poly 700 -200 850 2400
+rect licon 265 415 435 585
+rect li 250 400 450 3650
+rect mcon 265 3515 435 3685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 4850
+rect mcon 1115 4715 1285 4885
+rect poly 700 2400 850 2700
+rect licon 690 2465 860 2635
+rect li 675 2450 875 4250
+rect mcon 690 4115 860 4285
+
+entry LVS-010
+expect 3
+file example.deck of reference/lvs/README.md The example deck block 0
+file hier_load.spice block 1
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-011
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file nfet_cap.spice block 0
+layout nfet.gds
+cell TOP
+place NFET 0 0
+rect met1 150 3450 1500 3750
+rect met1 400 4050 1500 4350
+rect met1 1000 4650 1500 4950
+text met1_label 1000 3600 S
+text met1_label 1300 4200 G
+text met1_label 1300 4800 D
+
+entry LVS-012
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file extra.spice block 0
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-013
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file model.spice block 0
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-014
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+file param.spice block 2
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-015
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file diodeconn.spice block 0
+layout nfet.gds
+cell TOP
+place NFET 0 0
+rect met1 150 3450 1500 3750
+rect met1 400 4050 1500 4350
+rect met1 1000 4650 1500 4950
+text met1_label 1000 3600 S
+text met1_label 1300 4200 G
+text met1_label 1300 4800 D
+
+entry LVS-016
+expect 3
+file example.deck of reference/lvs/README.md The example deck block 0
+file openport.spice block 1
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-017
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file hier_deep.spice block 0
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-018
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file tie.spice block 0
+layout pair.gds
+cell TOP
+rect diff 0 0 1900 1000
+rect nsdm -100 -100 2000 1100
+rect poly 700 -200 1200 2400
+rect licon 265 415 435 585
+rect li 250 400 450 3650
+rect mcon 265 3515 435 3685
+rect licon 1465 415 1635 585
+rect li 1450 400 1650 4850
+rect mcon 1465 4715 1635 4885
+rect poly 700 2400 1200 2700
+rect licon 865 2465 1035 2635
+rect li 850 2450 1050 4250
+rect mcon 865 4115 1035 4285
+rect diff 3000 0 4900 2000
+rect nsdm 2900 -100 5000 2100
+rect poly 3700 -200 4200 2400
+rect licon 3265 415 3435 585
+rect li 3250 400 3450 3650
+rect mcon 3265 3515 3435 3685
+rect licon 4465 415 4635 585
+rect li 4450 400 4650 6050
+rect mcon 4465 5915 4635 6085
+rect poly 3700 2400 4200 2700
+rect licon 3865 2465 4035 2635
+rect li 3850 2450 4050 5450
+rect mcon 3865 5315 4035 5485
+rect met1 150 3450 4500 3750
+rect met1 400 4050 1500 4350
+rect met1 1000 4650 2000 4950
+rect met1 3500 5250 4500 5550
+rect met1 4200 5850 5000 6150
+text met1_label 1000 3600 T
+text met1_label 1300 4200 INP
+text met1_label 1700 4800 OUTN
+text met1_label 4400 5400 INN
+text met1_label 4600 6000 OUTP
+
+entry LVS-019
+expect 3
+file example.deck of reference/lvs/README.md The example deck block 0
+file twotops.spice block 1
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-020
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file undeclared.spice block 0
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+

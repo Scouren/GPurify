@@ -121,6 +121,7 @@ test {
     _ = leaves;
     _ = store;
     _ = view;
+    _ = @import("holes.zig");
     _ = index;
     _ = rects;
     _ = relation;
