@@ -8,7 +8,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const gpa = testing.allocator;
-const Graph = @import("check").lvs.Graph;
+const lvs = @import("check").lvs;
+const Graph = lvs.Graph;
 const LvsControls = @import("ingest").deck.LvsControls;
 const Rng = @import("testgen").Rng;
 const common = @import("common.zig");
@@ -18,6 +19,10 @@ const definition = @import("definition.zig");
 
 /// `tried`: a mismatch that rests on a pair that was only tried.
 const Want = enum { match, mismatch, tried };
+
+/// The two ways to join six nets by nine transistors, three on each net.
+const k33 = [9][2]u32{ .{ 0, 3 }, .{ 0, 4 }, .{ 0, 5 }, .{ 1, 3 }, .{ 1, 4 }, .{ 1, 5 }, .{ 2, 3 }, .{ 2, 4 }, .{ 2, 5 } };
+const prism = [9][2]u32{ .{ 0, 1 }, .{ 1, 2 }, .{ 2, 0 }, .{ 3, 4 }, .{ 4, 5 }, .{ 5, 3 }, .{ 0, 3 }, .{ 1, 4 }, .{ 2, 5 } };
 
 // ---- private ----
 
@@ -102,6 +107,27 @@ fn loopsOf(a: Allocator, rng: *Rng, rings: []const u32) !Graph {
     return g.finish();
 }
 
+/// `pairs` times one piece of each kind, all gates on one net: no transistor
+/// and no net looks different from any other, and every piece holds as many.
+/// The two pieces of a pair have their rows in turn, `first`'s before the
+/// other's. After them `rest`, on nets of its own.
+fn piecesOf(pairs: u32, first: enum { k33, prism }, rest: *const Block) !Graph {
+    const pieces = 1 + 12 * pairs;
+    var g = common.GraphBuilder.init(pieces + rest.nets);
+    defer g.deinit();
+    for (0..pairs) |k| for (0..9) |i| {
+        const at: u32 = 1 + 12 * @as(u32, @intCast(k));
+        const rows = [2][2]u32{ .{ at + k33[i][0], at + k33[i][1] }, .{ at + 6 + prism[i][0], at + 6 + prism[i][1] } };
+        for (if (first == .k33) [2]usize{ 0, 1 } else [2]usize{ 1, 0 }) |r| {
+            _ = try g.device(.mos, common.nch, &.{ .{ .gate, 0 }, .{ .source, rows[r][0] }, .{ .drain, rows[r][1] } });
+        }
+    };
+    for (rest.devices.items) |d| {
+        _ = try g.device(.mos, if (d.p) common.pch else common.nch, &.{ .{ .gate, pieces + d.gate }, .{ .source, pieces + d.ends[0] }, .{ .drain, pieces + d.ends[1] } });
+    }
+    return g.finish();
+}
+
 // ---- tests ----
 
 test "rings of inverters with no names get one verdict in every order, and other rings another" {
@@ -141,6 +167,31 @@ test "a part that a pair cuts loose is told from the others then" {
         try expectSettled(a, &rng, &one, &wrong, .tried, &.{});
         _ = arena.reset(.retain_capacity);
     }
+}
+
+test "however many pieces look alike, parts are looked at a bounded number of times" {
+    // Oracle: by hand. 100 pieces of one kind and 100 of another, with the
+    // reference's first of each pair the wrong one to try: 100 stalls whose
+    // first partner does not fit, and parts that never tell the kinds apart.
+    // Each look costs a pass over both circuits, so there are `max_looks` at
+    // most. After them two halves of rings as above, where only a look says
+    // which ring is which: it is taken before any stall is given up. The
+    // circuits are the same, so refinement ends with every class even.
+    const refine = lvs.refine;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const halves = try twoOf(arena.allocator(), &.{ 12, 3, 9, 15, 21 });
+    const others = try twoOf(arena.allocator(), &.{ 21, 9, 15, 12, 3 });
+    var one = try piecesOf(100, .k33, &halves);
+    defer one.deinit(gpa);
+    var other = try piecesOf(100, .prism, &others);
+    defer other.deinit(gpa);
+    var p: refine.Partition = .{};
+    defer p.deinit(gpa);
+    try testing.expect(try refine.refineInto(gpa, &one, &other, 1000, 0.01, .{}, &.{}, &.{}, false, &p));
+    try testing.expect(p.looks > refine.trial.free_looks and p.looks <= refine.trial.max_looks);
+    for (p.size.items, p.layout_size.items) |all, layout| try testing.expectEqual(all, 2 * layout);
+    try testing.expect(p.guessed and !p.hopeless);
 }
 
 test "a random block and an edit of it get one verdict in every order, named or not" {

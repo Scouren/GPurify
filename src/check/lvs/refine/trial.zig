@@ -14,7 +14,7 @@
 //! `named_apart`, `agrees`).
 //!
 //! Contents:
-//! - `pub const tries: usize`
+//! - `pub const tries: usize`, `pub const max_looks: u32`, `pub const free_looks: u32`
 //! - `pub fn settle(p: *Partition, gpa: Allocator, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool`
 //! - `pub fn agreed(p: *const Partition, sides: Sides, tolerance: f64) bool`
 //! - `pub fn stalled(p: *const Partition, node: u32) bool`, `pub fn settled(p: *const Partition, node: u32) bool`
@@ -44,6 +44,13 @@ const Sides = part.Sides;
 /// (`Traced.unproven`). A search over several stalls fixes both if a
 /// circuit needs it.
 pub const tries: usize = 8;
+
+/// The most looks at the connected parts, each a pass over both circuits,
+/// that the stalls of one refinement take. Past the first `free_looks`, one
+/// that says nothing doubles the stalls that pass before the next, so the
+/// allowance lasts however many pieces of a circuit look alike.
+pub const max_looks: u32 = 64;
+pub const free_looks: u32 = 16;
 
 const Ranked = struct {
     apart: f64,
@@ -144,6 +151,7 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
     defer ranked.deinit(gpa);
     var have_ranked = false;
     var tried: usize = 0;
+    var looked = false;
     var mate = closest;
     while (true) {
         p.trial = true;
@@ -162,11 +170,9 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         if (!have_ranked) {
             // The partners found since the last look may have cut a part in
             // two, and a part tells more nodes apart than a candidate.
-            switch (try splitByPart(p, gpa, sides)) {
-                .none => {},
-                .some => return settle(p, gpa, sides, max_rounds, pass_no),
-                .apart => p.apart = p.apart or !p.guessed,
-            }
+            looked = p.wait == 0;
+            p.wait -|= 1;
+            if (looked and try look(p, gpa, sides)) return settle(p, gpa, sides, max_rounds, pass_no);
             try rankInto(gpa, p, node, sides, closest, &ranked);
             have_ranked = true;
         }
@@ -174,6 +180,7 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         mate = ranked.items[tried].mate;
         tried += 1;
     }
+    if (!looked and try look(p, gpa, sides)) return settle(p, gpa, sides, max_rounds, pass_no);
     const class = p.class.items[node];
     if (ranked.items.len + 1 == p.size.items[class] - p.layout_size.items[class] and !p.guessed) p.apart = true;
     return true;
@@ -203,6 +210,18 @@ pub fn giveUp(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds
 }
 
 // ---- private ----
+
+/// Splits look-alikes by connected part, while `max_looks` allows. Whether
+/// that split any.
+fn look(p: *Partition, gpa: Allocator, sides: Sides) Allocator.Error!bool {
+    if (p.looks == max_looks) return false;
+    p.looks += 1;
+    const said = try splitByPart(p, gpa, sides);
+    if (said == .apart) p.apart = p.apart or !p.guessed;
+    p.waited = if (said == .some or p.looks < free_looks) 0 else 2 * p.waited + 1;
+    p.wait = p.waited;
+    return said == .some;
+}
 
 /// `f64::total_cmp`.
 fn totalOrder(a: f64, b: f64) std.math.Order {

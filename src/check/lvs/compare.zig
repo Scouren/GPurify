@@ -250,7 +250,8 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
         return;
     }
     out.verdict = try interpretInto(gpa, &w.layout, &w.reference, &w.partition, options.param_tolerance, names, controls, &out.found, &out.reference_mate);
-    out.unproven = out.verdict == .mismatch and w.partition.guessed and !w.partition.apart;
+    // While no pair is kept every class stays even, or `apart` is set.
+    out.unproven = out.verdict == .mismatch and !w.partition.apart;
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
         try modelsAside(gpa, &w, options, controls, users_only, out);
     }

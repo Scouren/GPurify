@@ -113,6 +113,12 @@ pub const Partition = struct {
     guessed: bool = false,
     /// Shown before any such pair: these circuits have no match.
     apart: bool = false,
+    /// Looks at the connected parts so far, stalls to let pass before the
+    /// next one, and how many the last one that said nothing asked for
+    /// (trial.zig `look`).
+    looks: u32 = 0,
+    wait: u32 = 0,
+    waited: u32 = 0,
 
     pub fn deinit(p: *Partition, gpa: Allocator) void {
         inline for (.{ "layout_class", "layout_tally", "ref_tally", "ref_first", "class", "member", "slot", "start", "size", "layout_size", "dirty", "next_dirty", "touched", "seen", "parts", "log" }) |f| @field(p, f).deinit(gpa);
