@@ -257,11 +257,8 @@ fn undeclared(pair: [2]u32, param: StrId) Discrepancy {
     return .{ .undeclared_param = .{ .side = .reference, .layout_device = pair[0], .ref_device = pair[1], .param = param } };
 }
 
-/// Every node of one side no class paired, devices then nets. A net with no
-/// terminal and no name has nothing to pair with (`lvs.floating_net`
-/// reports it on the layout), nor has a reference net that is no port and
-/// has no terminal left: a well only a resistor's body names, say, on a
-/// layout that extracts no such body (`dropUnextractedBulk`).
+/// Every node of one side no class paired, devices then the nets that need
+/// a partner (`verdict.needsPartner`).
 fn reportUnpaired(gpa: Allocator, g: *const Graph, mate: []const u32, side: Side, found: *std.ArrayList(Discrepancy)) Allocator.Error!void {
     const devices = g.deviceCount();
     for (mate[0..devices], 0..) |partner, d| {
@@ -269,9 +266,6 @@ fn reportUnpaired(gpa: Allocator, g: *const Graph, mate: []const u32, side: Side
     }
     for (mate[devices..], 0..) |partner, n| {
         if (partner != unpaired) continue;
-        const name = g.net_name.items[n];
-        const inner = name == null or (side == .reference and std.mem.findScalar(u32, g.port_net.items, @intCast(n)) == null);
-        const invisible = inner and g.terminalsOn(@intCast(n)).devices.len == 0;
-        if (!invisible) try found.append(gpa, .{ .unpaired_net = .{ .side = side, .net = @intCast(n), .name = name } });
+        if (verdict.needsPartner(side, g, @intCast(n))) try found.append(gpa, .{ .unpaired_net = .{ .side = side, .net = @intCast(n), .name = g.net_name.items[n] } });
     }
 }

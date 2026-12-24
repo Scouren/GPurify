@@ -82,7 +82,7 @@ pub fn expectOne(c: *const Compared, controls: *const LvsControls) !void {
         taken[net] = true;
         to[given] = net;
     }
-    for (to, 0..) |m, n| try testing.expect(m != none or (r.terminalsOn(@intCast(n)).devices.len == 0 and r.net_name.items[n] == null));
+    for (to, 0..) |m, n| try testing.expect(m != none or left(r, @intCast(n)));
     for (taken, 0..) |t, n| try testing.expect(t or (l.terminalsOn(@intCast(n)).devices.len == 0 and l.net_name.items[n] == null));
 
     const seen = [2][]bool{ try gpa.alloc(bool, l.deviceCount()), try gpa.alloc(bool, r.deviceCount()) };
@@ -136,8 +136,19 @@ fn valueOf(g: *const Graph, device: u32, name: geom.StrId) f64 {
     return std.math.nan(f64);
 }
 
-/// The nets of transistor `d`: gate, the two ends lowest first, bulk, each
-/// through `to` when there is one.
+/// Whether reference net `net` may have no partner: nothing is on it and it
+/// has no name, or it is no port and only resistors' bodies are on it, which
+/// no layout here draws.
+fn left(r: *const Graph, net: u32) bool {
+    const on = r.terminalsOn(net);
+    if (on.devices.len == 0) return r.net_name.items[net] == null;
+    if (std.mem.findScalar(u32, r.port_net.items, net) != null) return false;
+    for (on.devices) |d| if (r.device_kind.items[d] != .resistor or std.mem.findScalar(u32, r.terminalsOf(d).nets[0..2], net) != null) return false;
+    return true;
+}
+
+/// The nets of device `d`: a transistor's gate, two ends lowest first and
+/// bulk, a resistor's ends and body, each through `to` when there is one.
 fn netsOf(g: *const Graph, d: u32, to: ?[]const u32) [4]u32 {
     const t = g.terminalsOf(d);
     var out: [4]u32 = @splat(none);
@@ -147,6 +158,7 @@ fn netsOf(g: *const Graph, d: u32, to: ?[]const u32) [4]u32 {
             .gate => out[0] = net,
             .source => out[1] = net,
             .drain => out[2] = net,
+            .pin => |k| out[1 + k] = net,
             .bulk => out[3] = net,
             else => unreachable,
         }

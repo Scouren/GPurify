@@ -31,6 +31,7 @@ const max_name_pattern = @import("ingest").deck.max_name_pattern;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
+const verdict = @import("verdict.zig");
 
 /// Whether `pattern` matches the whole of `text`, ASCII letters without
 /// case under `any_case`: a bit per pattern position, advanced byte by byte, so linear in each and no allocation.
@@ -121,7 +122,8 @@ pub fn equivalenceSeedsInto(gpa: Allocator, layout: *const Graph, reference: *co
     };
 }
 
-/// Seeds every named net on no device: one with the other side's idle net
+/// Seeds every net on no device that needs a partner
+/// (`verdict.needsPartner`), by its name: one with the other side's idle net
 /// of that name, or on its own when there is none, past the ranks `seeds`
 /// holds. No other net is told apart from it, neither a floating wire nor
 /// a second unused port. `seeds` is sized as `equivalenceSeedsInto` sizes it.
@@ -131,9 +133,9 @@ pub fn idleSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
     const Idle = struct { name: u32, node: u32 };
     var idle: std.ArrayList(Idle) = .empty;
     defer idle.deinit(gpa);
-    for ([_]*const Graph{ layout, reference }, [_]u32{ layout.deviceCount(), split + reference.deviceCount() }) |g, base| {
+    for ([_]*const Graph{ layout, reference }, [_]verdict.Side{ .layout, .reference }, [_]u32{ layout.deviceCount(), split + reference.deviceCount() }) |g, side, base| {
         for (g.net_name.items, 0..) |name, n| if (name) |id| {
-            if (g.terminalsOn(@intCast(n)).devices.len == 0) try idle.append(gpa, .{ .name = @backingInt(id), .node = base + @as(u32, @intCast(n)) });
+            if (g.terminalsOn(@intCast(n)).devices.len == 0 and verdict.needsPartner(side, g, @intCast(n))) try idle.append(gpa, .{ .name = @backingInt(id), .node = base + @as(u32, @intCast(n)) });
         };
     }
     if (idle.items.len == 0) return;
