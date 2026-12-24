@@ -151,6 +151,9 @@ ngspice MOS mismatch models.
 - Densities are taken over prBoundary, else EdgeSeal.boundary, else the box of everything drawn, as
   IHP's density deck takes them. A cell checked alone is then a die of its own and breaks the minimum
   densities; leave them out with `--skip-rule`, one per rule (`--skip-rule M1.j`).
+- The spaces beside wide metal at 45°: `M1.e` to `M5.e`, `M1.f` to `M5.f` and `TM2.bR` refuse by name
+  on a metal with a 45° side, where IHP's deck measures them. `M1.i` to `M5.i` hold the space of the
+  `.e` rules there; nothing holds the 0.6 µm of `.f` or the 5 µm of `TM2.bR`.
 - `well_bias`: no rule yet, and no check of IHP's decks asks for one.
 - The number of gate fingers `ng` of a transistor, which the kit's netlists state: LVS compares the
   whole width.
