@@ -423,6 +423,40 @@ test "a derived layer may be built on an earlier derived layer" {
     try expectBoxes(&.{ .{ 100, 0, 200, 200 }, .{ 250, 0, 400, 200 } }, try boxes(arena.allocator(), &r.store, lid(4), false));
 }
 
+test "a shrink reads the shapes that meet as one" {
+    // Oracle: hand-derived. Two drawn boxes side by side are one 40 x 10, and
+    // the boxes round an L and a square beside its open side, 40 x 40 and
+    // 10 x 10, meet over 20..30: shrunk by 2 the first is 36 x 6, the second
+    // keeps a neck 6 high through the line where they meet. A 30 x 8 box fits
+    // in the first pair and in neither box of it.
+    var d: Deck = try .init(
+        \\grid 1nm
+        \\layer a = gds(2, 0)
+        \\layer b = gds(3, 0)
+        \\layer a_small = a.sized(-2nm)
+        \\layer around = b.extents()
+        \\layer around_small = around.sized(-2nm)
+        \\layer a_fits = a.with_rect(30nm x 8nm)
+        \\
+    );
+    defer d.deinit();
+    var r: fx.Read = .{};
+    defer r.deinit();
+    try d.read(&r, &.{.{ .name = "TOP", .boundaries = &.{
+        .{ .layer = 2, .datatype = 0, .xs = &.{ 0, 20, 20, 0 }, .ys = &.{ 0, 0, 10, 10 } },
+        .{ .layer = 2, .datatype = 0, .xs = &.{ 20, 40, 40, 20 }, .ys = &.{ 0, 0, 10, 10 } },
+        .{ .layer = 3, .datatype = 0, .xs = &.{ 0, 40, 40, 10, 10, 0 }, .ys = &.{ 0, 0, 10, 10, 40, 40 } },
+        .{ .layer = 3, .datatype = 0, .xs = &.{ 40, 50, 50, 40 }, .ys = &.{ 20, 20, 30, 30 } },
+    } }});
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const s = &r.store;
+    try expectBoxes(&.{.{ 2, 2, 38, 8 }}, try boxes(arena.allocator(), s, d.id("a_small"), true));
+    try expectBoxes(&.{.{ 2, 2, 48, 38 }}, try boxes(arena.allocator(), s, d.id("around_small"), true));
+    try testing.expectEqual(36 * 36 + 10 * 6, area(s, d.id("around_small")));
+    try expectBoxes(&.{.{ 0, 0, 40, 10 }}, try boxes(arena.allocator(), s, d.id("a_fits"), true));
+}
+
 test "a derived layer with nothing under it is empty rather than absent" {
     // Oracle: construct-from-answer. A derived layer over a layer the layout
     // does not draw is a layer with no polygons, never a missing layer.
