@@ -250,7 +250,8 @@ fn number(m: DeviceMeasure) f64 {
 /// One device per recogniser of `dk`, each `stride` apart: its marker,
 /// and each terminal (a MOS's gate across it, source and drain either
 /// side, bulk under all; any other kind's to its left, right, below and
-/// above), and three fins where it names a fin layer.
+/// above; one on the marker's own layer is the marker), and three fins where
+/// it names a fin layer.
 fn drawRecognisers(a: Allocator, dk: *const deck.Deck, strings: *const StrTable) ![]const Shape {
     var out: std.ArrayList(Shape) = .empty;
     const rec = &dk.devices;
@@ -267,6 +268,7 @@ fn drawRecognisers(a: Allocator, dk: *const deck.Deck, strings: *const StrTable)
         const mos = [_][4]i64{ .{ 0, -200, 200, 1200 }, .{ -500, 0, 0, 1000 }, .{ 200, 0, 700, 1000 }, .{ -700, -400, 900, 1400 } };
         const other = [_][4]i64{ .{ -500, 0, 0, 1000 }, .{ 200, 0, 700, 1000 }, .{ 0, -300, 200, 0 }, .{ 0, 1000, 200, 1300 } };
         for (terminals, 0..) |t, k| {
+            if (t == rec.marker[row]) continue; // drawn: a second shape would be a marker too
             const b = if (kind == .mos) mos[k] else other[k];
             try out.append(a, moved(rect(name(dk, strings, t), b[0], b[1], b[2], b[3]), x));
         }
