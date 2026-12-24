@@ -309,7 +309,7 @@ pub fn flip(d: Discrepancy) Discrepancy {
     return switch (d) {
         .unpaired_device => |x| .{ .unpaired_device = .{ .side = flipSide(x.side), .device = x.device, .model = x.model } },
         .unpaired_net => |x| .{ .unpaired_net = .{ .side = flipSide(x.side), .net = x.net, .name = x.name } },
-        .terminal_mismatch => |x| .{ .terminal_mismatch = .{ .layout_device = x.ref_device, .ref_device = x.layout_device, .role = x.role } },
+        .terminal_mismatch => |x| .{ .terminal_mismatch = .{ .layout_device = x.ref_device, .ref_device = x.layout_device, .role = x.role, .layout_net = x.ref_net, .ref_net = x.layout_net } },
         .parameter_mismatch => |x| .{ .parameter_mismatch = .{ .layout_device = x.ref_device, .ref_device = x.layout_device, .param = x.param, .layout_value = x.ref_value, .ref_value = x.layout_value } },
         .undeclared_param => |x| .{ .undeclared_param = .{ .side = flipSide(x.side), .layout_device = x.ref_device, .ref_device = x.layout_device, .param = x.param } },
         .model_mismatch => |x| .{ .model_mismatch = .{ .layout_device = x.ref_device, .ref_device = x.layout_device, .layout_model = x.ref_model, .ref_model = x.layout_model } },

@@ -184,13 +184,13 @@ gpurify lvs inv.gds --deck example.deck --reference inv_hier_w.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 1 and reference device 1 differ in w: 0.000002 against 0.000003
+violations: 1
+  lvs.parameter_mismatch error layer pgate at (3450 nm, 0 nm) on shape 0: w is 2e-6 on layout pfet, 3e-6 on reference X2.M1 (pfet)
 ```
 
-`inv` is the top. Flattened, its devices are `X1.M1` and `X2.M1`, and reference device 1, `X2.M1`, pairs with the drawn 2 µm pfet but states 3 µm. With `W=2u` the same hierarchy matches.
+`inv` is the top. Flattened, its devices are `X1.M1` and `X2.M1`, and `X2.M1` pairs with the drawn 2 µm pfet but states 3 µm. With `W=2u` the same hierarchy matches.
 
 A hierarchy where `pd` places `pd2` and `pd2` places `pd` again is refused:
 
@@ -283,12 +283,9 @@ gpurify system system_open.json --reference buf.spice
 ```
 
 ```text
-violations: 6
-...
   system.unbonded_bump error at (-700 nm, -1700 nm) measured 0 against limit 1 on Xa.met2 shape 0
   system.unbonded_bump error at (-700 nm, -900 nm) measured 0 against limit 1 on Xb.met2 shape 0
   system.open error at (-700 nm, -900 nm) measured 2 against limit 1
-...
 ```
 
 `Xa`'s VSS bump, centred at (−700 nm, −1700 nm), and `Xb`'s at (−700 nm, −900 nm) bond nothing, so the system net `VSS` lands on two assembled nets; the `system.open` row sits at `Xb`'s bump. The three rows cut above are the device comparison: `Xb`'s piece of `VSS` has no partner, and its nfet's source is on it.
@@ -419,13 +416,13 @@ gpurify lvs inv.gds --deck example.deck --reference inv_wl.spice
 ```
 
 ```text
-violations: 4
+lvs: mismatch, 4 discrepancies
 ...
-lvs: mismatch, 4 discrepancies:
-  layout device 0 and reference device 0 differ in w: 0.000001 against 0.00000015
-  layout device 0 and reference device 0 differ in l: 0.00000014999999999999997 against 0.000001
-  layout device 1 and reference device 1 differ in w: 0.000002 against 0.00000015
-  layout device 1 and reference device 1 differ in l: 0.00000014999999999999997 against 0.000002
+violations: 4
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: l is 1.5e-7 on layout nfet, 1e-6 on reference M1 (nfet)
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: w is 1e-6 on layout nfet, 1.5e-7 on reference M1 (nfet)
+  lvs.parameter_mismatch error layer pgate at (3450 nm, 0 nm) on shape 0: l is 1.5e-7 on layout pfet, 2e-6 on reference M2 (pfet)
+  lvs.parameter_mismatch error layer pgate at (3450 nm, 0 nm) on shape 0: w is 2e-6 on layout pfet, 1.5e-7 on reference M2 (pfet)
 ```
 
 Each transistor's `w` and `l` are the drawn ones swapped, so all four differ. With `lvs reverse_wl` added to the deck, saved as `reverse.deck`:
@@ -435,8 +432,9 @@ gpurify lvs inv.gds --deck reverse.deck --reference inv_wl.spice
 ```
 
 ```text
-violations: 0
 lvs: match
+...
+violations: 0
 ```
 
 **Status and limits.** Implemented. The conventions apply to the reference only. A multiplier name is read on every model, and `lvs reverse_wl`, `lvs implied_mos_area` and `netlist_positional_wl` on every transistor card; none can be limited to one model. The commercial tools that name these switches do not publish their exact rules, so GPurify's are its own, stated on the controls page: ngspice's product of an instance's `m` and its subcircuit's, BSIM4's `perMod = 1` perimeter, and HSPICE's element order.

@@ -14,7 +14,7 @@
 //! - `pub const Inputs = struct`
 //! - `pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report) Allocator.Error!void`
 //! - `pub fn placeName(arena: Allocator, grid: Grid, what: []const u8, x: i64, y: i64) Allocator.Error![]const u8`
-//! - `pub const pairs`, `counts`, `places`, `settings`, `early`, `notes`, `cell_pairs` (the tables' files)
+//! - `pub const pairs`, `counts`, `places`, `settings`, `early`, `notes`, `cell_pairs`, `ends` (the tables' files)
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -41,6 +41,7 @@ pub const settings = @import("settings.zig");
 pub const early = @import("early.zig");
 pub const notes = @import("notes.zig");
 pub const cell_pairs = @import("cell_pairs.zig");
+pub const ends = @import("ends.zig");
 
 /// A full comparison, or the early one (`--early`): blocks by name and
 /// pins, top-level connectivity, no device parameters, no bulk terminals.
@@ -100,6 +101,9 @@ pub const Report = struct {
     /// cross-reference databases.
     layout_graph: lvs.Graph = .{},
     reference_graph: lvs.Graph = .{},
+    /// Every merge each side's reduction made, rows of those graphs.
+    layout_merges: lvs.Merges = .{},
+    reference_merges: lvs.Merges = .{},
     /// Each reference graph row's name with its placement's path,
     /// `X1.M0`; a top-level device by its own name.
     reference_device_name: []const []const u8 = &.{},
@@ -116,7 +120,7 @@ pub const Report = struct {
 
 /// What `buildInto` reads. `layout` and `reference` are the graphs as the
 /// comparison was given them (`checks_lvs.compareInto`'s, after it ran);
-/// `traced` concluded.
+/// `traced` concluded and outlives the report, which borrows its merges.
 pub const Inputs = struct {
     loaded: *const Loaded,
     extracted: *const Extracted,
@@ -173,6 +177,7 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report)
         .strings = strings,
         .placements = netlist.placements.items,
         .device_name = netlist.device_name.items[netlist.devicesOf(in.top)[0]..netlist.devicesOf(in.top)[1]],
+        .device_kind = netlist.device_kind.items,
         .device_base = netlist.devicesOf(in.top)[0],
         .reference_net = reference_net.items,
         .layout_device = out.layout_device,
@@ -181,7 +186,9 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, in: Inputs, out: *Report)
     try places.entriesInto(arena, scratch, &names, t, in.unpaired, &out.entries, &out.classes);
     out.layout_graph = try in.layout.clone(arena);
     out.reference_graph = try in.reference.clone(arena);
-    out.reference_device_name = try referenceDeviceNames(arena, strings, &names);
+    out.layout_merges = t.layout_merges;
+    out.reference_merges = t.reference_merges;
+    out.reference_device_name = try referenceDeviceNames(arena, scratch, strings, &names);
     assert(out.pairs.layout_device_status.len == in.extracted.devices.len());
     assert(out.pairs.reference_device_status.len == in.reference.deviceCount());
 }
@@ -250,18 +257,13 @@ fn shortsInto(arena: Allocator, strings: *const StrTable, supply: []const StrId,
 }
 
 /// `path.name` by the innermost placement holding the row; `name` at the
-/// top. Placements come parent first, so the last that holds a row is
-/// its innermost.
-fn referenceDeviceNames(arena: Allocator, strings: *const StrTable, names: *const places.Names) Allocator.Error![]const []const u8 {
+/// top.
+fn referenceDeviceNames(arena: Allocator, scratch: Allocator, strings: *const StrTable, names: *const places.Names) Allocator.Error![]const []const u8 {
     const out = try arena.alloc([]const u8, names.device_name.len);
-    for (out, names.device_name, 0..) |*name, own, r| {
-        const row: u32 = names.device_base + @as(u32, @intCast(r));
-        var path: ?StrId = null;
-        for (names.placements) |p| if (p.devices[0] <= row and row < p.devices[1]) {
-            path = p.path;
-        };
+    const placed = try places.innermost(scratch, names.placements, names.device_kind);
+    for (out, names.device_name, placed[names.device_base..][0..out.len]) |*name, own, at| {
         const text = strings.resolve(own);
-        name.* = if (path) |at| try std.fmt.allocPrint(arena, "{s}.{s}", .{ strings.resolve(at), text }) else text;
+        name.* = if (at == places.none) text else try std.fmt.allocPrint(arena, "{s}.{s}", .{ strings.resolve(names.placements[at].path), text });
     }
     assert(out.len == names.device_name.len);
     return out;

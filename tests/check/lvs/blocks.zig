@@ -199,9 +199,8 @@ pub fn make(a: Allocator, b: *Block, edit: Edit, k: u32, other: u32, t: *Touched
     const mine = b.gate.items[k];
     const theirs = b.gate.items[other];
     const of = b.devices.items[mine[0]..][0..mine[1]];
-    // Counted from the drawing: a terminal on the wrong net is two rows, the
-    // net it is on and the one it should be on; a net or device without a
-    // partner is one. A net in two pieces, or two in one, may be taken for
+    // Counted from the drawing: a terminal on the wrong net is one row, and
+    // so is a net or device without a partner. A net in two pieces, or two in one, may be taken for
     // either.
     var driving: [2]usize = .{ 0, 0 };
     for ([_][3]u32{ mine, theirs }, &driving) |g, *n| {
@@ -209,16 +208,16 @@ pub fn make(a: Allocator, b: *Block, edit: Edit, k: u32, other: u32, t: *Touched
     }
     const on_both = [2]usize{ terminalsOn(b.devices.items, mine[2]), terminalsOn(b.devices.items, theirs[2]) };
     t.rows = switch (edit) {
-        .swap_outputs => 2 * (driving[0] + driving[1]),
+        .swap_outputs => driving[0] + driving[1],
         .drop_device, .wrong_size, .wrong_model => 1,
-        .short_nets => 1 + 2 * @max(on_both[0], on_both[1]),
-        .open_net => 1 + 2 * @max(driving[0], on_both[0] - driving[0]),
+        .short_nets => 1 + @max(on_both[0], on_both[1]),
+        .open_net => 1 + @max(driving[0], on_both[0] - driving[0]),
         .all_sizes, .all_models => all: {
             var n: usize = 0;
             for (b.devices.items) |d| n += @intFromBool(d.p);
             break :all n;
         },
-        .swap_names => 4 + 2 * (terminalsOn(b.devices.items, nameAt(b, k)) + terminalsOn(b.devices.items, nameAt(b, k) + 1)),
+        .swap_names => 4 + terminalsOn(b.devices.items, nameAt(b, k)) + terminalsOn(b.devices.items, nameAt(b, k) + 1),
     };
     switch (edit) {
         .swap_outputs => {

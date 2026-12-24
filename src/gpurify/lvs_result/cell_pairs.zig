@@ -27,7 +27,7 @@ const CellGraph = hier_lvs.cellgraph.CellGraph;
 const settings = @import("settings.zig");
 const counts = @import("counts.zig");
 const Report = @import("root.zig").Report;
-const bent_gate = @import("../export/text.zig").bent_gate;
+const bent_gate = @import("../export/difference.zig").bent_gate;
 
 /// One row per compared pair (module doc); `found` CSR by row, one line
 /// per discrepancy.

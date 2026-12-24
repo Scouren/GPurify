@@ -55,6 +55,8 @@
 //!   - `dynamic`: `writeText`, `writeJson`, `writeWaves`, the dynamic IR drop report's tables and wave file
 //!   - `deck`: `writeDeck`, `format` (deck/root.zig; its answers block in deck/answers.zig)
 //!   - `text`: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`, `writeSummary`, `Summary`, `StageStatus`, `Domain`
+//!   - `alike`: `Alike`, `max_listed`, the rows a text report leaves out for saying the same
+//!   - `difference`: `writeText`, `writeJson`, one LVS difference as words and as JSON keys
 //!   - `lvs_report`: `Header`, `writeText`, `writeJson`, the structured LVS report (L31)
 //!   - `spef`: `writeSpef`, `writeSpefCorners`, `writeSpefTriplet`, `writeSpefReduced`, `writeSpefSensitivity`; `envelope`: `alignInto`, `envelopeInto`, `derivativesInto`
 //!   - `hier_spef`: `writeHierSpef`, `writeMasterSpef`, `writeTopSpef`, `planInto`, the hierarchical SPEF; `hier_netlist`: `writeHierNetlist`, the hierarchical DSPF and SPICE
@@ -176,6 +178,8 @@ pub const @"export" = struct {
     pub const header = @import("export/header.zig");
     pub const json = @import("export/json.zig");
     pub const text = @import("export/text.zig");
+    pub const difference = @import("export/difference.zig");
+    pub const alike = @import("export/alike.zig");
     pub const lvs_report = @import("export/lvs_report.zig");
     pub const network = @import("export/network.zig");
     pub const envelope = @import("export/envelope.zig");

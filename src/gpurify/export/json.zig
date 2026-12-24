@@ -37,7 +37,7 @@
 //! - `pub const Extra = struct { spared, thermal, dynamic, debug, stale_waivers, whatif, pex_notes, lvs_notes }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
 //!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
 //!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
-//! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
+//! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`, `pub fn writeChars` alike
 //! - `pub fn representable(violations: *const Violations, waived: *const Violations) bool`
 //! - `pub fn writeMeasurement(w: *std.Io.Writer, grid: Grid, m: Measurement) std.Io.Writer.Error!void`
 
@@ -63,6 +63,7 @@ const thermal_ = @import("thermal.zig");
 const dynamic_ = @import("dynamic.zig");
 const debug_ = @import("debug.zig");
 const notes_ = @import("notes.zig");
+const difference = @import("difference.zig");
 const Debug = @import("check").erc.debug.Debug;
 const WhatifRow = @import("../whatif.zig").Row;
 const DynamicOut = @import("check").erc.power.drops.DynamicOut;
@@ -198,6 +199,12 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
 /// other byte below 0x20 as `\u00xx`; everything else as is.
 pub fn writeString(w: *Writer, text: []const u8) Writer.Error!void {
     try w.writeByte('"');
+    try writeChars(w, text);
+    try w.writeByte('"');
+}
+
+/// `text` as `writeString` writes it, without the quotes.
+pub fn writeChars(w: *Writer, text: []const u8) Writer.Error!void {
     for (text) |c| switch (c) {
         '"' => try w.writeAll("\\\""),
         '\\' => try w.writeAll("\\\\"),
@@ -209,7 +216,6 @@ pub fn writeString(w: *Writer, text: []const u8) Writer.Error!void {
         0...0x07, 0x0b, 0x0e...0x1f => try w.print("\\u{x:0>4}", .{c}),
         else => try w.writeByte(c),
     };
-    try w.writeByte('"');
 }
 
 /// Whether `writeReport` can write these tables: every measured value,
@@ -280,6 +286,10 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         try w.writeByte(',');
         try writeShape(w, strings, text_.shapeOf(v, r.shape_b));
         try w.writeByte(']');
+        if (v.differences.of(row)) |x| {
+            const box: ?[2]geom.Point = if (v.markerOf(row)) |m| m.points[0..2].* else null;
+            try difference.writeJson(w, strings, grid, x, box);
+        }
         if (v.labelsOf(row)) |names| {
             try w.writeAll(",\"labels\":[");
             try writeString(w, strings.resolve(names[0]));

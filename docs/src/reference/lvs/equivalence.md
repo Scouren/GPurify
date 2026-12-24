@@ -56,17 +56,15 @@ gpurify lvs invcap.gds --deck example.deck --reference invcap_swap.spice
 ```
 
 ```text
-violations: 4
+lvs: mismatch, 2 discrepancies
 ...
-lvs: mismatch, 4 discrepancies:
-  layout device 0 and reference device 2 disagree on the net at pin 0
-  layout device 0 and reference device 2 disagree on the net at pin 0
-  layout device 0 and reference device 2 disagree on the net at pin 1
-  layout device 0 and reference device 2 disagree on the net at pin 1
+violations: 2
+  lvs.terminal_mismatch error layer capm at (9000 nm, 8100 nm) on shape 0: the pin 0 of layout cmim is on net Y, of reference C1 (cmim) on net VSS
+  lvs.terminal_mismatch error layer capm at (9000 nm, 8100 nm) on shape 0: the pin 1 of layout cmim is on net VSS, of reference C1 (cmim) on net Y
 ```
 
-The capacitor's top plate is on `VSS` in the reference and on `Y` in the layout: a row for each side
-of each pin. Everything else pairs. With the plates written `C1 Y VSS`, the same run reports `lvs: match`: `M1`'s swapped source
+The capacitor's top plate is on `VSS` in the reference and on `Y` in the layout: a row for each
+pin. Everything else pairs. With the plates written `C1 Y VSS`, the same run reports `lvs: match`: `M1`'s swapped source
 and drain pass. With `lvs permute "cmim" top bottom`, the run above also reports `lvs: match`.
 
 **Status and limits.** Implemented. Devices whose interchangeable pins are other than a transistor's
@@ -125,15 +123,13 @@ gpurify lvs inv.gds --deck example.deck --reference inv_sd.spice
 ```
 
 ```text
-violations: 6
+lvs: mismatch, 4 discrepancies
 ...
-lvs: mismatch, 6 discrepancies:
-  layout device 0 and reference device 0 disagree on the net at source
-  layout device 0 and reference device 0 disagree on the net at source
-  layout device 0 and reference device 0 disagree on the net at drain
-  layout device 0 and reference device 0 disagree on the net at drain
-  layout net 0 (VSS) has no partner
-  reference net 3 (VSS) has no partner
+violations: 4
+  lvs.unpaired_net error layer li at (250 nm, 400 nm) on shape 0: layout net VSS has no partner
+  lvs.unpaired_net error: reference net VSS has no partner
+  lvs.terminal_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: the source of layout nfet is on net VSS, of reference M1 (nfet) on net Y
+  lvs.terminal_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: the drain of layout nfet is on net Y, of reference M1 (nfet) on net VSS
 ```
 
 The `nfet`'s source is on `VSS` in the layout and on `Y` in the reference. The transistors pair, their
@@ -207,17 +203,15 @@ gpurify lvs pair_crossed.gds --deck example.deck --reference pair.spice
 ```
 
 ```text
-violations: 8
+lvs: mismatch, 6 discrepancies
 ...
-lvs: mismatch, 8 discrepancies:
-  layout device 0 and reference device 0 disagree on the net at drain
-  layout device 0 and reference device 0 disagree on the net at drain
-  layout device 1 and reference device 1 disagree on the net at drain
-  layout device 1 and reference device 1 disagree on the net at drain
-  layout net 1 (OUTN) has no partner
-  layout net 3 (OUTP) has no partner
-  reference net 2 (X) has no partner
-  reference net 3 (Z) has no partner
+violations: 6
+  lvs.unpaired_net error layer li at (1450 nm, 400 nm) on shape 1: layout net OUTN has no partner
+  lvs.unpaired_net error layer li at (6450 nm, 400 nm) on shape 4: layout net OUTP has no partner
+  lvs.unpaired_net error: reference net X has no partner
+  lvs.unpaired_net error: reference net Z has no partner
+  lvs.terminal_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: the drain of layout nfet is on net OUTN, of reference M1 (nfet) on net X
+  lvs.terminal_mismatch error layer ngate at (5700 nm, 0 nm) on shape 1: the drain of layout nfet is on net OUTP, of reference M2 (nfet) on net Z
 ```
 
 `INP` is held to `P` and `OUTP` to `X`, but `INP`'s transistor drives `OUTN`, so the seeds disagree
@@ -292,15 +286,13 @@ gpurify lvs bbox.gds --deck example.deck --reference bbox_swap.spice
 ```
 
 ```text
-violations: 6
+lvs: mismatch, 4 discrepancies
 ...
-lvs: mismatch, 6 discrepancies:
-  layout device 2 and reference device 2 disagree on the net at pin 1
-  layout device 2 and reference device 2 disagree on the net at pin 0
-  layout device 2 and reference device 2 disagree on the net at pin 0
-  layout device 2 and reference device 2 disagree on the net at pin 1
-  layout net 4 (Z) has no partner
-  reference net 2 (Z) has no partner
+violations: 4
+  lvs.unpaired_net error layer li at (15650 nm, 150 nm) on shape 8: layout net Z has no partner
+  lvs.unpaired_net error: reference net Z has no partner
+  lvs.terminal_mismatch error at (10000 nm, -100 nm): the pin 1 of layout macro is on net Z, of reference X1 (macro) on net Y
+  lvs.terminal_mismatch error at (10000 nm, -100 nm): the pin 0 of layout macro is on net Y, of reference X1 (macro) on net Z
 ```
 
 The reference puts `Y` on the box's pin `N` and the layout on pin `P`, so the box pairs with both
@@ -369,17 +361,18 @@ gpurify lvs invdecap.gds --deck example.deck --reference inv.spice
 Without the `lvs ignore` line:
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 (cmim) has no partner
+violations: 1
+  lvs.unpaired_device error layer capm at (9000 nm, 8100 nm) on shape 0: layout cmim has no partner
 ```
 
 With it:
 
 ```text
-violations: 0
 lvs: match
+...
+violations: 0
 ```
 
 The layout's decap has no partner. With
@@ -433,17 +426,18 @@ gpurify lvs invdummy.gds --deck example.deck --reference inv.spice
 Without the `lvs ignore_shorted` line:
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 1 (nfet) has no partner
+violations: 1
+  lvs.unpaired_device error layer ngate at (9700 nm, 0 nm) on shape 1: layout nfet has no partner
 ```
 
 With it:
 
 ```text
-violations: 0
 lvs: match
+...
+violations: 0
 ```
 
 The dummy is a third transistor the reference lacks, so the comparison fails;
@@ -498,29 +492,29 @@ gpurify lvs split.gds --deck example.deck --reference split.spice
 Without the `lvs split_gates` line:
 
 ```text
-violations: 5
+lvs: mismatch, 5 discrepancies
 ...
-lvs: mismatch, 5 discrepancies:
-  layout device 0 and reference device 0 differ in w: 0.000001 against 0.000002
-  layout device 1 and reference device 1 differ in w: 0.000001 against 0.000002
-  layout device 2 (nfet) has no partner
-  layout device 3 (nfet) has no partner
-  layout net 5 (unnamed) has no partner
+violations: 5
+  lvs.unpaired_device error layer ngate at (5700 nm, 0 nm) on shape 2: layout nfet has no partner
+  lvs.unpaired_device error layer ngate at (6550 nm, 0 nm) on shape 3: layout nfet has no partner
+  lvs.unpaired_net error layer nsd at (5850 nm, 0 nm) on shape 4: an unnamed layout net has no partner
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: w is 1e-6 on layout nfet, 2e-6 on reference M1 (nfet)
+  lvs.parameter_mismatch error layer ngate at (1550 nm, 0 nm) on shape 1: w is 1e-6 on layout nfet, 2e-6 on reference M2 (nfet)
 ```
 
 With it:
 
 ```text
+lvs: match
+...
 violations: 0
 lvs merges:
-  layout parallel: 2 devices of nfet (0, 2) are one
-  layout parallel: 2 devices of nfet (1, 3) are one
-lvs: match
+  layout parallel: 4 devices in 2 groups, each one device
 ```
 
 Without the line, four 1 µm transistors and two inner nets face two 2 µm transistors and one: one
-finger pairs, at half the width, and the other is left over. With it, the two inner nets are joined, layout devices 0 and 2 merge into the 2 µm
-`A` transistor and 1 and 3 into the `B` one, and the run matches.
+finger pairs, at half the width, and the other is left over. With it, the two inner nets are joined, the fingers on `A` merge into the 2 µm
+`A` transistor and those on `B` into the other, and the run matches.
 
 The ASAP7 cell `AOI21x1_ASAP7_75t_R` draws its 6-fin `A1`-`A2` stack as two 3-fin stacks. Against
 its own CDL on the shipped deck:
@@ -530,15 +524,11 @@ gpurify lvs AOI21x1_ASAP7_75t_R.gds --deck asap7 --reference AOI21x1_ASAP7_75t_R
 ```
 
 ```text
+lvs: match
+...
 violations: 0
 lvs merges:
-  layout parallel: 2 devices of nmos_rvt (0, 5) are one
-  layout parallel: 2 devices of nmos_rvt (1, 4) are one
-  layout parallel: 2 devices of nmos_rvt (2, 3) are one
-  layout parallel: 2 devices of pmos_rvt (6, 11) are one
-  layout parallel: 2 devices of pmos_rvt (7, 10) are one
-  layout parallel: 2 devices of pmos_rvt (8, 9) are one
-lvs: match
+  layout parallel: 12 devices in 6 groups, each one device
 ```
 
 The same run on a copy of the deck without `lvs split_gates` reports a mismatch.

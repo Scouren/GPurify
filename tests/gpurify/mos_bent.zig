@@ -296,7 +296,7 @@ fn compared(a: Allocator, dir: std.Io.Dir, how: []const u8, lines: []const u8) !
     var out: std.Io.Writer.Allocating = .init(a);
     const by_cell = std.mem.find(u8, lines, "hierarchical") != null;
     const traced = if (by_cell) &r.outputs.lvs_cells.?.traced[0] else &r.outputs.lvs.?;
-    try gpurify.@"export".text.writeVerdict(&out.writer, &r.loaded.strings, traced.verdict, traced.found.items, &.{}, false);
+    try gpurify.@"export".text.writeViolations(&out.writer, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &r.outputs.violations, &r.outputs.waived);
     var named: u32 = 0;
     for (traced.found.items) |d| named += @intFromBool(d == .undeclared_param and d.undeclared_param.bent_gate);
     return .{ traced.verdict == .match, named, out.written() };

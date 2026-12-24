@@ -13,7 +13,9 @@ const std = @import("std");
 const geom = @import("geom");
 const StrId = geom.StrId;
 const TerminalRole = @import("../topology/device.zig").TerminalRole;
-const Graph = @import("graph.zig").Graph;
+const graph = @import("graph.zig");
+const Graph = graph.Graph;
+const no_net = graph.no_net;
 
 /// The result of comparing one cell (catalog LVS-019). Only `match` passes.
 /// A `mismatch`'s findings are the caller's `Discrepancy` list, never empty:
@@ -54,8 +56,11 @@ pub const Discrepancy = union(enum) {
     unpaired_net: struct { side: Side, net: u32, name: ?StrId },
     /// `lvs.terminal_mismatch`: a paired device's terminal not on the
     /// counterpart of its partner's same-role net; `role` as written on the
-    /// side it came from (catalog LVS-015).
-    terminal_mismatch: struct { layout_device: u32, ref_device: u32, role: TerminalRole },
+    /// side it came from (catalog LVS-015). `layout_net` and `ref_net` are
+    /// the reduced nets the terminal is on, on that side always, on the
+    /// other when one terminal of that role is off there too; else, and for
+    /// a terminal on no net, `graph.no_net`.
+    terminal_mismatch: struct { layout_device: u32, ref_device: u32, role: TerminalRole, layout_net: u32 = no_net, ref_net: u32 = no_net },
     /// `lvs.parameter_mismatch`: a parameter both state, apart by more than
     /// its bound; `NaN` always differs (catalog LVS-014).
     parameter_mismatch: struct { layout_device: u32, ref_device: u32, param: StrId, layout_value: f64, ref_value: f64 },

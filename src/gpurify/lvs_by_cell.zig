@@ -164,7 +164,11 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
     out.lvs_cells = compared;
     // Row 0 is the top; a cell it keeps whole is a device of its graph.
     out.lvs_notes = try lvs_result.notes.notesOf(run_arena, &loaded.strings, &compared.layout[0].g, &compared.reference[0].g, &traced);
-    if (traced.verdict == .mismatch) try lvs.records.recordDiscrepancies(run_arena, traced.found.items, &loaded.strings, &out.violations);
+    if (traced.verdict == .mismatch) {
+        var located: std.ArrayList(lvs.Located) = .empty;
+        try lvs_result.ends.cellsInto(scratch, loaded, compared, ext.circuits, &located);
+        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, located.items, &loaded.strings, &out.violations);
+    }
     if (how.report and traced.verdict != .inconclusive) {
         out.lvs_report = .{};
         try lvs_result.cell_pairs.buildInto(run_arena, scratch, loaded, compared, compare, &out.lvs_report.?);

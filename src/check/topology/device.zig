@@ -7,7 +7,7 @@
 //! channel.zig).
 //!
 //! Contents:
-//! - `pub const DeviceId = enum(u32)`, `pub const TerminalRole = union(enum)`, `pub fn roleAt(kind: DeviceKind, position: u8) TerminalRole`
+//! - `pub const DeviceId = enum(u32)`, `pub const TerminalRole` (role.zig), `pub fn roleAt(kind: DeviceKind, position: u8) TerminalRole`
 //! - `pub const DeviceParam = enum(u8)`, `pub const DeviceMeasure = union(enum)`
 //! - `pub const Terminals = struct { nets: []const NetId, roles: []const TerminalRole }`,
 //!   `pub const Params = struct { names: []const DeviceParam, measures: []const DeviceMeasure }`
@@ -36,6 +36,7 @@ const DeviceRecognition = deck.DeviceRecognition;
 const DeviceValue = deck.DeviceValue;
 const DeviceGeometry = deck.DeviceGeometry;
 const Holes = @import("../rects.zig").Holes;
+const role_ = @import("../role.zig");
 const keep = @import("keep.zig");
 const meet = @import("meet.zig");
 const net = @import("net.zig");
@@ -52,26 +53,7 @@ const Sides = @import("axis.zig").Sides;
 /// One recognised device: its row, ascending by marker polygon.
 pub const DeviceId = enum(u32) { _ };
 
-/// Which terminal a net attaches to, by family and position (the deck's
-/// `terminals [..]` order): MOS gate, source, drain, bulk; BJT base,
-/// emitter, collector; every other position, and every passive's, `pin`.
-/// LVS treats source and drain as one, and a resistor's or inductor's two
-/// ends as one.
-pub const TerminalRole = union(enum) {
-    gate,
-    source,
-    drain,
-    /// Dropped from the reference when the layout extracts none.
-    bulk,
-    base,
-    /// Never interchangeable with `collector`.
-    emitter,
-    collector,
-    /// A passive's terminal by position, or a cell's pin by its port
-    /// position: up to `ingest.netlist.max_cell_pins` of them.
-    pin: u16,
-};
-
+pub const TerminalRole = role_.TerminalRole;
 pub const DeviceParam = param.DeviceParam;
 pub const DeviceMeasure = param.DeviceMeasure;
 

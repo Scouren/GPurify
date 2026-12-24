@@ -168,17 +168,17 @@ test "without case, every place a run states a net's name reads two cases as one
 }
 
 test "without case, the report spells a net as it is drawn" {
-    // Oracle: by hand. A transistor's gate and source are labelled `N1` and
-    // `N0` and the reference has them the other way round, in small letters:
-    // a mismatch that names both nets, each by its label. The drain is
-    // labelled `n2` and then `N2`: one name, no short, spelled `n2`.
+    // Oracle: by hand. A transistor's gate is labelled `n2` and then `N2`:
+    // one name, no short, spelled `n2`. Its drain is labelled `N0`, and the
+    // reference has the two the other way round, in small letters: a
+    // mismatch that names both nets, each by its label.
     var state: std.heap.ArenaAllocator = .init(gpa);
     defer state.deinit();
     const arena = state.allocator();
     const c = try Circuit.init(arena, 3, &.{Dev.mos(.n, 0, 1, 2)});
-    var layout = try named(arena, &c, &.{ "N1", "N0" });
+    var layout = try named(arena, &c, &.{ "n2", "N1", "N0" });
     layout.labels = try layout.labels.clone(arena);
-    try layout.label(arena, "met2_label", 100, circuit.track(2) + 100, "N2");
+    try layout.label(arena, "met2_label", 100, circuit.track(0) + 100, "N2");
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const deck = circuit.full_deck ++ "lvs equivalence_points\n";
@@ -192,6 +192,6 @@ test "without case, the report spells a net as it is drawn" {
     var text: std.Io.Writer.Allocating = .init(arena);
     try gpurify.@"export".lvs_report.writeText(&text.writer, .{ .layout = "t.gds", .reference = "t.spice" }, &r.outputs.lvs_report.?, &r.loaded.strings);
     errdefer std.debug.print("{s}\n", .{text.written()});
-    for ([_][]const u8{ "N0", "N1", "n2", "lvs.net_seed_conflict: 0 rows" }) |name| try testing.expect(std.mem.find(u8, text.written(), name) != null);
+    for ([_][]const u8{ "N0", "n2", "lvs.net_seed_conflict: 0 rows" }) |name| try testing.expect(std.mem.find(u8, text.written(), name) != null);
     for ([_][]const u8{ "n0", "n1", "N2" }) |name| try testing.expect(std.mem.find(u8, text.written(), name) == null);
 }

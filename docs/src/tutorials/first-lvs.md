@@ -35,6 +35,7 @@ gpurify lvs diffpair.gds --deck sky130 --reference diffpair.spice
 ```
 
 ```text
+lvs: match
 rules:
   lvs.floating_net: ran, examined 6 shapes, found 0 violations
   lvs.label_conflict: ran, examined 6 shapes, found 0 violations
@@ -42,7 +43,6 @@ rules:
   lvs.terminal_net: ran, examined 8 shapes, found 0 violations
   lvs.terminal_count: ran, examined 2 shapes, found 0 violations
 violations: 0
-lvs: match
 summary:
   drc: not selected
   erc: not selected
@@ -79,11 +79,10 @@ gpurify lvs diffpair.gds --deck sky130 --reference diffpair.spice
 ```
 
 ```text
+lvs: mismatch, 1 discrepancy
 ...
 violations: 1
-  lvs.model_mismatch error at (0 nm, 0 nm) measured 1 against limit 0
-lvs: mismatch, 1 discrepancies:
-  layout device 1 and reference device 1 differ in model: sky130_fd_pr__nfet_01v8 against sky130_fd_pr__nfet_01v8_lvt
+  lvs.model_mismatch error layer nfet_01v8 at (2500 nm, 0 nm) on shape 1: layout sky130_fd_pr__nfet_01v8 is paired with reference XM2 (sky130_fd_pr__nfet_01v8_lvt), another model
 summary:
   drc: not selected
   erc: not selected
@@ -98,18 +97,17 @@ The exit code is 1.
 
 ## Read the mismatch
 
-The verdict is now `mismatch`, and a line below it names each discrepancy. Here there is one, of
+The verdict is now `mismatch`, and the violations name each discrepancy. Here there is one, of
 model:
 
-- layout device 1 and reference device 1 are the two devices GPurify paired, counted from 0. On
-  the reference side, device 1 is the second card, `XM2`.
+- `(2500 nm, 0 nm)` is the place of the transistor in the layout, and `XM2` the card in the netlist that
+  GPurify paired it with.
 - The first model is what the layout draws, a standard thin-oxide transistor. The second is what the
   schematic asks for, the low-threshold one.
 
 GPurify reports a model mismatch, rather than two unpaired devices, because the two transistors are
-wired the same way and nothing else about them differs. The same discrepancy appears as an error row
-of the rule `lvs.model_mismatch`, so it counts towards the summary and the exit code. One
-discrepancy was found against a limit of none allowed.
+wired the same way and nothing else about them differs. The discrepancy is an error row of the rule
+`lvs.model_mismatch`, so it counts towards the summary and the exit code.
 
 To fix a model mismatch, change whichever side is wrong. Here the layout would need the SKY130
 low-threshold implant (`lvtn`) over `XM2`'s channel, or the schematic goes back to

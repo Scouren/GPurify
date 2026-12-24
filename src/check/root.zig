@@ -370,6 +370,7 @@ test {
     // Every pub body analyzed, called by a test yet or not.
     refAll(@This());
     _ = report;
+    _ = @import("about.zig");
     _ = @import("shape_layers.zig");
     _ = marker;
     _ = box_tree;

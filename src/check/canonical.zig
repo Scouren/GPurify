@@ -9,7 +9,8 @@
 //! every remaining field; the marker (none first, then shape, point count
 //! and points); the row index. The key is total, so the order depends only
 //! on the set of rows and the string table, never on arrival order or the
-//! thread count.
+//! thread count. LVS differences alike in all of it, as two of the reference
+//! alone are, keep the order one comparison found them in.
 //!
 //! It also holds the marker and place value types its key reads, which
 //! report.zig re-exports.

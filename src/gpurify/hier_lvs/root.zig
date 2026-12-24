@@ -24,7 +24,7 @@
 //! - `pub fn controlsFlatReason(controls: *const LvsControls) ?[]const u8`
 //! - re-exports: `Rules`, `Class`, `flatReason` (layers.zig); `Work`, `Ref` (work.zig);
 //!   `Circuit`, `Join`, `no_net`, `Error`, `Diagnostic` (cells.zig); `query`, `touch`;
-//!   `Compared`, `CompareInputs`, `CompareError`, `compareInto` (compare.zig); `pairs`, `plan`, `cellgraph`
+//!   `Compared`, `CompareInputs`, `CompareError`, `compareInto` (compare.zig); `pairs`, `plan`, `cellgraph`, `where`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -50,6 +50,7 @@ pub const touch = @import("touch.zig");
 pub const pairs = @import("pairs.zig");
 pub const plan = @import("plan.zig");
 pub const cellgraph = @import("cellgraph.zig");
+pub const where = @import("where.zig");
 const compare = @import("compare.zig");
 
 pub const Rules = layers_.Rules;
@@ -165,6 +166,7 @@ test {
     _ = cells;
     _ = pairs;
     _ = plan;
+    _ = where;
     _ = cellgraph;
     _ = compare;
     _ = @import("context.zig");

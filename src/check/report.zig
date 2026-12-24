@@ -42,7 +42,7 @@
 //! - `pub const nowhere: Point`, `pub const no_layer: LayerId`, `pub const no_shape: PolyId`
 //! - `pub fn ruleId(strings: *const StrTable, name: []const u8) StrId`
 //! - `pub const Violation = struct`, `pub const Load = struct { instance: StrId, terminal: StrId }`,
-//!   `pub const Subject = struct { what: Subject.What, name: StrId }`,
+//!   `pub const Subject`, `pub const Difference`, `pub const End` (about.zig's),
 //!   `pub const Property = struct { name: StrId, value: Measurement }`,
 //!   `pub const LayerShape` (shape_layers.zig's)
 //! - `pub const Place = union(enum(u8)) { none, step, cut, deferred }`,
@@ -84,6 +84,7 @@ const PolyId = geom.PolyId;
 const Point = geom.Point;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const about = @import("about.zig");
 const shape_layers = @import("shape_layers.zig");
 const ShapeLayers = shape_layers.ShapeLayers;
 pub const Spared = @import("spared.zig").Spared;
@@ -264,21 +265,10 @@ pub const Violation = struct {
 /// simulator's instance (`x1.mn1`) and terminal (`d`).
 pub const Load = struct { instance: StrId, terminal: StrId };
 
-/// The net, device, die or label a finding with no shape is about, by its
-/// name: a netlist-only ERC run's findings (report E02), a system run's per
-/// die (report L10), a label on no shape (catalog LVS-001).
-pub const Subject = struct {
-    what: What,
-    name: StrId,
-    /// A label's layer, for a row the run has no one deck to name by
-    /// `Violation.layer` (a system run); null for the rest.
-    layer: ?StrId = null,
-    /// The cell that draws a label; null for the rest, and for a label no
-    /// cell draws.
-    cell: ?StrId = null,
-
-    pub const What = enum(u8) { net, device, die, label };
-};
+/// What a finding is about, by name (about.zig).
+pub const Subject = about.Subject;
+pub const Difference = about.Difference;
+pub const End = about.End;
 
 /// A named value a `measure` rule attaches to its finding (catalog
 /// DRC-115, D54): a length, an area, a count or a ratio.
@@ -319,6 +309,8 @@ pub const Violations = struct {
     /// a report ever names tens of thousands.
     subject_row: std.ArrayList(u32) = .empty,
     subject: std.ArrayList(Subject) = .empty,
+    /// Both ends of each LVS difference, by row.
+    differences: about.Differences = .{},
     /// Label pairs: row `label_row[i]`, strictly ascending, is about a
     /// short between the two labels `labels[i]` (`lvs.net_seed_conflict`,
     /// `lvs.short_path` and the short isolation rows; catalog LVS-005).
@@ -542,7 +534,7 @@ pub const Violations = struct {
     }
 
     /// Appends row `row` of `other`, its fix hint, attribution, labels,
-    /// marker, properties and its shapes' layers included.
+    /// marker, properties, difference and its shapes' layers included.
     pub fn pushRow(v: *Violations, gpa: Allocator, other: *const Violations, row: u32) Allocator.Error!void {
         try v.push(gpa, other.get(row));
         if (other.fixOf(row)) |fix| try v.setFix(gpa, v.len() - 1, fix);
@@ -554,6 +546,7 @@ pub const Violations = struct {
         }
         for (other.prop_row.items, other.props.items) |r, p| if (r == row) try v.addProperty(gpa, v.len() - 1, p);
         if (other.markerOf(row)) |marker| try v.setMarker(gpa, v.len() - 1, marker);
+        if (other.differences.of(row)) |x| try v.differences.append(gpa, v.len() - 1, x.*);
         for ([_]PolyId{ other.shape_a.items[row], other.shape_b.items[row] }) |shape| try v.layers.take(gpa, &other.layers, shape);
     }
 
@@ -567,6 +560,7 @@ pub const Violations = struct {
         // half way, the rows below may not.
         try v.layers.takeAll(gpa, &other.layers);
         try v.ensureUnusedCapacity(gpa, other.len());
+        try v.differences.ensureRoomFor(gpa, &other.differences);
         inline for (.{ "fix_row", "fix_value", "load_row", "load", "subject_row", "subject", "label_row", "labels", "label_place", "prop_row", "props", "marker_row", "marker_shape", "marker_start", "marker_points" }) |f| try @field(v, f).ensureUnusedCapacity(gpa, @field(other, f).items.len);
         const point_base: u32 = @intCast(v.marker_points.items.len);
         assert(@as(u64, point_base) + other.marker_points.items.len <= std.math.maxInt(u32));
@@ -587,12 +581,14 @@ pub const Violations = struct {
         v.label_place.appendSliceAssumeCapacity(other.label_place.items);
         for (other.prop_row.items) |r| v.prop_row.appendAssumeCapacity(base + r);
         v.props.appendSliceAssumeCapacity(other.props.items);
+        v.differences.extendAssumeRoom(&other.differences, base);
     }
 
     /// Drops every row from `new_len` on, with their fix hints,
-    /// attributions, labels and properties.
+    /// attributions, labels, differences and properties.
     pub fn truncate(v: *Violations, new_len: u32) void {
         assert(new_len <= v.len());
+        v.differences.truncate(new_len);
         inline for (row_columns) |name| @field(v, name).shrinkRetainingCapacity(new_len);
         keepBelow(Measurement, &v.fix_row, &v.fix_value, new_len);
         keepBelow(Load, &v.load_row, &v.load, new_len);
@@ -663,6 +659,7 @@ pub const Violations = struct {
             place.* = p.place;
         }
         for (v.prop_row.items) |*r| r.* = inverse[r.*];
+        try v.differences.permute(gpa, inverse);
         if (marker_of.len > 0) try v.permuteMarkers(gpa, perm, marker_of);
     }
 
