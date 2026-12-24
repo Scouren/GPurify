@@ -342,3 +342,21 @@ test "a comparison with no device on either side says so, and which reference po
         _ = try std.json.parseFromSliceLeaky(std.json.Value, arena, json.written(), .{});
     };
 }
+
+test "a search given up is one note that says where the rows may lie" {
+    // Oracle: by hand: the note names the bound the search has. Compared in
+    // full, the same two graphs have none. That the comparison says when it
+    // gives up is tested where its bound can be set (check/lvs/near_error).
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: @import("geom").StrTable = .empty;
+    defer strings.deinit(gpa);
+    var g: @import("check").lvs.Graph = .{};
+    defer g.deinit(gpa);
+    const given_up = try lvs_result.notes.notesOf(arena, &strings, &g, &g, true);
+    try testing.expectEqual(1, given_up.len);
+    const bound = try std.fmt.allocPrint(arena, "gone through {d} times without an end", .{@import("check").lvs.locate.max_sweeps});
+    try testing.expect(std.mem.find(u8, given_up[0], bound) != null);
+    for (try lvs_result.notes.notesOf(arena, &strings, &g, &g, false)) |note| try testing.expect(!std.mem.eql(u8, note, given_up[0]));
+}

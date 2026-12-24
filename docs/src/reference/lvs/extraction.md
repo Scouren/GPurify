@@ -169,7 +169,8 @@ rules:
 ...
   lvs.must_join error layer met1 at (10000 nm, 10000 nm) measured 2 against limit 1 on shape 0 and shape 1
 ...
-lvs: mismatch, 3 discrepancies:
+lvs: mismatch, 1 discrepancies:
+  layout net 1 (A) has no partner
 ```
 
 The two ports are two nets: one row, 2 against 1, and the run exits 1. With a met1 strap routed across the macro (`+ ROUTED met1 ( 10000 10500 ) ( 12000 10500 )`), the row is clean, `lvs: match`, and the run exits 0.

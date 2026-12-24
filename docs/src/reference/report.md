@@ -206,6 +206,9 @@ lvs note: neither the layout nor the reference has a device to compare, so nothi
 lvs note: no net of the layout is labelled as these reference ports: VNW, VPW
 ```
 
+On a mismatch, a line may also say that the search for the pairs near the error stopped at its bound.
+The rows are then those of the whole comparison, and may lie far from the error; the verdict stands.
+
 The JSON report has them under `lvs_notes`, and `--lvs-report` under its verdict.
 
 ### Summary

@@ -2,7 +2,9 @@
 
 These checks compare the layout's extracted circuit with the reference netlist, device by device and
 net by net, after both sides are reduced. Each difference is one error row under its rule id, and the
-`lvs:` line at the end of the report gives the verdict and lists the differences.
+`lvs:` line at the end of the report gives the verdict and lists the differences. Parts far from an
+error are paired outward from what nothing else resembles, so the rows stay near it
+([where a difference shows up](../../explanation/how-lvs-matches.md#where-a-difference-shows-up)).
 
 ## Missing and extra parts
 
@@ -166,8 +168,9 @@ missing device changes the circuit's function or loading.
 
 **How GPurify measures it.** After reduction (see [Netlist reduction](reduction.md)), each device must
 pair one to one with a device of the same model on the other side. A device left without a partner is
-`lvs.unpaired_device`, and each net only it reaches is `lvs.unpaired_net`. Where a group of equivalent
-devices or nets has a different count on each side, the group is also reported once as
+`lvs.unpaired_device`, and each net only it reaches is `lvs.unpaired_net`. A report made from the first
+pairing alone ([where a difference shows up](../../explanation/how-lvs-matches.md#where-a-difference-shows-up))
+also has a group of equivalent devices or nets with a different count on each side as
 `lvs.class_imbalance`, with the two counts.
 
 ![Reference inverter plus an extra nfet M3 on nets P and Q; the layout draws only the inverter](../../diagrams/lvs-012.svg)
@@ -245,9 +248,8 @@ Every device and net pairs; the one pair whose models differ is reported once, `
 With `lvs subtypes loose` (Calibre's `LVS STRICT SUBTYPES NO`) one kind's models start in one
 class and a pair of different models of one kind is no mismatch; its parameters are still compared.
 
-**Status and limits.** Implemented. A pair is reported as a model mismatch only when models are the
-only difference in the whole circuit. With any other difference, the swapped devices are reported as
-unpaired.
+**Status and limits.** Implemented. With another difference in the circuit, a device of the wrong model
+is reported as this pair when the parts around it pair, and as two unpaired devices otherwise.
 
 **Sources.** KLayout LVS netlist comparison, devices paired across device classes
 (<https://www.klayout.de/doc/about/lvs_ref_netter.html>).
@@ -338,11 +340,11 @@ state is not compared. A parameter the card states and the layout does not measu
 open, two nets shorted together, or a terminal wired to the wrong net. A miswired gate or supply
 breaks the circuit even when every device is present and sized right.
 
-**How GPurify measures it.** Nets pair by the devices and terminals they connect. A wrong connection
-leaves the nets at its two ends unpaired, as `lvs.unpaired_net`. A paired device with a terminal on a
-net that does not correspond to its partner's is `lvs.terminal_mismatch`, naming the terminal; the rest
-of the circuit pairs. A group of interchangeable nets with a different count on each side is also
-`lvs.class_imbalance`.
+**How GPurify measures it.** Nets pair by the devices and terminals they connect. A paired device with a
+terminal on a net that is not its partner's is `lvs.terminal_mismatch`, naming the terminal, once for
+the net it is on and once for the net it should be on. A net one side has too many, as an open leaves,
+is `lvs.unpaired_net`. The rest of the circuit pairs, and has no row. A report made from the
+first pairing alone also has `lvs.class_imbalance`, as for a [missing device](#lvs-012-missing-or-extra-device).
 
 ![Reference nfet with its gate tied to its drain, against the layout's nfet with gate, source and drain on three separate nets](../../diagrams/lvs-015.svg)
 
@@ -363,14 +365,21 @@ gpurify lvs nfet.gds --deck example.deck --reference diodeconn.spice
 ```
 
 ```text
-violations: 7
+violations: 4
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedNet { side: Layout, net: 0, name: Some("S") }, UnpairedNet { side: Layout, net: 1, name: Some("G") }, UnpairedNet { side: Layout, net: 2, name: Some("D") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedNet { side: Reference, net: 1, name: Some("S") }, UnpairedNet { side: Reference, net: 2, name: Some("D") }])
+lvs: mismatch, 4 discrepancies:
+  layout device 0 and reference device 0 disagree on the net at gate
+  layout device 0 and reference device 0 disagree on the net at gate
+  layout net 2 (G) has no partner
+  reference net 0 (G) has no partner
 ```
 
-The layout has three nets on the transistor and the reference two, so no net and no device pairs.
+The transistors pair, and so do their sources and drains. Each side's gate is on a net the other side
+does not have there, which is a row for each net.
 
-**Status and limits.** Implemented. No known limits.
+**Status and limits.** Implemented. Two errors side by side may be told apart wrongly: the rows then name
+both, and a device or two between them. A search that finds no end after 1,000 rounds is given up with
+an `lvs note:` line, and the rows are then those of the whole comparison.
 
 **Sources.** KLayout LVS net mismatch (<https://www.klayout.de/doc/about/lvs_ref_netter.html>); Netgen
 (<http://opencircuitdesign.com/netgen/reference.html>).

@@ -99,7 +99,7 @@ pub fn runLvs(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: 
         return .{ .refused = why };
     }
     out.lvs = traced;
-    out.lvs_notes = try lvs_result.deviceless.notesOf(run_arena, strings, &layout, &ref_graph);
+    out.lvs_notes = try lvs_result.notes.notesOf(run_arena, strings, &layout, &ref_graph, traced.spread);
     if (traced.verdict == .mismatch) {
         // The instances a mismatch left whole and unpaired, named by the
         // flattening's placements (catalog LVS-017).

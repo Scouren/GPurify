@@ -11,7 +11,8 @@
 //!
 //! Contents:
 //! - `pub const CompareOptions = struct`
-//! - `pub const Traced = struct`, `deinit(t: *Traced, gpa: Allocator) void`, `referenceRowsOf(t: *const Traced, device: u32) []const u32`,
+//! - `pub const Traced = struct`, `deinit(t: *Traced, gpa: Allocator) void`, `foundMate(t: *const Traced) []const u32`,
+//!   `referenceRowsOf(t: *const Traced, device: u32) []const u32`,
 //!   `layoutRowsOf(t: *const Traced, device: u32) []const u32`, `pub const unpaired: u32`
 //! - `pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Graph, options: CompareOptions, controls: *const LvsControls, out: *Traced) Allocator.Error!void`
 
@@ -39,7 +40,9 @@ const ParamNames = reduce.ParamNames;
 const Merges = reduce.Merges;
 const refine = @import("refine/root.zig");
 const Partition = refine.Partition;
-const interpretInto = @import("interpret.zig").interpretInto;
+const interpret = @import("interpret.zig");
+const interpretInto = interpret.interpretInto;
+const locate = @import("locate/root.zig");
 
 /// How to run a comparison. The default is 1000 rounds, a 2 % tolerance and
 /// no parameter names; the engine takes the tolerance from the deck's `lvs
@@ -58,9 +61,12 @@ pub const CompareOptions = struct {
     strings: ?*const StrTable = null,
     /// Which parameters are `W`, `L`, `nf`, `m`, the diffusions...
     params: ParamNames = .{},
+    /// The most times a mismatch's unpaired nodes are gone through for
+    /// partners near the error (locate/root.zig).
+    max_sweeps: u32 = locate.max_sweeps,
 };
 
-/// A reduced node `Traced.reference_mate` pairs with nothing.
+/// A reduced node a pairing of `Traced` pairs with nothing.
 pub const unpaired: u32 = std.math.maxInt(u32);
 
 /// What `compareTraced` concluded.
@@ -88,9 +94,20 @@ pub const Traced = struct {
     /// `reference_mate[n]` (numbered alike), or `unpaired`. Empty when the
     /// comparison did not conclude.
     reference_mate: std.ArrayList(u32) = .empty,
+    /// The pairing `found` was read from, numbered the same, where a
+    /// mismatch's is another one: it names the error, and decides nothing.
+    near_mate: std.ArrayList(u32) = .empty,
+    /// `max_sweeps` ran out: the findings are refinement's own, which an
+    /// error may have spread through.
+    spread: bool = false,
 
     pub fn deinit(t: *Traced, gpa: Allocator) void {
-        inline for (@typeInfo(Traced).@"struct".field_names) |f| if (comptime !std.mem.eql(u8, f, "verdict")) @field(t, f).deinit(gpa);
+        inline for (@typeInfo(Traced).@"struct".field_names) |f| if (comptime !std.mem.eql(u8, f, "verdict") and !std.mem.eql(u8, f, "spread")) @field(t, f).deinit(gpa);
+    }
+
+    /// `near_mate` where there is one, else `reference_mate`.
+    pub fn foundMate(t: *const Traced) []const u32 {
+        return if (t.near_mate.items.len != 0) t.near_mate.items else t.reference_mate.items;
     }
 
     pub fn referenceRowsOf(t: *const Traced, device: u32) []const u32 {
@@ -135,8 +152,10 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     options.params.gates = options.params.gates or controls.recognize_gates;
     options.params.rules = .{ .reduce = controls.reduce, .merge = controls.merge, .series_first = controls.reduction_priority == .series };
     out.verdict = .match;
+    out.spread = false;
     out.found.clearRetainingCapacity();
     out.reference_mate.clearRetainingCapacity();
+    out.near_mate.clearRetainingCapacity();
     const names = options.params;
     const values: [2]?StrId = .{ names.values[0], names.values[1] };
     var w: Work = .{};
@@ -229,6 +248,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
         try modelsAside(gpa, &w, options, controls, users_only, out);
     }
+    if (out.verdict == .mismatch) try nearError(gpa, &w, options, controls, users_only, out);
     if (out.verdict == .mismatch) controls_mod.reportRoles(out.found.items, &w.reference, controls);
 }
 
@@ -289,7 +309,7 @@ fn unpairedOnBothSides(found: []const Discrepancy) bool {
 
 /// The comparison again with devices of one kind in one class, models
 /// aside. When that pairs every node and the only differences are pairs of
-/// different models, those pairs replace the report, each a
+/// different models, that pairing and those pairs replace the report, each a
 /// `model_mismatch` (catalog LVS-013, KLayout's "identified but have
 /// different device classes"). Either way the verdict is a mismatch.
 fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
@@ -301,8 +321,37 @@ fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *con
     if (!settled) return;
     var found: std.ArrayList(Discrepancy) = .empty;
     defer found.deinit(gpa);
-    const v = try interpretInto(gpa, &w.layout, &w.reference, &partition, options.param_tolerance, options.params, controls, &found, null);
+    var mate: std.ArrayList(u32) = .empty;
+    defer mate.deinit(gpa);
+    const v = try interpretInto(gpa, &w.layout, &w.reference, &partition, options.param_tolerance, options.params, controls, &found, &mate);
     if (v != .mismatch) return;
     for (found.items) |d| if (d != .model_mismatch) return;
     std.mem.swap(std.ArrayList(Discrepancy), &out.found, &found);
+    std.mem.swap(std.ArrayList(u32), &out.near_mate, &mate);
+}
+
+/// The findings again from a pairing that keeps an error where it is
+/// (locate/root.zig), when that leaves fewer of them; the verdict stays. It
+/// says nothing when it finds none, as every node then has its partner and
+/// refinement only did not get that far.
+fn nearError(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
+    if (out.found.items.len < 2) return;
+    const layout_nodes = w.layout.deviceCount() + w.layout.netCount();
+    var mate: std.ArrayList(u32) = .empty;
+    defer mate.deinit(gpa);
+    if (users_only) swapNames(w);
+    const done = try locate.matesInto(gpa, .{ .layout = &w.layout, .reference = &w.reference, .split = layout_nodes, .names = options.params, .controls = controls, .seeds = w.seeds.items, .models_aside = controls.subtypes == .loose }, options.param_tolerance, options.max_sweeps, &mate);
+    if (users_only) swapNames(w);
+    out.spread = !done;
+    if (!done) return;
+    for (mate.items[0..layout_nodes]) |*m| if (m.* != locate.unpaired) {
+        m.* -= layout_nodes;
+    };
+    var found: std.ArrayList(Discrepancy) = .empty;
+    defer found.deinit(gpa);
+    try interpret.matesInto(gpa, &w.layout, &w.reference, mate.items[0..layout_nodes], mate.items[layout_nodes..], options.param_tolerance, options.params, controls, &found);
+    if (found.items.len == 0 or found.items.len >= out.found.items.len) return;
+    std.mem.swap(std.ArrayList(Discrepancy), &out.found, &found);
+    out.near_mate.clearRetainingCapacity();
+    try out.near_mate.appendSlice(gpa, mate.items[layout_nodes..]);
 }

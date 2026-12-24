@@ -78,6 +78,10 @@ Not compared: a parameter the reference card leaves out, whatever the layout mea
 
 ## Where a difference shows up
 
+Refinement alone would spread one error over the whole circuit. A net with one terminal too many no longer looks like its partner, a round later neither do the devices on it, and through the supplies everything follows. So when the netlists differ, GPurify pairs them a second time for the report. It starts from the devices and nets that nothing else resembles, and goes from each pair to its neighbours: two devices, or two nets, are paired when they alone hang on the same paired neighbours by the same terminals. Only what this leaves may pair with a difference in size, in model or in some of its connections: with the partner that hangs on most of the same neighbours. Pairs in conflict are then taken back once more and paired again from the rest. A name is a hint: it pairs two nets only when they look alike as well. A size or a model that only one side has is no difference to start with, so a netlist whose sizes are all wrong still pairs.
+
+The report is made from this second pairing when it has fewer rows than the first. The verdict is always the first one's: a mismatch stays a mismatch.
+
 Read a mismatch from the kind of difference it lists.
 
 A parameter outside its tolerance is the most local report. The devices pair by their wiring, and only that pair is reported. In a chain of three inverters whose reference states 0.3 µm for the last pfet's length, the report names that one pair:
@@ -94,11 +98,11 @@ lvs: Mismatch([ParameterMismatch { layout_device: 5, ref_device: 5, param: "l", 
 
 The layout's sixth device, its 0.15 µm pfet, pairs with the reference's sixth and differs from it in `l`.
 
-A wrong connection changes the circuit's shape. One terminal on the wrong net changes the fanout of two nets: the net it should reach and the net it does reach. Those two nets have no partner with the same neighbours, so they are reported as `lvs.unpaired_net` on each side. The device whose terminal moved still pairs by its other terminals, and reports that terminal as `lvs.terminal_mismatch`. Everything else pairs. So look at the two unpaired nets: the wrong connection runs between them.
+A wrong connection changes the circuit's shape. One terminal on the wrong net changes two nets: the net it should reach and the net it does reach. Both still pair by their other terminals, and so does the device. It reports the terminal twice as `lvs.terminal_mismatch`, once for each of the two nets. Everything else pairs. So look at that terminal: the wrong connection runs between the two nets. A net that an open or a short leaves too many of on one side is `lvs.unpaired_net`.
 
-![Two inverter chains: the reference's last pfet gate on n6, the layout's on n7; nets n6 and n7 marked as the unpaired pair](../diagrams/how-lvs-matches-3.svg)
+![Two inverter chains: the reference's last pfet gate on n6, the layout's on n7; nets n6 and n7 marked as the two the gate is reported for](../diagrams/how-lvs-matches-3.svg)
 
-A missing or extra device leaves its model's class one short on one side. It is reported as `lvs.unpaired_device`, and the nets it alone touched as `lvs.unpaired_net`. Where several devices of the model look alike, the report adds a `lvs.class_imbalance`: the class of look-alike devices has a different size on each side, and GPurify cannot say which one is extra.
+A missing or extra device leaves its model's class one short on one side. It is reported as `lvs.unpaired_device`, and the nets it alone touched as `lvs.unpaired_net`. Where several devices of the model look alike, any one of them may be the one named.
 
 A device of the wrong model, wired as its counterpart, is reported once as `lvs.model_mismatch` naming both models.
 

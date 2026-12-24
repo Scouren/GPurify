@@ -153,12 +153,15 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
         },
     };
     var traced: lvs.Traced = .{ .verdict = compared.verdict };
-    for (compared.traced) |t| try traced.found.appendSlice(run_arena, t.found.items);
+    for (compared.traced) |t| {
+        try traced.found.appendSlice(run_arena, t.found.items);
+        traced.spread = traced.spread or t.spread;
+    }
     out.lvs = traced;
     out.lvs_mode = how.mode;
     out.lvs_cells = compared;
     // Row 0 is the top; a cell it keeps whole is a device of its graph.
-    out.lvs_notes = try lvs_result.deviceless.notesOf(run_arena, &loaded.strings, &compared.layout[0].g, &compared.reference[0].g);
+    out.lvs_notes = try lvs_result.notes.notesOf(run_arena, &loaded.strings, &compared.layout[0].g, &compared.reference[0].g, traced.spread);
     if (traced.verdict == .mismatch) try lvs.records.recordDiscrepancies(run_arena, traced.found.items, &loaded.strings, &out.violations);
     if (how.report and traced.verdict != .inconclusive) {
         out.lvs_report = .{};

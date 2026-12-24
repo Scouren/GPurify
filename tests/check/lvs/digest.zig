@@ -7,7 +7,9 @@
 //! permuted twin, every other one perturbed, then chains and a differential
 //! pair against themselves. The hashes are Rust's, last moved when unsized
 //! transistors in parallel began to keep their count in `m` (testing-plan
-//! F83): 186 of 325 verdicts match.
+//! F83): 186 of 325 verdicts match. They lock refinement's own report, so
+//! the search near the error is off; a second comparison with it on must
+//! reach the same verdict in no more rows.
 
 const std = @import("std");
 const testing = std.testing;
@@ -36,9 +38,14 @@ fn fold(d: *Digests, r: *const common.Result) !void {
 }
 
 fn run(d: *Digests, layout: *const Graph, reference: *const Graph) !void {
-    var r = try common.compare(layout, reference, .{});
+    var r = try common.compare(layout, reference, .{ .max_sweeps = 0 });
     defer r.deinit(gpa);
     try fold(d, &r);
+    var near = try common.compare(layout, reference, .{});
+    defer near.deinit(gpa);
+    try testing.expectEqual(r.verdict, near.verdict);
+    try testing.expect(near.found.items.len <= r.found.items.len and !near.spread);
+    try testing.expectEqual(r.found.items.len == 0, near.found.items.len == 0);
 }
 
 /// Every verdict of the seeded corpus, folded as Rust's `seeded_corpus`
