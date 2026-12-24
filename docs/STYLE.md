@@ -183,6 +183,11 @@ line of its own. After the excerpt, write one sentence that names the place, the
 the limit. Show JSON only where a page is about JSON. If the tool prints the wrong thing, write what
 it should print, in the same format, and say so in the issue.
 
+**Drawn examples.** An excerpt with a violation on a shape has its layout in
+`docs/examples/<page>.txt`, and `zig build test-cli` runs it: every line you keep must be a line the
+run prints, in that order. The grammar is at the top of `src/cli/tests/examples.zig`. In an example
+on a shipped deck, cut the count of clean rules: it changes with every rule the deck gains.
+
 **Notes and warnings.** Use GitHub alert syntax: a plain Markdown blockquote that mdBook 0.5 and
 GitHub both render as a callout. Use only `NOTE` and `WARNING`, at most one per entry, and never for
 steps or for anything the reader must know. Use `WARNING` when a clean result can mislead.

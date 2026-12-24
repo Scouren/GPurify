@@ -238,7 +238,7 @@ rules:
   m2.s: ran, examined 1 shapes, found 1 violations
 ...
 violations: 1
-  m2.s error layer met2 at (15050 nm, 12500 nm) measured 100 nm against limit 200 nm on shape 1 and shape 2
+  m2.s error layer met2 at (15050 nm, 12500 nm) measured 100 nm against limit 200 nm on shape 0 and shape 1
 ...
 ```
 

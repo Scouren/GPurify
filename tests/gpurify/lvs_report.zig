@@ -10,7 +10,7 @@
 //! - `pub fn runReport(arena, deck, layout, reference, mode) !gpurify.Run`
 //! - tests: counts against a walk of the drawn circuit, fix once against
 //!   the flat reference's report, the report's sections and bytes, early
-//!   LVS's three cases
+//!   LVS's three cases, a comparison without a device
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -295,5 +295,80 @@ test "early: blocks by name and pins, top-level parameters left out, swapped por
         try gpurify.@"export".text.writeVerdict(&stdout.writer, &early.loaded.strings, early.outputs.lvs.?.verdict, early.outputs.lvs.?.found.items, &.{}, true);
         try testing.expect(std.mem.startsWith(u8, stdout.written(), "lvs (early): "));
         try testing.expect(std.mem.find(u8, stdout.written(), "device parameters") != null);
+    }
+}
+
+test "a comparison with no device on either side says so, and which reference ports no net is labelled as" {
+    // Oracle: by hand, a fill cell as gf180mcu's: two rails labelled VDD
+    // and VSS, a subcircuit with the ports VDD, VNW, VPW and VSS and
+    // nothing in it. Of the four, VNW and VPW are on no label; with the
+    // two dropped from the subcircuit none is missing; with a transistor
+    // on either side there is no note. The same flat and cell by cell.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var rails: Layout = .{};
+    for ([_][]const u8{ "VSS", "vdd" }, 0..) |name, k| {
+        const y: i64 = 2000 * @as(i64, @intCast(k));
+        try rails.rect(arena, "met2", 0, y, 3000, y + 200);
+        try rails.label(arena, "met2_label", 100, y + 100, name);
+    }
+    const alone = "neither the layout nor the reference has a device to compare, so nothing but the ports was compared";
+    const missing = "no net of the layout is labelled as these reference ports: VNW, VPW";
+    const one = try Circuit.init(arena, 3, &.{Dev.mos(.n, 0, 1, 2)});
+    const drawn = try circuit.draw(arena, &one);
+    const fill = ".subckt TOP VDD VNW VPW VSS\n.ends\n";
+    const Case = struct { layout: *const Layout, reference: []const u8, notes: []const []const u8 };
+    const cases = [_]Case{
+        .{ .layout = &rails, .reference = fill, .notes = &.{ alone, missing } },
+        .{ .layout = &rails, .reference = ".subckt TOP VDD VSS\n.ends\n", .notes = &.{alone} },
+        .{ .layout = &rails, .reference = try circuit.spice(arena, &one), .notes = &.{} },
+        .{ .layout = &drawn, .reference = fill, .notes = &.{} },
+    };
+    for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| for (cases) |case| {
+        const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), case.layout, case.reference, .full);
+        try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+        try testing.expectEqualDeep(case.notes, r.outputs.lvs_notes);
+        var text: std.Io.Writer.Allocating = .init(arena);
+        var json: std.Io.Writer.Allocating = .init(arena);
+        const header: gpurify.@"export".lvs_report.Header = .{ .layout = "a.gds", .reference = "a.spice" };
+        try gpurify.@"export".lvs_report.writeText(&text.writer, header, &r.outputs.lvs_report.?, &r.loaded.strings);
+        try gpurify.@"export".lvs_report.writeJson(&json.writer, header, &r.outputs.lvs_report.?, &r.loaded.strings);
+        for (case.notes) |note| {
+            try testing.expect(std.mem.find(u8, text.written(), try std.fmt.allocPrint(arena, "\nlvs note: {s}\n", .{note})) != null);
+            try testing.expect(std.mem.find(u8, json.written(), note) != null);
+        }
+        try testing.expectEqual(case.notes.len != 0, std.mem.find(u8, json.written(), "],\"lvs_notes\":[\"neither") != null);
+        _ = try std.json.parseFromSliceLeaky(std.json.Value, arena, json.written(), .{});
+    };
+}
+
+test "a search for what is near the error that is given up says so, flat and cell by cell" {
+    // Oracle: by hand. A chain of transistors, each with its gate and source
+    // on the last one's drain, and each sized as its partner is not: a wrong
+    // size pairs only beside a pair, so the search takes a step a transistor
+    // from either end. Sixty are within its bound, and there is no note; six
+    // hundred need more steps than it has, and one note states the bound. A
+    // mismatch every time.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const bound = try std.fmt.allocPrint(arena, "gone through {d} times without an end", .{lvs.locate.max_sweeps});
+    for ([_]u32{ 60, 600 }) |stages| {
+        var sides: [2]Circuit = undefined;
+        for (&sides, [_][2]i64{ .{ 1500, 1000 }, .{ 1000, 1500 } }) |*side, widths| {
+            const devs = try arena.alloc(Dev, stages);
+            for (devs, 0..) |*dev, i| dev.* = Dev.mos(.n, i, i, i + 1).sized(widths[@intFromBool(i % 3 == 0)], 150);
+            side.* = try Circuit.init(arena, stages + 1, devs);
+            @memset(side.ports, false);
+        }
+        const drawn = try circuit.draw(arena, &sides[1]);
+        for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| {
+            const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, try circuit.spice(arena, &sides[0]), .full);
+            try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+            try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.outputs.lvs.?.verdict));
+            try testing.expectEqual(@as(usize, @intFromBool(stages == 600)), r.outputs.lvs_notes.len);
+            for (r.outputs.lvs_notes) |note| try testing.expect(std.mem.find(u8, note, bound) != null);
+        }
     }
 }

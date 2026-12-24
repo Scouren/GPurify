@@ -3,7 +3,8 @@
 //! copy from the next. A copy is a two-input NAND and an inverter; each
 //! transistor's width is one of three, so most copies share a size with many
 //! others and the ones that decide stand several devices apart. The answer is
-//! known by construction: the reference is the layout's list in another order.
+//! known by construction: the reference is the layout's list in another order,
+//! and in the last test with one transistor more.
 
 const std = @import("std");
 const testing = std.testing;
@@ -30,6 +31,8 @@ const Form = struct {
     stack_down: bool = false,
     /// Sources and drains exchanged, a copy's devices last to first.
     reversed: bool = false,
+    /// A device left out, by the row it would have in a plain list.
+    without: ?usize = null,
 };
 
 // ---- private ----
@@ -52,7 +55,7 @@ fn circuit(copy: *const [copies]Widths, order: *const [copies]u32, form: Form) !
     const vdd = 1;
     var b = common.GraphBuilder.init(2 + 5 * copies);
     defer b.deinit();
-    for (order) |c| {
+    for (order, 0..) |c, at| {
         const x = 2 + 5 * c;
         const y, const k, const o, const q = .{ x + 1, x + 2, x + 3, x + 4 };
         const top, const bottom = if (form.stack_down) .{ y, x } else .{ x, y };
@@ -66,6 +69,7 @@ fn circuit(copy: *const [copies]Widths, order: *const [copies]u32, form: Form) !
         };
         for (0..6) |i| {
             const d = if (form.reversed) 5 - i else i;
+            if (form.without == 6 * at + d) continue;
             // The transistor on each input keeps its own width.
             const w = copy[c][if (form.stack_down and d < 2) 1 - d else d];
             var t = [3]common.T{ devices[d][0], devices[d][1], devices[d][2] };
@@ -313,4 +317,46 @@ test "sizes joined by a run of others part no pair that agrees" {
         defer r.deinit(gpa);
         try common.expectMatch(&r);
     }
+}
+
+test "a transistor missing from one of many look-alikes is one row" {
+    // Oracle: construct-from-answer: the layout is the reference without one
+    // transistor, so that one alone has no partner. The copies are told
+    // apart by their sizes; then, all of one size, by the names of their
+    // nets; then by nothing, as the only names are wrong: in the layout each
+    // copy's input has the name of the next one's output and the other way
+    // round, which look nothing alike.
+    for (0..12) |seed| for (std.enums.values(enum { sizes, names, wrong_names })) |by| {
+        errdefer std.debug.print("seed {d} by {t}\n", .{ seed, by });
+        var rng: Rng = .init(seed);
+        const copy = if (by == .sizes) widths(&rng) else @as([copies]Widths, @splat(.{ 0.42e-6, 0.42e-6, 0.64e-6, 0.64e-6, 0.42e-6, 0.64e-6 }));
+        const order = inOrder();
+        const other = shuffled(&rng);
+        const without = 6 * rng.below(copies) + seed % 6;
+        var a = try circuit(&copy, &order, .{ .without = without });
+        defer a.deinit(gpa);
+        var b = try circuit(&copy, &other, .{});
+        defer b.deinit(gpa);
+        if (by == .names) for (a.net_name.items, b.net_name.items, 0..) |*x, *y, n| {
+            x.* = common.id(@intCast(1000 + n));
+            y.* = x.*;
+        };
+        if (by == .wrong_names) for (0..copies) |c| {
+            const in, const out = .{ 2 + 5 * c, 2 + 5 * ((c + 1) % copies) + 4 };
+            b.net_name.items[in] = common.id(@intCast(1000 + in));
+            b.net_name.items[out] = common.id(@intCast(1000 + out));
+            a.net_name.items[in] = b.net_name.items[out];
+            a.net_name.items[out] = b.net_name.items[in];
+        };
+        var r = try common.compare(&a, &b, options(1e-6));
+        defer r.deinit(gpa);
+        const found = try common.discrepancies(&r);
+        errdefer for (found[0..@min(found.len, 8)]) |d| std.debug.print("  {any}\n", .{d});
+        try testing.expectEqual(1, found.len);
+        const missing = r.referenceRowsOf(found[0].unpaired_device.device)[0];
+        try testing.expectEqual(.reference, found[0].unpaired_device.side);
+        const at = 6 * other[missing / 6] + missing % 6;
+        // Copies that are twins but for it may trade places.
+        if (by == .names) try testing.expectEqual(without, at) else try testing.expectEqual(copy[without / 6][without % 6], copy[at / 6][at % 6]);
+    };
 }

@@ -1,6 +1,6 @@
 //! One FastCap 2.0 run: panels written as its `.qui` input, the tool run,
 //! its printed Maxwell matrix read back in fF. Shared by the differentials
-//! (fastcap.zig, ../gpurify/fastcap_3d.zig, ../gpurify/fastcap_fringe.zig),
+//! (fastcap.zig, ../gpurify/fastcap_3d.zig, fastcap_fringe.zig, fastcap_mim.zig),
 //! which choose the panels.
 //!
 //! Coordinates are written in µm, which FastCap reads as metres, so its
@@ -13,7 +13,7 @@
 //! M[real][real] − M[real][image]`.
 //!
 //! Contents:
-//! - `pub const Input = struct`, `init`, `quad`, `tri`: the panels
+//! - `pub const Input = struct`, `init`, `quad`, `tri`, `box`: the panels
 //! - `pub const Interface = struct`, `init`, `quad`: a face between two dielectrics
 //! - `pub fn solve(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, k: f64, order: u8) ![]f64`
 //! - `pub fn solveCoated(a: Allocator, dir: std.Io.Dir, name: []const u8, input: *Input, faces: []Interface, k: f64, order: u8) ![]f64`
@@ -48,6 +48,30 @@ pub const Input = struct {
     /// A triangular panel of conductor `net`, corners in µm.
     pub fn tri(in: *Input, net: u32, corners: [3][3]f64) !void {
         try in.panel('T', net, &corners);
+    }
+
+    /// The six faces of the box `lo` to `hi`, nm, of conductor `net`, in
+    /// equal panels of at most `h` nm a side.
+    pub fn box(in: *Input, net: u32, lo: [3]f64, hi: [3]f64, h: f64) !void {
+        assert(h > 0);
+        for (0..3) |axis| for ([_]f64{ lo[axis], hi[axis] }) |plane| {
+            const u = (axis + 1) % 3;
+            const v = (axis + 2) % 3;
+            assert(hi[axis] > lo[axis]);
+            const nu: usize = @intFromFloat(@ceil((hi[u] - lo[u]) / h - 1e-9));
+            const nv: usize = @intFromFloat(@ceil((hi[v] - lo[v]) / h - 1e-9));
+            const du = (hi[u] - lo[u]) / @as(f64, @floatFromInt(nu));
+            const dv = (hi[v] - lo[v]) / @as(f64, @floatFromInt(nv));
+            for (0..nu) |iu| for (0..nv) |iv| {
+                var corner: [4][3]f64 = undefined;
+                for (&corner, [_][2]usize{ .{ 0, 0 }, .{ 1, 0 }, .{ 1, 1 }, .{ 0, 1 } }) |*c, d| {
+                    c[axis] = plane / 1e3;
+                    c[u] = (lo[u] + @as(f64, @floatFromInt(iu + d[0])) * du) / 1e3;
+                    c[v] = (lo[v] + @as(f64, @floatFromInt(iv + d[1])) * dv) / 1e3;
+                }
+                try in.quad(net, corner);
+            };
+        };
     }
 
     fn panel(in: *Input, card: u8, net: u32, corners: []const [3]f64) !void {

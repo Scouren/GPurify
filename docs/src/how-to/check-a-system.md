@@ -56,10 +56,10 @@ XB mid out RB
    ```text
    rules:
      system.unbonded_bump: ran, examined 2 shapes, found 0 violations
-     system.multi_bonded_bump: ran, examined 2 shapes, found 0 violations
      system.bump_offset: ran, examined 1 shapes, found 0 violations
      system.open: ran, examined 4 shapes, found 0 violations
      system.short: ran, examined 4 shapes, found 0 violations
+     system.multi_bonded_bump: ran, examined 2 shapes, found 0 violations
      system.die_mismatch: ran, examined 2 shapes, found 0 violations
    violations: 0
    summary:
@@ -83,7 +83,6 @@ XB mid out RB
    ```text
    rules:
      system.unbonded_bump: ran, examined 2 shapes, found 0 violations
-     system.multi_bonded_bump: ran, examined 2 shapes, found 0 violations
      system.bump_offset: ran, examined 1 shapes, found 1 violations
    ...
    violations: 1
@@ -110,7 +109,7 @@ XB mid out RB
    | `system.die_mismatch` | A die whose extraction alone does not match its own subcircuit of the system netlist: the fault is inside that die, not in the bonds. Measured as the number of discrepancies; the row names the die. |
    | `system.esd_d2d`, `system.esd_package`, `system.esd_iec` | A bump or package pin with no clamp path to a power and a ground rail (step 5). |
 
-   When the dies come apart, every device and net that crosses the bond fails to pair, so expect `lvs.unpaired_device` and `lvs.unpaired_net` rows beside the `system.unbonded_bump` that causes them. Fix the bump first.
+   When the dies come apart, every net that crosses the bond comes apart, so expect `lvs.unpaired_net` and `lvs.terminal_mismatch` rows beside the `system.unbonded_bump` that causes them. Fix the bump first.
 
 5. To check ESD protection across the assembly, add three things to the system file: a `"package"` face (`{"die": ..., "layer": ...}`, the layer whose bumps are the package pins), an `"esd"` section, and an `"intent"` file on each die whose supplies are the rails. The `esd` section lists `clamps`, the device models that count as a clamp, and optionally `system_pins` with the `system_clamps` that must protect them.
 

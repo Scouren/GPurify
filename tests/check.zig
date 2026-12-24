@@ -5,6 +5,7 @@ test {
     _ = @import("check/import_order.zig");
     _ = @import("check/report_measurement.zig");
     _ = @import("check/report_rule_run.zig");
+    _ = @import("check/spared.zig");
     _ = @import("check/report_violation_table.zig");
     _ = @import("check/proximity_distance.zig");
     _ = @import("check/proximity_pairs.zig");
@@ -70,6 +71,7 @@ test {
     _ = @import("check/lvs/gates.zig");
     _ = @import("check/lvs/rules.zig");
     _ = @import("check/lvs/filters.zig");
+    _ = @import("check/lvs/near_error.zig");
     _ = @import("check/lvs/sizes.zig");
     _ = @import("check/lvs/stacks.zig");
     _ = @import("check/lvs/names.zig");

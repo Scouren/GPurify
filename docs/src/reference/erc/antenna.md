@@ -88,7 +88,7 @@ gpurify erc par.gds --deck a1.deck
 rules:
   ar.met1: ran, examined 2 shapes, found 1 violations
 violations: 1
-  ar.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 16
+  ar.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 0
 ...
 ```
 
@@ -169,7 +169,7 @@ gpurify erc par.gds --deck a2.deck
 rules:
   ar.met1.side: ran, examined 2 shapes, found 1 violations
 violations: 1
-  ar.met1.side error layer gate at (1000 nm, 500 nm) measured 73.5 against limit 50 on shape 16
+  ar.met1.side error layer gate at (1000 nm, 500 nm) measured 73.5 against limit 50 on shape 0
 ...
 ```
 
@@ -253,7 +253,7 @@ gpurify erc car.gds --deck a3.deck
 rules:
   car.met2: ran, examined 2 shapes, found 1 violations
 violations: 1
-  car.met2 error layer gate at (1000 nm, 500 nm) measured 72.5 against limit 70 on shape 15
+  car.met2 error layer gate at (1000 nm, 500 nm) measured 72.5 against limit 70 on shape 0
 ...
 ```
 
@@ -343,7 +343,7 @@ gpurify erc car.gds --deck a4.deck
 rules:
   cum.via1: ran, examined 2 shapes, found 1 violations
 violations: 1
-  cum.via1 error layer gate at (1000 nm, 500 nm) measured 72.95 against limit 70 on shape 15
+  cum.via1 error layer gate at (1000 nm, 500 nm) measured 72.95 against limit 70 on shape 0
 ...
 ```
 
@@ -430,8 +430,8 @@ gpurify erc diode.gds --deck a5.deck
 rules:
   egar.met1: ran, examined 2 shapes, found 2 violations
 violations: 2
-  egar.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 17 fix 3000000 nm^2
-  egar.met1 error layer gate at (1000 nm, 10500 nm) measured 70 against limit 50 on shape 18 fix 2000000 nm^2
+  egar.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 0 fix 3000000 nm^2
+  egar.met1 error layer gate at (1000 nm, 10500 nm) measured 70 against limit 50 on shape 1 fix 2000000 nm^2
 ...
 ```
 
@@ -516,8 +516,8 @@ gpurify erc diode.gds --deck a6.deck
 rules:
   mf.met1: ran, examined 2 shapes, found 2 violations
 violations: 2
-  mf.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 5 on shape 17
-  mf.met1 error layer gate at (1000 nm, 10500 nm) measured 9.090909090909092 against limit 5 on shape 18
+  mf.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 5 on shape 0 fix 1900000 nm^2
+  mf.met1 error layer gate at (1000 nm, 10500 nm) measured 9.090909090909092 against limit 5 on shape 1 fix 900000 nm^2
 ...
 ```
 
@@ -595,8 +595,8 @@ gpurify erc diode.gds --deck a7.deck
 rules:
   pwl.met1: ran, examined 2 shapes, found 2 violations
 violations: 2
-  pwl.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 17 fix 2000000 nm^2
-  pwl.met1 error layer gate at (1000 nm, 10500 nm) measured 100 against limit 60 on shape 18 fix 1000000 nm^2
+  pwl.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 0 fix 2000000 nm^2
+  pwl.met1 error layer gate at (1000 nm, 10500 nm) measured 100 against limit 60 on shape 1 fix 1000000 nm^2
 ...
 ```
 
@@ -679,7 +679,7 @@ rules:
   Ant.b: ran, examined 1 shapes, found 1 violations
   Ant.e: ran, examined 2 shapes, found 0 violations
 violations: 1
-  Ant.b error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 17
+  Ant.b error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 0
 ...
 ```
 
@@ -738,7 +738,7 @@ gpurify drc dsize.gds --deck a9.deck
 rules:
   Ant.g: ran, examined 3 shapes, found 1 violations
 violations: 1
-  Ant.g error layer ant_marked at (250 nm, 100 nm) measured 100000 nm^2 against limit 160000 nm^2 on shape 8
+  Ant.g error layer ant_marked at (250 nm, 100 nm) measured 100000 nm^2 against limit 160000 nm^2 on shape 0
 ...
 ```
 
@@ -793,8 +793,8 @@ rules:
   Ant.h: ran, examined 1 shapes, found 1 violations
   Ant.i: ran, examined 1 shapes, found 1 violations
 violations: 2
-  Ant.h error layer dantenna_nw at (3000 nm, 1000 nm) measured 1000000 nm^2 against limit 0 nm^2 on shape 12
-  Ant.i error layer dpantenna_pw at (6000 nm, 1000 nm) measured 1000000 nm^2 against limit 0 nm^2 on shape 15
+  Ant.h error layer dantenna_nw at (3000 nm, 1000 nm) measured 1000000 nm^2 against limit 0 nm^2 on shape 0
+  Ant.i error layer dpantenna_pw at (6000 nm, 1000 nm) measured 1000000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -861,7 +861,7 @@ rules:
   ANT.14: ran, examined 1 shapes, found 1 violations
   ANT.15: ran, examined 1 shapes, found 0 violations
 violations: 1
-  ANT.14 error layer mim at (1000 nm, 1000 nm) measured 405.27 against limit 400 on shape 3
+  ANT.14 error layer mim at (1000 nm, 1000 nm) measured 405.27 against limit 400 on shape 0
 ...
 ```
 
@@ -932,8 +932,8 @@ rules:
   ANT.2: ran, examined 1 shapes, found 1 violations
   ANT.2.DG: ran, examined 1 shapes, found 1 violations
 violations: 2
-  ANT.2 error layer gate_thin at (1000 nm, 500 nm) measured 100 against limit 80 on shape 11
-  ANT.2.DG error layer gate_thick at (1000 nm, -2500 nm) measured 100 against limit 80 on shape 12
+  ANT.2 error layer gate_thin at (1000 nm, 500 nm) measured 100 against limit 80 on shape 0
+  ANT.2.DG error layer gate_thick at (1000 nm, -2500 nm) measured 100 against limit 80 on shape 0
 ...
 ```
 
@@ -999,7 +999,7 @@ gpurify erc diode.gds --deck a13.deck
 rules:
   ar.met1: ran, examined 1 shapes, found 1 violations
 violations: 1
-  ar.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 17
+  ar.met1 error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 0
 ...
 ```
 
@@ -1211,7 +1211,7 @@ gpurify erc diode.gds --deck a15.deck
 rules:
   Ant.d: ran, examined 2 shapes, found 2 violations
 violations: 2
-  Ant.d error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 17 fix 2000000 nm^2
+  Ant.d error layer gate at (1000 nm, 500 nm) measured 100 against limit 50 on shape 0 fix 2000000 nm^2
 ...
 ```
 

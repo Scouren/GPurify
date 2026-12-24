@@ -81,8 +81,8 @@ gpurify erc sleep.gds --deck leakage.deck --intent sleep.json
 rules:
   leak.hiz: ran, examined 2 shapes, found 2 violations
 violations: 2
-  leak.hiz error layer ngate at (6400 nm, 1000 nm) measured 1 against limit 0 on shape 44
-  leak.hiz error layer pgate at (6400 nm, 4000 nm) measured 1 against limit 0 on shape 46
+  leak.hiz error layer ngate at (6400 nm, 1000 nm) measured 1 against limit 0 on shape 1
+  leak.hiz error layer pgate at (6400 nm, 4000 nm) measured 1 against limit 0 on shape 1
 ...
 ```
 
@@ -225,8 +225,8 @@ gpurify erc pair.gds --deck matching.deck
 rules:
   mp.cc: ran, examined 4 shapes, found 2 violations
 violations: 2
-  mp.cc error layer ngate at (5400 nm, 2000 nm) measured 4650 nm against limit 100 nm on shape 40
-  mp.cc error layer ngate at (7600 nm, 2000 nm) measured 100 nm against limit 0 nm on shape 41
+  mp.cc error layer ngate at (5400 nm, 2000 nm) measured 4650 nm against limit 100 nm on shape 2
+  mp.cc error layer ngate at (7600 nm, 2000 nm) measured 100 nm against limit 0 nm on shape 3
 ...
 ```
 
@@ -409,9 +409,9 @@ gpurify erc pad.gds --deck net_type.deck --intent types.json
 rules:
   gp.1: ran, examined 3 shapes, found 3 violations
 violations: 3
-  gp.1 error layer met1 at (1200 nm, 4900 nm) measured 2 against limit 1 on shape 15
-  gp.1 error layer met1 at (1200 nm, 8650 nm) measured 0 against limit 1 on shape 16
-  gp.1 error layer met1 at (3200 nm, 8650 nm) measured 0 against limit 1 on shape 17
+  gp.1 error layer met1 at (1200 nm, 4900 nm) measured 2 against limit 1 on shape 0
+  gp.1 error layer met1 at (1200 nm, 8650 nm) measured 0 against limit 1 on shape 1
+  gp.1 error layer met1 at (3200 nm, 8650 nm) measured 0 against limit 1 on shape 2
 ...
 ```
 
@@ -422,7 +422,7 @@ path at all and measure 0 against 1. The count after `examined` is the number of
 rules:
   pad.gate: ran, examined 4 shapes, found 1 violations
 violations: 1
-  pad.gate error layer met1 at (1200 nm, 4900 nm) measured 1 against limit 0 on shape 10
+  pad.gate error layer met1 at (1200 nm, 4900 nm) measured 1 against limit 0 on shape 1
 ...
 ```
 
@@ -520,7 +520,7 @@ gpurify erc fanout.gds --deck fanout.deck
 rules:
   fo.4: ran, examined 1 shapes, found 1 violations
 violations: 1
-  fo.4 error layer met1 at (1200 nm, 4900 nm) measured 6 against limit 4 on shape 22
+  fo.4 error layer met1 at (1200 nm, 4900 nm) measured 6 against limit 4 on shape 0
 ...
 ```
 

@@ -248,7 +248,7 @@ test "a floorplan-stage run refuses a grid rule over a layer with no shapes, nam
     try testing.expectEqualStrings("floorplan: no shape on met2, via1 yet, so the rule is not clean", early.outputs.refusals.items[0].why);
     // The rules line of docs/src/reference/run-features.md, FLOW-017.
     var text: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".text.writeRuns(&text.writer, &early.loaded.strings, early.outputs.runs.items, early.outputs.refusals.items);
+    try gpurify.@"export".text.writeRuns(&text.writer, &early.loaded.strings, early.outputs.runs.items, early.outputs.refusals.items, early.outputs.spared.items);
     try testing.expectEqualStrings("rules:\n  p2p: refused (floorplan: no shape on met2, via1 yet, so the rule is not clean), examined 1 shapes, found 1 violations\n", text.written());
     try testing.expectEqual(@as(u32, 0), normal.summary.rules_skipped);
     try testing.expectEqual(@as(u32, 1), early.summary.rules_skipped);

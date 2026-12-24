@@ -23,7 +23,6 @@ const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const dbu = @import("dbu.zig");
 const Dbu = dbu.Dbu;
-const DbuArea = dbu.DbuArea;
 const Bbox = @import("bbox.zig").Bbox;
 const ids = @import("ids.zig");
 const LayerId = ids.LayerId;
@@ -32,7 +31,7 @@ const ops = @import("ops.zig");
 const Ring = ops.Ring;
 const selfIntersects = @import("simple.zig").selfIntersects;
 const GeometryStore = @import("store.zig").GeometryStore;
-const index = @import("index.zig");
+const hole_binding = @import("holes.zig");
 
 /// Which edge directions `validateLayer` accepts. A consumer asks for the
 /// widest class it measures exactly: the booleans and derived layers take
@@ -232,19 +231,6 @@ pub const Polygon = struct {
     }
 };
 
-/// `outer_slot` marker for a hole row.
-const not_outer = std.math.maxInt(u32);
-
-const Owned = struct {
-    slot: u32,
-    hole: PolyId,
-
-    fn lessThan(_: void, a: Owned, b: Owned) bool {
-        if (a.slot != b.slot) return a.slot < b.slot;
-        return @backingInt(a.hole) < @backingInt(b.hole);
-    }
-};
-
 const Classified = union(enum) {
     ring: struct { winding: ops.Winding, diagonal: bool, skew: bool },
     defect: Defect,
@@ -292,22 +278,22 @@ pub fn validateLayer(gpa: Allocator, store: *const GeometryStore, layer: LayerId
                 try outers.append(gpa, poly);
             },
             .cw => {
-                slot.* = not_outer;
+                slot.* = hole_binding.not_outer;
                 try holes.append(gpa, poly);
             },
         }
     }
 
     // Pass two: bind each hole to its outer, as (slot, hole) ascending.
-    const owned = try gpa.alloc(Owned, holes.items.len);
+    const owned = try gpa.alloc(hole_binding.Owned, holes.items.len);
     defer gpa.free(owned);
     if (holes.items.len > 0) {
-        if (try bindHoles(gpa, store, layer, outers.items, holes.items, outer_slot, owned)) |orphan| {
+        if (try hole_binding.bindInto(gpa, store, layer, outers.items, holes.items, outer_slot, owned)) |orphan| {
             out.clear();
             return .{ .orphan_hole = orphan };
         }
     }
-    std.mem.sortUnstable(Owned, owned, {}, Owned.lessThan);
+    std.mem.sortUnstable(hole_binding.Owned, owned, {}, hole_binding.Owned.lessThan);
 
     // Pass three: emit one contiguous ring span per polygon, outer first.
     // Every row is one ring, so the columns are sized once, exactly: no
@@ -403,83 +389,6 @@ fn edgeFlags(xs: []const Dbu, ys: []const Dbu) EdgeFlags {
     skew |= @intFromBool(!(same_x or same_y));
     steep |= @intFromBool(!(same_x or same_y or diagonal));
     return .{ .distinct = dup == 0, .rectilinear = skew == 0, .octilinear = steep == 0 };
-}
-
-/// Binds every hole to an outer into `owned`, one row per hole of `holes`.
-/// A reader stores a polygon's holes right after its outer (a GDSII keyhole,
-/// a boolean's result), so the nearest outer row before a hole is its own
-/// when it contains it; where shapes overlap another outer may contain it
-/// too, and a smaller one would steal it. Failing that, the innermost
-/// (smallest-box) outer containing it, a tie keeping the lower row.
-/// Returns the first orphan hole, or null.
-fn bindHoles(gpa: Allocator, store: *const GeometryStore, layer: LayerId, outers: []const PolyId, holes: []const PolyId, outer_slot: []const u32, owned: []Owned) Allocator.Error!?PolyId {
-    const first = store.polysOnLayer(layer).start;
-    const n = outer_slot.len;
-    // Per row: the slot of the nearest outer row before a hole holding it.
-    const own_slot = try gpa.alloc(u32, n);
-    defer gpa.free(own_slot);
-    @memset(own_slot, not_outer);
-    var before: u32 = not_outer;
-    var unowned: usize = 0;
-    for (outer_slot, 0..) |slot, r| {
-        if (slot != not_outer) {
-            before = slot;
-        } else if (before != not_outer and contains(store, outers[before], @fromBackingInt(@intCast(first + r)))) {
-            own_slot[r] = before;
-        } else unowned += 1;
-    }
-    if (unowned == 0) {
-        for (holes, owned) |hole, *o| o.* = .{ .slot = own_slot[@backingInt(hole) - first], .hole = hole };
-        return null;
-    }
-
-    // Distance-zero candidates are every touching pair, and containment
-    // implies touching.
-    var idx: index.SpatialIndex = .empty;
-    defer idx.deinit(gpa);
-    try idx.build(gpa, store, layer);
-    var pairs: std.ArrayList(index.Pair) = .empty;
-    defer pairs.deinit(gpa);
-    try index.candidatePairsInto(gpa, store, &idx, 0, &pairs);
-
-    // Above any real box area (at most 2^82).
-    const best_area = try gpa.alloc(DbuArea, n);
-    defer gpa.free(best_area);
-    @memset(best_area, std.math.maxInt(DbuArea));
-    const best_slot = try gpa.alloc(u32, n);
-    defer gpa.free(best_slot);
-    @memset(best_slot, not_outer);
-    for (pairs.items) |pair| {
-        const ra = @backingInt(pair.a) - first;
-        const rb = @backingInt(pair.b) - first;
-        const a_outer = outer_slot[ra] != not_outer;
-        const b_outer = outer_slot[rb] != not_outer;
-        if (a_outer == b_outer) continue;
-        const outer, const hole, const slot = if (a_outer) .{ pair.a, pair.b, outer_slot[ra] } else .{ pair.b, pair.a, outer_slot[rb] };
-        const hr = @backingInt(hole) - first;
-        if (own_slot[hr] != not_outer or !contains(store, outer, hole)) continue;
-        // Strict `<` over ascending pairs: a tie keeps the lower row.
-        const area = store.polyBbox(outer).area();
-        if (area < best_area[hr]) {
-            best_area[hr] = area;
-            best_slot[hr] = slot;
-        }
-    }
-
-    for (holes, owned) |hole, *o| {
-        const hr = @backingInt(hole) - first;
-        const slot = if (own_slot[hr] != not_outer) own_slot[hr] else best_slot[hr];
-        if (slot == not_outer) return hole;
-        o.* = .{ .slot = slot, .hole = hole };
-    }
-    return null;
-}
-
-/// Whether `outer`'s box holds `hole`'s and its ring holds the hole's first
-/// vertex.
-fn contains(store: *const GeometryStore, outer: PolyId, hole: PolyId) bool {
-    if (!store.polyBbox(outer).contains(store.polyBbox(hole))) return false;
-    return store.polyContainsPoint(outer, store.firstVertex(hole));
 }
 
 // ---- tests ----

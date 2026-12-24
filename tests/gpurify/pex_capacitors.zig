@@ -4,8 +4,7 @@
 //!
 //! Contents:
 //! - `Plates`, `drawn`, `runOf`, `between`, `pairSums`
-//! - the shipped sky130 and ihp_sg13g2 MIMs, against the same metal with no
-//!   MIM drawn; a third net's wire beside the device; the same with LVS run
+//! - the shipped ihp_sg13g2 MIM, against the same metal with no MIM drawn; a third net's wire beside the device; the same with LVS run
 //! - a capacitor's nets field-solved; two placements of one, hierarchical
 
 const std = @import("std");
@@ -37,12 +36,9 @@ const Plates = struct {
     }
 };
 
-/// The gaps are the decks' own rows: met3's top 3631.1 nm to met4's bottom
-/// 4021.1, Metal5's 5580 to TopMetal1's 6430.
-const shipped = [_]Plates{
-    .{ .deck = gpurify.pdks.sky130, .bottom = "met3", .top = "met4", .marker = "capm", .cut = "via3", .cut_nm = 200, .labels = .{ "met3_label", "met4_label" }, .gap_um = 0.390, .k = 4.1 },
-    .{ .deck = gpurify.pdks.ihp_sg13g2, .bottom = "metal5", .top = "topmetal1", .marker = "mim", .cut = "topvia1", .cut_nm = 420, .labels = .{ "metal5_label", "topmetal1_label" }, .gap_um = 0.850, .k = 4.1 },
-};
+/// The deck's own rows: Metal5's top 5580 to TopMetal1's 6430. The deck has
+/// no `MIM` conductor. sky130's plates are ones: sky130_mim.zig.
+const shipped: Plates = .{ .deck = gpurify.pdks.ihp_sg13g2, .bottom = "metal5", .top = "topmetal1", .marker = "mim", .cut = "topvia1", .cut_nm = 420, .labels = .{ "metal5_label", "topmetal1_label" }, .gap_um = 0.850, .k = 4.1 };
 
 /// A deck of three metals with a capacitor of `m2` over `m1`.
 const plain =
@@ -134,21 +130,20 @@ test "a shipped deck's MIM couples its plates once: in its card, not in the netw
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    for (shipped) |p| {
-        const without = try runOf(a, p.deck, try drawn(a, p, false), null, &.{});
-        const with = try runOf(a, p.deck, try drawn(a, p, true), null, &.{});
-        try testing.expectEqual(0, without.extracted.devices.len());
-        try testing.expectEqual(1, with.extracted.devices.len());
-        const plate = p.ff(60);
-        const fringe = between(&without, "TOP", "BOT") - plate;
-        try testing.expect(fringe > 0);
-        const left = between(&with, "TOP", "BOT");
-        try testing.expect(left <= fringe * 0.9 + 1e-9 and left >= fringe * 0.65 - 1e-9);
-        for ([_][2][]const u8{ .{ "W", "BOT" }, .{ "W", "TOP" }, .{ "TOP", "TOP" }, .{ "BOT", "BOT" }, .{ "W", "W" } }) |pair| {
-            try testing.expectApproxEqRel(between(&without, pair[0], pair[1]), between(&with, pair[0], pair[1]), 1e-12);
-        }
-        try testing.expect(between(&with, "W", "BOT") > 0.999 * p.ff(10));
+    const p = shipped;
+    const without = try runOf(a, p.deck, try drawn(a, p, false), null, &.{});
+    const with = try runOf(a, p.deck, try drawn(a, p, true), null, &.{});
+    try testing.expectEqual(0, without.extracted.devices.len());
+    try testing.expectEqual(1, with.extracted.devices.len());
+    const plate = p.ff(60);
+    const fringe = between(&without, "TOP", "BOT") - plate;
+    try testing.expect(fringe > 0);
+    const left = between(&with, "TOP", "BOT");
+    try testing.expect(left <= fringe * 0.9 + 1e-9 and left >= fringe * 0.65 - 1e-9);
+    for ([_][2][]const u8{ .{ "W", "BOT" }, .{ "W", "TOP" }, .{ "TOP", "TOP" }, .{ "BOT", "BOT" }, .{ "W", "W" } }) |pair| {
+        try testing.expectApproxEqRel(between(&without, pair[0], pair[1]), between(&with, pair[0], pair[1]), 1e-12);
     }
+    try testing.expect(between(&with, "W", "BOT") > 0.999 * p.ff(10));
 }
 
 test "the network beside a capacitor does not depend on whether LVS ran" {
@@ -156,9 +151,9 @@ test "the network beside a capacitor does not depend on whether LVS ran" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const p = shipped[0];
+    const p = shipped;
     const alone = try runOf(a, p.deck, try drawn(a, p, true), null, &.{});
-    const both = try runOf(a, p.deck, try drawn(a, p, true), ".subckt TOP TOP BOT W\nX0 TOP BOT sky130_fd_pr__cap_mim_m3_1 w=10 l=7\n.ends\n", &.{});
+    const both = try runOf(a, p.deck, try drawn(a, p, true), ".subckt TOP TOP BOT W\nX0 TOP BOT cap_cmim w=10u l=7u\n.ends\n", &.{});
     const x = &alone.outputs.parasitics.?;
     const y = &both.outputs.parasitics.?;
     try testing.expect(both.outputs.lvs != null);

@@ -367,7 +367,7 @@ test "a net only the well joins is one node with its other layers' capacitance, 
     const hot = u.outputs.corners.items[0].notes;
     try testing.expectEqualStrings(u.outputs.left_out[1], hot[hot.len - 1]);
     var json: std.Io.Writer.Allocating = .init(a);
-    try ex.pex_notes.writeJson(&json.writer, u.outputs.left_out);
+    try ex.notes.writeJson(&json.writer, "pex", u.outputs.left_out);
     try expectHas(json.written(), &.{ ",\"pex_notes\":[\"layer dnwell: ", "\",\"net BR: " });
     try testing.expectEqual(0, s.outputs.left_out.len);
 }

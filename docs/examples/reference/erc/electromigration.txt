@@ -1,0 +1,239 @@
+# A resistor from met1 down to poly: one load.
+cell LOAD
+rect mk -100 -100 100 100
+rect poly -200 -200 200 1500
+
+entry ERC-E1:
+expect 4
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+file rail.json of ERC-E1: block 2
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E2:
+expect 2
+run erc via.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 1000
+layout via.gds
+cell TOP
+rect met1 0 0 20000 1000
+rect via1 900 400 1100 600
+rect met2 0 0 2000 1000
+text met2_text 500 500 VDD
+place LOAD 18000 500
+
+entry ERC-E3:
+expect 2
+run erc narrow.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 400
+layout narrow.gds
+cell TOP
+rect met1 0 0 20000 300
+text met1_text 1000 150 VDD
+place LOAD 18000 150
+
+entry ERC-E4:
+expect 2
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "temperature_c": 85 => "temperature_c": 125
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 2000
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E5:
+expect 2
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "temperature_c": 85 => "temperature_c": 125
+swap rail.json 1800 => 1980
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 2000
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E6:
+expect 2
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "temperature_c": 85 => "temperature_c": 125
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 2000
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E7:
+expect 3
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 2000, "rms_current_ua": 14000, "peak_current_ua": 30000
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E8:
+expect 3
+run erc pdn.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 3000
+layout pdn.gds
+cell TOP
+rect met2 0 0 2000 20000
+text met2_text 1000 10000 VDD
+rect via1 900 400 1100 600
+rect via1 900 19400 1100 19600
+rect met1 0 0 50000 1000
+rect met1 0 19000 50000 20000
+place LOAD 25000 500
+place LOAD 48000 500
+place LOAD 48000 19500
+
+entry ERC-E9:
+expect 2
+run erc floating.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+layout floating.gds
+cell TOP
+rect met2 0 0 2000 1000
+text met2_text 500 500 VDD
+rect via1 900 400 1100 600
+rect met1 0 0 20000 1000
+place LOAD 18000 500
+rect met1 0 10000 20000 11000
+text met1_text 1000 10500 VDD
+place LOAD 18000 10500
+rect met1 0 20000 5000 21000
+
+entry ERC-E10:
+expect 2
+run erc pdn.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 3000
+layout pdn.gds
+cell TOP
+rect met2 0 0 2000 20000
+text met2_text 1000 10000 VDD
+rect via1 900 400 1100 600
+rect via1 900 19400 1100 19600
+rect met1 0 0 50000 1000
+rect met1 0 19000 50000 20000
+place LOAD 25000 500
+place LOAD 48000 500
+place LOAD 48000 19500
+
+entry ERC-E11:
+expect 3
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000, "max_drop_mv": 10 => "budget_current_ua": 2000, "max_drop_mv": 10, "dynamic": { "max_drop_mv": 90, "toggle_rate": 0.2, "clock_period_ps": 2000, "rise_time_ps": 100, "decap_pf": 200 }
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E12:
+expect 3
+run drc plate.gds --deck em.deck
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+layout plate.gds
+cell TOP
+rect met1 0 0 40000 40000
+poly met1 50000 0 90000 0 90000 40000 50000 40000 50000 0 68000 5000 68000 35000 72000 35000 72000 5000 68000 5000
+
+entry ERC-E13:
+expect 2
+run erc rail.gds --deck em.deck --intent rail.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 1
+file rail.json of ERC-E1: block 2
+swap rail.json "temperature_c": 85 => "temperature_c": 105
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 20000
+layout rail.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 90000 500
+
+entry ERC-E14:
+expect 4
+run erc sim.gds --deck em.deck --intent rail.json --reference top.spice --currents top.emir.json
+file em.deck of ERC-E1: block 1
+drop em.deck rule
+add em.deck block 0
+file rail.json of ERC-E1: block 2
+swap rail.json "budget_current_ua": 6000 => "budget_current_ua": 3000
+file top.spice block 1
+file top.emir.json block 2
+layout sim.gds
+cell TOP
+rect met1 0 0 100000 1000
+text met1_text 1000 500 VDD
+place LOAD 40000 500
+place LOAD 70000 500
+place LOAD 90000 500
+text poly_text 40000 1500 n40
+text poly_text 70000 1500 n70
+text poly_text 90000 1500 n90
+
+entry ERC-E17
+expect 2
+run erc taps.def --lef tech.lef --deck noise.deck --noise-map noise.csv
+file noise.deck block 1
+file tech.lef VERSION 5.8 ;\nUNITS DATABASE MICRONS 1000 ; END UNITS\nLAYER tap TYPE ROUTING ; WIDTH 2 ; END tap\nEND LIBRARY
+file taps.def VERSION 5.8 ;\nDESIGN taps ;\nUNITS DISTANCE MICRONS 1000 ;\nDIEAREA ( -100000 -100000 ) ( 100000 100000 ) ;\nPINS 2 ;\n- a + NET a + LAYER tap ( 0 0 ) ( 2000 2000 ) + PLACED ( 0 0 ) N ;\n- b + NET b + LAYER tap ( 0 0 ) ( 2000 2000 ) + PLACED ( 8000 0 ) N ;\nEND PINS\nEND DESIGN

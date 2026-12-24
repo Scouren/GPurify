@@ -130,6 +130,8 @@ pub fn runErc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: 
     const noise = try substrate_noise.answersInto(scratch, run_arena, loaded, extracted, die, how.noise_map, &out.refusals);
     var unresolved: std.ArrayList(erc.Unresolved) = .empty;
     defer unresolved.deinit(scratch);
+    var spared: std.ArrayList(report.Spared) = .empty;
+    defer spared.deinit(scratch);
     const inputs: erc.Inputs = .{
         .design = .{ .store = &loaded.store, .nets = &extracted.nets, .devices = &extracted.devices },
         .ports = &extracted.ports,
@@ -149,6 +151,7 @@ pub fn runErc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: 
         .activity = if (switching) &activity else null,
         .dynamic = &dynamic,
         .unresolved = &unresolved,
+        .spared = &spared,
     };
     var violations: report.Violations = .{};
     var runs: std.ArrayList(report.RuleRun) = .empty;
@@ -160,6 +163,7 @@ pub fn runErc(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: 
     }
     try erc_lost.withholdInto(scratch, gpa, run_arena, loaded, inputs, &violations, runs.items, &out.refusals);
     try run_.appendStage(run_arena, out, &violations, runs.items);
+    try out.spared.appendSlice(run_arena, spared.items);
     if (thermal.solved) out.thermal = try thermal.clone(run_arena);
     if (dynamic.solved) out.dynamic = try dynamic.clone(run_arena);
     out.noise_map = noise.map;
@@ -193,10 +197,10 @@ pub fn designExtent(loaded: *const Loaded) Bbox {
 fn checkRules(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, inputs: erc.Inputs, hierarchical: bool, violations: *report.Violations, runs: *std.ArrayList(report.RuleRun), out: *Outputs) Allocator.Error!void {
     const rs = &loaded.deck.erc;
     if (!hierarchical) return erc.check(gpa, scratch, rs, inputs, violations, runs);
-    if (try hier_erc.checkCells(scratch, run_arena, .{ .rs = rs, .loaded = loaded }, violations, runs, &out.erc_trace)) |why| {
+    if (try hier_erc.checkCells(scratch, run_arena, .{ .rs = rs, .loaded = loaded }, violations, runs, inputs.spared.?, &out.erc_trace)) |why| {
         out.erc_flat_because = why;
         out.erc_trace = .{};
-        assert(violations.len() == 0 and runs.items.len == 0);
+        assert(violations.len() == 0 and runs.items.len == 0 and inputs.spared.?.items.len == 0);
         return erc.check(gpa, scratch, rs, inputs, violations, runs);
     }
     const view = try hier_erc.flatView(scratch, rs);
@@ -308,6 +312,9 @@ fn reportCells(run_arena: Allocator, loaded: *const Loaded, done: *const hier_er
     assert(hier_erc.kinds.allCell(&loaded.deck.erc));
     if (designExtent(loaded).isEmpty()) return .{ .skipped = no_die };
     try run_.appendStage(run_arena, out, &done.violations, done.runs.items);
+    // A net is spared for a label of the top cell, and one there has the
+    // flat layout built (hier_drc/need.zig, `root_label`).
+    assert(done.spared.items.len == 0);
     out.erc_trace = done.trace;
     return .ran;
 }

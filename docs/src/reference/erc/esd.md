@@ -152,7 +152,7 @@ gpurify erc io_up.gds --deck esd.deck --intent io.json
 rules:
   esd.pad: ran, examined 1 shapes, found 1 violations
 violations: 1
-  esd.pad error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 7
+  esd.pad error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 1
 ...
 ```
 
@@ -261,8 +261,8 @@ side by side.
 rules:
   esd.it2: ran, examined 1 shapes, found 2 violations
 violations: 2
-  esd.it2 error layer dio at (22000 nm, 2000 nm) measured 665000.0000002665 uA against limit 480000.0000000001 uA on shape 12 and shape 23
-  esd.it2 error layer dio at (22000 nm, 14000 nm) measured 665000.0000002665 uA against limit 480000.0000000001 uA on shape 13 and shape 23
+  esd.it2 error layer dio at (22000 nm, 2000 nm) measured 664999.9999977418 uA against limit 480000.0000000001 uA on dio shape 0 and pad shape 0
+  esd.it2 error layer dio at (22000 nm, 14000 nm) measured 664999.9999977418 uA against limit 480000.0000000001 uA on dio shape 1 and pad shape 0
 ...
 ```
 
@@ -337,8 +337,8 @@ and the NMOS below it. The NMOS's source is on `VSS` and its drain on `VDD`.
 rules:
   esd.exposed: ran, examined 1 shapes, found 2 violations
 violations: 2
-  esd.exposed error layer ngate at (9000 nm, -11000 nm) measured 0 against limit 2 on shape 72
-  esd.exposed error layer ngate at (9000 nm, -11000 nm) measured 200 ohm against limit 500 ohm on shape 72
+  esd.exposed error layer ngate at (9000 nm, -11000 nm) measured 0 against limit 2 on shape 0
+  esd.exposed error layer ngate at (9000 nm, -11000 nm) measured 200 ohm against limit 500 ohm on shape 0
 ...
 ```
 
@@ -401,7 +401,7 @@ drives the gate of an NMOS between `VDDB` and `VSSB`. Nothing joins the two grou
 rules:
   esd.xdomain: ran, examined 1 shapes, found 1 violations
 violations: 1
-  esd.xdomain error layer ngate at (47000 nm, 8000 nm) measured 0 against limit 1 on shape 31
+  esd.xdomain error layer ngate at (47000 nm, 8000 nm) measured 0 against limit 1 on shape 1
 ...
 ```
 
@@ -462,7 +462,7 @@ gpurify erc cross1.gds --deck mos.deck --intent cross.json
 rules:
   esd.gnd: ran, examined 2 shapes, found 1 violations
 violations: 1
-  esd.gnd error layer met1 at (40000 nm, 0 nm) measured 0 against limit 1 on shape 17
+  esd.gnd error layer met1 at (40000 nm, 0 nm) measured 0 against limit 1 on shape 6
 ...
 ```
 
@@ -530,9 +530,9 @@ rules:
   esd.p2p: ran, examined 2 shapes, found 2 violations
   esd.pins: ran, examined 1 shapes, found 1 violations
 violations: 3
-  esd.p2p error layer pad at (0 nm, 0 nm) measured 3.182562066260894 ohm against limit 2 ohm on shape 24 and shape 16
-  esd.p2p error layer pad at (80000 nm, 0 nm) measured 3.1789408894570146 ohm against limit 2 ohm on shape 25 and shape 16
-  esd.pins error layer pad at (0 nm, 0 nm) measured 6.361502955730679 ohm against limit 2 ohm on shape 24 and shape 25
+  esd.p2p error layer pad at (0 nm, 0 nm) measured 3.181852029470353 ohm against limit 2 ohm on pad shape 0 and met1 shape 0
+  esd.p2p error layer pad at (80000 nm, 0 nm) measured 3.1818520294705124 ohm against limit 2 ohm on pad shape 1 and met1 shape 0
+  esd.pins error layer pad at (0 nm, 0 nm) measured 6.363704058993074 ohm against limit 2 ohm on shape 0 and shape 1
 ...
 ```
 
@@ -605,10 +605,10 @@ gpurify erc pair1.gds --deck esd.deck --intent io.json
 rules:
   esd.cd: ran, examined 1 shapes, found 6 violations
 violations: 6
-  esd.cd error layer cont at (23000 nm, 10000 nm) measured 1018385.3564545707 uA against limit 200000 uA on shape 30 and shape 10
-  esd.cd error layer cont at (25000 nm, 10000 nm) measured 1017058.8235292644 uA against limit 200000 uA on shape 12 and shape 11
-  esd.cd error layer met1 at (20000 nm, 10000 nm) measured 1329999.9999998326 uA against limit 1140000 uA on shape 7 and shape 10
-  esd.cd error layer met1 at (25000 nm, 10000 nm) measured 1329999.9999997898 uA against limit 1200000.0000000002 uA on shape 11 and shape 11
+  esd.cd error layer cont at (23000 nm, 10000 nm) measured 1018385.3564556503 uA against limit 200000 uA on pdiff shape 0 and met1 shape 2
+  esd.cd error layer cont at (25000 nm, 10000 nm) measured 1017058.8235102255 uA against limit 200000 uA on ndiff shape 0 and met1 shape 3
+  esd.cd error layer met1 at (20000 nm, 10000 nm) measured 1329999.999999738 uA against limit 1140000 uA on shape 1 and shape 2
+  esd.cd error layer met1 at (25000 nm, 10000 nm) measured 1330000.0000027325 uA against limit 1200000.0000000002 uA on shape 3 and shape 3
 ...
 ```
 
@@ -690,12 +690,12 @@ gpurify erc pair1.gds --deck esd.deck --intent io.json
 rules:
   esd.window: ran, examined 1 shapes, found 2 violations
 violations: 2
-  esd.window error layer pad at (0 nm, 0 nm) measured 4932.80754813177 mV against limit 4500 mV on shape 13 and shape 8
-  esd.window error layer pad at (0 nm, 0 nm) measured 3.182562066260894 ohm against limit 2 ohm on shape 13 and shape 8
+  esd.window error layer pad at (0 nm, 0 nm) measured 4931.863199195405 mV against limit 4500 mV on pad shape 0 and met1 shape 0
+  esd.window error layer pad at (0 nm, 0 nm) measured 3.181852029470353 ohm against limit 2 ohm on pad shape 0 and met1 shape 0
 ...
 ```
 
-The pad rises to 4932.8 mV against 4500 mV. The same row also states `max_resistance: 2ohm`, so it
+The pad rises to 4931.9 mV against 4500 mV. The same row also states `max_resistance: 2ohm`, so it
 reports the 3.18 Ω path too; that resistance does not include the clamp voltage.
 
 **The protected device's own window.** `esd_window` forces the same current from each pin of the pad
@@ -866,8 +866,8 @@ between `VSSA` and `VSSB`, so the grounds are coupled and ERC-C4 passes.
 rules:
   esd.cdm: ran, examined 1 shapes, found 2 violations
 violations: 2
-  esd.cdm error layer ngate at (47000 nm, 8000 nm) measured 0 against limit 1 on shape 55
-  esd.cdm error layer ngate at (47000 nm, 8000 nm) measured 8.544314626961077 ohm against limit 2 ohm on shape 55 and shape 54
+  esd.cdm error layer ngate at (47000 nm, 8000 nm) measured 0 against limit 1 on shape 1
+  esd.cdm error layer ngate at (47000 nm, 8000 nm) measured 8.538724690635101 ohm against limit 2 ohm on shape 1 and shape 0
 ...
 ```
 
@@ -933,7 +933,7 @@ cathode of the diode down from `VSS`, which sits on `IO`.
 rules:
   esd.parasitic: ran, examined 1 shapes, found 1 violations
 violations: 1
-  esd.parasitic error layer ndiff at (-4000 nm, 13000 nm) measured 1000 nm against limit 2000 nm on shape 33 and shape 35
+  esd.parasitic error layer ndiff at (-4000 nm, 13000 nm) measured 1000 nm against limit 2000 nm on shape 1 and shape 0
 ...
 ```
 
@@ -1001,8 +1001,8 @@ rules:
   LVESD.3a: ran, examined 1 shapes, found 1 violations
   LVESD.8b: ran, examined 1 shapes, found 1 violations
 violations: 2
-  LVESD.3a error layer esd_gate at (2125 nm, 12500 nm) measured 250 nm against limit 300 nm on shape 7
-  LVESD.8b error layer drain_contact at (2650 nm, 12110 nm) measured 800 nm against limit 1000 nm on shape 10 and shape 7
+  LVESD.3a error layer esd_gate at (2250 nm, 12500 nm) measured 250 nm against limit 300 nm on shape 0
+  LVESD.8b error layer drain_contact at (2775 nm, 12110 nm) measured 800 nm against limit 1000 nm on drain_contact shape 0 and esd_gate shape 0
 ...
 ```
 
@@ -1264,17 +1264,17 @@ gpurify erc far.gds --deck esd.deck --intent io.json
 ```text
 rules:
   esd.clamp_r: ran, examined 1 shapes, found 1 violations
-  esd.width: ran, examined 1 shapes, found 9 violations
-violations: 10
-  esd.clamp_r error layer pad at (0 nm, 0 nm) measured 7.151327540851371 ohm against limit 1 ohm on shape 14 and shape 6
-  esd.width error layer met1 at (20000 nm, 10000 nm) measured 2000 nm against limit 5000 nm on shape 7 and shape 8
+  esd.width: ran, examined 1 shapes, found 13 violations
+violations: 14
+  esd.clamp_r error layer pad at (0 nm, 0 nm) measured 7.150617503891396 ohm against limit 1 ohm on pad shape 0 and dio shape 0
+  esd.width error layer met1 at (20000 nm, 10000 nm) measured 2000 nm against limit 5000 nm on shape 0 and shape 0
 ...
-  esd.width error layer met1 at (119500 nm, 10000 nm) measured 4000 nm against limit 5000 nm on shape 9 and shape 9
+  esd.width error layer met1 at (119500 nm, 10000 nm) measured 4000 nm against limit 5000 nm on shape 1 and shape 1
 ...
 ```
 
 The clamp sits 7.15 Ω from its pad against 1 Ω. Each `met1` segment of the line, 2000 nm wide, and of
-the 4 µm straps at the diode, is under 5000 nm.
+the 4 µm straps at the diode, is under 5000 nm, and so are the diode's own 2 µm sides.
 
 **Options.**
 

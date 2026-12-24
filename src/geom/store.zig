@@ -18,7 +18,7 @@
 //!   `markUncomputed(s: *GeometryStore, gpa: Allocator, layer: LayerId) Allocator.Error!void`,
 //!   `clearUncomputed(s: *GeometryStore, layer: LayerId) void`,
 //!   `isUncomputed(s: *const GeometryStore, layer: LayerId) bool`,
-//!   `skip(s: *GeometryStore, gpa: Allocator, layer: LayerId) Allocator.Error!void`, `isSkipped(s: *const GeometryStore, layer: LayerId) bool`,
+//!   `skip(s: *GeometryStore, gpa: Allocator, layer: LayerId, name: []const u8) Allocator.Error!void`, `isSkipped(s: *const GeometryStore, layer: LayerId) bool`,
 //!   `edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg`,
 //!   `appendEdges(s: *GeometryStore, gpa: Allocator, layer: LayerId, edges: []const Seg) Allocator.Error!void`,
 //!   `appendLayer(s: *GeometryStore, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu, vert_start: []const u32, vert_len: []const u32) Allocator.Error!void`,
@@ -75,9 +75,13 @@ pub const GeometryStore = struct {
     edge_layer_start: std.ArrayList(u32) = .empty,
     /// Derived layers that could not be computed; each stays empty.
     uncomputed: std.ArrayList(LayerId) = .empty,
-    /// Whether each layer was left out because nothing will read it (`skip`);
-    /// empty when none was.
-    skipped: std.ArrayList(bool) = .empty,
+    /// Per layer, 0, or one past where its name starts in `skipped_names` if
+    /// it was left out because nothing will read it (`skip`); empty when
+    /// none was.
+    skipped: std.ArrayList(u32) = .empty,
+    /// The names of the layers left out, each ended by a zero byte: what a
+    /// reader of one stops with.
+    skipped_names: std.ArrayList(u8) = .empty,
 
     pub const empty: GeometryStore = .{};
 
@@ -100,7 +104,7 @@ pub const GeometryStore = struct {
     pub fn polysOnLayer(s: *const GeometryStore, layer: LayerId) Rows {
         const l = @backingInt(layer);
         assert(l < s.layerCount());
-        if (s.isSkipped(layer)) stopOnSkipped(layer);
+        if (s.isSkipped(layer)) stopOnSkipped(s, layer);
         return .{ .start = s.layer_start.items[l], .end = s.layer_start.items[l + 1] };
     }
 
@@ -164,17 +168,27 @@ pub const GeometryStore = struct {
 
     /// Leaves out a derived layer the run said nothing reads, or nothing but
     /// the layers already made from it: it holds nothing, and a reader stops
-    /// the run, in every build mode, rather than find it empty. Asserts the
-    /// layer holds nothing yet.
-    pub fn skip(s: *GeometryStore, gpa: Allocator, layer: LayerId) Allocator.Error!void {
+    /// the run by the layer's `name`, in every build mode, rather than find
+    /// it empty. Asserts the layer holds nothing yet.
+    pub fn skip(s: *GeometryStore, gpa: Allocator, layer: LayerId, name: []const u8) Allocator.Error!void {
         assert(s.polysOnLayer(layer).len() == 0 and s.edgesOnLayer(layer).len == 0);
-        if (s.skipped.items.len == 0) try s.skipped.appendNTimes(gpa, false, s.layerCount());
-        s.skipped.items[@backingInt(layer)] = true;
+        assert(std.mem.findScalar(u8, name, 0) == null);
+        try s.skipped_names.ensureUnusedCapacity(gpa, name.len + 1);
+        if (s.skipped.items.len == 0) try s.skipped.appendNTimes(gpa, 0, s.layerCount());
+        s.skipped.items[@backingInt(layer)] = @intCast(s.skipped_names.items.len + 1);
+        s.skipped_names.appendSliceAssumeCapacity(name);
+        s.skipped_names.appendAssumeCapacity(0);
     }
 
     pub fn isSkipped(s: *const GeometryStore, layer: LayerId) bool {
         const l = @backingInt(layer);
-        return l < s.skipped.items.len and s.skipped.items[l];
+        return l < s.skipped.items.len and s.skipped.items[l] != 0;
+    }
+
+    /// The name `skip` was given for `layer`. Asserts it was left out.
+    fn skippedName(s: *const GeometryStore, layer: LayerId) []const u8 {
+        assert(s.isSkipped(layer));
+        return std.mem.sliceTo(s.skipped_names.items[s.skipped.items[@backingInt(layer)] - 1 ..], 0);
     }
 
     /// One edge layer's segments; empty on a polygon layer. Stops on one
@@ -182,7 +196,7 @@ pub const GeometryStore = struct {
     pub fn edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg {
         const l = @backingInt(layer);
         assert(l < s.layerCount());
-        if (s.isSkipped(layer)) stopOnSkipped(layer);
+        if (s.isSkipped(layer)) stopOnSkipped(s, layer);
         return s.edges.items[s.edge_layer_start.items[l]..s.edge_layer_start.items[l + 1]];
     }
 
@@ -364,16 +378,19 @@ pub const GeometryStoreBuilder = struct {
     /// on the copy as it would on `from`.
     pub fn finishAs(b: *const GeometryStoreBuilder, gpa: Allocator, from: *const GeometryStore, store: *GeometryStore, permutation: *std.ArrayList(u32)) Allocator.Error!void {
         try b.finish(gpa, @intCast(from.layerCount()), store, permutation);
-        for (from.skipped.items, 0..) |out, l| if (out) try store.skip(gpa, @fromBackingInt(@as(u16, @intCast(l))));
+        for (0..from.layerCount()) |l| {
+            const layer: LayerId = @fromBackingInt(@as(u16, @intCast(l)));
+            if (from.isSkipped(layer)) try store.skip(gpa, layer, from.skippedName(layer));
+        }
     }
 };
 
 // ---- private ----
 
 /// The run said nothing reads `layer`, so what it would hold is not known.
-fn stopOnSkipped(layer: LayerId) noreturn {
+fn stopOnSkipped(s: *const GeometryStore, layer: LayerId) noreturn {
     @branchHint(.cold);
-    std.debug.panic("derived layer {d} is read, and this run left it out as one nothing would read", .{@backingInt(layer)});
+    std.debug.panic("derived layer `{s}` is read, and this run left it out as one nothing would read", .{s.skippedName(layer)});
 }
 
 fn orderLayer(a: LayerId, b: LayerId) std.math.Order {

@@ -1,0 +1,13 @@
+# The square on 255/1 covers the M1.W finding.
+entry Example
+expect 2
+file waive.deck block 0
+layout two_metal_waived.gds
+cell TOP
+rect 10/0 0 0 2000 200
+rect 10/0 0 500 2000 600
+rect 11/0 1800 25 1950 175
+rect 12/0 1750 -200 2000 1000
+text 10/5 100 100 A
+text 10/5 100 550 B
+rect 255/1 900 450 1100 650

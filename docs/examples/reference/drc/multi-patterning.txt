@@ -1,0 +1,37 @@
+entry DRC-100
+expect 2
+rect m1 0 0 40 400
+rect m1 100 0 140 400
+rect m1 0 460 140 500
+
+entry DRC-101
+expect 2
+rect m1 0 0 40 400
+rect m1 100 0 140 400
+rect m1_c1 0 0 40 400
+rect m1_c1 100 0 140 400
+
+entry DRC-102
+expect 2
+rect m1 0 0 40 400
+rect m1 100 0 140 400
+rect m1_c1 0 0 40 400
+rect m1_c1 100 0 140 400
+
+entry DRC-103
+expect 2
+rect m1 0 0 40 800
+rect m1_c1 0 0 40 405
+rect m1_c2 0 400 40 800
+
+entry DRC-105
+expect 2
+rect GATE 0 0 20 400
+rect GCUT -20 100 40 140
+rect GCUT 100 200 160 240
+
+entry DRC-128
+expect 2
+rect m4 0 0 24 1000
+rect m4 48 0 72 1000
+rect m4 0 1050 72 1074

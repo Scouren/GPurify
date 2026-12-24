@@ -1,0 +1,173 @@
+# A transistor with a 0.2 um2 gate, its poly wired up through li to met1.
+cell GATE
+rect diff 0 0 2000 1000
+rect poly 900 -200 1100 1400
+rect poly 850 1400 1150 1700
+rect licon 950 1500 1050 1600
+rect li 850 1400 1150 1700
+rect mcon 950 1500 1050 1600
+
+# Two such gates under 20 um2 of met1; li ties the second one's net to a 1 um2 diode.
+cell DIODE
+place GATE 0 0
+rect met1 0 1200 20000 2200
+place GATE 0 10000
+rect met1 0 11200 20000 12200
+rect li 850 11400 4700 11700
+rect li 4300 10300 4700 11400
+rect licon 4400 10400 4600 10600
+rect diff 4000 10000 5000 11000
+rect dio 4000 10000 5000 11000
+
+entry ERC-A1
+expect 3
+file a1.deck block 1
+layout par.gds
+cell TOP
+place GATE 0 0
+rect met1 0 1200 20000 2200
+place GATE 0 10000
+rect met1 0 11200 2000 12200
+
+entry ERC-A2
+expect 3
+file a2.deck block 1
+layout par.gds
+cell TOP
+place GATE 0 0
+rect met1 0 1200 20000 2200
+place GATE 0 10000
+rect met1 0 11200 2000 12200
+
+# Stubs of 4 um2 and 2 um2 joined by 21 um2 of met2.
+entry ERC-A3
+expect 3
+file a3.deck block 1
+layout car.gds
+cell TOP
+place GATE 0 0
+rect met1 0 1200 4000 2200
+rect via1 1500 1800 1800 2100
+place GATE 0 10000
+rect met1 0 11200 2000 12200
+rect via1 1500 11300 1800 11600
+rect met2 0 1700 2000 12200
+
+entry ERC-A4
+expect 3
+file a4.deck block 1
+layout car.gds
+cell TOP
+place GATE 0 0
+rect met1 0 1200 4000 2200
+rect via1 1500 1800 1800 2100
+place GATE 0 10000
+rect met1 0 11200 2000 12200
+rect via1 1500 11300 1800 11600
+rect met2 0 1700 2000 12200
+
+entry ERC-A5
+expect 3
+file a5.deck block 1
+layout diode.gds
+cell TOP
+place DIODE 0 0
+
+entry ERC-A6
+expect 3
+file a6.deck block 1
+layout diode.gds
+cell TOP
+place DIODE 0 0
+
+entry ERC-A7
+expect 3
+file a7.deck block 1
+layout diode.gds
+cell TOP
+place DIODE 0 0
+
+entry ERC-A8
+expect 3
+file a8.deck block 1
+layout diode.gds
+cell TOP
+place DIODE 0 0
+
+# Diodes: n+ in the substrate, n+ in an n-well, p+ in the substrate.
+entry ERC-A9
+expect 3
+file a9.deck block 1
+layout dsize.gds
+cell TOP
+rect activ 0 0 500 200
+rect recog_diode 0 0 500 200
+rect activ 3000 0 4000 1000
+rect recog_diode 3000 0 4000 1000
+rect nwell 2500 -500 4500 1500
+rect activ 6000 0 7000 1000
+rect recog_diode 6000 0 7000 1000
+rect psd 5900 -100 7100 1100
+
+entry ERC-A10
+expect 3
+file a10.deck block 1
+layout dsize.gds
+cell TOP
+rect activ 0 0 500 200
+rect recog_diode 0 0 500 200
+rect activ 3000 0 4000 1000
+rect recog_diode 3000 0 4000 1000
+rect nwell 2500 -500 4500 1500
+rect activ 6000 0 7000 1000
+rect recog_diode 6000 0 7000 1000
+rect psd 5900 -100 7100 1100
+
+entry ERC-A11
+expect 3
+file a11.deck block 1
+layout mim.gds
+cell TOP
+rect mim 0 0 2000 2000
+rect fusetop 0 0 2000 2000
+rect via1 800 800 1200 1200
+rect met2 500 500 1500500 1500
+
+entry ERC-A12
+expect 3
+file a12.deck block 1
+layout oxide.gds
+cell TOP
+place GATE 0 0
+rect diff 0 -3000 2000 -2000
+rect poly 900 -3200 1100 0
+rect thick -500 -3500 2500 -1500
+rect met1 0 1200 20000 2200
+
+entry ERC-A13
+expect 3
+file a13.deck block 1
+layout diode.gds
+cell TOP
+place GATE 0 0
+rect met1 0 1200 20000 2200
+place GATE 0 10000
+rect met1 0 11200 20000 12200
+rect li 850 11400 4700 11700
+rect li 4300 10300 4700 11400
+rect licon 4400 10400 4600 10600
+rect diff 4000 10000 5000 11000
+rect ptap 4000 10000 5000 11000
+
+entry ERC-A14
+expect 4
+file a14.deck block 0
+file cells.lef block 1
+file top.def block 2
+
+entry ERC-A15
+expect 2
+file a15.deck block 0
+layout diode.gds
+cell TOP
+place DIODE 0 0

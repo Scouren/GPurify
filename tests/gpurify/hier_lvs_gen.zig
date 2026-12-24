@@ -196,7 +196,8 @@ fn leaf(arena: Allocator, rng: *Rng, index: usize, planted: ?Planted) !Cell {
             try rect(arena, &c, met1_l, .{ pad[0] - 100, pad[1] - 100, pad[0] + 100, pad[1] + 100 });
             try c.pads.append(arena, .{ .x = pad[0], .y = pad[1], .net = @intCast(pad[2]), .used = false });
         }
-        if (strapped) try rect(arena, &c, met1_l, .{ x0 - 650, 200, x0 + 150, 300 });
+        // High enough to reach the drain pad of a gate planted wider.
+        if (strapped) try rect(arena, &c, met1_l, .{ x0 - 650, 200, x0 + 150, 400 });
     }
     c.box = .{ -200, -200, @as(i64, count - 1) * 1500 + 1200, 1200 };
     for (0..c.nets) |n| try c.names.append(arena, try std.fmt.allocPrint(arena, "n{d}", .{n}));

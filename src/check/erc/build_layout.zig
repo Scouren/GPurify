@@ -221,7 +221,7 @@ pub fn mixedTag(c: Ctx) Error!void {
 
 pub fn floatingGate(c: Ctx) Error!void {
     _ = try c.row.layers(0);
-    const labels = try c.row.flagOr("labels_are_ports", false);
+    const labels = try labelsArePorts(c);
     const t = &c.rs.tables.floating_gate;
     try c.row.head(c.gpa, &t.head);
     try t.labels_are_ports.append(c.gpa, labels);
@@ -260,7 +260,7 @@ pub fn fanout(c: Ctx) Error!void {
 pub fn supplyPath(c: Ctx) Error!void {
     _ = try c.row.layers(0);
     const both = try c.row.flagOr("both", false);
-    const labels = try c.row.flagOr("labels_are_ports", false);
+    const labels = try labelsArePorts(c);
     const through = try conductOf(c);
     const t = &c.rs.tables.supply_path;
     try c.row.head(c.gpa, &t.head);
@@ -300,6 +300,16 @@ pub fn netType(c: Ctx) Error!void {
 }
 
 // ---- private ----
+
+/// `labels_are_ports` of a row. A port is a net the top cell labels. With
+/// every placed cell's texts read as labels too, a net has the label of
+/// each pin it lands on: an undriven gate net would pass `floating_gate`,
+/// and a `supply_path` would stop at the next cell.
+fn labelsArePorts(c: Ctx) Error!bool {
+    const labels = try c.row.flagOr("labels_are_ports", false);
+    if (labels and c.deck.layout.text_depth == .all) return c.row.badTable("`labels_are_ports: true` takes the top cell's labels as ports, and `layout text_depth all` makes labels of every cell's pin texts; use `text_depth top`, or `labels_are_ports: false`");
+    return labels;
+}
 
 fn injector(c: Ctx) Error!Injector {
     const row = c.row;

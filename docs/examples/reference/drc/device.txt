@@ -1,0 +1,18 @@
+entry DRC-090
+expect 2
+rect poly 0 0 350 6000
+rect rpm -200 -200 550 6200
+rect licon 90 1000 260 1170
+rect licon 90 4000 260 4170
+
+entry DRC-091
+expect 2
+rect emitter 0 0 70 900
+rect emitter 1000 0 1070 900
+rect emitter 2000 0 2070 900
+
+entry DRC-092
+expect 2
+rect met1 0 0 100 2000
+rect met1 1000 0 1100 2000
+rect areaid_sc 800 -200 1300 2200

@@ -154,7 +154,10 @@ test "one error in one leaf: the same verdict as flat, the leaf alone fails, and
                 flat_params += drawn * try placementsOf(arena, &c, @intCast(row));
             };
         }
-        if (what == .width and !overlaps) try testing.expectEqual(flat.params, flat_params);
+        if (what == .width and !overlaps) {
+            try testing.expect(flat.params > 0);
+            try testing.expectEqual(flat.params, flat_params);
+        }
     };
     try testing.expect(opened >= 4);
 }

@@ -13,8 +13,9 @@ const assert = std.debug.assert;
 const testing = std.testing;
 
 /// Puts `data` at `path` in `dir`, over any file there, whose permissions
-/// stay. A symlink is written through as well: its target may be a stream
-/// this process already holds (`/dev/stdout`), which a rename would cut off.
+/// stay; one this process may not write is an error, as writing it would
+/// be. A symlink is written through as well: its target may be a stream this
+/// process already holds (`/dev/stdout`), which a rename would cut off.
 pub fn replace(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
     assert(path.len > 0);
     const there: ?std.Io.File.Stat = dir.statFile(io, path, .{ .follow_symlinks = false }) catch |e| switch (e) {
@@ -26,6 +27,8 @@ pub fn replace(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8) 
         defer file.close(io);
         return file.writeStreamingAll(io, data);
     };
+    // A rename asks the directory alone, not the file it takes away.
+    if (there != null) (try dir.openFile(io, path, .{ .mode = .write_only })).close(io);
     var file = try dir.createFileAtomic(io, path, .{ .replace = true });
     defer file.deinit(io);
     try file.file.writePositionalAll(io, data, 0);
@@ -84,4 +87,26 @@ test "a file written over keeps its permission bits" {
     try testing.expectEqual(0o640, stat.permissions.toMode() & 0o777);
     var buffer: [64]u8 = undefined;
     try testing.expectEqualStrings("report\n", try tmp.dir.readFile(io, "f", &buffer));
+}
+
+test "a file its owner write-protected is refused and keeps its bytes" {
+    // Oracle: the kernel's own answer to opening the file for writing. The
+    // folder is open to all, so a rename would go through. Root may write
+    // any file; this thread asks as nobody, which root alone can become and
+    // which leaves any other user as he is.
+    const linux = std.os.linux;
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.setFilePermissions(io, ".", .fromMode(0o777), .{});
+    try tmp.dir.writeFile(io, .{ .sub_path = "f", .data = "before\n" });
+    try tmp.dir.setFilePermissions(io, "f", .fromMode(0o444), .{});
+    {
+        const before = linux.syscall1(.setfsuid, 65534);
+        defer _ = linux.syscall1(.setfsuid, before);
+        try testing.expectEqual(.ACCES, linux.errno(linux.openat(tmp.dir.handle, "f", .{ .ACCMODE = .WRONLY }, 0)));
+        try testing.expectError(error.AccessDenied, replace(io, tmp.dir, "f", "report\n"));
+    }
+    var buffer: [64]u8 = undefined;
+    try testing.expectEqualStrings("before\n", try tmp.dir.readFile(io, "f", &buffer));
 }

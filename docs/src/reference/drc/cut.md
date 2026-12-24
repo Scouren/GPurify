@@ -137,9 +137,9 @@ rules:
   CO.2b: ran, examined 42 shapes, found 24 violations
   V1.ADJ: ran, examined 2 shapes, found 5 violations
 violations: 29
-  CO.2b error layer contact at (345 nm, 110 nm) measured 250 nm against limit 280 nm on shape 0 and shape 4
+  CO.2b error layer contact at (345 nm, 110 nm) measured 250 nm against limit 280 nm on shape 0 and shape 1
 ...
-  V1.ADJ error layer via1 at (2200 nm, 4075 nm) measured 100 nm against limit 120 nm on shape 35 and shape 37
+  V1.ADJ error layer via1 at (2200 nm, 4075 nm) measured 100 nm against limit 120 nm on shape 4 and shape 5
 ...
 ```
 
@@ -238,7 +238,7 @@ The rows and columns are, in order: square END, square SIDE, slot END, slot SIDE
 
 ```text
 rules:
-  licon.2: ran, examined 3 shapes, found 1 violations
+  licon.2: ran, examined 2 shapes, found 1 violations
 violations: 1
   licon.2 error layer licon at (370 nm, 85 nm) measured 400 nm against limit 510 nm on shape 0 and shape 1
 ...
@@ -321,8 +321,8 @@ rules:
   bar.run: ran, examined 1 shapes, found 1 violations
   bar.square: ran, examined 1 shapes, found 1 violations
 violations: 2
-  bar.run error layer bar at (305 nm, 1000 nm) measured 290 nm against limit 300 nm on shape 5 and shape 6
-  bar.square error layer bar at (710 nm, 980 nm) measured 200 nm against limit 260 nm on shape 6 and shape 9
+  bar.run error layer bar at (305 nm, 1000 nm) measured 290 nm against limit 300 nm on shape 0 and shape 1
+  bar.square error layer bar at (710 nm, 980 nm) measured 200 nm against limit 260 nm on bar shape 1 and square shape 0
 ...
 ```
 
@@ -392,8 +392,8 @@ rules:
   V.stack: ran, examined 5 shapes, found 1 violations
   V2.stack: ran, examined 2 shapes, found 1 violations
 violations: 2
-  V.stack error layer via3 at (200 nm, 200 nm) measured 3 against limit 2 on shape 11
-  V2.stack error layer via2 at (2325 nm, 200 nm) measured 50 nm against limit 200 nm on shape 10 and shape 8
+  V.stack error layer via3 at (200 nm, 200 nm) measured 3 against limit 2 on shape 0
+  V2.stack error layer via2 at (2325 nm, 200 nm) measured 50 nm against limit 200 nm on via2 shape 1 and via1 shape 1
 ...
 ```
 
@@ -460,8 +460,8 @@ rules:
   M2.MINCUT: ran, examined 2 shapes, found 1 violations
   V1.RED: ran, examined 3 shapes, found 1 violations
 violations: 2
-  M2.MINCUT error layer via1 at (600 nm, 600 nm) measured 1 against limit 2 on shape 3
-  V1.RED warning layer via1 at (600 nm, 600 nm) measured 1 against limit 2 on shape 3
+  M2.MINCUT error layer via1 at (600 nm, 600 nm) measured 1 against limit 2 on shape 0
+  V1.RED warning layer via1 at (600 nm, 600 nm) measured 1 against limit 2 on shape 0
 ...
 ```
 
@@ -528,7 +528,7 @@ rule V1.MAP via_map(via1, met1, met2;
 rules:
   V1.MAP: ran, examined 2 shapes, found 1 violations
 violations: 1
-  V1.MAP error layer via1 at (80 nm, 80 nm) measured 0 against limit 1 on shape 6
+  V1.MAP error layer via1 at (80 nm, 80 nm) measured 0 against limit 1 on shape 0
 ...
 ```
 
@@ -694,8 +694,8 @@ rule V1.KOZ keep_out_zone(via1; class: 100nm x 200nm, to: none,
 
 ```text
 rules:
-  V1.KOZ: ran, examined 2 shapes, found 2 violations
-violations: 2
+  V1.KOZ: ran, examined 1 shapes, found 1 violations
+violations: 1
   V1.KOZ error layer via1 at (50 nm, 160 nm) measured 4000 nm^2 against limit 0 nm^2 on shape 0 and shape 1
 ...
 ```

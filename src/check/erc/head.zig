@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Design = struct { store, nets, devices, names }`, `pub const Names = struct { net, device }`
 //! - `pub const RuleHead = struct`, `deinit`, `len(h) u32`, `push(h, gpa: Allocator, rule: StrId, severity: Severity) Allocator.Error!void`
-//! - `pub const Record = struct { gpa, out, runs }`, `fillRows(r, head: *const RuleHead, outcome: Outcome) Allocator.Error!void`,
+//! - `pub const Record = struct { gpa, out, runs, spared }`, `fillRows(r, head: *const RuleHead, outcome: Outcome) Allocator.Error!void`,
 //!   `skipRows(r, head) Allocator.Error!void`, `noTemperature(r, usable: bool, head) Allocator.Error!void`,
 //!   `run(r, rule: StrId, before: u32, outcome: Outcome, examined: u64) Allocator.Error!void`,
 //!   `netViolations(r, design: Design, flagged: []const u32, rule: StrId, severity: Severity, measured: Measurement, limit: Measurement) Allocator.Error!void`,
@@ -80,6 +80,8 @@ pub const Record = struct {
     gpa: Allocator,
     out: *Violations,
     runs: *std.ArrayList(RuleRun),
+    /// The nets a rule spared for their label alone; null: nowhere.
+    spared: ?*std.ArrayList(report.Spared),
 
     /// One row's run: the violations since `before`.
     pub fn run(r: Record, rule: StrId, before: u32, outcome: Outcome, examined: u64) Allocator.Error!void {

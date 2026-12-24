@@ -224,7 +224,7 @@ rules:
   lvs.terminal_net: ran, examined 3 shapes, found 0 violations
   lvs.terminal_count: ran, examined 1 shapes, found 0 violations
 violations: 0
-lvs: Match
+lvs: match
 ...
 ```
 

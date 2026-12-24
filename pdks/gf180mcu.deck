@@ -690,7 +690,7 @@ recipe esd { ESD.* *LVESD.* *HVNESD.* *HVPESD.* }
 rule LU.9_10 supply_short(ntap, ptap)
 rule floating_nwell floating_well(nwell, ntap)
 rule floating_lvpwell floating_well(lvpwell_in_dn, pcomp_lvp)
-rule floating_gate floating_gate(; labels_are_ports: false)
+rule floating_gate floating_gate(; labels_are_ports: true)
 rule tie_high_low warning tie_high_low()
 rule multiple_drivers multiple_drivers(; max: 1)
 rule ir_drop ir_drop()

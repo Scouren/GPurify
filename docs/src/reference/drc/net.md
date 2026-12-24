@@ -106,7 +106,7 @@ rule hvnwell.8 space(hv_nwell, nwell; nets: different) >= 2um
 rules:
   hvnwell.8: ran, examined 1 shapes, found 1 violations
 violations: 1
-  hvnwell.8 error layer hv_nwell at (2750 nm, 1000 nm) measured 1500 nm against limit 2000 nm on shape 3 and shape 2
+  hvnwell.8 error layer hv_nwell at (2750 nm, 1000 nm) measured 1500 nm against limit 2000 nm on hv_nwell shape 0 and nwell shape 0
 ...
 ```
 
@@ -247,7 +247,7 @@ gpurify erc layout.gds --deck hv.deck --intent intent.json
 rules:
   hv.X.1: ran, examined 1 shapes, found 1 violations
 violations: 1
-  hv.X.1 error layer met1 at (100 nm, 2000 nm) measured 400000 nm^2 against limit 0 nm^2 on shape 1
+  hv.X.1 error layer met1 at (100 nm, 2000 nm) measured 400000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -405,9 +405,9 @@ rules:
   lvs.net_seed_conflict: ran, examined 2 shapes, found 1 violations
   lvs.short_path: ran, examined 1 shapes, found 2 violations
 ...
-  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 2
-  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 0 and shape 1
-  lvs.short_path error layer met1 at (200 nm, 1800 nm) measured 2 against limit 2 on shape 1 and shape 2
+  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 2 labels VDD and VSS
+  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 0 and shape 1 labels VDD and VSS
+  lvs.short_path error layer met1 at (200 nm, 1800 nm) measured 2 against limit 2 on shape 1 and shape 2 labels VDD and VSS
 ...
 ```
 

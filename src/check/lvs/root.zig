@@ -25,7 +25,8 @@
 //!    split_gates`, `reduceWith` (with gates.zig and stacks.zig under `lvs
 //!    recognize_gates`), `stateCount`, `portSeedsInto`, `userNamesInto`
 //!    `equivalenceSeedsInto` and `idleSeedsInto` (names.zig), `refineInto`,
-//!    `interpretInto`, models aside, `reportRoles`;
+//!    `interpretInto`, models aside, `matesInto` (locate/root.zig) and the
+//!    findings from its pairs, `reportRoles`;
 //! 8. on a mismatch, `unpairedInstancesInto` and `recordUnpairedInstances`,
 //!    then `recordDiscrepancies` (records.zig).
 //!
@@ -36,6 +37,7 @@
 //! - split.zig: `joinSplitGates`
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
 //! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig and trial.zig; `interpret` (`interpretInto`)
+//! - locate/root.zig: `matesInto`, the pairs of a mismatch; its anchors.zig
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
 //! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,
@@ -62,6 +64,7 @@ pub const prepare = @import("prepare.zig");
 pub const conventions = @import("conventions.zig");
 pub const refine = @import("refine/root.zig");
 pub const interpret = @import("interpret.zig");
+pub const locate = @import("locate/root.zig");
 pub const compare = @import("compare.zig");
 pub const lde = @import("lde.zig");
 pub const blackbox = @import("blackbox/root.zig");

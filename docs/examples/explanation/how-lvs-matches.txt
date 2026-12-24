@@ -1,0 +1,23 @@
+use reference/lvs/extraction.txt
+entry Where a difference shows up
+# Three example inverters in a row, each output strap taken to the next input.
+expect 1
+file example.deck of reference/lvs/README.md The example deck block 0
+file chain3_l.spice .subckt chain A Y VDD VSS\nM1 n1 A VSS VSS nfet W=1u L=0.15u\nM2 n1 A VDD VDD pfet W=2u L=0.15u\nM3 n2 n1 VSS VSS nfet W=1u L=0.15u\nM4 n2 n1 VDD VDD pfet W=2u L=0.15u\nM5 Y n2 VSS VSS nfet W=1u L=0.15u\nM6 Y n2 VDD VDD pfet W=2u L=0.3u\n.ends\n
+layout chain3.gds
+cell TOP
+place INV 0 0
+place INV 8000 0
+place INV 16000 0
+rect met1 4400 3450 20600 3750
+rect met1 5200 5250 21400 5550
+rect met1 4400 4650 7000 4950
+rect met1 6700 4050 7000 4950
+rect met1 6700 4050 8500 4350
+rect met1 12400 4650 15000 4950
+rect met1 14700 4050 15000 4950
+rect met1 14700 4050 16500 4350
+text met1_label 1500 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 20000 4800 Y
+text met1_label 3500 5400 VDD

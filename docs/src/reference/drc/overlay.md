@@ -41,7 +41,7 @@ rules:
   m1.4: ran, examined 2 shapes, found 2 violations
 violations: 2
   m1.4 error layer mcon at (685 nm, 85 nm) measured 0 nm against limit 30 nm on shape 1
-  m1.4 error layer mcon at (10 nm, 185 nm) measured 20 nm against limit 30 nm on shape 0 and shape 2
+  m1.4 error layer mcon at (10 nm, 185 nm) measured 20 nm against limit 30 nm on mcon shape 0 and met1 shape 0
 ...
 ```
 
@@ -96,8 +96,8 @@ rules:
   V1.M1.EN.1: ran, examined 2 shapes, found 1 violations
   V1.M1.EN.2: ran, examined 2 shapes, found 1 violations
 violations: 2
-  V1.M1.EN.1 error layer via1 at (20 nm, 90 nm) measured 40 nm against limit 50 nm on shape 2 and shape 0
-  V1.M1.EN.2 error layer via1 at (500 nm, 0 nm) measured 0 nm against limit 10 nm on shape 3 and shape 1
+  V1.M1.EN.1 error layer via1 at (20 nm, 90 nm) measured 40 nm against limit 50 nm on via1 shape 0 and met1 shape 0
+  V1.M1.EN.2 error layer via1 at (550 nm, 0 nm) measured 0 nm against limit 10 nm on via1 shape 1 and met1 shape 1
 ...
 ```
 
@@ -151,7 +151,7 @@ rule m1.5 enclosure(mcon, met1, adjacent) >= 60nm
 rules:
   m1.5: ran, examined 2 shapes, found 1 violations
 violations: 1
-  m1.5 error layer mcon at (245 nm, 145 nm) measured 30 nm against limit 60 nm on shape 0 and shape 2
+  m1.5 error layer mcon at (245 nm, 145 nm) measured 30 nm against limit 60 nm on mcon shape 0 and met1 shape 0
 ...
 ```
 
@@ -252,7 +252,7 @@ rule f enclosure(v, m; width: 1um) >= 100nm
 rules:
   CO.6: ran, examined 1 shapes, found 1 violations
 violations: 1
-  CO.6 error layer contact at (20 nm, 150 nm) measured 40 nm against limit 60 nm on shape 0 and shape 2
+  CO.6 error layer contact at (20 nm, 150 nm) measured 40 nm against limit 60 nm on contact shape 0 and metal1 shape 0
 ...
 ```
 
@@ -314,7 +314,7 @@ rule npc.5 enclosure(licon, npc) <= 95nm
 rules:
   npc.5: ran, examined 2 shapes, found 1 violations
 violations: 1
-  npc.5 error layer npc at (380 nm, 180 nm) measured 135 nm against limit 95 nm on shape 2
+  npc.5 error layer npc at (380 nm, 180 nm) measured 135 nm against limit 95 nm on shape 0
 ...
 ```
 
@@ -369,7 +369,7 @@ rule poly.8 extension(poly, diff) >= 130nm
 rules:
   poly.8: ran, examined 2 shapes, found 1 violations
 violations: 1
-  poly.8 error layer poly at (675 nm, -50 nm) measured 100 nm against limit 130 nm on shape 2 and shape 0
+  poly.8 error layer poly at (675 nm, -50 nm) measured 100 nm against limit 130 nm on poly shape 1 and diff shape 0
 ...
 ```
 
@@ -439,7 +439,7 @@ rule M1.ST.ov overlap(m1_c1, m1_c2) >= 10nm
 rules:
   M1.ST.ov: ran, examined 1 shapes, found 1 violations
 violations: 1
-  M1.ST.ov error layer m1_c1 at (203 nm, 20 nm) measured 6 nm against limit 10 nm on shape 0 and shape 1
+  M1.ST.ov error layer m1_c1 at (203 nm, 20 nm) measured 6 nm against limit 10 nm on m1_c1 shape 0 and m1_c2 shape 0
 ...
 ```
 
@@ -494,7 +494,7 @@ rule poly.4 space(poly_field, diff) >= 75nm
 rules:
   poly.4: ran, examined 1 shapes, found 1 violations
 violations: 1
-  poly.4 error layer poly_field at (1025 nm, 250 nm) measured 50 nm against limit 75 nm on shape 3 and shape 0
+  poly.4 error layer poly_field at (1025 nm, 250 nm) measured 50 nm against limit 75 nm on poly_field shape 0 and diff shape 0
 ...
 ```
 
@@ -559,7 +559,7 @@ rule licon.18 inside(poly_licon, npc)
 rules:
   licon.16: ran, examined 2 shapes, found 1 violations
 violations: 1
-  licon.16 error layer tap at (1250 nm, 250 nm) measured 0 against limit 1 on shape 3
+  licon.16 error layer tap at (1250 nm, 250 nm) measured 0 against limit 1 on shape 1
 ...
 ```
 
@@ -567,7 +567,7 @@ violations: 1
 rules:
   licon.18: ran, examined 2 shapes, found 1 violations
 violations: 1
-  licon.18 error layer poly_licon at (785 nm, 185 nm) measured 11900 nm^2 against limit 0 nm^2 on shape 5
+  licon.18 error layer poly_licon at (785 nm, 185 nm) measured 11900 nm^2 against limit 0 nm^2 on shape 1
 ...
 ```
 
@@ -614,7 +614,7 @@ rule rpm.1g contains(res_terminal, licon) <= 1
 rules:
   rpm.1g: ran, examined 1 shapes, found 1 violations
 violations: 1
-  rpm.1g error layer res_terminal at (175 nm, 500 nm) measured 2 against limit 1 on shape 2
+  rpm.1g error layer res_terminal at (175 nm, 500 nm) measured 2 against limit 1 on shape 0
 ...
 ```
 
@@ -660,7 +660,7 @@ rule licon.17 forbidden(licon_on_gate)
 rules:
   licon.17: ran, examined 1 shapes, found 1 violations
 violations: 1
-  licon.17 error layer licon_on_gate at (450 nm, 370 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 4
+  licon.17 error layer licon_on_gate at (450 nm, 370 nm) measured 28900 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -780,8 +780,8 @@ rules:
   poly.10: ran, examined 2 shapes, found 1 violations
   poly.11: ran, examined 2 shapes, found 1 violations
 violations: 2
-  poly.10 error layer poly at (2500 nm, 500 nm) measured 1 against limit 0 on shape 3 and shape 1
-  poly.11 error layer poly at (550 nm, 150 nm) measured 1 against limit 0 on shape 2 and shape 0
+  poly.10 error layer poly at (2500 nm, 500 nm) measured 1 against limit 0 on poly shape 1 and diff shape 1
+  poly.11 error layer poly at (550 nm, 150 nm) measured 1 against limit 0 on poly shape 0 and diff shape 0
 ...
 ```
 
@@ -829,7 +829,7 @@ rule V1.M2.AUX.2 full_width(V1, M2)
 rules:
   V1.M2.AUX.2: ran, examined 2 shapes, found 1 violations
 violations: 1
-  V1.M2.AUX.2 error layer V1 at (309 nm, 1 nm) measured 2 nm against limit 0 nm on shape 2 and shape 0
+  V1.M2.AUX.2 error layer V1 at (309 nm, 1 nm) measured 2 nm against limit 0 nm on V1 shape 1 and M2 shape 0
 ...
 ```
 
@@ -878,7 +878,7 @@ rule lvtn.10 enclosure(lvtn, nwell, noncoincident) >= 380nm
 rules:
   lvtn.10: ran, examined 2 shapes, found 1 violations
 violations: 1
-  lvtn.10 error layer lvtn at (3500 nm, 150 nm) measured 300 nm against limit 380 nm on shape 1 and shape 3
+  lvtn.10 error layer lvtn at (3500 nm, 150 nm) measured 300 nm against limit 380 nm on lvtn shape 1 and nwell shape 1
 ...
 ```
 
@@ -925,7 +925,7 @@ rule lvtn.3b space(lvtn, gate, projection) >= 235nm
 rules:
   lvtn.3b: ran, examined 2 shapes, found 1 violations
 violations: 1
-  lvtn.3b error layer lvtn at (625 nm, 250 nm) measured 150 nm against limit 235 nm on shape 1 and shape 4
+  lvtn.3b error layer lvtn at (625 nm, 250 nm) measured 150 nm against limit 235 nm on lvtn shape 0 and gate shape 0
 ...
 ```
 
@@ -1001,7 +1001,7 @@ rule m3.rect forbidden(met3_small)
 rules:
   m3.rect: ran, examined 1 shapes, found 1 violations
 violations: 1
-  m3.rect error layer met3_small at (0 nm, 1500 nm) measured 2250000 nm^2 against limit 0 nm^2 on shape 2
+  m3.rect error layer met3_small at (0 nm, 1500 nm) measured 2250000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 

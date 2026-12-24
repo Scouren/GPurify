@@ -1,0 +1,12 @@
+entry Example
+expect 2
+file conn.deck block 0
+layout conn.gds
+cell TOP
+rect 10/0 0 0 2000 200
+rect 10/0 0 500 2000 600
+rect 11/0 1800 25 1950 175
+rect 12/0 1750 -200 2000 1000
+text 10/5 100 100 A
+text 10/5 100 550 B
+rect 11/0 1800 475 1950 625

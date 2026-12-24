@@ -238,6 +238,7 @@ pub fn subStore(gpa: Allocator, store: *const GeometryStore, rows: []const PolyI
     try out.edge_layer_start.appendNTimes(gpa, 0, layer_count + 1);
     try out.uncomputed.appendSlice(gpa, store.uncomputed.items);
     try out.skipped.appendSlice(gpa, store.skipped.items);
+    try out.skipped_names.appendSlice(gpa, store.skipped_names.items);
     for (rows) |r| {
         const ring = store.polyVerts(r);
         out.poly_layer.appendAssumeCapacity(store.polyLayer(r));

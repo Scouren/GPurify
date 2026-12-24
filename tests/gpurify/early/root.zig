@@ -84,7 +84,7 @@ fn jsonOf(a: Allocator, r: *const gpurify.Run) ![]const u8 {
 fn textOf(a: Allocator, r: *const gpurify.Run) ![]const u8 {
     const text = gpurify.@"export".text;
     var out: std.Io.Writer.Allocating = .init(a);
-    try text.writeRuns(&out.writer, &r.loaded.strings, r.outputs.runs.items, r.outputs.refusals.items);
+    try text.writeRuns(&out.writer, &r.loaded.strings, r.outputs.runs.items, r.outputs.refusals.items, r.outputs.spared.items);
     try text.writeSummary(&out.writer, r.summary);
     return out.written();
 }

@@ -1,0 +1,551 @@
+entry LVS-030
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+file invcap_swap.spice block 2
+layout invcap.gds
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 6500
+rect mcon 3265 6315 3435 6485
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 6500
+rect mcon 5165 6315 5335 6485
+rect met1 8800 8000 15000 13200
+rect capm 9000 8100 14000 13100
+rect met2 9000 8100 14000 13100
+rect met2 9000 5650 9300 13100
+rect via 9075 5725 9225 5875
+rect met2 14500 4450 14900 8400
+rect via 14625 8100 14775 8250
+rect via 14625 4525 14775 4675
+rect met1 150 4450 14900 4750
+text met1_label 14750 4600 VSS
+rect met1 1000 5650 9300 5950
+text met1_label 9150 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6250 6050 6550
+text met1_label 5900 6400 VDD
+
+entry LVS-031
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+add example.deck block 1
+file inv_sd.spice block 2
+layout inv.gds
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 6500
+rect mcon 3265 6315 3435 6485
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 6500
+rect mcon 5165 6315 5335 6485
+rect met1 150 4450 1150 4750
+text met1_label 1000 4600 VSS
+rect met1 1000 5650 5000 5950
+text met1_label 4850 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6250 6050 6550
+text met1_label 5900 6400 VDD
+
+entry LVS-032
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+add example.deck block 1
+file pair.spice block 2
+layout pair_crossed.gds
+cell TOP
+rect diff 0 0 1900 1000
+rect nsdm -100 -100 2000 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1465 415 1635 585
+rect li 1450 400 1650 7100
+rect mcon 1465 6915 1635 7085
+rect poly 700 -200 1200 1400
+rect poly 800 1400 1100 1700
+rect licon 865 1465 1035 1635
+rect li 850 1450 1050 5300
+rect mcon 865 5115 1035 5285
+rect diff 5000 0 6900 1000
+rect nsdm 4900 -100 7000 1100
+rect licon 5265 415 5435 585
+rect li 5250 400 5450 4700
+rect mcon 5265 4515 5435 4685
+rect licon 6465 415 6635 585
+rect li 6450 400 6650 6500
+rect mcon 6465 6315 6635 6485
+rect poly 5700 -200 6200 1400
+rect poly 5800 1400 6100 1700
+rect licon 5865 1465 6035 1635
+rect li 5850 1450 6050 5900
+rect mcon 5865 5715 6035 5885
+rect met1 150 4450 6150 4750
+text met1_label 6000 4600 T
+rect met1 1350 6850 2350 7150
+text met1_label 2200 7000 OUTN
+rect met1 750 5050 1750 5350
+text met1_label 1600 5200 INP
+rect met1 6350 6250 7350 6550
+text met1_label 7200 6400 OUTP
+rect met1 5750 5650 6750 5950
+text met1_label 6600 5800 INN
+
+entry LVS-033
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+add example.deck block 1
+file bbox_swap.spice block 2
+layout bbox.gds
+cell macro
+rect poly 10000 0 16000 500
+rect rpm 10500 -100 15500 600
+rect licon 10165 165 10335 335
+rect li 10150 150 10350 5900
+text li_label 10250 5700 P
+rect licon 15665 165 15835 335
+rect li 15650 150 15850 6500
+text li_label 15750 6300 N
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 7100
+rect mcon 3265 6915 3435 7085
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 7100
+rect mcon 5165 6915 5335 7085
+rect mcon 10165 5715 10335 5885
+rect mcon 15665 6315 15835 6485
+rect met1 150 4450 1150 4750
+text met1_label 1000 4600 VSS
+rect met1 1000 5650 10500 5950
+text met1_label 10350 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6850 6050 7150
+text met1_label 5900 7000 VDD
+rect met1 15500 6250 16000 6550
+text met1_label 15850 6400 Z
+place macro 0 0
+
+entry LVS-034
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+file inv.spice block 2
+layout invdecap.gds
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 6500
+rect mcon 3265 6315 3435 6485
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 6500
+rect mcon 5165 6315 5335 6485
+rect met1 8800 8000 15000 13200
+rect capm 9000 8100 14000 13100
+rect met2 9000 8100 14000 13100
+rect met2 9000 6250 9300 13100
+rect via 9075 6325 9225 6475
+rect met2 14500 4450 14900 8400
+rect via 14625 8100 14775 8250
+rect via 14625 4525 14775 4675
+rect met1 150 4450 14900 4750
+text met1_label 14750 4600 VSS
+rect met1 1000 5650 5000 5950
+text met1_label 4850 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6250 9300 6550
+text met1_label 9150 6400 VDD
+
+expect 5
+file example.deck of reference/lvs/README.md The example deck block 0
+add example.deck block 1
+file inv.spice block 2
+layout invdecap.gds
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 6500
+rect mcon 3265 6315 3435 6485
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 6500
+rect mcon 5165 6315 5335 6485
+rect met1 8800 8000 15000 13200
+rect capm 9000 8100 14000 13100
+rect met2 9000 8100 14000 13100
+rect met2 9000 6250 9300 13100
+rect via 9075 6325 9225 6475
+rect met2 14500 4450 14900 8400
+rect via 14625 8100 14775 8250
+rect via 14625 4525 14775 4675
+rect met1 150 4450 14900 4750
+text met1_label 14750 4600 VSS
+rect met1 1000 5650 5000 5950
+text met1_label 4850 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6250 9300 6550
+text met1_label 9150 6400 VDD
+
+entry LVS-035
+expect 3
+file example.deck of reference/lvs/README.md The example deck block 0
+file inv.spice .subckt inv A Y VDD VSS\nM1 Y A VSS VSS nfet W=1u L=0.15u\nM2 Y A VDD VDD pfet W=2u L=0.15u\n.ends
+layout invdummy.gds
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 6500
+rect mcon 3265 6315 3435 6485
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 6500
+rect mcon 5165 6315 5335 6485
+rect diff 9000 0 10550 1000
+rect nsdm 8900 -100 10650 1100
+rect licon 9265 415 9435 585
+rect li 9250 400 9450 4700
+rect mcon 9265 4515 9435 4685
+rect licon 10115 415 10285 585
+rect li 10100 400 10300 4700
+rect mcon 10115 4515 10285 4685
+rect poly 9700 -200 9850 1400
+rect poly 9625 1400 9925 1700
+rect licon 9690 1465 9860 1635
+rect li 9675 1450 9875 4700
+rect mcon 9690 4515 9860 4685
+rect met1 150 4450 11000 4750
+text met1_label 10850 4600 VSS
+rect met1 1000 5650 5000 5950
+text met1_label 4850 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6250 6050 6550
+text met1_label 5900 6400 VDD
+
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+add example.deck block 1
+file inv.spice .subckt inv A Y VDD VSS\nM1 Y A VSS VSS nfet W=1u L=0.15u\nM2 Y A VDD VDD pfet W=2u L=0.15u\n.ends
+layout invdummy.gds
+cell TOP
+rect diff 0 0 1550 1000
+rect nsdm -100 -100 1650 1100
+rect licon 265 415 435 585
+rect li 250 400 450 4700
+rect mcon 265 4515 435 4685
+rect licon 1115 415 1285 585
+rect li 1100 400 1300 5900
+rect mcon 1115 5715 1285 5885
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect diff 3000 0 4550 2000
+rect psdm 2900 -100 4650 2100
+rect nwell 2700 -300 4850 2300
+rect licon 3265 915 3435 1085
+rect li 3250 900 3450 6500
+rect mcon 3265 6315 3435 6485
+rect licon 4115 915 4285 1085
+rect li 4100 900 4300 5900
+rect mcon 4115 5715 4285 5885
+rect poly 3700 -200 3850 2400
+rect poly 3625 2400 3925 2700
+rect licon 3690 2465 3860 2635
+rect li 3675 2450 3875 5300
+rect mcon 3690 5115 3860 5285
+rect nwell 4550 -300 5750 1300
+rect tap 5050 300 5450 700
+rect nsdm 4950 200 5550 800
+rect licon 5165 415 5335 585
+rect li 5150 400 5350 6500
+rect mcon 5165 6315 5335 6485
+rect diff 9000 0 10550 1000
+rect nsdm 8900 -100 10650 1100
+rect licon 9265 415 9435 585
+rect li 9250 400 9450 4700
+rect mcon 9265 4515 9435 4685
+rect licon 10115 415 10285 585
+rect li 10100 400 10300 4700
+rect mcon 10115 4515 10285 4685
+rect poly 9700 -200 9850 1400
+rect poly 9625 1400 9925 1700
+rect licon 9690 1465 9860 1635
+rect li 9675 1450 9875 4700
+rect mcon 9690 4515 9860 4685
+rect met1 150 4450 11000 4750
+text met1_label 10850 4600 VSS
+rect met1 1000 5650 5000 5950
+text met1_label 4850 5800 Y
+rect met1 575 5050 4575 5350
+text met1_label 4425 5200 A
+rect met1 3150 6250 6050 6550
+text met1_label 5900 6400 VDD
+
+entry LVS-077
+expect 3
+file example.deck of reference/lvs/README.md The example deck block 0
+file split.spice block 1
+layout split.gds
+cell TOP
+rect diff 0 0 2400 1000
+rect nsdm -100 -100 2500 1100
+rect licon 265 415 435 585
+rect li 250 400 450 6500
+rect mcon 265 6315 435 6485
+rect licon 1965 415 2135 585
+rect li 1950 400 2150 4700
+rect mcon 1965 4515 2135 4685
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect poly 1550 -200 1700 1400
+rect poly 1475 1400 1775 1700
+rect licon 1540 1465 1710 1635
+rect li 1525 1450 1725 5900
+rect mcon 1540 5715 1710 5885
+rect diff 5000 0 7400 1000
+rect nsdm 4900 -100 7500 1100
+rect licon 5265 415 5435 585
+rect li 5250 400 5450 6500
+rect mcon 5265 6315 5435 6485
+rect licon 6965 415 7135 585
+rect li 6950 400 7150 4700
+rect mcon 6965 4515 7135 4685
+rect poly 5700 -200 5850 1400
+rect poly 5625 1400 5925 1700
+rect licon 5690 1465 5860 1635
+rect li 5675 1450 5875 5300
+rect mcon 5690 5115 5860 5285
+rect poly 6550 -200 6700 1400
+rect poly 6475 1400 6775 1700
+rect licon 6540 1465 6710 1635
+rect li 6525 1450 6725 5900
+rect mcon 6540 5715 6710 5885
+rect met1 150 6250 6150 6550
+text met1_label 6000 6400 Y
+rect met1 1850 4450 7850 4750
+text met1_label 7700 4600 VSS
+rect met1 575 5050 6575 5350
+text met1_label 6425 5200 A
+rect met1 1425 5650 7425 5950
+text met1_label 7275 5800 B
+
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+add example.deck block 0
+file split.spice block 1
+layout split.gds
+cell TOP
+rect diff 0 0 2400 1000
+rect nsdm -100 -100 2500 1100
+rect licon 265 415 435 585
+rect li 250 400 450 6500
+rect mcon 265 6315 435 6485
+rect licon 1965 415 2135 585
+rect li 1950 400 2150 4700
+rect mcon 1965 4515 2135 4685
+rect poly 700 -200 850 1400
+rect poly 625 1400 925 1700
+rect licon 690 1465 860 1635
+rect li 675 1450 875 5300
+rect mcon 690 5115 860 5285
+rect poly 1550 -200 1700 1400
+rect poly 1475 1400 1775 1700
+rect licon 1540 1465 1710 1635
+rect li 1525 1450 1725 5900
+rect mcon 1540 5715 1710 5885
+rect diff 5000 0 7400 1000
+rect nsdm 4900 -100 7500 1100
+rect licon 5265 415 5435 585
+rect li 5250 400 5450 6500
+rect mcon 5265 6315 5435 6485
+rect licon 6965 415 7135 585
+rect li 6950 400 7150 4700
+rect mcon 6965 4515 7135 4685
+rect poly 5700 -200 5850 1400
+rect poly 5625 1400 5925 1700
+rect licon 5690 1465 5860 1635
+rect li 5675 1450 5875 5300
+rect mcon 5690 5115 5860 5285
+rect poly 6550 -200 6700 1400
+rect poly 6475 1400 6775 1700
+rect licon 6540 1465 6710 1635
+rect li 6525 1450 6725 5900
+rect mcon 6540 5715 6710 5885
+rect met1 150 6250 6150 6550
+text met1_label 6000 6400 Y
+rect met1 1850 4450 7850 4750
+text met1_label 7700 4600 VSS
+rect met1 575 5050 6575 5350
+text met1_label 6425 5200 A
+rect met1 1425 5650 7425 5950
+text met1_label 7275 5800 B
+
+expect 6
+file AOI21x1_ASAP7_75t_R.gds tree tests/fixtures/asap7/AOI21x1_ASAP7_75t_R.gds
+file AOI21x1_ASAP7_75t_R.cdl tree tests/fixtures/asap7/AOI21x1_ASAP7_75t_R.cdl

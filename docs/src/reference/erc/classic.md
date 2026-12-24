@@ -16,8 +16,9 @@ can then conduct at once, which wastes current and gives an undefined logic leve
 **How GPurify measures it.** GPurify looks at every net that carries a gate. It flags the net when
 no transistor source or drain, resistor, diode or bipolar pin lands on it. A capacitor plate or a
 transistor bulk does not drive a net, so a gate joined only to them still floats. With
-`labels_are_ports: true`, a net with a text label counts as a cell input, driven from outside, and
-is not flagged. The check reads no design intent.
+`labels_are_ports: true`, a net the top cell labels counts as an input, driven from outside, and
+is not flagged; its line of the report counts and names the nets passed for that alone. The three
+shipped foundry decks that check it say `true`. The check reads no design intent.
 
 ![An inverter whose input net reaches only the two gates and carries no label, marked as floating](../../diagrams/erc-g1.svg)
 
@@ -58,7 +59,7 @@ gpurify erc float_gate.gds --deck g1.deck
 rules:
   fg: ran, examined 1 shapes, found 1 violations
 violations: 1
-  fg error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 1 on shape 10
+  fg error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 1 on shape 1
 ...
 ```
 
@@ -69,9 +70,19 @@ terminals against the 1 it needs. `examined` counts the nets that carry a gate.
 
 | Parameter | Value | Meaning |
 |---|---|---|
-| `labels_are_ports` | `true` or `false` | `true` spares a labelled net, as an input driven from outside the cell. |
+| `labels_are_ports` | `true` or `false` | `true` spares a labelled net, as an input driven from outside the cell. Refused with [`layout text_depth all`](../deck/layout.md#text-depth), which makes labels of every placed cell's pin texts: an undriven net would have the label of the pin it lands on. |
 
-**Status and limits.** Implemented. A violation sits at the first corner of the net's lowest
+**Status and limits.** Implemented. With `labels_are_ports: true`, a label the top cell places on
+an internal net that nothing drives hides it, because nothing in a layout tells it from a port.
+Such a net is among those the rule's line names, up to 64 of them. Two inverters with their inputs
+labelled `A` and `B` give:
+
+```text
+rules:
+  fg: ran, examined 2 shapes, found 0 violations, 2 gate nets nothing drives taken as ports by label alone: A, B
+```
+
+Compare the names with the block's inputs. A violation sits at the first corner of the net's lowest
 shape, not at the gate. The check does not follow a gate through a resistor to see whether the
 resistor's far end is driven.
 
@@ -191,7 +202,7 @@ gpurify erc two_drivers.gds --deck g3.deck --intent intent.json
 rules:
   drivers: ran, examined 1 shapes, found 1 violations
 violations: 1
-  drivers error layer met1 at (2300 nm, 300 nm) measured 2 against limit 1 on shape 16
+  drivers error layer met1 at (2700 nm, 2200 nm) measured 2 against limit 1 on shape 0
 ...
 ```
 
@@ -261,7 +272,7 @@ gpurify erc taps.gds --deck g4.deck
 rules:
   short: ran, examined 2 shapes, found 1 violations
 violations: 1
-  short error layer met1 at (200 nm, 200 nm) measured 2 against limit 1 on shape 2
+  short error layer met1 at (200 nm, 200 nm) measured 2 against limit 1 on shape 0
 ...
 ```
 
@@ -289,6 +300,9 @@ names one shape in each of two pieces.
 
 A supply strap tied to the substrate through its own tap is one piece and passes. Two straps of
 one net that meet only through their taps and the substrate are two pieces and are flagged.
+
+A window cut out of a larger layout can lose the straps that join two pieces: what is flagged there
+may be one piece in the whole layout.
 
 ![Left, two met1 pieces on n-taps joined only through the n-well, flagged; right, one met1 strap on a p-tap over the global substrate, which passes](../../diagrams/erc-g5.svg)
 
@@ -326,7 +340,7 @@ gpurify erc soft.gds --deck g5.deck
 rules:
   soft: ran, examined 1 shapes, found 1 violations
 violations: 1
-  soft error layer met1 at (1200 nm, 700 nm) measured 2 against limit 1 on shape 2 and shape 3
+  soft error layer met1 at (1200 nm, 700 nm) measured 2 against limit 1 on shape 0 and shape 1
 ...
 ```
 
@@ -376,7 +390,7 @@ flagged:
 rules:
   soft: ran, examined 1 shapes, found 1 violations
 violations: 1
-  soft error layer met1 at (1200 nm, 1000 nm) measured 2 against limit 1 on shape 2 and shape 3
+  soft error layer met1 at (1200 nm, 1000 nm) measured 2 against limit 1 on shape 0 and shape 1
 ...
 ```
 
@@ -439,7 +453,7 @@ gpurify erc stub.gds --deck g6.deck
 rules:
   x.22: ran, examined 7 shapes, found 1 violations
 violations: 1
-  x.22 error layer met1 at (5000 nm, 0 nm) measured 0 against limit 1 on shape 11
+  x.22 error layer met1 at (5000 nm, 0 nm) measured 0 against limit 1 on shape 0
 ...
 ```
 
@@ -514,7 +528,7 @@ gpurify erc tied.gds --deck g7.deck --intent intent.json
 rules:
   tie: ran, examined 1 shapes, found 1 violations
 violations: 1
-  tie error layer met1 at (-1000 nm, 3300 nm) measured 0 against limit 1 on shape 8
+  tie error layer met1 at (-1000 nm, 3300 nm) measured 0 against limit 1 on shape 0
 ...
 ```
 
@@ -592,7 +606,7 @@ gpurify erc loop.gds --deck g8.deck --intent intent.json
 rules:
   loop: ran, examined 1 shapes, found 1 violations
 violations: 1
-  loop error layer met1 at (2300 nm, 300 nm) measured 1 against limit 0 on shape 9
+  loop error layer met1 at (2300 nm, 300 nm) measured 1 against limit 0 on shape 0
 ...
 ```
 
@@ -677,9 +691,9 @@ gpurify erc no_ground.gds --deck g9.deck --intent intent.json
 rules:
   path: ran, examined 3 shapes, found 3 violations
 violations: 3
-  path error layer met1 at (2300 nm, 300 nm) measured 1 against limit 2 on shape 8
-  path error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 2 on shape 9
-  path error layer sd at (0 nm, 1000 nm) measured 1 against limit 2 on shape 13
+  path error layer met1 at (2300 nm, 300 nm) measured 1 against limit 2 on shape 3
+  path error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 2 on shape 1
+  path error layer sd at (0 nm, 1000 nm) measured 1 against limit 2 on shape 0
 ...
 ```
 
@@ -696,7 +710,7 @@ terminal lands on.
 | Parameter | Value | Meaning |
 |---|---|---|
 | `both` | `true` or `false` | `true` needs a path to power and a path to ground; `false` needs a path to either. |
-| `labels_are_ports` | `true` or `false` | `true` ends a path at a labelled net, as at a top-cell port. |
+| `labels_are_ports` | `true` or `false` | `true` ends a path at a labelled net, as at a top-cell port. Refused with [`layout text_depth all`](../deck/layout.md#text-depth), under which every cell's pin is labelled. |
 
 **Status and limits.** Implemented. Without `--intent`, the rule reports `skipped`. Calibre's own
 breaking rules for `PATHCHK` are not public; this check follows the path definition of the

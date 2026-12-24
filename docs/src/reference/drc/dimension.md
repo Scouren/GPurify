@@ -285,7 +285,7 @@ rule rpm.1b width(prec_res; allowed: [350nm, 690nm, 1410nm, 2850nm, 5730nm])
 rules:
   rpm.1b: ran, examined 1 shapes, found 1 violations
 violations: 1
-  rpm.1b error layer prec_res at (250 nm, 2000 nm) measured 500 nm against limit 350 nm on shape 2
+  rpm.1b error layer prec_res at (250 nm, 2000 nm) measured 500 nm against limit 350 nm on shape 0
 ...
 ```
 
@@ -475,7 +475,7 @@ rule MIM.g forbidden(big_mim)
 rules:
   MIM.g: ran, examined 1 shapes, found 1 violations
 violations: 1
-  MIM.g error layer big_mim at (0 nm, 80000 nm) measured 6400000000 nm^2 against limit 0 nm^2 on shape 1
+  MIM.g error layer big_mim at (0 nm, 80000 nm) measured 6400000000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -629,7 +629,7 @@ rule Rsil.f forbidden(short_res)
 rules:
   Rsil.f: ran, examined 1 shapes, found 1 violations
 violations: 1
-  Rsil.f error layer short_res at (0 nm, 400 nm) measured 160000 nm^2 against limit 0 nm^2 on shape 1
+  Rsil.f error layer short_res at (0 nm, 400 nm) measured 160000 nm^2 against limit 0 nm^2 on shape 0
 ...
 ```
 
@@ -709,7 +709,7 @@ rule m1.prot protrusion_width(met1; wide: 3um) >= 300nm
 rules:
   m1.prot: ran, examined 1 shapes, found 1 violations
 violations: 1
-  m1.prot error layer met1 at (4500 nm, 1100 nm) measured 200 nm against limit 300 nm on shape 1
+  m1.prot error layer met1 at (4500 nm, 1100 nm) measured 200 nm against limit 300 nm on shape 0
 ...
 ```
 

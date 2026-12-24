@@ -86,7 +86,8 @@ gpurify lvs mos.gds --deck example.deck --reference mos_l.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "l", layout_value: 1.4999999999999997e-7, ref_value: 1.8e-7 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in l: 0.00000014999999999999997 against 0.00000018
 ```
 
 The drawn length, 0.15 µm, is 17% short of the card's 0.18 µm. The drain's 0.7 µm² and
@@ -160,7 +161,8 @@ gpurify lvs res.gds --deck example.deck --reference res.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "r", layout_value: 2999.9999999999995, ref_value: 2500.0 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in r: 2999.9999999999995 against 2500
 ```
 
 The drawn resistor is 3 kΩ against the card's 2.5 kΩ; its `w` and `l` agree.
@@ -228,7 +230,8 @@ gpurify lvs cap.gds --deck example.deck --reference cap.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "c", layout_value: 4.999999999999999e-14, ref_value: 4.0000000000000006e-14 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in c: 0.00000000000004999999999999999 against 0.000000000000040000000000000006
 ```
 
 The drawn plate gives 50 fF against the card's 40 fF.
@@ -289,14 +292,15 @@ gpurify lvs diode.gds --deck example.deck --reference diode.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "area", layout_value: 3.999999999999998e-12, ref_value: 3e-12 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in area: 0.000000000003999999999999998 against 0.000000000003
 ```
 
 The drawn diode is 4 µm² against the card's 3 µm²; its 8 µm perimeter agrees.
 
 > [!WARNING]
 > A diode whose two nets touch nothing else pairs by structure either way round. Here a card
-> `D1 K VSS dn` reports `Match`. Add `lvs ports_by_name` to hold each port to its label, and the
+> `D1 K VSS dn` reports `match`. Add `lvs ports_by_name` to hold each port to its label, and the
 > reversed diode is reported.
 
 **Status and limits.** Implemented. No known limits.
@@ -349,7 +353,8 @@ gpurify lvs bjt.gds --deck example.deck --reference bjt.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "ae", layout_value: 9.999999999999996e-13, ref_value: 1.5e-12 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in ae: 0.0000000000009999999999999996 against 0.0000000000015
 ```
 
 The drawn emitter is 1 µm² against the card's 1.5 µm²; its 4 µm perimeter agrees.
@@ -420,7 +425,8 @@ gpurify lvs ind.gds --deck example.deck --reference coil.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "ind", layout_value: 2e-9, ref_value: 3.0000000000000004e-9 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in ind: 0.000000002 against 0.0000000030000000000000004
 ```
 
 The deck's 2 nH differs from the card's 3 nH.
@@ -496,7 +502,8 @@ gpurify lvs hvt.gds --deck hvt.deck --reference mos.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ModelMismatch { layout_device: 0, ref_device: 0, layout_model: "nfet_hvt", ref_model: "nfet" }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in model: nfet_hvt against nfet
 ```
 
 The drawn gate is `nfet_hvt`, against the card's `nfet`. The same layout without the implant
@@ -548,7 +555,8 @@ gpurify lvs res.gds --deck example.deck --reference xres.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "r", layout_value: 2999.9999999999995, ref_value: 2500.0 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in r: 2999.9999999999995 against 2500
 ```
 
 `XR1` is compared as an `rpoly` resistor: the drawn 3 kΩ against the call's 2.5 kΩ.
@@ -612,9 +620,9 @@ rules:
   lvs.param_range: ran, examined 2 shapes, found 1 violations
   lvs.device_count: ran, examined 1 shapes, found 1 violations
 violations: 2
-  lvs.param_range error layer ngate at (700 nm, 1000 nm) measured 1000 nm against limit 2000 nm on shape 52
-  lvs.device_count error layer ngate at (3450 nm, 3000 nm) measured 2 against limit 1 on shape 53
-lvs: Match
+  lvs.param_range error layer ngate at (700 nm, 1000 nm) measured 1000 nm against limit 2000 nm on shape 0
+  lvs.device_count error layer ngate at (3450 nm, 3000 nm) measured 2 against limit 1 on shape 1
+lvs: match
 ```
 
 The 1 µm transistor's gate at (700 nm, 1000 nm) is under the 2 µm minimum. The second gate, at
@@ -698,7 +706,8 @@ gpurify lvs mos.gds --deck lde.deck --reference mos_lde.spice
 ```text
 violations: 1
 ...
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "sa", layout_value: 6.999999999999999e-7, ref_value: 5e-7 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in sa: 0.0000006999999999999999 against 0.0000005
 ```
 
 The drawn transistor's smaller distance is 0.7 µm, against the card's 0.5 µm. Without the `lvs lde`
@@ -784,7 +793,8 @@ violations: 1
 lvs merges:
   layout parallel: 2 devices of nmos_rvt (0, 1) are one
   layout parallel: 2 devices of pmos_rvt (2, 3) are one
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "nfin", layout_value: 6.0, ref_value: 4.0 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in nfin: 6 against 4
 ```
 
 The two n-channel fingers merge into one transistor of 6 fins, against the card's 4. With the

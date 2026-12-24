@@ -9,7 +9,8 @@
 //! `report_unpaired`).
 //!
 //! Contents:
-//! - `pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, partition: *const Partition, tolerance: f64, names: ParamNames, controls: *const LvsControls, found: *std.ArrayList(Discrepancy), mates: ?*std.ArrayList(u32)) Allocator.Error!Verdict`
+//! - `pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, partition: *const Partition, tolerance: f64, names: ParamNames, controls: *const LvsControls, found: *std.ArrayList(Discrepancy), mates: *std.ArrayList(u32)) Allocator.Error!Verdict`
+//! - `pub fn matesInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, layout_mate: []const u32, ref_mate: []const u32, tolerance: f64, names: ParamNames, controls: *const LvsControls, found: *std.ArrayList(Discrepancy)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -59,9 +60,9 @@ const Scratch = struct {
 /// when there are none, `mismatch` otherwise. A paired device's parameters
 /// compared are those its reference card states (F68), each within the
 /// deck's bound for its model or the run's `tolerance` (a count exactly).
-/// `mates`, when given, is refilled with each reference node's layout
+/// `mates` is refilled with each reference node's layout
 /// partner (devices, then nets), `maxInt(u32)` for none.
-pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, partition: *const Partition, tolerance: f64, names: ParamNames, controls: *const LvsControls, found: *std.ArrayList(Discrepancy), mates: ?*std.ArrayList(u32)) Allocator.Error!Verdict {
+pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, partition: *const Partition, tolerance: f64, names: ParamNames, controls: *const LvsControls, found: *std.ArrayList(Discrepancy), mates: *std.ArrayList(u32)) Allocator.Error!Verdict {
     const before = found.items.len;
     const ld = layout.deviceCount();
     const rd = reference.deviceCount();
@@ -85,10 +86,17 @@ pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
         layout_mate[node] = mate;
         ref_mate[mate] = @intCast(node);
     }
-    if (mates) |m| {
-        m.clearRetainingCapacity();
-        try m.appendSlice(gpa, ref_mate);
-    }
+    mates.clearRetainingCapacity();
+    try mates.appendSlice(gpa, ref_mate);
+    try matesInto(gpa, layout, reference, layout_mate, ref_mate, tolerance, names, controls, found);
+    return if (found.items.len == before) .match else .mismatch;
+}
+
+/// Appends what `layout_mate` and `ref_mate` leave wrong, each a node's
+/// partner on the other side or `maxInt(u32)`: per pair of devices what
+/// they disagree on, then the unpaired nodes of each side.
+pub fn matesInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, layout_mate: []const u32, ref_mate: []const u32, tolerance: f64, names: ParamNames, controls: *const LvsControls, found: *std.ArrayList(Discrepancy)) Allocator.Error!void {
+    const ld = layout.deviceCount();
     var scratch: Scratch = .{};
     defer scratch.deinit(gpa);
     for (layout_mate[0..ld], 0..) |mate, node| {
@@ -104,7 +112,6 @@ pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
     }
     try reportUnpaired(gpa, layout, layout_mate, .layout, found);
     try reportUnpaired(gpa, reference, ref_mate, .reference, found);
-    return if (found.items.len == before) .match else .mismatch;
 }
 
 // ---- private ----

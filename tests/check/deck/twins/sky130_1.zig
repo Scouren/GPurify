@@ -114,6 +114,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("pwell_iso_tie", l("ptap").@"and"(l("pwell_iso")));
     try b.derived("via3_m3", l("via3").not(l("capm")));
     try b.derived("via4_m4", l("via4").not(l("cap2m")));
+    try b.derived("via3_capm", l("via3").@"and"(l("capm")));
+    try b.derived("via4_cap2m", l("via4").@"and"(l("cap2m")));
     try b.derived("difftap", l("diff").@"or"(l("tap")));
     try b.derived("nwell_filled", l("nwell").@"or"(l("nwell").holes()));
     try b.derived("nwell_hole", l("nwell").holes().interacting(l("dnwell")));

@@ -55,7 +55,7 @@ gpurify erc tap_far.gds --deck tap.deck
 rules:
   LU.1: ran, examined 1 shapes, found 1 violations
 violations: 1
-  LU.1 error layer pdiff at (55000 nm, 2000 nm) measured 52000 nm against limit 20000 nm on shape 3
+  LU.1 error layer pdiff at (55000 nm, 2000 nm) measured 52000 nm against limit 20000 nm on shape 0
 ...
 ```
 
@@ -123,7 +123,7 @@ gpurify erc tap_band.gds --deck band.deck
 rules:
   LU.4: ran, examined 1 shapes, found 1 violations
 violations: 1
-  LU.4 error layer pdiff at (25000 nm, 2000 nm) measured 22000 nm against limit 15000 nm on shape 4
+  LU.4 error layer pdiff at (25000 nm, 2000 nm) measured 22000 nm against limit 15000 nm on shape 0
 ...
 ```
 
@@ -188,7 +188,7 @@ gpurify erc tie_area.gds --deck area.deck
 rules:
   tie.area: ran, examined 1 shapes, found 1 violations
 violations: 1
-  tie.area error layer nwell at (0 nm, 0 nm) measured 0.006 against limit 0.01 on shape 2
+  tie.area error layer nwell at (0 nm, 0 nm) measured 0.006 against limit 0.01 on shape 0
 ...
 ```
 
@@ -264,8 +264,8 @@ rules:
   IO.1: ran, examined 1 shapes, found 1 violations
   IO.2: ran, examined 1 shapes, found 1 violations
 violations: 2
-  IO.1 error layer ndiff at (10000 nm, 14000 nm) measured 24500 nm against limit 15000 nm on shape 12
-  IO.2 warning layer ntap at (500 nm, 39500 nm) measured 1000 nm against limit 2000 nm on shape 13
+  IO.1 error layer ndiff at (10000 nm, 14000 nm) measured 24500 nm against limit 15000 nm on shape 0
+  IO.2 warning layer ntap at (500 nm, 39500 nm) measured 1000 nm against limit 2000 nm on shape 0
 ...
 ```
 
@@ -373,8 +373,8 @@ rules:
   LU.9: ran, examined 1 shapes, found 1 violations
   well.bias: ran, examined 1 shapes, found 1 violations
 violations: 2
-  LU.9 error layer ntap at (1000 nm, 5000 nm) measured 1800 mV against limit 3300 mV on shape 10
-  well.bias error layer pgate at (5400 nm, 5000 nm) measured 1500 mV against limit 0 mV on shape 16
+  LU.9 error layer ntap at (1000 nm, 5000 nm) measured 1800 mV against limit 3300 mV on shape 0
+  well.bias error layer pgate at (5400 nm, 5000 nm) measured 1500 mV against limit 0 mV on shape 0
 ...
 ```
 
@@ -472,9 +472,9 @@ gpurify erc ring_inject.gds --deck inject.deck --intent vdd.json
 rules:
   LU.inject: ran, examined 1 shapes, found 3 violations
 violations: 3
-  LU.inject error layer met1 at (0 nm, 12000 nm) measured 4.183541666666667 ohm against limit 2 ohm on shape 0 and shape 3
-  LU.inject error layer met2 at (11500 nm, 6000 nm) measured 100000 uA against limit 80000 uA on shape 2 and shape 2
-  LU.inject error layer met2 at (22000 nm, 6000 nm) measured 100000 uA against limit 80000 uA on shape 2 and shape 2
+  LU.inject error layer met1 at (0 nm, 0 nm) measured 4.177083333333317 ohm against limit 2 ohm on met1 shape 0 and pad shape 0
+  LU.inject error layer met2 at (1000 nm, 6000 nm) measured 99999.99999999977 uA against limit 80000.00000000001 uA on shape 0 and shape 0
+  LU.inject error layer met2 at (11500 nm, 6000 nm) measured 99999.99999999972 uA against limit 80000.00000000001 uA on shape 0 and shape 0
 ...
 ```
 
@@ -610,7 +610,7 @@ gpurify erc victim.gds --deck victim.deck --intent io.json
 rules:
   LU.victim: ran, examined 1 shapes, found 1 violations
 violations: 1
-  LU.victim error layer ndiff at (12000 nm, 8000 nm) measured 18000 nm against limit 5000 nm on shape 10
+  LU.victim error layer ndiff at (12000 nm, 8000 nm) measured 18000 nm against limit 5000 nm on shape 0
 ...
 ```
 
@@ -792,7 +792,7 @@ rules:
   HV.bias.p: ran, examined 1 shapes, found 0 violations
   HV.bias.n: ran, examined 0 shapes, found 0 violations
 violations: 1
-  HV.ring.n error layer hvdiff at (10000 nm, 14000 nm) measured 0 against limit 1 on shape 8
+  HV.ring.n error layer hvdiff at (10000 nm, 14000 nm) measured 0 against limit 1 on shape 0
 ...
 ```
 
@@ -875,7 +875,7 @@ gpurify erc native.gds --deck native.deck
 rules:
   LU.5: ran, examined 1 shapes, found 1 violations
 violations: 1
-  LU.5 error layer natdiff at (5000 nm, 9000 nm) measured 1 against limit 0 on shape 8
+  LU.5 error layer natdiff at (5000 nm, 9000 nm) measured 1 against limit 0 on shape 0
 ...
 ```
 
@@ -946,7 +946,7 @@ gpurify erc fwd_diode.gds --deck diode.deck --intent io.json
 rules:
   LU.mark: ran, examined 1 shapes, found 1 violations
 violations: 1
-  LU.mark error layer dio at (3500 nm, 2500 nm) measured 1500 mV against limit 0 mV on shape 3
+  LU.mark error layer dio at (3500 nm, 2500 nm) measured 1500 mV against limit 0 mV on shape 0
 ...
 ```
 
@@ -1023,7 +1023,7 @@ gpurify erc well_share.gds --deck share.deck
 rules:
   LU.share: ran, examined 2 shapes, found 1 violations
 violations: 1
-  LU.share error layer pgate at (10400 nm, 5000 nm) measured 0 against limit 1 on shape 26
+  LU.share error layer pgate at (10400 nm, 5000 nm) measured 0 against limit 1 on shape 1
 ...
 ```
 
