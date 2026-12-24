@@ -100,6 +100,8 @@ pub fn cardName(kind: DeviceKind, param: DeviceParam) ?[]const u8 {
         .perimeter => if (kind == .mos) null else if (kind == .diode) "pj" else "perim",
         .emitter_area, .emitter_perimeter, .emitters, .base_area, .base_perimeter, .collector_area, .collector_perimeter => null,
         .quarter_turns, .sides, .outer_diameter, .inner_diameter, .trace_width, .spacing => null,
+        .bends => "b",
+        .fold_gap => "ps",
         .source_junction_area => "asej",
         .drain_junction_area => "adej",
         .source_junction_perimeter => "psej",

@@ -242,7 +242,7 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     return null;
 }
 
-/// The SPICE names of width, length, fingers, fins, multiplier, the diffusions,
+/// The SPICE names of width, length, fingers, fins, folds, multiplier, the diffusions,
 /// the passive values, inductance and stress, as both netlists intern
 /// them; null for a name no netlist interned.
 pub fn paramNames(strings: *const StrTable) ParamNames {
@@ -251,6 +251,7 @@ pub fn paramNames(strings: *const StrTable) ParamNames {
         .length = strings.get("l"),
         .fingers = strings.get("nf"),
         .fins = strings.get("nfin"),
+        .bends = strings.get("b"),
         .multiplier = strings.get("m"),
         .diffusion = .{ strings.get("as"), strings.get("ad"), strings.get("ps"), strings.get("pd") },
         .values = .{ strings.get("r"), strings.get("c"), strings.get("area"), strings.get("perim"), strings.get("ae"), strings.get("pe") },

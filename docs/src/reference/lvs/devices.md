@@ -124,7 +124,15 @@ conformal-mapping value for the corner square of a bend (Thin Solid Films 1, 196
 Magic count a corner as a whole square, which is `corner 1`. A body 0.2 µm wide bent once, 1.8 µm
 of area over its width, gives \\( l = 1.8 - 0.2 \cdot 0.441 = 1.7118 \\) µm. A body that is not
 drawn on the axes, has a hole, or does not share a face with two distinct ends measures no `w` or
-`l`. With a `sheet` resistance on the `device` line,
+`l`. With `measure folds` they are what the card of a serpentine states, as IHP's `rppd` does:
+`w`, the folds `b`, the gap `ps` between two runs, and in `l` one run from its end to
+the far side of its turn: its straight part \\( s \\) and, where \\( b > 0 \\), one \\( w \\). The straight part
+is the mean one, from
+\\[ \frac{A}{w} = (b + 1) \, s + 2 b w + \sum \mathit{gaps} \\]
+A body 0.5 µm wide with two straight runs of 1 µm and 0.2 µm between them has `l` = 1.5 µm, `b` = 1
+and `ps` = 0.2 µm. A body with a corner that is no fold (an L, a step) measures none of the four. A
+card without `b` is of a straight resistor, and a folded one in its place is a mismatch. With a
+`sheet` resistance on the `device` line,
 \\[ r = \mathit{sheet} \cdot \frac{l}{w} \\]
 where \\( l \\) and \\( w \\) are the body's length and width. A 300 Ω sheet over a body 5 µm long
 and 0.5 µm wide gives 300 Ω × 10 = 3 kΩ. A card's positional value (`R1 a b 1k rpoly`) is read as
@@ -135,7 +143,7 @@ and 0.5 µm wide gives 300 Ω × 10 = 3 kΩ. A card's positional value (`R1 a b 
 **In the deck.**
 
 ```text
-device resistor <marker> model "<model>" terminals [<end>, <end>] [sheet <resistance>] [measure path] [corner <squares>]
+device resistor <marker> model "<model>" terminals [<end>, <end>] [sheet <resistance>] [measure path | measure folds] [corner <squares>]
 ```
 
 ```text
@@ -173,10 +181,11 @@ The drawn resistor is 3 kΩ against the card's 2.5 kΩ; its `w` and `l` agree.
 |---|---|---|
 | `sheet` | resistance per square | The body's sheet resistance. Without it, `r` is not measured, and a card that states `r` is reported as `lvs.undeclared_param`. |
 | `measure path` | | Measure `w` and `l` along the drawn path rather than from the bounding box. |
+| `measure folds` | | Measure `w`, one run `l`, the folds `b` and the gap `ps` of a body folded back and forth. |
 | `corner` | squares, more than 0 and at most 1 | Under `measure path`, what one corner of a bend counts for. 0.559 when not given. |
 
-**Status and limits.** Partial. Without `measure path` a bent body reads its bounding box, so its
-`w`, `l` and `r` are wrong. Under it, a body that is not drawn on the axes, or one whose current
+**Status and limits.** Partial. Without `measure path` or `measure folds` a bent body reads its bounding box, so its
+`w`, `l` and `r` are wrong. Under either, a body that is not drawn on the axes, or one whose current
 does not run end to end between two faces (a contact in its middle, a branch), measures nothing.
 Resistors in series merge only under `lvs topology relaxed` (see
 [Netlist reduction](reduction.md)).

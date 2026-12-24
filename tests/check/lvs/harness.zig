@@ -200,6 +200,7 @@ fn paramNames(strings: *const StrTable) lvs.ParamNames {
         .multiplier = n(strings, "m"),
         .diffusion = .{ n(strings, "as"), n(strings, "ad"), n(strings, "ps"), n(strings, "pd") },
         .values = .{ n(strings, "r"), n(strings, "c"), n(strings, "area"), n(strings, "perim"), n(strings, "ae"), n(strings, "pe") },
+        .bends = n(strings, "b"),
         .inductance = n(strings, "ind"),
         .stress = .{ n(strings, "sa"), n(strings, "sb") },
     };

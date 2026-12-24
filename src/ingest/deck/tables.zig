@@ -700,6 +700,10 @@ pub const DeviceGeometry = enum(u8) {
     /// between its two terminals' faces, each right-angle bend counted as
     /// the row's `corner` squares, `w` the mean face (catalog LVS-061).
     path,
+    /// `measure folds`, a `resistor` only: a body folded back and forth as a
+    /// PDK's serpentine cell draws it: `l` one run to the turn's far side, `b` the folds,
+    /// `ps` the gap between two runs, `w` the mean face (catalog LVS-061).
+    folds,
     /// `measure plate`, a `capacitor` only: `w` and `l` the plate's sides,
     /// shorter first, where the marker is a rectangle (catalog LVS-062).
     plate,
@@ -1020,7 +1024,7 @@ pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit {
         .{ &.{"r"}, .{ .unit = "ohm", .to_si = 1.0 } },
         .{ &.{"c"}, .{ .unit = "aF", .to_si = 1e-18 } },
         .{ &.{"ind"}, .{ .unit = "nH", .to_si = 1e-9 } },
-        .{ &.{ "m", "nf", "nfin" }, .{ .unit = "", .to_si = 1.0 } },
+        .{ &.{ "m", "nf", "nfin", "b" }, .{ .unit = "", .to_si = 1.0 } },
     };
     for (table) |row| for (row[0]) |p| if (std.mem.eql(u8, p, param)) return row[1];
     return null;

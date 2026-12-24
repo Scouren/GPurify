@@ -388,6 +388,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try @import("gf180mcu_unwritten.zig").build(b);
 }
 
+// ---- private ----
+
 /// The ends of `metal`'s lines, `<p>_eol`: one text for the six blocks of the
 /// deck, so what the fixture's structures hold on Metal1 holds on each.
 fn endOfLine(b: *DeckBuilder, comptime p: []const u8, comptime metal: []const u8, comptime side: i64) Allocator.Error!void {

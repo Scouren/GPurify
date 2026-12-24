@@ -63,5 +63,3 @@ pSD.e	foundry	flags	reach	pass	pSD.e	243256 -5999 260254 8999
 pSD.e	foundry	flags	reach	pass	pSD.e	260256 -5999 275254 10999
 pSD.k	foundry	flags	sg13g2_stdcell	cell	sg13g2_fill_1	477200 178820 478160 183210
 pSD.k	gpurify	flags	sg13g2_stdcell	cell	sg13g2_fill_1	477200 178820 478160 183210
-pSD.m	gpurify	misses	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005
-pSD.n	gpurify	misses	psd	fail	pSD.m/pSD.n	0 -158300 22200 -150005

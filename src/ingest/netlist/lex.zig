@@ -192,7 +192,8 @@ pub fn splitTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag
 /// `splitTerminals` for a call of a deck model (an `X` card or a Spectre
 /// instance): a resistor or capacitor may also name its body, a PDK
 /// model's third pin (`r0 r1 b`, report id L15). A primitive `R` or `C`
-/// card may not, since its third token is its value.
+/// card may not, since its third token is its value (card.zig reads the one
+/// whose model takes none).
 pub fn splitCallTerminals(kind: DeviceKind, positional: []const Tok, head: Tok, diag: *Diagnostic) Error![2][]const Tok {
     assert(positional.len > 0);
     const bodied = (kind == .resistor or kind == .capacitor) and positional.len == 4;
