@@ -91,7 +91,7 @@ ct.2	ct.2	MR_mcon.SP.1	agrees
 ct.4	ct.4	MR_mcon.CON.10	agrees	
 m1.1	m1.1	MR_met1.WID.1	agrees	
 m1.2 m1.2.notch	m1.2	MR_met1.SP.1	agrees	
-m1.3a m1.3b	m1.3a m1.3b	MRW_met1.SP.2	agrees	
+m1.3a m1.3b m1.3b.notch	m1.3a m1.3b	MRW_met1.SP.2	agrees	
 m1.4	m1.4	MR_met1.ENC.1 MR_met1.CON.1	agrees	
 m1.5	m1.5	m1.5 MR_met1.CON.1	agrees	the manual's 'mcon must be enclosed by met1 on one of two adjacent sides by at least 0.060' is broken by an mcon off met1 too; the foundry reports that half under MR_met1.CON.1
 m1.6	m1.6	MR_met1.AR.1	differs	both decks flag the 0.29 x 0.23 um met1 pad of tapvgnd_1 and tapvgnd2_1, 0.067 um2 against m1.6 'Min metal 1 area 0.083 um2'. Neither deck is wrong: the pad alone breaks the rule, and is legal once a neighbour's VGND rail abuts it. The cells are held alone, so the row stays
@@ -102,7 +102,7 @@ via.4a	via.4a	MR_via1.ENC.1 MR_via1.CON.1	agrees
 via.5a	via.5a	via.5a MR_via1.CON.1	agrees	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under MR_via1.CON.1
 m2.1	m2.1	MR_met2.WID.1	agrees	
 m2.2 m2.2.notch	m2.2	m2.2	agrees	
-m2.3a m2.3b	m2.3a m2.3b	MRW_met2.SP.2	agrees	
+m2.3a m2.3b m2.3b.notch	m2.3a m2.3b	MRW_met2.SP.2	agrees	
 m2.4	m2.4	m2.4 m2.4_a	agrees	
 m2.5	m2.5	m2.5 m2.4_a	agrees	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under m2.4_a
 m2.6	m2.6	MR_met2.AR.1	agrees	
@@ -113,7 +113,7 @@ via2.4	via2.4	via2.4 MR_via2.CON.1	agrees
 via2.5	via2.5	via2.5 MR_via2.CON.1	agrees	a cut wholly off the metal breaks "one of two adjacent sides" too; the foundry reports that half under MR_via2.CON.1
 m3.1	m3.1	MR_met3.WID.1	agrees	
 m3.2 m3.2.notch	m3.2	m3.2	agrees	
-m3.3c m3.3d	m3.3c m3.3d	MRW_met3.SP.2	agrees	
+m3.3c m3.3d m3.3d.notch	m3.3c m3.3d	MRW_met3.SP.2	agrees	
 m3.4	m3.4	m3.4 MR_met3.CON.1	agrees	
 m3.6	m3.6	MR_met3.AR.1	agrees	
 via3.1	via3.1	via3.1 via3.1_a MR_via3.LEN.1	agrees	
@@ -124,7 +124,7 @@ m4.1	m4.1	MR_met4.WID.1	agrees
 m4.2 m4.2.notch	m4.2	m4.2	agrees	
 m4.3	m4.3	m4.3 MR_met4.CON.1	agrees	
 m4.4a	m4.4a	MR_met4.AR.1	agrees	
-m4.5a m4.5b	m4.5a m4.5b	MRW_met4.SP.2	agrees	
+m4.5a m4.5b m4.5b.notch	m4.5a m4.5b	MRW_met4.SP.2	agrees	
 via4.1	via4.1	via4.1 via4.1_a via4.1_b	agrees	
 via4.2	via4.2	MR_via4.SP.1	agrees	
 via4.4	via4.4	via4.4 MR_via4.CON.1	differs	on structures of other checks only (cross.tsv)

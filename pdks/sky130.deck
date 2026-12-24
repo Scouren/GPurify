@@ -1040,20 +1040,38 @@ rule via4.3.max width(via4_ring) <= 800nm
 rule via4.3.seal forbidden(via4_ring not areaid_seal)
 
 # --- Metal stack [S1] ---
-# (metal, id prefix, width = space, huge-metal rule id, huge-metal space).
-# huge_metX is the part of metX wider than 3um ([S3]: sized(-1.5).sized(1.5)).
-let metals = [(met1, m1, 140nm, m1.3b, 280nm), (met2, m2, 140nm, m2.3b, 280nm), (met3, m3, 300nm, m3.3d, 400nm), (met4, m4, 300nm, m4.5b, 400nm)]
-for (m, id, w, huge, hs) in metals {
+# Huge metal is the part of a metal wider than 3um ([S3]: sized(-1.5).sized(1.5)).
+# {huge} holds two shapes, and {huge}.notch every gap along huge metal's own
+# sides, as [S3] does: between two shapes, and one that a single shape closes
+# elsewhere, a slot in a plate, two plates joined by a strap, a finger folded
+# back along its plate. `beside` is the empty space within the limit of huge
+# metal; it ends short of the limit only at metal nearer than that. wide_space
+# takes a part as wide as its width for wide, and refuses 45-degree metal at a
+# width whose half is off the grid, so 3010nm: {huge}.notch alone holds metal
+# 3005nm wide.
+layer m1_huge = met1.sized(-1.5um).sized(1.5um) and met1
+layer m2_huge = met2.sized(-1.5um).sized(1.5um) and met2
+layer m3_huge = met3.sized(-1.5um).sized(1.5um) and met3
+layer m4_huge = met4.sized(-1.5um).sized(1.5um) and met4
+layer m1_beside = m1_huge.sized(280nm) not met1
+layer m2_beside = m2_huge.sized(280nm) not met2
+layer m3_beside = m3_huge.sized(400nm) not met3
+layer m4_beside = m4_huge.sized(400nm) not met4
+# (metal, id prefix, width = space, huge-metal rule id, huge-metal space, huge metal, beside).
+let metals = [(met1, m1, 140nm, m1.3b, 280nm, m1_huge, m1_beside), (met2, m2, 140nm, m2.3b, 280nm, m2_huge, m2_beside),
+              (met3, m3, 300nm, m3.3d, 400nm, m3_huge, m3_beside), (met4, m4, 300nm, m4.5b, 400nm, m4_huge, m4_beside)]
+for (m, id, w, huge, hs, part, beside) in metals {
     rule {id}.1 width(m) >= w
     rule {id}.2 space(m) >= w
     rule {id}.2.notch notch(m) >= w
-    rule {huge} wide_space(m; width: 3um) >= hs
+    rule {huge} wide_space(m; width: 3010nm) >= hs
+    rule {huge}.notch enclosure(part.edges() and m.edges(), beside, euclidean) >= hs
 }
 # Features attached to huge metal within 0.28um (met1, met2) or 0.4um (met3, met4).
-rule m1.3a wide_space(met1; width: 3um, attached: 280nm) >= 280nm
-rule m2.3a wide_space(met2; width: 3um, attached: 280nm) >= 280nm
-rule m3.3c wide_space(met3; width: 3um, attached: 400nm) >= 400nm
-rule m4.5a wide_space(met4; width: 3um, attached: 400nm) >= 400nm
+rule m1.3a wide_space(met1; width: 3010nm, attached: 280nm) >= 280nm
+rule m2.3a wide_space(met2; width: 3010nm, attached: 280nm) >= 280nm
+rule m3.3c wide_space(met3; width: 3010nm, attached: 400nm) >= 400nm
+rule m4.5a wide_space(met4; width: 3010nm, attached: 400nm) >= 400nm
 rule m1.6 area(met1) >= 0.083um2
 rule m2.6 area(met2) >= 0.0676um2
 rule m3.6 area(met3) >= 0.24um2

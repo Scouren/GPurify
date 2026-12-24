@@ -479,6 +479,17 @@ sheet "slits", gap: 10_000, width: 1_000_000, turned: true do
   pair("TM2.bR", 5_000, 4_995) { |v| rect :topmetal2, 0, 0, 60_000, 5_005; rect :topmetal2, 0, 5_005 + v, 60_000, 8_000 + v }
   pair("TM2.bR", 50_000, 50_005) { |v| rect :topmetal2, 0, 0, 60_000, 5_005; rect :topmetal2, 0, 8_000, v, 11_000 }
   pair("TM2.bR", 5_000, 5_005) { |v| rect :topmetal2, 0, 0, 60_000, v; rect :topmetal2, 0, v + 3_000, 60_000, v + 6_000 }
+  # 5.16, 5.17, 5.25 A gap one shape closes: a stub folded back beside a wide line at the space, at the run and at
+  # the width, two wide lines joined at one end, and a step in a wide line's side.
+  back = ->(pen, m, w, run, gap, arm) { pen.rect m, 0, 0, w, run; pen.rect m, w + gap, -arm, w + gap + arm, run; pen.rect m, 0, -arm, w + gap, 0 }
+  lines = METALS.each_with_index.flat_map { |m, i| [["M#{i + 1}.e", m, i == 0 ? 300 : 390, 1_000, i == 0 ? 220 : 240, 200], ["M#{i + 1}.f", m, 10_000, 10_000, 600, 1_000]] }
+  (lines << ["TM2.bR", :topmetal2, 5_000, 50_000, 5_000, 3_000]).each do |id, m, wide, run, space, arm|
+    pair(id, space, space - 5) { |v| back.(self, m, 2 * wide, 2 * run, v, arm) }
+    pair(id, run, run + 5) { |v| back.(self, m, 2 * wide, v, space - 5, arm) }
+    pair(id, wide, wide + 5) { |v| back.(self, m, v, 2 * run, space - 5, arm) }
+    pair(id, space, space - 5) { |v| 2.times { |i| rect m, i * (2 * wide + v), 0, i * (2 * wide + v) + 2 * wide, 2 * run }; rect m, 0, -arm, 4 * wide + v, 0 }
+    pair(id, 1, 0) { |step| step == 1 ? (rect m, 0, 0, 2 * wide, 2 * run; rect m, 2 * wide, 0, 4 * wide, 2 * run - space) : back.(self, m, 2 * wide, 2 * run, space - 10, arm) }
+  end
 end
 
 # 5.1, 5.3 Wells on two nets, or on one through the Metal1 between their ties.

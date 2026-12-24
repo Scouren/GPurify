@@ -536,7 +536,7 @@ for (id, m, main, fill, w) in metals {
     rule {id}.1 width(main) >= w
     rule {id}.2a space(m) >= w
     rule {id}.2a.notch notch(m) >= w
-    rule {id}.2b wide_space(m; width: 10um) >= 300nm
+    rule {id}.2b wide_space(m; width: 10010nm) >= 300nm  # "> 10um"; {id}.2b.notch holds 10005nm
     rule {id}.3 area(m) >= 0.1444um2
     rule {id}.4 global_density(fill) >= 30%
 }
@@ -564,7 +564,7 @@ for (id, v, below) in vias_up {
 rule MT.1 width(metaltop) >= 440nm
 rule MT.2a space(metaltop) >= 460nm
 rule MT.2a.notch notch(metaltop) >= 460nm
-rule MT.2b wide_space(metaltop; width: 10um) >= 600nm
+rule MT.2b wide_space(metaltop; width: 10010nm) >= 600nm
 rule MT.3 global_density(metaltop_fill) >= 30%
 rule MT.4 area(metaltop) >= 0.5625um2
 
@@ -1723,11 +1723,29 @@ let corners = [(DN.2a, dnwell), (LPW.2b, lvpwell), (NW.2a_3.3V, nwell_lv), (NW.2
 for (id, x) in corners {
     rule {id}.corner width(x.interacting((x.sized(5nm) not x).with_width(< 5nm)).sized(10nm) not x) >= 5nm
 }
-# --- wide metal at 45 degrees ---
-let wide45 = [(M1.2b, metal1), (M2.2b, metal2), (M3.2b, metal3), (M4.2b, metal4), (M5.2b, metal5)]
-for (id, m) in wide45 {
-    rule {id}.diag space(m.with_width(> 10um), m not m.with_width(> 10um)) >= 300nm
-    rule {id}.diag2 space(m.with_width(> 10um)) >= 300nm
+# --- Every gap along wide metal's own sides ---
+# "Space to wide Metaln (length & width > 10um)" [DRM Mn.2b, MT.2b]: between two
+# shapes, and one a single shape closes elsewhere, a slot in a plate, two plates
+# joined by a strap, a finger folded back along its plate. Wide metal is the part
+# a 10um square fits in, and a 45-degree plate over 10um across, which none does.
+# `beside` is the empty space within the limit of it; it ends short of the limit
+# only at metal across a gap that is too narrow.
+layer m1_wide = (metal1.sized(-5um).sized(5um) and metal1) or metal1.with_width(> 10um)
+layer m2_wide = (metal2.sized(-5um).sized(5um) and metal2) or metal2.with_width(> 10um)
+layer m3_wide = (metal3.sized(-5um).sized(5um) and metal3) or metal3.with_width(> 10um)
+layer m4_wide = (metal4.sized(-5um).sized(5um) and metal4) or metal4.with_width(> 10um)
+layer m5_wide = (metal5.sized(-5um).sized(5um) and metal5) or metal5.with_width(> 10um)
+layer mt_wide = (metaltop.sized(-5um).sized(5um) and metaltop) or metaltop.with_width(> 10um)
+layer m1_beside = m1_wide.sized(300nm) not metal1
+layer m2_beside = m2_wide.sized(300nm) not metal2
+layer m3_beside = m3_wide.sized(300nm) not metal3
+layer m4_beside = m4_wide.sized(300nm) not metal4
+layer m5_beside = m5_wide.sized(300nm) not metal5
+layer mt_beside = mt_wide.sized(600nm) not metaltop
+let wide_metals = [(M1.2b, metal1, m1_wide, m1_beside, 300nm), (M2.2b, metal2, m2_wide, m2_beside, 300nm), (M3.2b, metal3, m3_wide, m3_beside, 300nm),
+                   (M4.2b, metal4, m4_wide, m4_beside, 300nm), (M5.2b, metal5, m5_wide, m5_beside, 300nm), (MT.2b, metaltop, mt_wide, mt_beside, 600nm)]
+for (id, m, wide, beside, s) in wide_metals {
+    rule {id}.notch enclosure(wide.edges() and m.edges(), beside, euclidean) >= s
 }
 # --- ESD devices [DRM 14.4] ---
 # ESD MOSFETs: LVESD (3.3 V, N and P), HVNESD and HVPESD (under Dualgate),
