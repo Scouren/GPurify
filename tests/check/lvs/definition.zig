@@ -65,7 +65,7 @@ pub fn expectOne(c: *const Compared, controls: *const LvsControls) !void {
     const mate = c.r.reference_mate.items;
     try testing.expectEqualSlices(u32, mate, c.r.foundMate());
     try testing.expectEqual(0, c.r.found.items.len);
-    try testing.expect(!c.r.spread);
+    try testing.expect(!c.r.spread and !c.r.unproven);
     const pairs = c.r.reference_row_start.items.len - 1;
     const layout_pairs = c.r.layout_row_start.items.len - 1;
     // Reference net to layout net.

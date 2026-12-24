@@ -8,12 +8,16 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const gpa = testing.allocator;
+const Graph = @import("check").lvs.Graph;
 const LvsControls = @import("ingest").deck.LvsControls;
 const Rng = @import("testgen").Rng;
 const common = @import("common.zig");
 const blocks = @import("blocks.zig");
 const Block = blocks.Block;
 const definition = @import("definition.zig");
+
+/// `tried`: a mismatch that rests on a pair that was only tried.
+const Want = enum { match, mismatch, tried };
 
 // ---- private ----
 
@@ -25,10 +29,10 @@ fn unnamed(a: Allocator, b: Block) !Block {
 }
 
 /// Six comparisons, each side in an order of its own, every other one with
-/// the sides exchanged: a match each time when `same`, whose pairs are
-/// checked by definition, else a mismatch each time. Every third time the
-/// one written first has a net with nothing on it, which is no difference.
-fn expectSettled(a: Allocator, rng: *Rng, one: *const Block, other: *const Block, same: bool, controls: *const LvsControls) !void {
+/// the sides exchanged: `want` each time, a match's pairs checked by
+/// definition. Every third time the one written first has a net with nothing
+/// on it, which is no difference.
+fn expectSettled(a: Allocator, rng: *Rng, one: *const Block, other: *const Block, want: Want, controls: *const LvsControls) !void {
     for (0..6) |turn| {
         errdefer std.debug.print("turn {d}\n", .{turn});
         var pair = [2]Block{ one.*, other.* };
@@ -40,11 +44,28 @@ fn expectSettled(a: Allocator, rng: *Rng, one: *const Block, other: *const Block
         }
         var c = try definition.compared(a, rng, &pair[0], &pair[1], controls);
         defer c.deinit();
-        if (same) {
+        if (want == .match) {
             try common.expectMatch(&c.r);
             try definition.expectOne(&c, controls);
-        } else try testing.expect(c.r.verdict == .mismatch and c.r.found.items.len > 0);
+        } else try testing.expect(c.r.verdict == .mismatch and c.r.found.items.len > 0 and c.r.unproven == (want == .tried));
     }
+}
+
+/// In a tangle of four nets each net drives all but itself and one other:
+/// how far following the ones left out goes from net 0, two steps or four.
+fn leftOutCycle(b: *const Block) u32 {
+    var at: u32 = 0;
+    for (1..5) |steps| {
+        const next = for (0..4) |out| {
+            const driven = for (b.devices.items) |d| {
+                if (d.gate == 2 + at and d.ends[1] == 2 + out) break true;
+            } else false;
+            if (!driven and out != at) break @as(u32, @intCast(out));
+        } else unreachable;
+        at = next;
+        if (at == 0) return @intCast(steps);
+    }
+    unreachable;
 }
 
 /// Rings `rings` twice, each time on a supply of its own that nothing but
@@ -62,6 +83,25 @@ fn twoOf(a: Allocator, rings: []const u32) !Block {
     return b;
 }
 
+/// Rings that share no net, one of each length of `rings`: a transistor's
+/// gate is on one net of its ring and its ends are on the next two. In
+/// `rng`'s order.
+fn loopsOf(a: Allocator, rng: *Rng, rings: []const u32) !Graph {
+    var nets: u32 = 0;
+    for (rings) |n| nets += n;
+    const net = try a.alloc(u32, nets);
+    for (net, 0..) |*n, i| n.* = @intCast(i);
+    rng.shuffle(u32, net);
+    var g = common.GraphBuilder.init(nets);
+    defer g.deinit();
+    var first: u32 = 0;
+    for (rings) |n| {
+        for (0..n) |i| _ = try g.device(.mos, common.nch, &.{ .{ .gate, net[first + i] }, .{ .source, net[first + (i + 1) % n] }, .{ .drain, net[first + (i + 2) % n] } });
+        first += n;
+    }
+    return g.finish();
+}
+
 // ---- tests ----
 
 test "rings of inverters with no names get one verdict in every order, and other rings another" {
@@ -77,7 +117,7 @@ test "rings of inverters with no names get one verdict in every order, and other
         const same = i == j or (i == 0 and j == 1) or (i == 8 and j == 9);
         const one = try unnamed(a, try blocks.ringsOf(a, x));
         const other = try unnamed(a, try blocks.ringsOf(a, y));
-        try expectSettled(a, &rng, &one, &other, same, &.{});
+        try expectSettled(a, &rng, &one, &other, if (same) .match else .mismatch, &.{});
         _ = arena.reset(.retain_capacity);
     };
 }
@@ -86,6 +126,8 @@ test "a part that a pair cuts loose is told from the others then" {
     // Oracle: as above. Two halves with rings of 12, 3, 9, 15 and 21 hang on
     // a supply each. The halves are alike, so parts say nothing until a pair
     // has told whose supply is whose, and every ring is a part of its own.
+    // Rings of 16 and 20 in place of 15 and 21 are as many inverters, so
+    // they differ only after such a pair, which might have been the fault.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -94,9 +136,9 @@ test "a part that a pair cuts loose is told from the others then" {
         var rng: Rng = .init(seed);
         const one = try twoOf(a, &.{ 12, 3, 9, 15, 21 });
         const other = try twoOf(a, &.{ 21, 9, 15, 12, 3 });
-        try expectSettled(a, &rng, &one, &other, true, &.{});
+        try expectSettled(a, &rng, &one, &other, .match, &.{});
         const wrong = try twoOf(a, &.{ 12, 3, 9, 16, 20 });
-        try expectSettled(a, &rng, &one, &wrong, false, &.{});
+        try expectSettled(a, &rng, &one, &wrong, .tried, &.{});
         _ = arena.reset(.retain_capacity);
     }
 }
@@ -113,7 +155,7 @@ test "a random block and an edit of it get one verdict in every order, named or 
         var rng: Rng = .init(seed);
         var plain = try blocks.blockOf(a, &rng);
         if (named) blocks.label(&plain);
-        try expectSettled(a, &rng, &plain, &plain, true, &.{});
+        try expectSettled(a, &rng, &plain, &plain, .match, &.{});
         const edit = edits[seed];
         const k = blocks.read(&plain, 100, 0);
         const other = for (2..9) |n| {
@@ -123,7 +165,100 @@ test "a random block and an edit of it get one verdict in every order, named or 
         var edited: Block = .{ .devices = try plain.devices.clone(a), .gate = plain.gate, .nets = plain.nets, .name = try plain.name.clone(a) };
         var touched: blocks.Touched = .{};
         try blocks.make(a, &edited, edit, k, other, &touched);
-        try expectSettled(a, &rng, &plain, &edited, false, &.{});
+        try expectSettled(a, &rng, &plain, &edited, .mismatch, &.{});
         _ = arena.reset(.retain_capacity);
     };
+}
+
+test "a difference seen before any pair was tried is proven, look-alikes or not" {
+    // Oracle: by hand. Two rings of 5 look alike to the end, so a pair has
+    // to be tried in each case, and none of the differences rests on it: one
+    // transistor among them of a width no other has; the width of the only
+    // transistor in no ring; a name on a net with nothing on it.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var one = try unnamed(a, try blocks.ringsOf(a, &.{ 5, 5 }));
+    const lone: u32 = @intCast(one.devices.items.len);
+    try one.devices.append(a, .{ .p = false, .gate = one.nets, .ends = .{ blocks.vss, one.nets + 1 }, .w = 1e-6, .was = lone });
+    try one.name.appendNTimes(a, null, 2);
+    one.nets += 2;
+    for (0..3) |i| for (0..8) |seed| {
+        errdefer std.debug.print("difference {d}, seed {d}\n", .{ i, seed });
+        var rng: Rng = .init(seed);
+        var other = one;
+        other.devices = try one.devices.clone(a);
+        other.name = try one.name.clone(a);
+        switch (i) {
+            0 => other.devices.items[4].w *= 2,
+            1 => other.devices.items[lone].w *= 2,
+            else => {
+                other.nets += 1;
+                try other.name.append(a, 7);
+            },
+        }
+        try expectSettled(a, &rng, &one, &other, .mismatch, &.{});
+    };
+}
+
+test "circuits in pieces that share nothing are told apart by their pieces, and that is proven" {
+    // Oracle: by hand: the pieces are rings, the same exactly when their
+    // lengths are. Those of 5 look alike to the end and would be paired by
+    // trial, which the other lengths do not wait for.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const all = [_][]const u32{ &.{ 5, 5, 6, 8 }, &.{ 8, 5, 6, 5 }, &.{ 5, 7, 5, 7 } };
+    for (0..8) |seed| for (all) |x| for (all) |y| {
+        errdefer std.debug.print("seed {d}, {any} and {any}\n", .{ seed, x, y });
+        var rng: Rng = .init(seed);
+        var layout = try loopsOf(a, &rng, x);
+        defer layout.deinit(gpa);
+        var reference = try loopsOf(a, &rng, y);
+        defer reference.deinit(gpa);
+        var r = try common.compareWith(&layout, &reference, common.decisive(), &.{});
+        defer r.deinit(gpa);
+        const same = (x[1] == 7) == (y[1] == 7);
+        try testing.expectEqual(same, r.verdict == .match);
+        try testing.expect(!r.unproven);
+    };
+}
+
+test "a mismatch among look-alikes says it is not proven when they were not tried in every way" {
+    // Oracle: construct-from-answer and the statement of the note. A tangle
+    // is the same circuit as itself in any order, and too many of its
+    // transistors look alike to try them all: a match, or a mismatch that
+    // says so. Small tangles are tried in every way, so another tangle is a
+    // proven mismatch: on four nets all but one net drives each, and those
+    // left out form one cycle or two.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var unproven: u32 = 0;
+    for (0..40) |seed| {
+        errdefer std.debug.print("seed {d}\n", .{seed});
+        var rng: Rng = .init(seed);
+        const b = try unnamed(a, try blocks.tangleOf(a, &rng, 20));
+        var c = try definition.compared(a, &rng, &b, &b, &.{});
+        defer c.deinit();
+        if (c.r.verdict == .match) try definition.expectOne(&c, &.{}) else unproven += 1;
+        try testing.expectEqual(c.r.verdict == .mismatch, c.r.unproven);
+        _ = arena.reset(.retain_capacity);
+    }
+    try testing.expect(unproven > 0 and unproven < 40);
+    var same: u32 = 0;
+    for (0..40) |seed| {
+        errdefer std.debug.print("small, seed {d}\n", .{seed});
+        var rng: Rng = .init(seed);
+        const one = try unnamed(a, try blocks.tangleOf(a, &rng, 4));
+        const other = try unnamed(a, try blocks.tangleOf(a, &rng, 4));
+        const is_same = leftOutCycle(&one) == leftOutCycle(&other);
+        same += @intFromBool(is_same);
+        var c = try definition.compared(a, &rng, &one, &other, &.{});
+        defer c.deinit();
+        try testing.expectEqual(is_same, c.r.verdict == .match);
+        try testing.expect(!c.r.unproven);
+        _ = arena.reset(.retain_capacity);
+    }
+    try testing.expect(same > 0 and same < 40);
 }

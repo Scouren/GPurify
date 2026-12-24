@@ -109,6 +109,10 @@ pub const Partition = struct {
     trial: bool = false,
     /// A stall found no candidate that fits: later stalls take their closest.
     hopeless: bool = false,
+    /// A tie-break kept a pair that nothing but its fitting speaks for.
+    guessed: bool = false,
+    /// Shown before any such pair: these circuits have no match.
+    apart: bool = false,
 
     pub fn deinit(p: *Partition, gpa: Allocator) void {
         inline for (.{ "layout_class", "layout_tally", "ref_tally", "ref_first", "class", "member", "slot", "start", "size", "layout_size", "dirty", "next_dirty", "touched", "seen", "parts", "log" }) |f| @field(p, f).deinit(gpa);
@@ -162,6 +166,8 @@ pub const Partition = struct {
         for (0..p.start.items.len) |c| p.deficit += @intFromBool(p.short(@intCast(c)));
         p.trial = false;
         p.hopeless = false;
+        p.guessed = false;
+        p.apart = false;
     }
 
     /// Moves `node` to position `to` of `member`, swapping out what was there.

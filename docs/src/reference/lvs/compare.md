@@ -566,7 +566,7 @@ mismatch, not two. With `M2` at 1 µm the same run reports `lvs: match`.
 **Status and limits.** Implemented. A trial is judged only against what follows it directly: a wrong
 pairing that a later stall exposes is kept, and so is one whose right partner ranks past the eighth.
 Where net names in common then pair every part with nothing left to report, the verdict is `match` all
-the same; without them such a circuit can be reported as a mismatch.
+the same. A mismatch that rests on such a trial says that it is not proven, in an `lvs note:` line.
 Splitting by size does not read `as`, `ad`, `ps` and `pd`, which swap with a transistor's ends, and it
 cannot tell apart sizes joined by a run of others, each within the tolerance of the next. Where a size
 is wrong and another device could as well stand in for the wrong one, either is named.

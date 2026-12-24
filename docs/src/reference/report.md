@@ -209,6 +209,14 @@ lvs note: no net of the layout is labelled as these reference ports: VNW, VPW
 On a mismatch, a line may also say that the search for the pairs near the error stopped at its bound.
 The rows are then those of the whole comparison, and may lie far from the error; the verdict stands.
 
+Another says that the mismatch is not proven. Devices that nothing tells apart, as in a ring or a
+memory, are paired by trial, at most 8 partners each. When no trial fits, the verdict is `mismatch`,
+but another way of pairing them might match. A mismatch without the line does not depend on a trial:
+
+```text
+lvs note: devices or nets that look alike were paired by trial, and not in every way, so the mismatch is not proven; a net name the layout and the reference share tells such devices apart
+```
+
 The JSON report has them under `lvs_notes`, and `--lvs-report` under its verdict.
 
 ### Summary

@@ -46,6 +46,7 @@ pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph,
     var uneven: std.ArrayList(u32) = .empty;
     defer uneven.deinit(gpa);
     if (!try sizes.splitBySize(out, gpa, sides, max_rounds, tolerance, &pass_no, &uneven)) return false;
+    out.apart = uneven.items.len != 0 or !trial.agreed(out, sides, tolerance);
     // A size too many on one side: the devices of that size that do have a
     // partner take it first, so the one without is what is left.
     var without: usize = 0;
@@ -55,8 +56,10 @@ pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph,
         if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no)) return false;
         without += @intFromBool(trial.stalled(out, node));
     }
-    if (try parts.splitByPart(out, gpa, sides) == .some) {
-        if (!try trial.settle(out, gpa, sides, max_rounds, &pass_no)) return false;
+    switch (try parts.splitByPart(out, gpa, sides)) {
+        .none => {},
+        .some => if (!try trial.settle(out, gpa, sides, max_rounds, &pass_no)) return false,
+        .apart => out.apart = true,
     }
     while (true) {
         while (cursor < split and trial.settled(out, cursor)) cursor += 1;

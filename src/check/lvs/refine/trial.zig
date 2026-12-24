@@ -16,6 +16,7 @@
 //! Contents:
 //! - `pub const tries: usize`
 //! - `pub fn settle(p: *Partition, gpa: Allocator, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool`
+//! - `pub fn agreed(p: *const Partition, sides: Sides, tolerance: f64) bool`
 //! - `pub fn stalled(p: *const Partition, node: u32) bool`, `pub fn settled(p: *const Partition, node: u32) bool`
 //! - `pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32) Allocator.Error!bool`
 //! - `pub fn fewest(p: *const Partition) u32`, `pub fn giveUp(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool`
@@ -39,7 +40,9 @@ const Sides = part.Sides;
 ///
 /// ponytail: depth one, eight wide. A wrong pairing exposed only after a
 /// later tie-break is kept, and so is one whose right partner ranks past
-/// the eighth; a search over several stalls fixes both if a circuit needs it.
+/// the eighth; a mismatch that rests on either says that it is not proven
+/// (`Traced.unproven`). A search over several stalls fixes both if a
+/// circuit needs it.
 pub const tries: usize = 8;
 
 const Ranked = struct {
@@ -101,6 +104,12 @@ pub fn settle(p: *Partition, gpa: Allocator, sides: Sides, max_rounds: u32, pass
     return true;
 }
 
+/// Whether every device pair of `p` agrees on parameters.
+pub fn agreed(p: *const Partition, sides: Sides, tolerance: f64) bool {
+    for (0..p.start.items.len) |c| if (!pairAgrees(p, sides, tolerance, @intCast(c))) return false;
+    return true;
+}
+
 /// A layout node's class holds as many nodes on each side, more than one:
 /// a symmetry only a tie-break resolves.
 pub fn stalled(p: *const Partition, node: u32) bool {
@@ -120,10 +129,12 @@ pub fn settled(p: *const Partition, node: u32) bool {
 /// Breaks the stall at layout node `node`. False when a settle runs out of
 /// rounds. After a first partner that does not fit, look-alikes that
 /// connected parts tell apart are split instead. When nothing tried fits,
-/// the partition is as it was.
+/// the partition is as it was. `p.guessed` says that a pair was kept,
+/// `p.apart` that with none kept before no candidate at all fits.
 pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32) Allocator.Error!bool {
     const closest = closestOf(p, node, sides);
     if (p.hopeless or p.deficit > 0) {
+        p.guessed = true;
         try pair(p, gpa, node, closest, sides.split);
         return settle(p, gpa, sides, max_rounds, pass_no);
     }
@@ -141,14 +152,21 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         const ok = try settle(p, gpa, sides, max_rounds, pass_no);
         p.trial = false;
         if (!ok) return false;
-        if (fits(p, sides, tolerance, fresh)) return true;
+        if (fits(p, sides, tolerance, fresh)) {
+            p.guessed = true;
+            return true;
+        }
         p.undo();
         p.deficit = deficit;
         p.assertValid(sides.split);
         if (!have_ranked) {
             // The partners found since the last look may have cut a part in
             // two, and a part tells more nodes apart than a candidate.
-            if (try splitByPart(p, gpa, sides) == .some) return settle(p, gpa, sides, max_rounds, pass_no);
+            switch (try splitByPart(p, gpa, sides)) {
+                .none => {},
+                .some => return settle(p, gpa, sides, max_rounds, pass_no),
+                .apart => p.apart = p.apart or !p.guessed,
+            }
             try rankInto(gpa, p, node, sides, closest, &ranked);
             have_ranked = true;
         }
@@ -156,6 +174,8 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         mate = ranked.items[tried].mate;
         tried += 1;
     }
+    const class = p.class.items[node];
+    if (ranked.items.len + 1 == p.size.items[class] - p.layout_size.items[class] and !p.guessed) p.apart = true;
     return true;
 }
 
@@ -177,6 +197,7 @@ pub fn fewest(p: *const Partition) u32 {
 pub fn giveUp(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool {
     assert(stalled(p, node) and !p.trial);
     p.hopeless = true;
+    p.guessed = true;
     try pair(p, gpa, node, closestOf(p, node, sides), sides.split);
     return settle(p, gpa, sides, max_rounds, pass_no);
 }

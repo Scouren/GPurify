@@ -101,9 +101,12 @@ pub const Traced = struct {
     /// `max_sweeps` ran out: the findings are refinement's own, which an
     /// error may have spread through.
     spread: bool = false,
+    /// The mismatch rests on pairs of look-alikes that were only tried, not
+    /// in every way (refine/trial.zig): another way might match.
+    unproven: bool = false,
 
     pub fn deinit(t: *Traced, gpa: Allocator) void {
-        inline for (@typeInfo(Traced).@"struct".field_names) |f| if (comptime !std.mem.eql(u8, f, "verdict") and !std.mem.eql(u8, f, "spread")) @field(t, f).deinit(gpa);
+        inline for (@typeInfo(Traced).@"struct".field_names) |f| if (comptime !std.mem.eql(u8, f, "verdict") and !std.mem.eql(u8, f, "spread") and !std.mem.eql(u8, f, "unproven")) @field(t, f).deinit(gpa);
     }
 
     /// `near_mate` where there is one, else `reference_mate`.
@@ -154,6 +157,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     options.params.rules = .{ .reduce = controls.reduce, .merge = controls.merge, .series_first = controls.reduction_priority == .series };
     out.verdict = .match;
     out.spread = false;
+    out.unproven = false;
     out.found.clearRetainingCapacity();
     out.reference_mate.clearRetainingCapacity();
     out.near_mate.clearRetainingCapacity();
@@ -246,6 +250,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
         return;
     }
     out.verdict = try interpretInto(gpa, &w.layout, &w.reference, &w.partition, options.param_tolerance, names, controls, &out.found, &out.reference_mate);
+    out.unproven = out.verdict == .mismatch and w.partition.guessed and !w.partition.apart;
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
         try modelsAside(gpa, &w, options, controls, users_only, out);
     }
@@ -362,6 +367,7 @@ fn pairAgain(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const
     try out.near_mate.appendSlice(gpa, mate.items[layout_nodes..]);
     if (!match) return;
     out.verdict = .match;
+    out.unproven = false;
     out.reference_mate.clearRetainingCapacity();
     try out.reference_mate.appendSlice(gpa, out.near_mate.items);
 }

@@ -372,3 +372,45 @@ test "a search for what is near the error that is given up says so, flat and cel
         }
     }
 }
+
+test "a mismatch that is not proven says so, flat and cell by cell" {
+    // Oracle: by hand. Two rings of resistors with a resistor from each net
+    // to the same place in the other ring, against one ring of twice the
+    // length with one from each net to the net opposite. Every net is on
+    // three resistors, in one piece, in both, and they are two circuits:
+    // the shortest odd way round takes five of four a ring in the second
+    // and none in the first, and of five a ring it is the other way about.
+    // The eight nets of the small one are each tried, which proves the
+    // mismatch; the ten of the other are more than are tried, and the note
+    // says so. One resistor less anyone can count.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]usize{ 4, 5 }) |n| for ([_]bool{ false, true }) |short| {
+        var sides: [2]Circuit = undefined;
+        for (&sides, 0..) |*side, joined| {
+            const devs = try arena.alloc(Dev, 3 * n - @intFromBool(short and joined == 1));
+            for (devs, 0..) |*dev, i| {
+                const at = i % n;
+                const to = (at + 1) % n;
+                const cross = joined == 1 and to == 0;
+                const ends: [2]usize = switch (i / n) {
+                    0 => .{ at, if (cross) n else to },
+                    1 => .{ n + at, if (cross) 0 else n + to },
+                    else => .{ at, n + at },
+                };
+                dev.* = Dev.onPins(.r, &ends);
+            }
+            side.* = try Circuit.init(arena, 2 * n, devs);
+            @memset(side.ports, false);
+        }
+        const drawn = try circuit.draw(arena, &sides[1]);
+        for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| {
+            const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, try circuit.spice(arena, &sides[0]), .full);
+            try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+            try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.outputs.lvs.?.verdict));
+            try testing.expectEqual(@as(usize, @intFromBool(!short and n == 5)), r.outputs.lvs_notes.len);
+            for (r.outputs.lvs_notes) |note| try testing.expectEqualStrings(lvs_result.notes.unproven_note, note);
+        }
+    };
+}
