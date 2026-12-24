@@ -17,6 +17,7 @@
 //!   `place(p: *Partition, gpa: Allocator, node: u32, to: u32) Allocator.Error!void`,
 //!   `carve(p: *Partition, gpa: Allocator, parent: u32, from: u32, count: u32, split: u32) Allocator.Error!void`,
 //!   `undo(p: *Partition) void`, `assertValid(p: *const Partition, split: u32) void`, `pass(p: *Partition, gpa: Allocator, sides: Sides, pass_no: u32) Allocator.Error!bool`
+//! - `pub fn mix(z0: u64) u64`, `pub fn edge(role: TerminalRole, label: u32) u64`
 //! - private `TouchCtx`, `SignCtx`: its `visit` is `pub` only because `Sides.forEachNeighbour` looks it up at comptime
 
 const std = @import("std");
@@ -340,23 +341,24 @@ const SignCtx = struct {
     signature: u64 = 0,
 
     pub fn visit(c: *SignCtx, role: TerminalRole, next: u32) void {
-        c.signature +%= neighbour(role, c.class[next]);
+        c.signature +%= edge(role, c.class[next]);
     }
 };
 
-// ---- private ----
-
 /// Splitmix64's finaliser.
-fn mix(z0: u64) u64 {
+pub fn mix(z0: u64) u64 {
     var z = (z0 ^ (z0 >> 30)) *% 0xbf58_476d_1ce4_e5b9;
     z = (z ^ (z >> 27)) *% 0x94d0_49bb_1331_11eb;
     return z ^ (z >> 31);
 }
 
-/// One neighbour's contribution; summed with wrapping add, so order-free.
-fn neighbour(role: TerminalRole, class: u32) u64 {
-    return mix(0x21 ^ (graph.roleCode(role) << 8) ^ (@as(u64, class) << 24));
+/// What a neighbour labelled `label` adds to a node's signature; summed with
+/// wrapping add, so order-free.
+pub fn edge(role: TerminalRole, label: u32) u64 {
+    return mix(0x21 ^ (graph.roleCode(role) << 8) ^ (@as(u64, label) << 24));
 }
+
+// ---- private ----
 
 fn lessPair(_: void, a: [2]u64, b: [2]u64) bool {
     return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];

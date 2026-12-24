@@ -71,6 +71,7 @@ test {
     _ = @import("check/lvs/gates.zig");
     _ = @import("check/lvs/rules.zig");
     _ = @import("check/lvs/filters.zig");
+    _ = @import("check/lvs/near_error.zig");
     _ = @import("check/lvs/sizes.zig");
     _ = @import("check/lvs/stacks.zig");
     _ = @import("check/lvs/names.zig");

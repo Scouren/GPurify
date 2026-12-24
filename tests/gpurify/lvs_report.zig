@@ -10,7 +10,7 @@
 //! - `pub fn runReport(arena, deck, layout, reference, mode) !gpurify.Run`
 //! - tests: counts against a walk of the drawn circuit, fix once against
 //!   the flat reference's report, the report's sections and bytes, early
-//!   LVS's three cases
+//!   LVS's three cases, a comparison without a device
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -296,4 +296,67 @@ test "early: blocks by name and pins, top-level parameters left out, swapped por
         try testing.expect(std.mem.startsWith(u8, stdout.written(), "lvs (early): "));
         try testing.expect(std.mem.find(u8, stdout.written(), "device parameters") != null);
     }
+}
+
+test "a comparison with no device on either side says so, and which reference ports no net is labelled as" {
+    // Oracle: by hand, a fill cell as gf180mcu's: two rails labelled VDD
+    // and VSS, a subcircuit with the ports VDD, VNW, VPW and VSS and
+    // nothing in it. Of the four, VNW and VPW are on no label; with the
+    // two dropped from the subcircuit none is missing; with a transistor
+    // on either side there is no note. The same flat and cell by cell.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var rails: Layout = .{};
+    for ([_][]const u8{ "VSS", "vdd" }, 0..) |name, k| {
+        const y: i64 = 2000 * @as(i64, @intCast(k));
+        try rails.rect(arena, "met2", 0, y, 3000, y + 200);
+        try rails.label(arena, "met2_label", 100, y + 100, name);
+    }
+    const alone = "neither the layout nor the reference has a device to compare, so nothing but the ports was compared";
+    const missing = "no net of the layout is labelled as these reference ports: VNW, VPW";
+    const one = try Circuit.init(arena, 3, &.{Dev.mos(.n, 0, 1, 2)});
+    const drawn = try circuit.draw(arena, &one);
+    const fill = ".subckt TOP VDD VNW VPW VSS\n.ends\n";
+    const Case = struct { layout: *const Layout, reference: []const u8, notes: []const []const u8 };
+    const cases = [_]Case{
+        .{ .layout = &rails, .reference = fill, .notes = &.{ alone, missing } },
+        .{ .layout = &rails, .reference = ".subckt TOP VDD VSS\n.ends\n", .notes = &.{alone} },
+        .{ .layout = &rails, .reference = try circuit.spice(arena, &one), .notes = &.{} },
+        .{ .layout = &drawn, .reference = fill, .notes = &.{} },
+    };
+    for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| for (cases) |case| {
+        const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), case.layout, case.reference, .full);
+        try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+        try testing.expectEqualDeep(case.notes, r.outputs.lvs_notes);
+        var text: std.Io.Writer.Allocating = .init(arena);
+        var json: std.Io.Writer.Allocating = .init(arena);
+        const header: gpurify.@"export".lvs_report.Header = .{ .layout = "a.gds", .reference = "a.spice" };
+        try gpurify.@"export".lvs_report.writeText(&text.writer, header, &r.outputs.lvs_report.?, &r.loaded.strings);
+        try gpurify.@"export".lvs_report.writeJson(&json.writer, header, &r.outputs.lvs_report.?, &r.loaded.strings);
+        for (case.notes) |note| {
+            try testing.expect(std.mem.find(u8, text.written(), try std.fmt.allocPrint(arena, "\nlvs note: {s}\n", .{note})) != null);
+            try testing.expect(std.mem.find(u8, json.written(), note) != null);
+        }
+        try testing.expectEqual(case.notes.len != 0, std.mem.find(u8, json.written(), "],\"lvs_notes\":[\"neither") != null);
+        _ = try std.json.parseFromSliceLeaky(std.json.Value, arena, json.written(), .{});
+    };
+}
+
+test "a search given up is one note that says where the rows may lie" {
+    // Oracle: by hand: the note names the bound the search has. Compared in
+    // full, the same two graphs have none. That the comparison says when it
+    // gives up is tested where its bound can be set (check/lvs/near_error).
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var strings: @import("geom").StrTable = .empty;
+    defer strings.deinit(gpa);
+    var g: @import("check").lvs.Graph = .{};
+    defer g.deinit(gpa);
+    const given_up = try lvs_result.notes.notesOf(arena, &strings, &g, &g, true);
+    try testing.expectEqual(1, given_up.len);
+    const bound = try std.fmt.allocPrint(arena, "gone through {d} times without an end", .{@import("check").lvs.locate.max_sweeps});
+    try testing.expect(std.mem.find(u8, given_up[0], bound) != null);
+    for (try lvs_result.notes.notesOf(arena, &strings, &g, &g, false)) |note| try testing.expect(!std.mem.eql(u8, note, given_up[0]));
 }
