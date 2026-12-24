@@ -95,6 +95,7 @@ fn unwrittenInto(a: std.mem.Allocator, deck: []const u8, deck_text: []const u8, 
 
 test {
     _ = @import("pins.zig");
+    _ = @import("fetch.zig");
     _ = @import("sky130_rules.zig");
     _ = @import("library.zig");
     _ = @import("cross.zig");

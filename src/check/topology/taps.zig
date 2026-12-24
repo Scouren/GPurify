@@ -137,7 +137,8 @@ const Nearest = struct {
     }
 };
 
-const Found = struct { at: Point, worst: DbuArea };
+/// The search's answer, and how many cells it took to reach it.
+const Found = struct { at: Point, worst: DbuArea, cells: u64 };
 
 /// A uniform grid over one tap column. A segment is filed under every cell
 /// its box overlaps, which makes the ring search's stop sound. Invariant:
@@ -392,12 +393,34 @@ fn prunes(worst_root: i64, reach: i64, d2: DbuArea) bool {
     return slack >= 0 and d2 <= slack * slack;
 }
 
+/// Whether no edge of the ring reaches the cell, which then lies whole inside
+/// the ring or whole outside it: each edge's box is clear of the cell, or
+/// the cell's corners are all on one side of the edge.
+fn misses(cell: Cell, xs: []const Dbu, ys: []const Dbu) bool {
+    assert(cell.xlo <= cell.xhi and cell.ylo <= cell.yhi);
+    for (0..xs.len) |i| {
+        const e = ops.ringEdge(xs, ys, i);
+        if (@max(e.a.x, e.b.x) < cell.xlo or @min(e.a.x, e.b.x) > cell.xhi) continue;
+        if (@max(e.a.y, e.b.y) < cell.ylo or @min(e.a.y, e.b.y) > cell.yhi) continue;
+        // The side test's extremes over the four corners.
+        const dx: i128 = e.b.x - e.a.x;
+        const dy: i128 = e.b.y - e.a.y;
+        const across = [2]i128{ dx * (cell.ylo - e.a.y), dx * (cell.yhi - e.a.y) };
+        const along = [2]i128{ dy * (cell.xlo - e.a.x), dy * (cell.xhi - e.a.x) };
+        const least = @min(across[0], across[1]) - @max(along[0], along[1]);
+        const most = @max(across[0], across[1]) - @min(along[0], along[1]);
+        if (least <= 0 and most >= 0) return false;
+    }
+    return true;
+}
+
 /// The point of a region furthest from any tap and that distance squared:
 /// exact whenever it exceeds `floor`, else `floor` itself. Branch and bound
 /// over the region's integer points (vertices alone miss the maximum),
 /// seeded from the vertices; a cell is pruned when its probe's distance plus
 /// its reach cannot beat the best, each cell inheriting its parent's nearest
-/// tap as a cheap upper bound.
+/// tap as a cheap upper bound, and dropped when it holds no point of the
+/// region (an L's box holds the corner the L leaves out).
 fn furthestFromTaps(gpa: Allocator, xs: []const Dbu, ys: []const Dbu, bbox: Bbox, floor: DbuArea, grid: *const TapGrid, stack: *std.ArrayList(Cell)) Allocator.Error!Found {
     // Vertices are in the region: no containment test.
     var best: Nearest = .{ .dist2 = -1, .tap = 0 };
@@ -414,7 +437,9 @@ fn furthestFromTaps(gpa: Allocator, xs: []const Dbu, ys: []const Dbu, bbox: Bbox
     var worst_root = ops.isqrt(worst);
     stack.clearRetainingCapacity();
     try stack.append(gpa, .{ .xlo = bbox.xlo, .ylo = bbox.ylo, .xhi = bbox.xhi, .yhi = bbox.yhi, .hint = best.tap });
+    var cells: u64 = 0;
     while (stack.pop()) |cell| {
+        cells += 1;
         const cx = cell.xlo + @divTrunc(cell.xhi - cell.xlo, 2);
         const cy = cell.ylo + @divTrunc(cell.yhi - cell.ylo, 2);
         const here: Point = .{ .x = cx, .y = cy };
@@ -433,6 +458,7 @@ fn furthestFromTaps(gpa: Allocator, xs: []const Dbu, ys: []const Dbu, bbox: Bbox
         }
         // Exact whenever the first test failed, so survival ignores the hint.
         if (prunes(worst_root, reach, probe.dist2)) continue;
+        if (misses(cell, xs, ys) and !pointInRegion(xs, ys, here)) continue;
         const splits_x = cx < cell.xhi;
         const splits_y = cy < cell.yhi;
         // A single point was just probed and cannot split.
@@ -442,7 +468,7 @@ fn furthestFromTaps(gpa: Allocator, xs: []const Dbu, ys: []const Dbu, bbox: Bbox
         if (splits_y) try stack.append(gpa, .{ .xlo = cell.xlo, .ylo = cy + 1, .xhi = cx, .yhi = cell.yhi, .hint = probe.tap });
         if (splits_x and splits_y) try stack.append(gpa, .{ .xlo = cx + 1, .ylo = cy + 1, .xhi = cell.xhi, .yhi = cell.yhi, .hint = probe.tap });
     }
-    return .{ .at = at, .worst = worst };
+    return .{ .at = at, .worst = worst, .cells = cells };
 }
 
 // ---- tests ----
@@ -563,6 +589,30 @@ test "the furthest point from the taps agrees with an exhaustive scan" {
             }
         }
     }
+}
+
+test "the search leaves out the corner of the box that an L-shaped region does not fill" {
+    // Oracle: by hand. Arms 60 um long and 1 um wide with a tap edge along
+    // each: no point of the region is over 1 um from a tap, so a 20 um floor
+    // stands, while 40 um by 40 um of its box, 1.6e9 points, is beyond it.
+    // A sloped side the same way: the triangle's box is half empty.
+    const gpa = std.testing.allocator;
+    var stack: std.ArrayList(Cell) = .empty;
+    defer stack.deinit(gpa);
+    const far = 60_000;
+    const l = [2][6]i64{ .{ 0, far, far, 1000, 1000, 0 }, .{ 0, 0, 1000, 1000, far, far } };
+    const triangle = [2][3]i64{ .{ 0, far, 0 }, .{ 0, 0, far } };
+    const box: Bbox = .{ .xlo = 0, .ylo = 0, .xhi = far, .yhi = far };
+    var grid: TapGrid = .{};
+    defer grid.deinit(gpa);
+    try grid.build(gpa, &.{ .{ .a = pt(0, 0), .b = pt(far, 0) }, .{ .a = pt(0, 0), .b = pt(0, far) } });
+    const in_l = try furthestFromTaps(gpa, &l[0], &l[1], box, 20_000 * 20_000, &grid, &stack);
+    try std.testing.expectEqual(20_000 * 20_000, in_l.worst);
+    try std.testing.expect(in_l.cells < 1000);
+    // Its longest side's middle is 30 um from both taps; 25 um is passed.
+    const in_triangle = try furthestFromTaps(gpa, &triangle[0], &triangle[1], box, 25_000 * 25_000, &grid, &stack);
+    try std.testing.expectEqual(30_000 * 30_000, in_triangle.worst);
+    try std.testing.expect(in_triangle.cells < 1000);
 }
 
 test "pointInRegion is the closed set of each shape" {

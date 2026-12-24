@@ -238,7 +238,7 @@ test "a shipped layer names every rule on it that its answers leave out" {
     // picked from it (`layer not M` and its like, one after another). For gf180mcu the
     // lists of contact and via1 are read by hand from the deck, and CO.2b,
     // Vn.2b and CO.6a, whose numbers sit on derived layers, are named.
-    const contact_left = "SB.4 CO.1 CO.1.corner CO.1.spur CO.3 CO.4 CO.7 CO.8 PRES.7 LRES.7 HRES.7 HRES.8 SB.8 CO.10 CO.11 CO.5a CO.5b " ++
+    const contact_left = "SB.4 CO.1 CO.1.corner CO.1.edge CO.3 CO.4 CO.7 CO.8 PRES.7 LRES.7 HRES.7 HRES.8 SB.8 CO.10 CO.11 CO.5a CO.5b " ++
         "S.CO.3_LV S.CO.4_LV S.CO.6_ii_LV S.CO.6_ii_LV.v S.CO.4_MV O.SB.4 O.CO.7 MSLOT1.8 MSLOT1.1 EF.12 EF.12.on EF.13 EF.13.on EF.15 MDN.15b MDP.16b CO.2b CO.9 CO.6a CO.6b CO.6b.v CO.2a.corner " ++
         "LVESD.8b LVESD.8c LVESD.13a LVESD.13b COLVESD.7 COLVESD.7a HVNESD.8b HVNESD.8c HVNESD.13a HVNESD.13b COHVNESD.7 COHVNESD.7a " ++
         "HVPESD.8b HVPESD.8c HVPESD.13a HVPESD.13b COHVPESD.7 COHVPESD.7a";
@@ -302,7 +302,7 @@ test "a shipped layer names every rule on it that its answers leave out" {
         if (!std.mem.eql(u8, pdk.name, "gf180mcu")) continue;
         for ([_]struct { []const u8, []const u8 }{
             .{ "contact", contact_left },
-            .{ "via1", "V1.1 V1.1.corner V1.1.spur V1.3a MSLOT2.8 MSLOT1.1 MSLOT1.7 MSLOT2.1 V1.3c V1.4b V1.2b V1.3d V1.3d.v V1.4c V1.4c.v V1.2a.corner" },
+            .{ "via1", "V1.1 V1.1.corner V1.1.edge V1.3a MSLOT2.8 MSLOT1.1 MSLOT1.7 MSLOT2.1 V1.3c V1.4b V1.2b V1.3d V1.3d.v V1.4c V1.4c.v V1.2a.corner" },
         }) |want| {
             const left = entries[@backingInt(cd.deck.layers.id(&strings, want[0]).?)].object.get("unanswered").?.array.items;
             var ids = std.mem.tokenizeScalar(u8, want[1], ' ');

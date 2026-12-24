@@ -8,15 +8,28 @@
 #   tests/foundry/fetch.sh <root> [name ...]
 #
 # An existing checkout at the right commit is kept, its sparse paths set to
-# the pinned ones; one at another commit fails, never moves.
+# the pinned ones; one at another commit fails, never moves. A root, or a
+# checkout to fetch in it, that is a symbolic link fails before anything is
+# written: what it points at is another's copy.
 set -euo pipefail -f # -f: the sparse paths hold globs for git, not the shell
 root=${1:?usage: tests/foundry/fetch.sh <root> [name ...]}
 shift
 pins="$(dirname "$0")/pdks.tsv"
+while [ "$root" != / ] && [ "${root%/}" != "$root" ]; do root=${root%/}; done
+wanted() { [ -n "$1" ] && { [ -z "$names" ] || printf '%s\n' "$names" | grep -qxF "$1"; }; }
+names=$(printf '%s\n' "$@")
+own() {
+  [ ! -L "$1" ] || { echo "$1 is a symbolic link to $(readlink "$1"): fetch into a folder of its own" >&2; exit 1; }
+}
+own "$root"
+while IFS=$'\t' read -r name _ commit _; do
+  wanted "$name" || continue
+  own "$root/$name-$commit"
+  own "$root/$name-$commit/.git"
+done < <(grep -v '^#' "$pins")
 mkdir -p "$root"
 grep -v '^#' "$pins" | while IFS=$'\t' read -r name url commit paths; do
-  [ -n "$name" ] || continue
-  if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name"; then continue; fi
+  wanted "$name" || continue
   dir="$root/$name-$commit"
   if [ -d "$dir/.git" ]; then
     head=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
