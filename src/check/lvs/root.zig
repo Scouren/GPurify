@@ -37,7 +37,7 @@
 //! - verdict.zig: `Verdict`, `Inconclusive`, `Side`, `Discrepancy`
 //! - split.zig: `joinSplitGates`
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
-//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig and trial.zig; `interpret` (`interpretInto`)
+//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig, parts.zig and trial.zig; `interpret` (`interpretInto`)
 //! - locate/root.zig: `matesInto`, the pairs of a mismatch; its anchors.zig
 //! - certificate.zig: `holds`, whether a pairing covers both graphs one to one
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`

@@ -6,7 +6,8 @@
 //! symmetries by property value". While a match is possible the pairing is
 //! a trial (testing-plan F58): settled, it is kept when no class is short
 //! of layout nodes and every device pair it formed agrees on parameters,
-//! else undone and the next closest tried, up to `tries`. In: a settled
+//! else undone, the class split by connected part (parts.zig) and, where that
+//! says nothing, the next closest tried, up to `tries`. In: a settled
 //! `Partition`. Out: the partition with the stall resolved. Ported from
 //! crates/check/src/lvs/refine.rs (`resolve`, `closest`, `ranked`, `fits`,
 //! `pair`, `settle`, `stalled`, `settled`, `distance`, `end_distance`,
@@ -16,7 +17,8 @@
 //! - `pub const tries: usize`
 //! - `pub fn settle(p: *Partition, gpa: Allocator, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool`
 //! - `pub fn stalled(p: *const Partition, node: u32) bool`, `pub fn settled(p: *const Partition, node: u32) bool`
-//! - `pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32, last: bool) Allocator.Error!bool`
+//! - `pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32) Allocator.Error!bool`
+//! - `pub fn fewest(p: *const Partition) u32`, `pub fn giveUp(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool`
 //! - private `EndCtx`: its `visit` is `pub` only because `Sides.forEachNeighbour` looks it up at comptime
 
 const std = @import("std");
@@ -29,6 +31,7 @@ const Param = graph.Param;
 const no_net = graph.no_net;
 const bound = @import("../controls.zig").bound;
 const part = @import("partition.zig");
+const splitByPart = @import("parts.zig").splitByPart;
 const Partition = part.Partition;
 const Sides = part.Sides;
 
@@ -115,10 +118,10 @@ pub fn settled(p: *const Partition, node: u32) bool {
 }
 
 /// Breaks the stall at layout node `node`. False when a settle runs out of
-/// rounds. When nothing tried fits, the closest is kept and no later stall
-/// tries again, since a match is then out of reach; unless `last` is false,
-/// which leaves the stall for later.
-pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32, last: bool) Allocator.Error!bool {
+/// rounds. After a first partner that does not fit, look-alikes that
+/// connected parts tell apart are split instead. When nothing tried fits,
+/// the partition is as it was.
+pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, tolerance: f64, pass_no: *u32) Allocator.Error!bool {
     const closest = closestOf(p, node, sides);
     if (p.hopeless or p.deficit > 0) {
         try pair(p, gpa, node, closest, sides.split);
@@ -143,6 +146,9 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         p.deficit = deficit;
         p.assertValid(sides.split);
         if (!have_ranked) {
+            // The partners found since the last look may have cut a part in
+            // two, and a part tells more nodes apart than a candidate.
+            if (try splitByPart(p, gpa, sides) == .some) return settle(p, gpa, sides, max_rounds, pass_no);
             try rankInto(gpa, p, node, sides, closest, &ranked);
             have_ranked = true;
         }
@@ -150,9 +156,28 @@ pub fn resolve(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_round
         mate = ranked.items[tried].mate;
         tried += 1;
     }
-    if (!last) return true;
+    return true;
+}
+
+/// The lowest layout node of the stalled class with the fewest partners to
+/// try, the lowest class of equals. There is a stall.
+pub fn fewest(p: *const Partition) u32 {
+    var best: ?u32 = null;
+    for (p.size.items, p.layout_size.items, 0..) |all, layout, c| {
+        if (layout < 2 or all != 2 * layout) continue;
+        if (best == null or all < p.size.items[best.?]) best = @intCast(c);
+    }
+    const members = p.member.items[p.start.items[best.?]..][0..p.size.items[best.?]];
+    return std.mem.min(u32, members);
+}
+
+/// Pairs layout node `node` of a stall nothing fits with its closest, and has
+/// every later stall do the same: a match is out of reach. False when the
+/// settle runs out of rounds.
+pub fn giveUp(p: *Partition, gpa: Allocator, node: u32, sides: Sides, max_rounds: u32, pass_no: *u32) Allocator.Error!bool {
+    assert(stalled(p, node) and !p.trial);
     p.hopeless = true;
-    try pair(p, gpa, node, closest, sides.split);
+    try pair(p, gpa, node, closestOf(p, node, sides), sides.split);
     return settle(p, gpa, sides, max_rounds, pass_no);
 }
 

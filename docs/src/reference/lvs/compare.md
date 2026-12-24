@@ -525,7 +525,9 @@ parameter mismatch, or hide a real one.
 look-alikes until each holds one part per side. When a group of devices stops splitting with several
 on each side, GPurify first splits it by size: devices whose `w`, `l` or other compared parameter
 differ by more than the tolerance cannot pair. A size one side holds more of stays grouped with the
-size it lacks, so a wrong size is reported as that. When a group still holds several parts, GPurify picks
+size it lacks, so a wrong size is reported as that. Then it splits by connected part, with the parts that
+have their partner left out: a ring of 3 inverters and one of 12 on the same supplies are told apart
+there, since the one has fewer devices. When a group still holds several parts, GPurify picks
 one layout part and pairs it with the reference part whose parameters are closest. For a net, the closest is the pairing that puts the paired transistors' diffusions closest at
 each channel end. On a tie, the net whose name its layout label carries wins, then the first. The
 choice is a trial: if refinement then shows it wrong, GPurify undoes it and tries the next closest, up
