@@ -391,7 +391,9 @@ fn explicitGroup(controls: *const LvsControls, name: StrId) ?u32 {
 fn implicit(controls: *const LvsControls, strings: *const StrTable, name: StrId) bool {
     if (colonName(controls, name)) return true;
     const text = strings.resolve(name);
-    for (controls.connect_implicit) |pattern| if (globMatches(pattern, text)) return true;
+    for (controls.connect_implicit) |pattern| {
+        if (if (controls.any_case) ingest.globMatchesAnyCase(pattern, text) else globMatches(pattern, text)) return true;
+    }
     return false;
 }
 

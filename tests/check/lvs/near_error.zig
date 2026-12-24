@@ -153,6 +153,40 @@ test "a name on the wrong net spoils no pair but its own" {
     for (wiring) |edit| for ([_]bool{ true, false }) |by_name| for (0..6) |seed| try run(seed, &.{ edit, .swap_names }, 1, true, &.{ .ports_by_name = by_name });
 }
 
+test "a name on a net that looks otherwise pairs nothing" {
+    // Oracle: by hand. Two chains of 4 inverters and two of 6, each driven
+    // from a named net, and a lone transistor the reference lacks. One name
+    // of each length is traded in the reference. Names are a hint here, so
+    // the lone one and its two nets are the only difference, and every
+    // chain has its own for a partner: the names not traded say which.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var sides: [2]Block = undefined;
+    for (&sides, [_][4]u32{ .{ 1, 2, 3, 4 }, .{ 3, 2, 1, 4 } }, [_]u32{ 0, std.math.maxInt(u32) }) |*b, names, lone_was| {
+        b.* = .{ .nets = 4 };
+        try b.name.appendNTimes(a, null, 4);
+        try b.devices.append(a, .{ .p = false, .gate = 2, .ends = .{ blocks.vss, 3 }, .w = 1e-6, .was = lone_was });
+        for ([_]u32{ 4, 4, 6, 6 }, names) |length, name| {
+            for (0..length) |_| {
+                for ([_]bool{ false, true }) |p| try b.devices.append(a, .{ .p = p, .gate = b.nets, .ends = .{ if (p) blocks.vdd else blocks.vss, b.nets + 1 }, .w = 1e-6, .was = @intCast(b.devices.items.len) });
+                b.nets += 1;
+            }
+            b.nets += 1;
+            try b.name.append(a, name);
+            try b.name.appendNTimes(a, null, length);
+        }
+    }
+    var lone: Touched = .{ .rows = 3 };
+    try lone.devices.append(a, 0);
+    try lone.nets.appendSlice(a, &.{ 2, 3 });
+    for (0..8) |seed| {
+        var rng: Rng = .init(seed);
+        const seen = try expectNear(a, &rng, &sides[1], &sides[0], &.{lone}, &.{});
+        try testing.expectEqual(seen.devices, seen.paired);
+    }
+}
+
 test "one edit among sizes or models that are all wrong costs no other pair" {
     // Oracle: as above. In the layout every p transistor is half again as
     // wide, or has a model the reference lacks: each has a row, and the edit

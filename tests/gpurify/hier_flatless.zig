@@ -126,6 +126,10 @@ const Setup = struct {
     erc_mode: ?hier_drc.Mode = null,
     /// A power table's text, written as `p.txt`.
     power: ?[]const u8 = null,
+    /// A reference netlist's text, written as `r.spice`.
+    reference: ?[]const u8 = null,
+    /// How every net name of the run is read.
+    case: ingest.netlist.Case = .sensitive,
 };
 
 // ---- private ----
@@ -163,6 +167,11 @@ fn runCase(a: Allocator, dir: std.Io.Dir, setup: Setup, mode: ?hier_drc.Mode) !R
         try dir.writeFile(io, .{ .sub_path = "p.txt", .data = text });
         inputs.power = "p.txt";
     }
+    if (setup.reference) |text| {
+        try dir.writeFile(io, .{ .sub_path = "r.spice", .data = text });
+        inputs.reference = &.{"r.spice"};
+    }
+    inputs.netlist.case = setup.case;
     const r = try gpurify.run(gpa, run_arena.allocator(), io, dir, inputs, .{ .checks = setup.checks, .drc_mode = mode, .erc_mode = if (mode == .flat) .flat else setup.erc_mode, .reads_layout = setup.reads_layout }, setup.decks, &diag);
     const header: gpurify.@"export".Header = .{ .tool_version = "0.1.0", .deck_path = inputs.deck, .layout_path = inputs.layout };
     var out: std.Io.Writer.Allocating = .init(a);
@@ -404,6 +413,30 @@ test "each reason a hierarchical run builds the flat store is named, and the rep
         if (case.text.len != 0) try testing.expectEqualStrings(case.text, hier.need_text);
         // A reason found after the hierarchy was read hands it to DRC.
         try testing.expectEqual(case.why != null and keepsRead(case.why.?), hier.read);
+    }
+}
+
+test "without case, a run that gives up on ERC cell by cell reads its names as the flat run does" {
+    // Oracle: the flat run's JSON bytes. The deck, a text and the reference
+    // state one net's name in four cases, and `connect global` has load
+    // check ERC cell by cell, give up and build the flat store, reading the
+    // names again. The deck's own lists end up spelled as the flat run's.
+    // `all` compares with the reference too, which reads flat from the start,
+    // and has the text name its net: with ERC alone that would be the reason.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var cells = base_cells;
+    cells[1].texts = &.{.{ 1, 0, 50, 50, "Vdd" }};
+    const names = "connect conductors [a]\nconnect global v\nlvs supply \"VDD\" \"vdd\"\nlvs power \"vDD\"\nlayer s = a.supply_nets()\nrule s.on forbidden(s)\nrule fg floating_gate(; labels_are_ports: false)\n";
+    for ([_]bool{ false, true }) |lvs| {
+        var tmp = testing.tmpDir(.{});
+        defer tmp.cleanup();
+        try writeCase(a, tmp.dir, &cells, if (lvs) common.local_deck ++ names ++ "connect label a names a\n" else common.local_deck ++ names);
+        const hier = try expectBothWays(a, tmp.dir, .{ .checks = .{ .drc = lvs, .erc = true, .lvs = lvs }, .erc_mode = .hierarchical, .reference = ".subckt TOP vdD\n.ends\n", .case = .insensitive }, .hierarchical);
+        try testing.expectEqual(if (lvs) Why.other_checks else .erc_cells, hier.need.?.why);
+        // The net is picked by the respelt list, so the names were read.
+        try testing.expectEqual(lvs, std.mem.find(u8, hier.json, "{\"rule\":\"s.on\",\"layer\"") != null);
     }
 }
 

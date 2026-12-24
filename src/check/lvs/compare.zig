@@ -98,6 +98,8 @@ pub const Traced = struct {
     /// The pairing `found` was read from, numbered the same, where that is
     /// another one than refinement's.
     near_mate: std.ArrayList(u32) = .empty,
+    /// The reference's bulk pins the comparison left out, by model.
+    bodiless: std.ArrayList(prepare.Bodiless) = .empty,
     /// `max_sweeps` ran out: the findings are refinement's own, which an
     /// error may have spread through.
     spread: bool = false,
@@ -178,7 +180,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     w.declared = try read_as.clone(gpa);
     try identityInto(gpa, reference.netCount(), &w.declared.net_origin);
     try identityInto(gpa, reference.deviceCount(), &w.ref_rows);
-    try prepare.dropUnextractedBulk(gpa, layout, &w.declared);
+    try prepare.dropUnextractedBulk(gpa, layout, &w.declared, &out.bodiless);
     // Unused devices are judged as given, before anything else leaves; a
     // threshold reads a device's own value, so devices go before measures.
     if (try retain.filterUnusedBy(gpa, &w.declared, controls, controls.filter_unused_reference, &w.kept)) compose(&w.ref_rows, w.kept.items);
@@ -235,8 +237,8 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     // them (L23). The names come back for the report.
     const users_only = controls.non_user_name.len != 0;
     if (users_only) {
-        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, options.strings, &w.layout_names);
-        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, options.strings, &w.ref_names);
+        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, controls.any_case, options.strings, &w.layout_names);
+        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, controls.any_case, options.strings, &w.ref_names);
     }
     if (controls.equivalence_points) {
         try names_mod.equivalenceSeedsInto(gpa, &w.layout, &w.reference, @intCast(w.ports.items.len + controls.same_nets.len), &w.seeds);

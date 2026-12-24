@@ -101,7 +101,8 @@ gate whose source and drain are one diffusion has no `as`, `ad`, `ps` or `pd`. M
 that is not a rectangle its own way and disagrees on a notched gate's `w` and `l`
 (`tests/xcheck/mos_measure.tsv`). Fingers merged in series are refused, not combined. `nf` counts
 drawn channels only: a card's `nf` agrees with the number of fingers merged
-into the device. When the deck lists no bulk terminal, the reference card's bulk is dropped.
+into the device. When the deck lists no bulk terminal, the reference card's bulk is dropped, and an
+`lvs note:` line says how many were.
 
 **Sources.** KLayout LVS MOS3 and MOS4 device extractors
 (<https://www.klayout.de/doc/about/lvs_ref.html>); Netgen

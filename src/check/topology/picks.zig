@@ -90,8 +90,8 @@ pub fn netPicksInto(gpa: Allocator, store: *const GeometryStore, deck: *const De
             const want = switch (op) {
                 .nets => |sel| blk: {
                     const patterns = layers.netPatterns(op);
-                    for (out.kept.items, 0..) |*k, n| k.* = namedAny(strings, ports.namesOf(@fromBackingInt(@intCast(n))), patterns);
-                    for (unplaced) |l| if (ports.netsOf(l.name).len == 0 and namedAny(strings, &.{l.name}, patterns)) {
+                    for (out.kept.items, 0..) |*k, n| k.* = namedAny(strings, ports.namesOf(@fromBackingInt(@intCast(n))), patterns, deck.lvs.any_case);
+                    for (unplaced) |l| if (ports.netsOf(l.name).len == 0 and namedAny(strings, &.{l.name}, patterns, deck.lvs.any_case)) {
                         try out.unknown.append(gpa, layer);
                         break;
                     };
@@ -139,11 +139,13 @@ pub fn coverInto(gpa: Allocator, store: *const GeometryStore, nets: *NetTable) A
 
 // ---- private ----
 
-/// Whether one of `names` matches one of `patterns` (`*`, `?`).
-fn namedAny(strings: *const StrTable, names: []const StrId, patterns: []const []const u8) bool {
+/// Whether one of `names` matches one of `patterns` (`*`, `?`), its letters
+/// without case under `any_case`.
+fn namedAny(strings: *const StrTable, names: []const StrId, patterns: []const []const u8, any_case: bool) bool {
+    const matches: *const fn ([]const u8, []const u8) bool = if (any_case) ingest.globMatchesAnyCase else ingest.globMatches;
     for (names) |name| {
         const text = strings.resolve(name);
-        for (patterns) |pattern| if (ingest.globMatches(pattern, text)) return true;
+        for (patterns) |pattern| if (matches(pattern, text)) return true;
     }
     return false;
 }

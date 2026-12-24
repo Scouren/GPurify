@@ -41,7 +41,7 @@
 //! - locate/root.zig: `matesInto`, the pairs of a mismatch; its anchors.zig
 //! - certificate.zig: `holds`, whether a pairing covers both graphs one to one
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`; prepare.zig `Bodiless`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,
 //!   `addGlobalPorts`: `lvs ignore_ports`, `lvs globals_are_ports`;
 //!   `keepOneName`: `lvs open_names keep_one`
@@ -88,6 +88,7 @@ pub const MergeKind = reduce.MergeKind;
 pub const Merges = reduce.Merges;
 pub const CompareOptions = compare.CompareOptions;
 pub const Traced = compare.Traced;
+pub const Bodiless = prepare.Bodiless;
 pub const fromLayoutInto = project.fromLayoutInto;
 pub const fromReferenceInto = project.fromReferenceInto;
 pub const addLdeParams = lde.addLdeParams;

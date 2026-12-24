@@ -49,6 +49,14 @@ pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     try f.claim(arena, .{ .lvs = true });
     try f.claim(arena, .{ .passes = false });
     try out.append(arena, f);
+
+    // No label anywhere: neither list is carried, a row each.
+    var bare = try rails.clone(arena);
+    @memset(bare.ports, false);
+    f = try supplied(arena, "no_label", lists, try circuit.draw(arena, &bare), reference);
+    try f.claim(arena, .rule("lvs.supply_error", &.{ lf.step(0), lf.step(0) }));
+    try f.claim(arena, .{ .passes = false });
+    try out.append(arena, f);
 }
 
 // ---- private ----

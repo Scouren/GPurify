@@ -53,6 +53,41 @@ test "circuits whose parts all look alike match by their names, whatever order t
     }
 }
 
+test "a net only a resistor's body names is no difference, unless it is a port" {
+    // Oracle: by hand, and `expectOne` for the pairs. The layout draws no
+    // body, so it is not compared, and nothing is left on the net the
+    // reference's card gives it: the circuits are the ones above, whether
+    // refinement pairs them (unnamed rings) or the names near the end do
+    // (tangles). As a port that net is one the layout has to have.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for (0..12) |seed| {
+        var rng: Rng = .init(seed);
+        var cases = [_]Block{ try blocks.ringsOf(a, &.{ 3, 12 }), try blocks.ringsOf(a, &.{ 3, 12 }), try blocks.tangleOf(a, &rng, 20) };
+        for (cases[0].name.items) |*name| name.* = null;
+        for (&cases, 0..) |*b, i| for ([_]blocks.Resistor{ .inner_body, .port_body }) |body| {
+            errdefer std.debug.print("seed {d}, circuit {d}, {t}\n", .{ seed, i, body });
+            b.resistor = .no_body;
+            var reference = b.*;
+            reference.resistor = body;
+            var c = try compared(a, &rng, b, &reference, &.{});
+            defer c.deinit();
+            if (body == .inner_body) {
+                try common.expectMatch(&c.r);
+                try expectOne(&c, &.{});
+                continue;
+            }
+            try testing.expect(c.r.verdict == .mismatch and !c.r.unproven);
+            const named = for (c.r.found.items) |d| {
+                if (d == .unpaired_net and d.unpaired_net.name == blocks.body_name) break true;
+            } else false;
+            try testing.expect(named);
+        };
+        _ = arena.reset(.retain_capacity);
+    }
+}
+
 test "every match of a random block pairs it with itself, by definition" {
     // Oracle: as above, on blocks of 300 gates, with names and without.
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -168,12 +203,14 @@ test "a pairing that is not whole, not one to one or against a seed does not hol
     try testing.expect(!holds(&side[0], &side[1], &whole, &whole, &seeds));
     seeds[nodes + 3] = 0;
     try testing.expect(holds(&side[0], &side[1], &whole, &whole, &seeds));
-    // A named net with nothing on it is a node to pair: it is a port's name.
-    // On either side, whatever the other holds.
-    for (&side) |*g| {
-        g.net_name.items[4] = common.vdd;
-        try testing.expect(!holds(&side[0], &side[1], &whole, &whole, &seeds));
-        g.net_name.items[4] = null;
-    }
+    // A net with nothing on it is a node to pair when a label of the layout
+    // names it, or a port of the reference; a name inside the reference is
+    // nothing to connect.
+    side[0].net_name.items[4] = common.vdd;
+    try testing.expect(!holds(&side[0], &side[1], &whole, &whole, &seeds));
+    side[0].net_name.items[4] = null;
+    side[1].net_name.items[4] = common.vdd;
     try testing.expect(holds(&side[0], &side[1], &whole, &whole, &seeds));
+    try side[1].port_net.append(gpa, 4);
+    try testing.expect(!holds(&side[0], &side[1], &whole, &whole, &seeds));
 }

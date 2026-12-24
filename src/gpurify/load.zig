@@ -52,6 +52,7 @@ const integration = @import("integration.zig");
 const short_labels = @import("short_labels.zig");
 const hier_drc = @import("hier_drc/root.zig");
 const hier_erc = @import("hier_erc/root.zig");
+const hier_lvs = @import("hier_lvs/root.zig");
 const top_cell = @import("top_cell.zig");
 const reads = @import("reads.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
@@ -128,6 +129,10 @@ pub const Loaded = struct {
     store: GeometryStore,
     /// The layout's labels, placed and bound to polygons, and its black boxes.
     provenance: ingest.Provenance,
+    /// One spelling per net name when `Inputs.netlist.case` is insensitive:
+    /// the labels', the `lvs` statements' and the reference's names take it.
+    /// Empty when case counts.
+    net_names: ingest.NetNames = .{},
     /// The reference netlist, flattened below its unique top, or as read
     /// when load read the layout by cell (`Inputs.lvs_by_cell`); non-null
     /// exactly when `Inputs.reference` is non-empty.
@@ -443,6 +448,16 @@ fn ercCellsInto(arena: Allocator, out: *Loaded) Allocator.Error!void {
     out.erc_cells = done;
 }
 
+/// One spelling for each net name, for `Inputs.netlist.case` insensitive:
+/// `written`'s first, then `labels`', then the `lvs` statements', which are
+/// respelled here.
+fn netNamesInto(arena: Allocator, written: []const StrId, labels: []const ingest.provenance.PlacedLabel, out: *Loaded) Allocator.Error!void {
+    var names: std.ArrayList(StrId) = .empty;
+    try names.appendSlice(arena, written);
+    for (labels) |l| try names.append(arena, l.name);
+    out.net_names = try .read(arena, &out.strings, names.items, &out.deck.deck.lvs);
+}
+
 /// Under `lvs port_text`, the names its layers' labels give, within the
 /// shapes of the `lvs port_polygon` layers when it states any, into the
 /// deck's `port_names` (catalog LVS-022); nothing otherwise.
@@ -551,9 +566,18 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         try loadHierarchy(arena, &lib, asked, out);
     }
     out.library = lib;
+    // Naming respells the deck's lists; a run ERC sends back to the flat
+    // store names again, from the deck's own.
+    const stated = out.deck.deck.lvs;
+    if (out.hierarchy) |*hs| if (inputs.netlist.case == .insensitive) {
+        var labels: std.ArrayList(ingest.provenance.PlacedLabel) = .empty;
+        for (hs.roots.items) |root| try hier_lvs.topLabelsInto(arena, &lib, root, &out.deck.deck.layers, &labels);
+        try netNamesInto(arena, &.{}, labels.items, out);
+    };
     if (out.hierarchy != null and inputs.request != null and inputs.request.?.erc) try ercCellsInto(arena, out);
     if (out.hierarchy == null) {
         // Flatten, derive, black boxes, labels.
+        out.deck.deck.lvs = stated;
         diag.* = .{ .stage = .layout, .path = inputs.layout };
         const layers = &out.deck.deck.layers;
         // The boxes first: flattening records the rows each one draws.
@@ -564,6 +588,13 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         // labels lose their colon before they bind (catalog LVS-002).
         try ingest.applyTextPolicy(arena, &out.provenance, &out.strings, out.deck.deck.layout.text);
         if (out.deck.deck.lvs.virtual_colon) out.deck.deck.lvs.colon_names = try ingest.stripColons(arena, &out.provenance, &out.strings);
+        if (inputs.netlist.case == .insensitive) {
+            const placed = out.provenance.placed.items(.name);
+            const pins = out.provenance.box_pins_placed.items;
+            try netNamesInto(arena, placed, pins, out);
+            for (placed) |*name| name.* = out.net_names.of(&out.strings, name.*);
+            for (pins) |*pin| pin.name = out.net_names.of(&out.strings, pin.name);
+        }
         try portNamesInto(arena, &out.deck.deck, &out.provenance, &out.store, &out.strings);
         try ingest.resolveLabels(arena, &out.provenance, &out.store, &out.deck.deck.connectivity);
     }
@@ -684,9 +715,10 @@ fn readReference(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, 
     // A reference-side black box called and never defined is a
     // placeholder, its ports numbered (report id L29).
     const boxed = try boxPatterns(arena, &d.lvs, false);
-    var with_placeholders = options;
-    with_placeholders.placeholders = boxed;
-    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, with_placeholders, strings, &diag.netlist);
+    var reading = options;
+    reading.placeholders = boxed;
+    reading.layout_names = try out.net_names.keptInto(arena);
+    const read = try reference_.readReferences(arena, gpa, netlist, verilog.items, &d.devices, reading, strings, &diag.netlist);
     const top = read.top orelse return read.netlist;
     out.reference_cells = read.netlist;
     out.reference_top = top;

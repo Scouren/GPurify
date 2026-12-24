@@ -3,7 +3,7 @@
 //! block as a netlist in any order.
 //!
 //! Contents:
-//! - `gates`, `inputs`, `vss`, `vdd`, `first_name`; `Device`, `Block`, `Edit`, `Touched`
+//! - `gates`, `inputs`, `vss`, `vdd`, `first_name`, `body_name`; `Device`, `Block`, `Resistor`, `Edit`, `Touched`
 //! - `pub fn blockOf(a: Allocator, rng: *Rng) !Block`, `pub fn label(b: *Block) void`
 //! - `pub fn ringsOf(a: Allocator, rings: []const u32) !Block`, `pub fn tangleOf(a: Allocator, rng: *Rng, n: u32) !Block`
 //! - `pub fn read(b: *const Block, k: u32, n: u32) u32`, `pub fn entwined(b: *const Block, k: u32, o: u32) bool`
@@ -34,6 +34,17 @@ pub const Block = struct {
     nets: u32 = 2 + inputs,
     /// The names a net has: `id(first_name + n)` for net `n`, or another's.
     name: std.ArrayList(?u32) = .empty,
+    resistor: ?Resistor = null,
+};
+
+/// A resistor between the two supplies, and what its card says of its body.
+pub const Resistor = enum {
+    /// Nothing, as a layout that extracts no body has it.
+    no_body,
+    /// A named net that nothing else is on.
+    inner_body,
+    /// The same net, a port.
+    port_body,
 };
 
 pub const Edit = enum { swap_outputs, drop_device, short_nets, open_net, wrong_size, wrong_model, swap_names, all_sizes, all_models };
@@ -47,6 +58,7 @@ pub const Touched = struct {
 };
 
 pub const first_name = 1000;
+pub const body_name = id(10);
 
 /// Gate `k` reads two nets of the inputs and the forty gates about it, so
 /// some feed back.
@@ -269,8 +281,16 @@ pub fn written(a: Allocator, b: *const Block, rng: *Rng, was: *std.ArrayList(u32
     try net.resize(a, b.nets);
     for (net.items, 0..) |*n, i| n.* = @intCast(i);
     rng.shuffle(u32, net.items);
-    var g = common.GraphBuilder.init(b.nets);
+    const body = b.nets;
+    var g = common.GraphBuilder.init(b.nets + @intFromBool(b.resistor != null and b.resistor != .no_body));
     defer g.deinit();
+    if (b.resistor) |r| {
+        const all = [_]common.T{ .{ .{ .pin = 0 }, net.items[vss] }, .{ .{ .pin = 1 }, net.items[vdd] }, .{ .bulk, body } };
+        _ = try g.deviceWithParams(.resistor, common.res, all[0..if (r == .no_body) 2 else 3], &.{ .{ common.width, 1e-6 }, .{ common.length, 5e-6 } });
+        try was.append(a, std.math.maxInt(u32));
+        if (r != .no_body) try g.nameNet(body, body_name);
+        if (r == .port_body) try g.port(body);
+    }
     for (rows.items) |d| {
         if (d.was == std.math.maxInt(u32)) continue;
         const ends: [2]u32 = if (rng.below(2) == 0) d.ends else .{ d.ends[1], d.ends[0] };

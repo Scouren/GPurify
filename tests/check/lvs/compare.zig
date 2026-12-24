@@ -371,10 +371,23 @@ test "a model the deck extracts no bulk for drops the reference's beside a model
     _ = try r.device(.mos, common.id(21), &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 }, .{ .bulk, 4 } });
     var g = try r.finish();
     defer g.deinit(gpa);
-    try lvs.prepare.dropUnextractedBulk(gpa, &layout, &g);
+    var dropped: std.ArrayList(lvs.Bodiless) = .empty;
+    defer dropped.deinit(gpa);
+    try lvs.prepare.dropUnextractedBulk(gpa, &layout, &g, &dropped);
+    try testing.expectEqualSlices(lvs.Bodiless, &.{.{ .model = nch, .devices = 1 }}, dropped.items);
     try testing.expectEqual(@as(usize, 3), g.terminalsOf(0).nets.len);
     try testing.expectEqual(@as(usize, 4), g.terminalsOf(1).nets.len);
     try testing.expectEqual(@as(usize, 4), g.terminalsOf(2).nets.len);
+    // Beside no transistor with a bulk the other two go as well, and are not
+    // listed: the layout has neither, so nothing of them is compared.
+    var bare = common.GraphBuilder.init(3);
+    defer bare.deinit();
+    _ = try bare.device(.mos, nch, &.{ .{ .gate, 0 }, .{ .source, 1 }, .{ .drain, 2 } });
+    var alone = try bare.finish();
+    defer alone.deinit(gpa);
+    try lvs.prepare.dropUnextractedBulk(gpa, &alone, &g, &dropped);
+    try testing.expectEqualSlices(lvs.Bodiless, &.{}, dropped.items);
+    for (0..3) |d| try testing.expectEqual(@as(usize, 3), g.terminalsOf(@intCast(d)).nets.len);
 }
 
 test "a net only an unextracted body names is no discrepancy, and is one as a port" {

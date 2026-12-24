@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const CellPairs = struct`, `CellPairs.len(c: *const CellPairs) u32`, `CellPairs.foundOf(c: *const CellPairs, row: u32) []const []const u8`
 //! - `pub fn buildInto(arena: Allocator, scratch: Allocator, loaded: *const Loaded, compared: *const Compared, options: lvs.CompareOptions, out: *Report) Allocator.Error!void`
+//! - `pub fn timesInto(arena: Allocator, compared: *const Compared) Allocator.Error![]u64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -62,12 +63,9 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, loaded: *const Loaded, co
     try settings.settingsInto(arena, &loaded.deck.deck.lvs, options, false, strings, &out.settings);
     var sides: [2]counts.SideCounts = @splat(std.mem.zeroes(counts.SideCounts));
     const table = &out.cell_pairs;
-    const times = try scratch.alloc(u64, compared.traced.len);
-    @memset(times, 0);
-    times[0] = 1;
+    const times = try timesInto(scratch, compared);
     try table.found_start.append(arena, 0);
     for (compared.plan.order.items, compared.layout, compared.reference, compared.traced, compared.holds_failing, 0..) |p, *lg, *rg, *t, holding, row| {
-        for (lg.cell_pair.items) |q| times[compared.rowOf(q)] +|= times[row];
         addCounts(&sides[0], counts.sideCountsOf(.layout, &lg.g, t));
         addCounts(&sides[1], counts.sideCountsOf(.reference, &rg.g, t));
         try table.layout.append(arena, loaded.library.?.cells.items(.name)[@backingInt(pairs.layout.items[p])]);
@@ -84,6 +82,18 @@ pub fn buildInto(arena: Allocator, scratch: Allocator, loaded: *const Loaded, co
     out.layout = sides[0];
     out.reference = sides[1];
     assert(table.len() == compared.traced.len);
+}
+
+/// How many times each compared pair's circuit stands in the flat layout,
+/// by row of `compared`: its placements kept whole, parents first.
+pub fn timesInto(arena: Allocator, compared: *const Compared) Allocator.Error![]u64 {
+    const times = try arena.alloc(u64, compared.traced.len);
+    @memset(times, 0);
+    times[0] = 1;
+    for (compared.layout, 0..) |*lg, row| {
+        for (lg.cell_pair.items) |q| times[compared.rowOf(q)] +|= times[row];
+    }
+    return times;
 }
 
 // ---- private ----
