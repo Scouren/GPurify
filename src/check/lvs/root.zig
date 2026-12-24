@@ -35,7 +35,7 @@
 //! - verdict.zig: `Verdict`, `Inconclusive`, `Side`, `Discrepancy`
 //! - split.zig: `joinSplitGates`
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
-//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig and trial.zig; `interpret` (`interpretInto`)
+//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig and trial.zig; `interpret` (`interpretInto`)
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
 //! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,

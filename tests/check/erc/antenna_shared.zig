@@ -3,7 +3,8 @@
 //! so each must read the same as if it ran alone. Rows of all four kinds
 //! over one etch stack, on random layouts: gates, cuts and diodes lie over
 //! several shapes and several conductors, and a layer hangs on another net
-//! at another stage.
+//! at another stage. And, by hand, which net a gate over two shapes of one
+//! conductor takes.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -107,4 +108,38 @@ test "an antenna row reads the same after other rows as alone" {
         }
     }
     for (reported) |n| try testing.expect(n > 0);
+}
+
+test "a gate over two poly shapes on two nets takes the lower net" {
+    // Oracle: worked by hand. A net's number is the rank of its first shape
+    // in the store, whose layers stand by name: cuts first, then metal, then
+    // poly. So a net with a cut is below one without, and of two with one,
+    // the net of the cut drawn first. One gate of 0.06 um2 lies over poly A
+    // and B; the wire on A has 0.06 um2 and the one on B 0.24 um2, so the
+    // ratio names the net the gate took.
+    const Wire = struct { cont: i64, m1: [2]i64 };
+    const on_a: Wire = .{ .cont = 50, .m1 = .{ 0, 300 } };
+    const on_b: Wire = .{ .cont = 450, .m1 = .{ 400, 1600 } };
+    const Case = struct { wires: []const Wire, ratio: f64 };
+    for ([_]Case{
+        .{ .wires = &.{on_a}, .ratio = 1.0 },
+        .{ .wires = &.{on_b}, .ratio = 4.0 },
+        .{ .wires = &.{ on_a, on_b }, .ratio = 1.0 },
+        .{ .wires = &.{ on_b, on_a }, .ratio = 4.0 },
+    }) |case| {
+        var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var l: fixture.Layout = .{};
+        for ([_]i64{ 0, 400 }) |x| try l.rect(arena, "poly", x, 0, x + 200, 400);
+        try l.rect(arena, "gate", 0, 0, 600, 100);
+        for (case.wires) |w| {
+            try l.rect(arena, "cont", w.cont, 250, w.cont + 100, 350);
+            try l.rect(arena, "m1", w.m1[0], 200, w.m1[1], 400);
+        }
+        const ran = try fixture.run(arena, &.{ .name = "two", .deck = process ++ "rule m1 antenna(gate, m1; max_ratio: 0.5, " ++ plain ++ ")\n", .layout = l });
+        errdefer std.debug.print("{any}\n", .{ran});
+        try testing.expectEqual(1, ran.findings.len);
+        try testing.expect(fixture.same(.ratio(case.ratio), ran.findings[0].measured));
+    }
 }
