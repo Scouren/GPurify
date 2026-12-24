@@ -423,7 +423,7 @@ fn hierInto(scratch: Allocator, run_arena: Allocator, device: Device, loaded: *c
     const x: Extraction = .{ .scratch = scratch, .run_arena = run_arena, .device = device, .loaded = loaded, .extracted = extracted, .problem = problem, .o = &o, .cls = &cls, .home = home, .keep = keep, .class_keep = class_keep, .field = engine.nets, .random_walk = random_walk, .capacitors = capacitors, .reach = reach, .pieces = &pieces_, .root = hs.roots.items[0] };
     var hp: HierPex = .{};
     if (try x.run(stacks, tables, lib, &hp)) |stop| return stop;
-    const notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, unstated), try pex_capacitors.notesOf(run_arena, capacitors, engine.nets) });
+    const notes = try std.mem.concat(run_arena, []const u8, &.{ try pex_unstated.notesOf(run_arena, loaded, extracted, unstated), try pex_capacitors.notesOf(run_arena, capacitors, engine.nets), try pex_capacitors.refusedNotes(run_arena, loaded, extracted) });
     try commit(scratch, run_arena, loaded, &hp, net_count, engine, notes, out);
     out.pex_trace = .{ .masters = o.masterCount(), .instances = o.instanceCount(), .top_nets = countTop(home, &nets), .internal_nets = countInternal(&o, &cls), .reach = widest };
     return null;

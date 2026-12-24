@@ -45,7 +45,7 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  338 rules clean
+  ...
   4 violations: 4 errors, 0 warnings
 ```
 
@@ -192,10 +192,24 @@ lvs names no net carries:
   VDD, a port of the reference: its label at (5, 5) um on met1_label in cell TOP lies on no shape
 ```
 
-`lvs: ` gives the verdict: `Match`; `Mismatch([...])` with every discrepancy; or
-`Inconclusive(<reason>)` when the comparison could not decide. Each discrepancy of a mismatch is
+`lvs: ` gives the verdict: `match`; `mismatch, <n> discrepancies:` with one line for each; or
+`inconclusive, <why>` when the comparison could not decide. Each discrepancy of a mismatch is
 also a violation row, under the rule named for its kind. [LVS checks](lvs/README.md) lists the
 kinds.
+
+When neither side has a device, nothing tells two nets apart but their names, and `lvs note:` lines
+after the verdict say so, matched or not, and name the reference ports that no net of the layout is
+labelled as:
+
+```text
+lvs note: neither the layout nor the reference has a device to compare, so nothing but the ports was compared
+lvs note: no net of the layout is labelled as these reference ports: VNW, VPW
+```
+
+On a mismatch, a line may also say that the search for the pairs near the error stopped at its bound.
+The rows are then those of the whole comparison, and may lie far from the error; the verdict stands.
+
+The JSON report has them under `lvs_notes`, and `--lvs-report` under its verdict.
 
 ### Summary
 
@@ -287,6 +301,7 @@ indented for reading and cut to one violation and one rule:
 | `runs` | One object per rule, in the text report's order. A `floating_gate` rule that took gate nets as ports by their label alone ([ERC-G1](erc/classic.md#erc-g1-floating-gate)) has `ports`: `{"count", "names"}`, at most 64 names. |
 | `thermal` | The thermal map's wires: `{"rule", "wires": [{"layer", "from", "to", "current", "temperature"}]}`, points in nm, `current` in uA, `temperature` in K. Present only when a `thermal_map` row converged. |
 | `dynamic` | The dynamic IR drop tables: `{"rule", "loads": [{"instance", "at", "drop", "time"}], "feeds": [{"at", "current", "current_time", "slew", "slew_time"}]}`, points in nm, `drop` in mV, currents in uA, `slew` in uA/ps, times in ps; `instance` null for a load the currents do not name. Present only when a `dynamic_ir_drop` row walked an RLC circuit. |
+| `pex_notes`, `lvs_notes` | The `pex note:` and `lvs note:` lines of the text report, each as a string. Present only with a note. |
 | `summary` | The text report's summary: each check's status, then the rule and violation counts. |
 
 A violation object:

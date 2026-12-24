@@ -149,10 +149,10 @@ pub fn sideCountsOf(side: lvs.Side, given: *const lvs.Graph, traced: *const lvs.
     const ref_devices: u32 = @intCast(traced.reference_row_start.items.len -| 1);
     const lay_devices: u32 = @intCast(traced.layout_row_start.items.len -| 1);
     const ref_nets: u32 = @intCast(traced.reference_net_origin.items.len);
-    assert(traced.reference_mate.items.len == ref_devices + ref_nets);
+    assert(traced.foundMate().len == ref_devices + ref_nets);
     var devices_paired: u32 = 0;
     var nets_paired: u32 = 0;
-    for (traced.reference_mate.items, 0..) |mate, node| {
+    for (traced.foundMate(), 0..) |mate, node| {
         if (mate == lvs.compare.unpaired) continue;
         if (node < ref_devices) devices_paired += 1 else nets_paired += 1;
     }

@@ -237,17 +237,17 @@ rules:
   lvs.short_uncuttable: ran, examined 1 shapes, found 0 violations
   lvs.short_deferred: ran, examined 1 shapes, found 0 violations
 violations: 11
-  lvs.net_seed_conflict error layer met1 at (2000 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1 labels A and B
-  lvs.short_path error layer met1 at (2000 nm, 0 nm) measured 1 against limit 2 on met1 shape 0 and met2 shape 0 labels A and B
-  lvs.short_path error layer met2 at (2000 nm, -200 nm) measured 2 against limit 2 on met2 shape 0 and met1 shape 1 labels A and B
-  lvs.short_routes error layer met1 at (2000 nm, 0 nm) measured 1 against limit 16 on shape 0 and shape 1 labels A and B
-  lvs.short_articulation error layer met2 at (2000 nm, -200 nm) measured 1 against limit 1 on shape 0 labels A and B
-  lvs.short_articulation error layer via1 at (1950 nm, 30 nm) measured 1 against limit 1 on shape 0 labels A and B
-  lvs.short_articulation error layer via1 at (1950 nm, 495 nm) measured 1 against limit 1 on shape 1 labels A and B
-  lvs.short_bridge error layer met1 at (2000 nm, 0 nm) measured 1 against limit 1 on met1 shape 0 and via1 shape 0 labels A and B
-  lvs.short_bridge error layer met2 at (2000 nm, -200 nm) measured 1 against limit 1 on met2 shape 0 and via1 shape 1 labels A and B
-  lvs.short_bridge error layer via1 at (1950 nm, 30 nm) measured 1 against limit 1 on via1 shape 0 and met2 shape 0 labels A and B
-  lvs.short_bridge error layer via1 at (1950 nm, 495 nm) measured 1 against limit 1 on via1 shape 1 and met1 shape 1 labels A and B
+  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1 labels A and B
+  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on met1 shape 0 and met2 shape 0 labels A and B
+  lvs.short_path error layer met2 at (1750 nm, -200 nm) measured 2 against limit 2 on met2 shape 0 and met1 shape 1 labels A and B
+  lvs.short_routes error layer met1 at (0 nm, 0 nm) measured 1 against limit 16 on shape 0 and shape 1 labels A and B
+  lvs.short_articulation error layer met2 at (1750 nm, -200 nm) measured 1 against limit 1 on shape 0 labels A and B
+  lvs.short_articulation error layer via1 at (1800 nm, 30 nm) measured 1 against limit 1 on shape 0 labels A and B
+  lvs.short_articulation error layer via1 at (1800 nm, 495 nm) measured 1 against limit 1 on shape 1 labels A and B
+  lvs.short_bridge error layer met1 at (0 nm, 0 nm) measured 1 against limit 1 on met1 shape 0 and via1 shape 0 labels A and B
+  lvs.short_bridge error layer met2 at (1750 nm, -200 nm) measured 1 against limit 1 on met2 shape 0 and via1 shape 1 labels A and B
+  lvs.short_bridge error layer via1 at (1800 nm, 30 nm) measured 1 against limit 1 on via1 shape 0 and met2 shape 0 labels A and B
+  lvs.short_bridge error layer via1 at (1800 nm, 495 nm) measured 1 against limit 1 on via1 shape 1 and met1 shape 1 labels A and B
 ```
 
 `lvs.net_seed_conflict` says one net carries two names, `A` and `B`, where one is allowed. The two

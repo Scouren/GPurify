@@ -59,7 +59,7 @@ gpurify erc float_gate.gds --deck g1.deck
 rules:
   fg: ran, examined 1 shapes, found 1 violations
 violations: 1
-  fg error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 1 on shape 10
+  fg error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 1 on shape 1
 ...
 ```
 
@@ -74,11 +74,12 @@ terminals against the 1 it needs. `examined` counts the nets that carry a gate.
 
 **Status and limits.** Implemented. With `labels_are_ports: true`, a label the top cell places on
 an internal net that nothing drives hides it, because nothing in a layout tells it from a port.
-Such a net is among those the rule's line names, up to 64 of them:
+Such a net is among those the rule's line names, up to 64 of them. Two inverters with their inputs
+labelled `A` and `B` give:
 
 ```text
 rules:
-  fg: ran, examined 9 shapes, found 0 violations, 2 gate nets nothing drives taken as ports by label alone: A, B
+  fg: ran, examined 2 shapes, found 0 violations, 2 gate nets nothing drives taken as ports by label alone: A, B
 ```
 
 Compare the names with the block's inputs. A violation sits at the first corner of the net's lowest
@@ -201,7 +202,7 @@ gpurify erc two_drivers.gds --deck g3.deck --intent intent.json
 rules:
   drivers: ran, examined 1 shapes, found 1 violations
 violations: 1
-  drivers error layer met1 at (2300 nm, 300 nm) measured 2 against limit 1 on shape 16
+  drivers error layer met1 at (2700 nm, 2200 nm) measured 2 against limit 1 on shape 0
 ...
 ```
 
@@ -271,7 +272,7 @@ gpurify erc taps.gds --deck g4.deck
 rules:
   short: ran, examined 2 shapes, found 1 violations
 violations: 1
-  short error layer met1 at (200 nm, 200 nm) measured 2 against limit 1 on shape 2
+  short error layer met1 at (200 nm, 200 nm) measured 2 against limit 1 on shape 0
 ...
 ```
 
@@ -339,7 +340,7 @@ gpurify erc soft.gds --deck g5.deck
 rules:
   soft: ran, examined 1 shapes, found 1 violations
 violations: 1
-  soft error layer met1 at (1200 nm, 700 nm) measured 2 against limit 1 on shape 2 and shape 3
+  soft error layer met1 at (1200 nm, 700 nm) measured 2 against limit 1 on shape 0 and shape 1
 ...
 ```
 
@@ -389,7 +390,7 @@ flagged:
 rules:
   soft: ran, examined 1 shapes, found 1 violations
 violations: 1
-  soft error layer met1 at (1200 nm, 1000 nm) measured 2 against limit 1 on shape 2 and shape 3
+  soft error layer met1 at (1200 nm, 1000 nm) measured 2 against limit 1 on shape 0 and shape 1
 ...
 ```
 
@@ -452,7 +453,7 @@ gpurify erc stub.gds --deck g6.deck
 rules:
   x.22: ran, examined 7 shapes, found 1 violations
 violations: 1
-  x.22 error layer met1 at (5000 nm, 0 nm) measured 0 against limit 1 on shape 11
+  x.22 error layer met1 at (5000 nm, 0 nm) measured 0 against limit 1 on shape 0
 ...
 ```
 
@@ -527,7 +528,7 @@ gpurify erc tied.gds --deck g7.deck --intent intent.json
 rules:
   tie: ran, examined 1 shapes, found 1 violations
 violations: 1
-  tie error layer met1 at (-1000 nm, 3300 nm) measured 0 against limit 1 on shape 8
+  tie error layer met1 at (-1000 nm, 3300 nm) measured 0 against limit 1 on shape 0
 ...
 ```
 
@@ -605,7 +606,7 @@ gpurify erc loop.gds --deck g8.deck --intent intent.json
 rules:
   loop: ran, examined 1 shapes, found 1 violations
 violations: 1
-  loop error layer met1 at (2300 nm, 300 nm) measured 1 against limit 0 on shape 9
+  loop error layer met1 at (2300 nm, 300 nm) measured 1 against limit 0 on shape 0
 ...
 ```
 
@@ -690,9 +691,9 @@ gpurify erc no_ground.gds --deck g9.deck --intent intent.json
 rules:
   path: ran, examined 3 shapes, found 3 violations
 violations: 3
-  path error layer met1 at (2300 nm, 300 nm) measured 1 against limit 2 on shape 8
-  path error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 2 on shape 9
-  path error layer sd at (0 nm, 1000 nm) measured 1 against limit 2 on shape 13
+  path error layer met1 at (2300 nm, 300 nm) measured 1 against limit 2 on shape 3
+  path error layer met1 at (1200 nm, 4900 nm) measured 0 against limit 2 on shape 1
+  path error layer sd at (0 nm, 1000 nm) measured 1 against limit 2 on shape 0
 ...
 ```
 

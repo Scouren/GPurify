@@ -119,15 +119,15 @@ gpurify erc rail.gds --deck rail.deck --intent intent.json
 
 ```text
 rules:
-  vdd.drop: ran, examined 7 shapes, found 5 violations
-violations: 5
+  vdd.drop: ran, examined 8 shapes, found 6 violations
+violations: 6
 ...
-  vdd.drop error layer diff_active at (450 nm, 400 nm) measured 412.8999999999985 mV against limit 5 mV on shape 7
+  vdd.drop error layer diff_active at (1000 nm, 500 nm) measured 601.9687499999839 mV against limit 5 mV on shape 0
 ...
 ```
 
-The transistor's source, at (450 nm, 400 nm), sits 412.9 mV below the supply against a 5 mV limit.
-Most of that drop is the single 152 Ω contact, which carries the whole 2 mA.
+The transistor's source, at (1000 nm, 500 nm), sits 602 mV below the supply against a 5 mV limit.
+Half of that drop, 304 mV, is the single 152 Ω contact, which carries the whole 2 mA.
 
 Each violation line gives the rule, the layer, a point, the measured value and the limit, as a DRC
 violation does. The value's unit follows the check: a ratio for antenna rules, a current for

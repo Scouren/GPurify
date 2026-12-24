@@ -1,0 +1,126 @@
+use reference/lvs/extraction.txt
+entry LVS-073
+expect 5
+run system system.json --reference buf.spice
+file example.deck of reference/lvs/README.md The example deck block 0
+file buf.spice block 3
+file system.json block 2
+layout die_a.gds
+cell TOP
+place INV 0 0
+rect met1 -1000 3450 4500 3750
+rect met1 -1000 -2000 -400 3750
+rect via -800 -1800 -600 -1600
+rect met2 -1000 -2000 -400 -1400
+rect met1 150 4650 6600 4950
+rect met1 6000 -2000 6600 4950
+rect via 6200 -1800 6400 -1600
+rect met2 6000 -2000 6600 -1400
+rect met1 150 5250 7600 5550
+rect met1 7000 -2000 7600 5550
+rect via 7200 -1800 7400 -1600
+rect met2 7000 -2000 7600 -1400
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+layout die_b.gds
+cell TOP
+place INV 0 0
+rect met1 -1000 3450 4500 3750
+rect met1 -1000 1400 -400 3750
+rect via -800 1600 -600 1800
+rect met2 -1000 1400 -400 2000
+rect met1 150 4050 6600 4350
+rect met1 6000 1400 6600 4350
+rect via 6200 1600 6400 1800
+rect met2 6000 1400 6600 2000
+rect met1 150 5250 7600 5550
+rect met1 7000 1400 7600 5550
+rect via 7200 1600 7400 1800
+rect met2 7000 1400 7600 2000
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+expect 7
+run system system_open.json --reference buf.spice
+file example.deck of reference/lvs/README.md The example deck block 0
+file buf.spice block 3
+file system_open.json block 2
+swap system_open.json die_b.gds => die_b_open.gds
+layout die_a.gds
+cell TOP
+place INV 0 0
+rect met1 -1000 3450 4500 3750
+rect met1 -1000 -2000 -400 3750
+rect via -800 -1800 -600 -1600
+rect met2 -1000 -2000 -400 -1400
+rect met1 150 4650 6600 4950
+rect met1 6000 -2000 6600 4950
+rect via 6200 -1800 6400 -1600
+rect met2 6000 -2000 6600 -1400
+rect met1 150 5250 7600 5550
+rect met1 7000 -2000 7600 5550
+rect via 7200 -1800 7400 -1600
+rect met2 7000 -2000 7600 -1400
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+layout die_b_open.gds
+cell TOP
+place INV 0 0
+rect met1 -1000 3450 4500 3750
+rect met1 -1000 600 -400 3750
+rect via -800 800 -600 1000
+rect met2 -1000 600 -400 1200
+rect met1 150 4050 6600 4350
+rect met1 6000 1400 6600 4350
+rect via 6200 1600 6400 1800
+rect met2 6000 1400 6600 2000
+rect met1 150 5250 7600 5550
+rect met1 7000 1400 7600 5550
+rect via 7200 1600 7400 1800
+rect met2 7000 1400 7600 2000
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-072
+expect 2
+file example.deck of reference/lvs/README.md The example deck block 0
+file inv_hier_w.spice block 0
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+entry LVS-078
+expect 4
+file example.deck of reference/lvs/README.md The example deck block 0
+file inv_wl.spice block 2
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD
+
+expect 6
+file reverse.deck of reference/lvs/README.md The example deck block 0
+add reverse.deck block 1
+file inv_wl.spice block 2
+layout inv.gds
+cell TOP
+place INV 0 0
+text met1_label 1000 3600 VSS
+text met1_label 1500 4200 A
+text met1_label 1500 4800 Y
+text met1_label 3500 5400 VDD

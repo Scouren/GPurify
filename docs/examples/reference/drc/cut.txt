@@ -1,0 +1,101 @@
+entry DRC-060
+expect 2
+rect via 0 0 150 150
+rect via 290 0 440 150
+rect via 1000 0 1150 150
+
+entry DRC-061
+expect 2
+rect via1 0 0 150 150
+rect via1 280 0 430 150
+rect via1 1000 0 1150 150
+
+# A 4 by 4 and a 3 by 5 contact array, a 2 by 2 and a 3 by 2 via1 array.
+entry DRC-062
+expect 2
+rect contact 0 0 220 220 4 4 470 470
+rect contact 4000 0 4220 220 3 5 470 470
+rect via1 0 4000 150 4150 2 2 250 250
+rect via1 2000 4000 2150 4150 3 2 250 250
+
+entry DRC-063
+expect 2
+rect licon 0 0 170 170
+rect licon 570 -900 760 1100
+rect licon 570 1500 760 3500
+
+entry DRC-064
+expect 2
+rect cont 0 0 160 2000
+rect cont 450 0 610 2000
+rect cont 810 900 970 1060
+rect cont 3000 0 3160 400
+rect cont 3450 0 3610 400
+
+# A stack of three cuts, a legal stack of two, and a via2 beside its via1.
+entry DRC-065
+expect 2
+rect met1 0 0 400 400
+rect via1 125 125 275 275
+rect met2 0 0 400 400
+rect via2 125 125 275 275
+rect met3 0 0 400 400
+rect via3 125 125 275 275
+rect met4 0 0 400 400
+rect met1 2000 0 2700 400
+rect via1 2150 125 2300 275
+rect met2 2000 0 2700 400
+rect via2 2350 125 2500 275
+rect met3 2000 0 2700 400
+
+# One cut on a wide plate, two on another.
+entry DRC-066
+expect 2
+rect met1 0 0 1200 1200
+rect via1 525 525 675 675
+rect met2 0 0 1200 1200
+rect met1 3000 0 4200 1200
+rect via1 3300 525 3450 675 2 1 300 0
+rect met2 3000 0 4200 1200
+
+entry DRC-067
+expect 2
+rect met1 0 0 1000 160
+rect met2 0 0 160 1000
+rect via1 20 20 140 140
+rect met1 2000 0 3000 160
+rect met2 2000 0 2160 1000
+rect via1 2030 30 2130 130
+rect met1 4000 0 5000 400
+rect met2 4000 0 4400 1000
+rect via1 4140 140 4260 260
+
+# Two cuts before, one after.
+entry DRC-068
+expect 4
+file example.deck block 1
+run drc layout.gds --deck example.deck
+rect li 0 0 1000 1000
+rect met1 0 0 1000 1000
+rect mcon_pre 500 100 670 270
+rect mcon_pre 500 500 670 670
+rect mcon_post 500 500 670 670
+
+expect 5
+file compare.deck block 2
+layout pre.gds
+cell TOP
+rect li 0 0 1000 1000
+rect met1 0 0 1000 1000
+rect mcon 500 100 670 270
+rect mcon 500 500 670 670
+layout post.gds
+cell TOP
+rect li 0 0 1000 1000
+rect met1 0 0 1000 1000
+rect mcon 500 500 670 670
+
+entry DRC-126
+expect 2
+rect via1 0 0 200 100
+rect via1 0 140 100 240

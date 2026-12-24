@@ -776,7 +776,7 @@ test "a device whose model alone differs is one model mismatch" {
     // Oracle: construct-from-answer, and KLayout's report of "two devices
     // that are identified but have different device classes": the second
     // transistor drawn NCH and written PCH is that one pair, the mirror image
-    // backwards; with a device added too, the comparison by model stands.
+    // backwards; with a device added too, that pair and the device.
     var a = try chainOfTwo(nch, false);
     defer a.deinit(gpa);
     var b = try chainOfTwo(common.pch, false);
@@ -786,15 +786,8 @@ test "a device whose model alone differs is one model mismatch" {
     try expectSameOf(&b, &a, common.decisive(), &.{common.flip(expected[0])});
     var c = try chainOfTwo(common.pch, true);
     defer c.deinit(gpa);
-    var r = try verdictOf(&a, &c, common.decisive());
-    defer r.deinit(gpa);
-    const found = try common.discrepancies(&r);
-    var unpaired = false;
-    for (found) |d| {
-        try testing.expect(d != .model_mismatch);
-        unpaired = unpaired or d == .unpaired_device;
-    }
-    try testing.expect(unpaired);
+    const both = [_]Discrepancy{ expected[0], .{ .unpaired_device = .{ .side = .reference, .device = 2, .model = nch } } };
+    try expectSameOf(&a, &c, common.decisive(), &both);
 }
 
 test "a measure sorting before the card's parameter is passed over" {

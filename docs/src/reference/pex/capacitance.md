@@ -201,14 +201,31 @@ and `--quasistatic` and the random walk still refuse a 45-degree layer by name.
 its plates, so the network does not couple them there again: between the nets and the layers of its
 first two terminals, over its marker, the overlap and the fringe are left out. The fringe beyond the
 marker, the couplings to any other net, the plates' capacitance to ground and their resistance stay. A
-marker the deck cannot bind is no device, and its plates couple. `pex` recognises the devices whether
-or not `lvs` runs, so the network is the same. The layers are the deck's terminals: where a plate is no
-conductor of the deck, as sky130's `capm` and IHP's `MIM`, metal of another net over it still couples
-past it, to the plate below. FastCap on a 2 µm wire of another net across a 10 µm square `capm`: a
-met5 wire has 5.5 % less in total than its field, but 2.27 fF to the bottom plate where the field has
-1.17, and 0.09 to the top one where it has 1.29. A met4 wire there has 43 % less in total, 6.2 of
-10.8 fF, and the capacitor, whose marker two met4 nets then touch, is not recognised at all. A finger capacitor, both terminals on one layer, is not covered: its sidewalls couple in the
-network too.
+marker the deck cannot bind is no device, and its plates couple; the run names each in a `pex note`,
+whether or not `lvs` runs, and the network is the same. A finger capacitor, both terminals on one layer,
+is not covered: its sidewalls couple in the network too.
+
+What a card holds is its model's, and the network holds the rest once:
+
+| Deck and device | In the card | In the network |
+|---|---|---|
+| sky130 `sky130_fd_pr__cap_mim_m3_1`, `_2` | the plates' capacitance, by area and by edge; the bottom metal's sheet resistance times `l/w`; the plate's cuts, one cut's resistance over the count that fills the plate | the top plate's 5.8 Ω/sq between cuts of separate shapes above it; 1 mΩ for a cut on the plate, in place of its 3.41 Ω (0.38 Ω); both metals |
+| gf180mcu `cap_mim_*fF` | the plates' capacitance, by area and by edge | the top plate's 0.18 Ω/sq, its cuts at 4.5 Ω each, both metals |
+| ihp_sg13g2 `cap_cmim` | the plates' capacitance, by area and by edge; 55 mΩ on the top plate, whatever its size | both metals; no plate and no cut on it |
+
+The sky130 card counts a plate full of cuts: with fewer drawn, the resistance of the missing ones is in
+neither. (The PDK's `continuous` models of these capacitors hold no resistance at all, so with them the
+cuts' and the bottom metal's part is in neither too.) Its bottom metal is in both where current crosses
+the plate's length on its way to the device: at most 0.047 Ω/sq more, under `resistance path` or `mesh`;
+under `region` a device sits on its region's node, before that region's resistance.
+
+A top plate that is a conductor of the deck, as in sky130 and gf180mcu, takes the coupling of another
+net's metal over it. Against FastCap, a 2 µm wire of another net across a 10 µm square `capm`: on met4,
+0.1 % more in total, 1.4 % less to the bottom plate and 0.7 % less to the top one; on met5, 0.4 % less,
+1.5 % more and 5.4 % less. IHP's `MIM` is no conductor, as no source states its sheet resistance, so
+metal over it couples past it to Metal5. The same wire on TopMetal2 has 0.98 fF to the bottom plate where
+the field has 0.78, 0.19 to the top one where it has 0.63, and 25 % less in total, 24 % of it with no MIM
+drawn. (Rule MIM.e keeps unrelated TopMetal1 0.6 µm away.)
 
 With `--quasistatic <net>`, GPurify solves the named nets' capacitance from the field instead (see
 [PEX-005](accuracy.md#pex-005-field-solver-reference-for-selected-nets)). Their coupling to every

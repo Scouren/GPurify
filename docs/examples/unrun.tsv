@@ -1,0 +1,84 @@
+# Blocks of docs/src that show what a run prints and that no test runs: page,
+# heading, block (from 0), why. src/cli/tests/examples.zig holds this list to
+# the pages: a block that shows a run is an example here or a row of it, and
+# one with a finding on a shape or a mismatch may only be an example. What a
+# listed block shows can be out of date. A row leaves when its input is kept.
+explanation/how-lvs-matches.md	Pairing by refinement	2	its layout is not kept yet
+explanation/measuring.md	The grid and the reported value	0	a refusal or a warning; its input is not kept yet
+explanation/outcomes.md	What passes	1	its layout is not kept yet
+how-to/add-metal-fill.md	Steps	2	a refusal or a warning; its input is not kept yet
+how-to/characterise-a-library.md	Steps	3	a refusal or a warning; its input is not kept yet
+how-to/choose-a-deck.md	Start from a copy of a shipped deck	2	its layout is not kept yet
+how-to/choose-a-deck.md	Write a small deck of your own	2	its layout is not kept yet
+how-to/compare-layouts.md	Steps	1	its layout is not kept yet
+how-to/compare-layouts.md	Steps	3	its layout is not kept yet
+how-to/enhance-a-layout.md	Steps	3	its layout is not kept yet
+how-to/enhance-a-layout.md	Steps	6	its layout is not kept yet
+how-to/extract-parasitics.md	Steps	7	a refusal or a warning; its input is not kept yet
+how-to/give-erc-design-intent.md	Steps	8	a refusal or a warning; its input is not kept yet
+how-to/install.md	Steps	3	a refusal or a warning; its input is not kept yet
+how-to/run-lvs.md	Steps	2	its layout is not kept yet
+how-to/run-lvs.md	Use a CDL netlist	1	its layout is not kept yet
+how-to/run-on-the-gpu.md	Steps	2	depends on the build and the machine
+how-to/use-in-ci.md	Steps	7	its layout is not kept yet
+how-to/use-simulated-currents.md	Steps	7	its layout is not kept yet
+how-to/waive.md	Steps	3	a refusal or a warning; its input is not kept yet
+reference/cli.md	Top cell	0	a refusal or a warning; its input is not kept yet
+reference/cli.md	Refused options	0	a refusal or a warning; its input is not kept yet
+reference/deck/README.md	Errors	0	a refusal or a warning; its input is not kept yet
+reference/deck/README.md	Errors	1	a refusal or a warning; its input is not kept yet
+reference/deck/devices.md	Example	3	its layout is not kept yet
+reference/deck/fill-and-enhance.md	Example	2	its layout is not kept yet
+reference/deck/hierarchy.md	What a run does with them	0	a refusal or a warning; its input is not kept yet
+reference/deck/layers.md	Drawn layers	2	a refusal or a warning; its input is not kept yet
+reference/deck/layers.md	Layers with rules the deck lacks	2	its layout is not kept yet
+reference/deck/matching.md	Rules	0	a refusal or a warning; its input is not kept yet
+reference/deck/recipes.md	What a run does with one	0	a refusal or a warning; its input is not kept yet
+reference/deck/reuse.md	for	2	its layout is not kept yet
+reference/deck/rules.md	The comparison	0	a refusal or a warning; its input is not kept yet
+reference/deck/waivers.md	Rules for waivers	0	a refusal or a warning; its input is not kept yet
+reference/design-intent.md	A complete file	1	a refusal or a warning; its input is not kept yet
+reference/design-intent.md	UPF and CPF	0	a refusal or a warning; its input is not kept yet
+reference/design-intent.md	Which rules need intent	0	its layout is not kept yet
+reference/design-intent.md	Refusals	0	a refusal or a warning; its input is not kept yet
+reference/drc/chip.md	DRC-127: Cell edge-type spacing between placed cells	3	its layout is not kept yet
+reference/drc/density.md	DRC-076: Waffle-window density	2	its layout is not kept yet
+reference/drc/dfm.md	DRC-112: Critical area analysis	2	its layout is not kept yet
+reference/drc/dfm.md	DRC-114: Pattern-matching DRC	2	its layout is not kept yet
+reference/drc/dimension.md	DRC-011: Device channel width and length	2	its layout is not kept yet
+reference/drc/dimension.md	DRC-016: Wrong-direction width and spacing	2	its layout is not kept yet
+reference/drc/integrity.md	DRC-124: Layout input exceptions	1	a refusal or a warning; its input is not kept yet
+reference/drc/multi-patterning.md	DRC-104: Per-mask density and mask balance	2	its layout is not kept yet
+reference/drc/overlay.md	DRC-051: Butting edges	2	its layout is not kept yet
+reference/erc/README.md	How ERC reports	2	its layout is not kept yet
+reference/erc/esd.md	ERC-C12: Package and multi-die ESD	4	its layout is not kept yet
+reference/erc/esd.md	ERC-C13: System-level ESD	1	its layout is not kept yet
+reference/erc/hierarchy.md	ERC-I1: Hierarchical ERC	3	its layout is not kept yet
+reference/lvs/README.md	Verdicts	0	its layout is not kept yet
+reference/lvs/netlists.md	LVS-070: SPICE and CDL reader	4	its layout is not kept yet
+reference/lvs/netlists.md	LVS-070: SPICE and CDL reader	8	a refusal or a warning; its input is not kept yet
+reference/lvs/netlists.md	LVS-071: Spectre reader	2	its layout is not kept yet
+reference/lvs/netlists.md	LVS-071: Spectre reader	5	a refusal or a warning; its input is not kept yet
+reference/lvs/netlists.md	LVS-072: Hierarchical reference flattening	4	a refusal or a warning; its input is not kept yet
+reference/lvs/netlists.md	LVS-075: Structural Verilog reference netlist	3	its layout is not kept yet
+reference/lvs/netlists.md	LVS-075: Structural Verilog reference netlist	5	a refusal or a warning; its input is not kept yet
+reference/pex/README.md	What a run needs	1	its layout is not kept yet
+reference/pex/accuracy.md	PEX-005: Field solver reference for selected nets	5	a refusal or a warning; its input is not kept yet
+reference/pex/accuracy.md	PEX-005: Field solver reference for selected nets	6	a refusal or a warning; its input is not kept yet
+reference/pex/inductance.md	PEX-004: Partial self and mutual inductance	6	a refusal or a warning; its input is not kept yet
+reference/pex/inductance.md	PEX-004: Partial self and mutual inductance	7	a refusal or a warning; its input is not kept yet
+reference/pex/inductance.md	PEX-004: Partial self and mutual inductance	8	a refusal or a warning; its input is not kept yet
+reference/pex/output.md	PEX-008: Reduction modes	4	a refusal or a warning; its input is not kept yet
+reference/pex/output.md	PEX-010: SPEF output	9	a refusal or a warning; its input is not kept yet
+reference/pex/output.md	PEX-016: Point-to-point resistance and net-to-net coupling report	3	its layout is not kept yet
+reference/pex/output.md	PEX-017: Simulator-ready netlist	4	a refusal or a warning; its input is not kept yet
+reference/pex/output.md	PEX-017: Simulator-ready netlist	6	a refusal or a warning; its input is not kept yet
+reference/pex/rail.md	The deck	1	a refusal or a warning; its input is not kept yet
+reference/pex/resistance.md	PEX-001: Sheet and via resistance	4	a refusal or a warning; its input is not kept yet
+reference/report.md	Summary	0	its layout is not kept yet
+reference/run-features.md	FLOW-001: Geometric waivers	4	a refusal or a warning; its input is not kept yet
+reference/run-features.md	FLOW-003: SoC integration checks	2	its layout is not kept yet
+reference/run-features.md	FLOW-007: Fill insertion	3	its layout is not kept yet
+reference/run-features.md	FLOW-009: Automated layout enhancement	3	its layout is not kept yet
+reference/run-features.md	FLOW-017: What-if and floorplan-stage runs	2	its layout is not kept yet
+tutorials/first-layout.md	Check it again	2	its layout is not kept yet

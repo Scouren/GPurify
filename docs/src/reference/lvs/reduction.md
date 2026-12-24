@@ -30,7 +30,7 @@ gpurify lvs nfet_pair.gds --deck example.deck --reference pair_w2.spice
 violations: 0
 lvs merges:
   layout parallel: 2 devices of nfet (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 The two drawn transistors merge into one 2 µm device, which pairs with the card. In a second layout the second transistor is 0.3 µm long:
@@ -40,12 +40,14 @@ gpurify lvs pair_l.gds --deck example.deck --reference pair_w2.spice
 ```
 
 ```text
-violations: 9
+violations: 2
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedNet { side: Layout, net: 0, name: Some("S") }, UnpairedNet { side: Layout, net: 1, name: Some("G") }, UnpairedNet { side: Layout, net: 2, name: Some("D") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedNet { side: Reference, net: 0, name: Some("G") }, UnpairedNet { side: Reference, net: 1, name: Some("S") }, UnpairedNet { side: Reference, net: 2, name: Some("D") }])
+lvs: mismatch, 2 discrepancies:
+  layout device 0 and reference device 0 differ in w: 0.000001 against 0.000002
+  layout device 1 (nfet) has no partner
 ```
 
-The lengths differ, so nothing merges and no `lvs merges:` line is printed. Two layout transistors face one reference card, and every device and net is unpaired.
+The lengths differ, so nothing merges and no `lvs merges:` line is printed. Two layout transistors face one reference card: one pairs with it, too narrow, and the other is left over.
 
 **Status and limits.** Implemented. Lengths must be identical, not within the tolerance: Netgen's `l critical` merges nearly equal lengths, GPurify does not. A transistor declared with `lvs asymmetric` merges only source on source and drain on drain (see [Equivalence, swappable pins and black boxes](equivalence.md)).
 
@@ -77,7 +79,7 @@ gpurify lvs stack2.gds --deck example.deck --reference stack_l03.spice
 violations: 0
 lvs merges:
   layout series: 2 devices of nfet (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 The stack merges into one 0.3 µm device. In a second layout the inner node is contacted and labelled `M`:
@@ -87,12 +89,15 @@ gpurify lvs stack_m.gds --deck example.deck --reference stack_l03.spice
 ```
 
 ```text
-violations: 10
+violations: 3
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedNet { side: Layout, net: 0, name: Some("D") }, UnpairedNet { side: Layout, net: 1, name: Some("G") }, UnpairedNet { side: Layout, net: 2, name: Some("M") }, UnpairedNet { side: Layout, net: 3, name: Some("S") }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedNet { side: Reference, net: 0, name: Some("G") }, UnpairedNet { side: Reference, net: 1, name: Some("S") }, UnpairedNet { side: Reference, net: 2, name: Some("D") }])
+lvs: mismatch, 3 discrepancies:
+  layout device 1 and reference device 0 differ in l: 0.00000014999999999999997 against 0.0000003
+  layout device 0 (nfet) has no partner
+  layout net 0 (D) has no partner
 ```
 
-The label makes `M` a port, so the stack stays two transistors against one card.
+The label makes `M` a port, so the stack stays two transistors against one card: one pairs, too short, and the other and its net `D` are left over.
 
 The deck's `lvs reduce` rows switch the parallel or series law off per kind or model, or hold named parameters to a tolerance instead of bit equality (a gated parameter the law does not sum takes the group's mean); `lvs merge` programs the value a merge writes; `lvs reduction_priority series` tries the series law first (see [LVS controls](../deck/lvs-controls.md#comparison-controls)). Each is tested by hand at the edge of its tolerance and against its definition (tests/check/lvs/rules.zig).
 
@@ -158,7 +163,7 @@ gpurify lvs res_series.gds --deck relaxed.deck --reference res_6k.spice
 violations: 0
 lvs merges:
   layout series: 2 devices of rpoly (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 The two segments add to 6 kΩ, with `w` 0.5 µm on both. On the example deck, strict by default:
@@ -168,9 +173,12 @@ gpurify lvs res_series.gds --deck example.deck --reference res_6k.spice
 ```
 
 ```text
-violations: 8
+violations: 3
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "rpoly" }, UnpairedDevice { side: Layout, device: 1, model: "rpoly" }, UnpairedNet { side: Layout, net: 0, name: Some("A") }, UnpairedNet { side: Layout, net: 1, name: None }, UnpairedNet { side: Layout, net: 2, name: Some("B") }, UnpairedDevice { side: Reference, device: 0, model: "rpoly" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("B") }])
+lvs: mismatch, 3 discrepancies:
+  layout device 1 and reference device 0 differ in r: 2999.9999999999995 against 6000
+  layout device 0 (rpoly) has no partner
+  layout net 0 (A) has no partner
 ```
 
 Strict, the segments stay two resistors with an unnamed net between them, against one card.
@@ -216,7 +224,7 @@ gpurify lvs cap_pair.gds --deck relaxed.deck --reference cap_100f.spice
 violations: 0
 lvs merges:
   layout parallel: 2 devices of cmim (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 The two capacitors add to 100 fF. In a second layout the second capacitor's top plate is on `B`:
@@ -226,9 +234,11 @@ gpurify lvs cap_rev.gds --deck relaxed.deck --reference cap_100f.spice
 ```
 
 ```text
-violations: 7
+violations: 2
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "cmim" }, UnpairedDevice { side: Layout, device: 1, model: "cmim" }, UnpairedNet { side: Layout, net: 0, name: Some("B") }, UnpairedNet { side: Layout, net: 1, name: Some("T") }, UnpairedDevice { side: Reference, device: 0, model: "cmim" }, UnpairedNet { side: Reference, net: 0, name: Some("T") }, UnpairedNet { side: Reference, net: 1, name: Some("B") }])
+lvs: mismatch, 2 discrepancies:
+  layout device 0 and reference device 0 differ in c: 0.00000000000004999999999999999 against 0.0000000000001
+  layout device 1 (cmim) has no partner
 ```
 
 The plates are not on the same nets pin for pin, so the two capacitors stay apart against one card.
@@ -275,7 +285,7 @@ gpurify lvs ppair.gds --deck bulk.deck --reference pfet_w2.spice
 violations: 0
 lvs merges:
   layout parallel: 2 devices of pfet (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 In a second layout the second well's tap is tied to `VB2`:
@@ -285,9 +295,12 @@ gpurify lvs ppair_split.gds --deck bulk.deck --reference pfet_w2.spice
 ```
 
 ```text
-violations: 12
+violations: 3
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "pfet" }, UnpairedDevice { side: Layout, device: 1, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("S") }, UnpairedNet { side: Layout, net: 1, name: Some("G") }, UnpairedNet { side: Layout, net: 2, name: Some("D") }, UnpairedNet { side: Layout, net: 3, name: Some("VB") }, UnpairedNet { side: Layout, net: 4, name: Some("VB2") }, UnpairedDevice { side: Reference, device: 0, model: "pfet" }, UnpairedNet { side: Reference, net: 0, name: Some("G") }, UnpairedNet { side: Reference, net: 1, name: Some("S") }, UnpairedNet { side: Reference, net: 2, name: Some("D") }, UnpairedNet { side: Reference, net: 3, name: Some("VB") }])
+lvs: mismatch, 3 discrepancies:
+  layout device 0 and reference device 0 differ in w: 0.000001 against 0.000002
+  layout device 1 (pfet) has no partner
+  layout net 4 (VB2) has no partner
 ```
 
 The bulks differ, so the two transistors stay apart against one card. A reference that writes two 1 µm cards on `VB` and `VB2` matches this layout one to one.
@@ -322,7 +335,7 @@ gpurify lvs fingers.gds --deck example.deck --reference fingers_m4.spice
 violations: 0
 lvs merges:
   layout parallel: 2 devices of nfet (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 The fingers merge into 2 µm, and the card's `m=4` folds into the same 2 µm. Against a card stating `W=2u L=0.15u nf=3`:
@@ -336,7 +349,8 @@ violations: 1
 ...
 lvs merges:
   layout parallel: 2 devices of nfet (0, 1) are one
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "nf", layout_value: 2.0, ref_value: 3.0 }])
+lvs: mismatch, 1 discrepancies:
+  layout device 0 and reference device 0 differ in nf: 2 against 3
 ```
 
 The merged device has two fingers against the card's three, a count that must agree exactly.
@@ -388,9 +402,14 @@ gpurify lvs nand2.gds --deck ports.deck --reference nand_swap.spice
 ```
 
 ```text
-violations: 20
+violations: 12
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedDevice { side: Layout, device: 2, model: "pfet" }, UnpairedDevice { side: Layout, device: 3, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("Y") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("B") }, UnpairedNet { side: Layout, net: 3, name: Some("VSS") }, UnpairedNet { side: Layout, net: 4, name: Some("VDD") }, UnpairedNet { side: Layout, net: 5, name: None }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "nfet" }, UnpairedDevice { side: Reference, device: 2, model: "pfet" }, UnpairedDevice { side: Reference, device: 3, model: "pfet" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("B") }, UnpairedNet { side: Reference, net: 2, name: Some("Y") }, UnpairedNet { side: Reference, net: 3, name: Some("VDD") }, UnpairedNet { side: Reference, net: 4, name: Some("VSS") }, UnpairedNet { side: Reference, net: 5, name: Some("n1") }])
+lvs: mismatch, 12 discrepancies:
+  layout device 0 and reference device 0 disagree on the net at gate
+  layout device 0 and reference device 0 disagree on the net at gate
+  layout device 1 and reference device 1 disagree on the net at gate
+  layout device 1 and reference device 1 disagree on the net at gate
+...
 ```
 
 With `lvs recognize_gates`:
@@ -406,7 +425,7 @@ lvs merges:
   layout series: 2 devices of nfet (0, 1) are one
   reference parallel: 2 devices of pfet (2, 3) are one
   reference series: 2 devices of nfet (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 Each side's two n-channel transistors become one stack with interchangeable gates, and each side's two p-channel transistors one parallel group, so the input order no longer matters.
@@ -453,9 +472,11 @@ gpurify lvs dummy.gds --deck filter_u.deck --reference inv.spice
 ```
 
 ```text
-violations: 14
+violations: 2
 ...
-lvs: Mismatch([UnpairedDevice { side: Layout, device: 0, model: "nfet" }, UnpairedDevice { side: Layout, device: 1, model: "nfet" }, UnpairedDevice { side: Layout, device: 2, model: "pfet" }, UnpairedNet { side: Layout, net: 0, name: Some("VSS") }, UnpairedNet { side: Layout, net: 1, name: Some("A") }, UnpairedNet { side: Layout, net: 2, name: Some("Y") }, UnpairedNet { side: Layout, net: 3, name: Some("VDD") }, UnpairedNet { side: Layout, net: 4, name: None }, UnpairedDevice { side: Reference, device: 0, model: "nfet" }, UnpairedDevice { side: Reference, device: 1, model: "pfet" }, UnpairedNet { side: Reference, net: 0, name: Some("A") }, UnpairedNet { side: Reference, net: 1, name: Some("Y") }, UnpairedNet { side: Reference, net: 2, name: Some("VDD") }, UnpairedNet { side: Reference, net: 3, name: Some("VSS") }])
+lvs: mismatch, 2 discrepancies:
+  layout device 1 (nfet) has no partner
+  layout net 4 (unnamed) has no partner
 ```
 
 Option `u` needs both source and drain floating, and the source is on `VSS`, so the tie-off stays. With option `c` and `VSS` named a supply:
@@ -466,7 +487,7 @@ gpurify lvs dummy.gds --deck filter_c.deck --reference inv.spice
 
 ```text
 violations: 0
-lvs: Match
+lvs: match
 ```
 
 The gate is on a supply and the drain floats, so the tie-off leaves the comparison and the inverter matches.
@@ -517,7 +538,7 @@ Added to [the example deck](README.md#the-example-deck), saved as `relaxed.deck`
 
 ```text
 .subckt rp A B
-R1 A B rpoly r=1.5k
+R1 A B rpoly r=1.5k m=1
 .ends
 ```
 
@@ -530,7 +551,9 @@ violations: 2
 ...
 lvs merges:
   layout parallel: 2 devices of rpoly (0, 1) are one
-lvs: Mismatch([ParameterMismatch { layout_device: 0, ref_device: 0, param: "m", layout_value: 2.0, ref_value: 1.0 }, ParameterMismatch { layout_device: 0, ref_device: 0, param: "r", layout_value: 2999.9999999999995, ref_value: 1500.0 }])
+lvs: mismatch, 2 discrepancies:
+  layout device 0 and reference device 0 differ in r: 2999.9999999999995 against 1500
+  layout device 0 and reference device 0 differ in m: 2 against 1
 ```
 
 Strict, the two resistors merge into one of 3 kΩ counted `m=2`, which differs from the card's 1.5 kΩ, counted 1. With `lvs topology relaxed`:
@@ -543,7 +566,7 @@ gpurify lvs res_pair.gds --deck relaxed.deck --reference res_1k5.spice
 violations: 0
 lvs merges:
   layout parallel: 2 devices of rpoly (0, 1) are one
-lvs: Match
+lvs: match
 ```
 
 The two 3 kΩ resistors combine into 1.5 kΩ. Strict, the same layout matches a card `R1 A B rpoly r=3k m=2` instead.

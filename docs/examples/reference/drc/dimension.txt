@@ -1,0 +1,49 @@
+entry DRC-010
+expect 2
+rect met1 0 0 100 2000
+
+entry DRC-012
+expect 2
+rect activ_filler 0 0 6000 8000
+
+entry DRC-013
+expect 2
+rect via1 0 0 190 250
+
+entry DRC-014
+expect 2
+rect via 0 0 150 150
+rect via 1000 0 1200 200
+
+entry DRC-015
+expect 2
+rect poly 0 -500 500 4500
+rect rpm -200 0 700 4000
+
+entry DRC-017
+expect 2
+rect met1 0 0 200 300
+
+entry DRC-018
+expect 2
+rect mim 0 0 80000 80000
+
+entry DRC-019
+expect 2
+ring met1 0 0 1000 1000 350
+
+entry DRC-020
+expect 2
+poly met1 0 0 2000 0 2000 1000 1900 1000 1900 1100 1800 1100 1800 1200 0 1200
+
+entry DRC-021
+expect 2
+rect res 0 0 400 400
+
+entry DRC-022
+expect 2
+rect capm 0 0 1000 25000
+
+entry DRC-125
+expect 2
+poly met1 0 0 4000 0 4000 1000 5000 1000 5000 1200 4000 1200 4000 4000 0 4000

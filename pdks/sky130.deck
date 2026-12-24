@@ -51,6 +51,12 @@
 #        tech/sky130/drc/sky130A_mr.drc, release 2025.11.17_01.10, in [S13]'s repository
 #        and commit. Each check carries its rule's words and number; read for the rules
 #        [S1] lacks (the core's, the seal rings', the prohibited layers')
+#   [S15] SKY130 MiM capacitors, docs/rules/device-details/cap_mim/ in google/skywater-pdk at
+#        commit 7198cf647113f56041e02abf3eb623692820c5e1: cap_mim-table0.rst (RSCAPM, the top
+#        plates' sheet resistance) and index.rst ("the constructions are identical")
+#   [S16] The capacitors' models, cells/cap_mim_m3/sky130_fd_pr__cap_mim_m3_{1,2}.model.spice in
+#        fossi-foundation/skywater-pdk-libs-sky130_fd_pr at commit
+#        403964dc7f9cca5ec1a8cc7b4f2a6f532b781676
 #
 # Rule ids are the manual's: nwell.1, licon.5a, m1.4. The n+/p+ implant rules,
 # which the manual groups as "n/psd.x", are nsd.x and psd.x here, as [S3] names them.
@@ -605,9 +611,12 @@ layer psub_tie = ptap not dnwell
 layer pwell_iso = dnwell not nwell
 layer nwell_tie = ntap and nwell
 layer pwell_iso_tie = ptap and pwell_iso
-# A via3 (via4) landing on capm (cap2m) is the MiM top-plate contact, not a met3 (met4) via.
+# A via3 (via4) landing on capm (cap2m) is the MiM top-plate contact, not a met3 (met4) via:
+# the plate is a conductor of its own.
 layer via3_m3 = via3 not capm
 layer via4_m4 = via4 not cap2m
+layer via3_capm = via3 and capm
+layer via4_cap2m = via4 and cap2m
 
 # Shapes the rules name [S1], [S3]
 layer difftap = diff or tap
@@ -1240,10 +1249,11 @@ rule ar.met5.1 antenna_electrical(gate, met5; max_ratio: 400, sidewall: 1200nm, 
 # areaid.stdcell is areaid.sc, 81/4, [S2]'s "Standard cell identifier"; poly and
 # li1 are no metals here, [S1] lists them apart. Not read: "_techCD_",
 # "capacitors" and "s8blerf", exempt names without a layer; modulecut, a layer
-# no layout may draw (moduleCut.1); floating capm, no conductor here; and the
-# labels that exempt a shape (poly_float to m5_float, poly_tie to m5_tie), which
-# [S1] calls "text labels" without a layer, where [S2] has a text layer per metal
-# (68/5, 68/23, 68/16) and one for all (83/44).
+# no layout may draw (moduleCut.1); floating capm, always a terminal of its own
+# capacitor and so never unconnected here; and the labels that exempt a shape
+# (poly_float to m5_float, poly_tie to m5_tie), which [S1] calls "text labels"
+# without a layer, where [S2] has a text layer per metal (68/5, 68/23, 68/16) and
+# one for all (83/44).
 rule x.22 unconnected_pin(poly_c, li_c; exempt: inductor)
 layer metal_exempt = areaid_sc or inductor
 rule x.22.metal unconnected_pin(met1, met2, met3, met4, met5; exempt: metal_exempt)
@@ -1307,7 +1317,7 @@ rule m3.density warning density_cmp(met3; window: 700um x 700um, step: 70um x 70
 rule m4.density warning density_cmp(met4; window: 700um x 700um, step: 70um x 70um, min: none, max: 0.7, max_delta: none, partial_windows: false, cmp: none)
 
 # --- Connectivity, bottom up ---
-connect conductors [nsd, psd, ntap, ptap, nwell, pwell_iso, poly_c, li_c, met1, met2, met3, met4, met5]
+connect conductors [nsd, psd, ntap, ptap, nwell, pwell_iso, poly_c, li_c, met1, met2, met3, met4, met5, capm, cap2m]
 connect touch_within_layer
 connect via licon_nd [nsd, li_c]
 connect via licon_pd [psd, li_c]
@@ -1323,6 +1333,8 @@ connect via via [met1, met2]
 connect via via2 [met2, met3]
 connect via via3_m3 [met3, met4]
 connect via via4_m4 [met4, met5]
+connect via via3_capm [capm, met4]
+connect via via4_cap2m [cap2m, met5]
 connect label nwell_label names nwell
 # The pwell text [S2] names the isolated p-well under it, else the substrate:
 # sky130_fd_sc_hd labels its cells' substrate VNB on it.
@@ -1406,9 +1418,9 @@ device diode diode_pw2nd_05v5 model "sky130_fd_pr__diode_pw2nd_05v5" terminals [
 device diode diode_pw2nd_05v5_lvt model "sky130_fd_pr__diode_pw2nd_05v5_lvt" terminals [psub, nsd]
 device diode diode_pw2nd_05v5_nvt model "sky130_fd_pr__diode_pw2nd_05v5_nvt" terminals [psub, nsd]
 device diode diode_pw2nd_11v0 model "sky130_fd_pr__diode_pw2nd_11v0" terminals [psub, nsd]
-# MiM: top plate (the metal above, through the plate contact), then the bottom plate.
-device capacitor capm model "sky130_fd_pr__cap_mim_m3_1" terminals [met4, met3]
-device capacitor cap2m model "sky130_fd_pr__cap_mim_m3_2" terminals [met5, met4]
+# MiM: top plate, which the plate contact joins to the metal above, then the bottom plate.
+device capacitor capm model "sky130_fd_pr__cap_mim_m3_1" terminals [capm, met3]
+device capacitor cap2m model "sky130_fd_pr__cap_mim_m3_2" terminals [cap2m, met4]
 # Varactor: gate, then the n+ tap in the n-well.
 device capacitor cap_var_lvt model "sky130_fd_pr__cap_var_lvt" terminals [poly_c, ntap]
 device capacitor cap_var_hvt model "sky130_fd_pr__cap_var_hvt" terminals [poly_c, ntap]
@@ -1463,6 +1475,16 @@ pex via3_m3 thickness 390nm height 3631.1nm sheet 3.41ohm dielectric 4.1 area_ca
 pex met4 thickness 845nm height 4021.1nm sheet 0.047ohm dielectric 4.0 area_cap 8.42aF/um2 fringe_cap 36.68aF/um
 pex via4_m4 thickness 505nm height 4866.1nm sheet 0.38ohm dielectric 4.0 area_cap 0aF/um2 fringe_cap 0aF/um
 pex met5 thickness 1260nm height 5371.1nm sheet 0.029ohm dielectric 3.9 area_cap 6.32aF/um2 fringe_cap 38.85aF/um
+# MiM top plates: sheet resistance [S15], 4.8 to 6.8 ohm/sq. [S5] gives capm 200 nm under a
+# 120 nm contact, so its foot is 70 nm over met3; [S5]'s own height for cap2m would leave
+# 215 nm over met4, so it stands 70 nm over met4 as [S15] builds the two alike. Their C is
+# in the device's card, and so are the contact's cuts, rcvia3 (rcvia4) over the count that
+# fills the plate, and the bottom metal, rm3 (rm4) times l/w [S16]. So a cut on a plate
+# joins it to the metal above here through 1 mohm, and not through its own 3.41 (0.38) ohm.
+pex capm thickness 200nm height 3701.1nm sheet 5.8ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
+pex via3_capm thickness 120nm height 3901.1nm sheet 0.001ohm dielectric 4.1 area_cap 0aF/um2 fringe_cap 0aF/um
+pex cap2m thickness 200nm height 4936.1nm sheet 5.8ohm dielectric 4.0 area_cap 0aF/um2 fringe_cap 0aF/um
+pex via4_cap2m thickness 235nm height 5136.1nm sheet 0.001ohm dielectric 4.0 area_cap 0aF/um2 fringe_cap 0aF/um
 # Not a foundry number: lateral coupling is looked for within ten times each
 # conductor's thickness, the reach GPurify used before decks stated one.
 extraction rcc coupling_halo 10

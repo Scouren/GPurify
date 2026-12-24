@@ -72,7 +72,7 @@ L11	partial	LVS-REST	Programmable property computation in the deck	printing a pr
 L12	partial	LVS-DEV	MOS W and L from seed-to-pin shared-edge lengths instead of the marker bounding box	junction terms summed over merges
 L13	partial	LVS-DEV	Bent-resistor path length	branched resistor bodies; a FastHenry check of the spiral forms
 L14	partial	LVS-DEV	FinFET junction terms	parallel merges do not sum the FinFET junction terms
-L15	partial	LVS-DEV	Device families	high-voltage and extended-drain MOS, resistor families, MIM and varactor sizes
+L15	partial	LVS-DEV	Device families	high-voltage and extended-drain MOS, resistor families, MIM and varactor sizes; some foundry devices come out with a wrong model or not at all, unreported
 L16	partial	LVS-DEV	Subcircuit-modelled devices	parameters of a cell recognised by name; recognition by drawn topology
 L17	closed		Optional pins and a per-pin compare switch	
 L18	partial	LVS-DEV	Layout-dependent-effect parameters	diagonal and U-shaped gates; sd carried into merged devices
@@ -163,7 +163,7 @@ P21	closed		Per-corner SPEF and DSPF as physical corners
 P22	closed		Density corners and mask-shift corners	
 P23	closed		Sensitivity or statistical SPEF	
 P24	open	DECKS-*	Corner sets in the shipped decks	only where the PDK publishes corners
-P25	partial	PEX-ACC	Distributed resistance that follows the current path through bends, tees, width steps ...	no shipped deck states `resistance path`, and the network they get chains the regions in layer order; `path` refuses long rails and joins a row of cuts along one into one node
+P25	partial	PEX-ACC	Distributed resistance that follows the current path through bends, tees, width steps ...	no shipped deck states `resistance path`, and the network they get reads 82 to 86 % low in the median (driver to sinks, two sky130 windows): it chains the regions in layer order; `path` refuses long rails and joins a row of cuts along one into one node
 P26	closed		Meshed resistance of wide plates and power devices	
 P27	closed		Loop inductance with a return-path search	loop resistance over a wide plane reads 1.9 % high
 P28	closed		Frequency-dependent R and L with skin and proximity effect, beyond the single 1 MHz point	

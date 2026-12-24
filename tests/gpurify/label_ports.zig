@@ -33,7 +33,8 @@ const Text = @typeInfo(@FieldType(gds.Structure, "texts")).pointer.child;
 // ---- private ----
 
 /// `gates` transistors in a row in the top cell, the first `named` with a
-/// label (`n001`, ..) on the gate, and one in a placed cell with a label of
+/// label (`n001`, .. from the last of them back, so that no order but the
+/// names' own is theirs) on the gate, and one in a placed cell with a label of
 /// its own. No net drives any gate.
 fn layoutOf(a: Allocator, gates: u16, named: u16) ![]const u8 {
     var rects: std.ArrayList(Rect) = .empty;
@@ -42,7 +43,7 @@ fn layoutOf(a: Allocator, gates: u16, named: u16) ![]const u8 {
         const x: i32 = @intCast(1000 * i);
         try rects.append(a, .{ 1, 0, .{ x, 0, x + 500, 200 } });
         try rects.append(a, .{ 2, 0, .{ x + 200, -100, x + 300, 300 } });
-        if (i < named) try texts.append(a, .{ 2, 1, x + 250, 250, try std.fmt.allocPrint(a, "n{d:0>3}", .{i + 1}) });
+        if (i < named) try texts.append(a, .{ 2, 1, x + 250, 250, try std.fmt.allocPrint(a, "n{d:0>3}", .{named - i}) });
     }
     var bytes: std.ArrayList(u8) = .empty;
     try gds.writeLibrary(a, &.{
@@ -67,7 +68,7 @@ test "the report counts and names the gate nets it passed for their label alone"
         .{ .gates = 3, .named = 0, .line = "  fg: ran, examined 4 shapes, found 4 violations\n" },
         .{ .gates = 3, .named = 1, .line = "  fg: ran, examined 4 shapes, found 3 violations, 1 gate net nothing drives taken as a port by label alone: n001\n" },
         .{ .gates = 3, .named = 3, .line = "  fg: ran, examined 4 shapes, found 1 violations, 3 gate nets nothing drives taken as ports by label alone: n001, n002, n003\n" },
-        .{ .gates = 70, .named = 66, .line = "n063, n064 and 2 more\n" },
+        .{ .gates = 70, .named = 66, .line = "n065, n066 and 2 more\n" },
     };
     for (cases) |case| for ([_]bool{ false, true }) |hierarchical| {
         errdefer std.debug.print("{d} of {d}, hierarchical {}\n", .{ case.named, case.gates, hierarchical });

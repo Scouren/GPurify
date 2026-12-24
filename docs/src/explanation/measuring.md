@@ -173,7 +173,7 @@ The point in a violation line is in nm, rounded down to the database unit.
 A gap from 1000 nm to 1595 nm is reported at 1297 nm, the midpoint 1297.5 nm rounded down:
 
 ```text
-  m1.2 error layer met1 at (500 nm, 1297 nm) measured 595 nm against limit 600 nm on shape 0 and shape 2
+  m1.2 error layer met1 at (500 nm, 1297 nm) measured 595 nm against limit 600 nm on shape 0 and shape 1
 ```
 
 Each check page names the point its rules report.

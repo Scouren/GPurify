@@ -109,7 +109,7 @@ summary:
   lvs: not selected
   pex: not selected
   0 rules skipped
-  338 rules clean
+  ...
   4 violations: 4 errors, 0 warnings
 ```
 
