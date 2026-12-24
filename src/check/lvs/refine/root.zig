@@ -12,6 +12,7 @@
 //! - `pub const Partition`, `pub const Sides`
 //! - `pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, max_rounds: u32, tolerance: f64, names: ParamNames, controls: *const LvsControls, seeds: []const u32, models_aside: bool, out: *Partition) Allocator.Error!bool`
 //! - `pub const partition` (partition.zig): the refinement partition over both graphs
+//! - `pub const trial` (trial.zig): breaking a stall, and its bounds
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -23,7 +24,7 @@ const ParamNames = @import("../reduce/root.zig").law.ParamNames;
 const part = @import("partition.zig");
 const parts = @import("parts.zig");
 const sizes = @import("sizes.zig");
-const trial = @import("trial.zig");
+pub const trial = @import("trial.zig");
 pub const partition = part;
 
 pub const Partition = part.Partition;
