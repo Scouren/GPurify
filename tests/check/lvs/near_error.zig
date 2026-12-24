@@ -454,3 +454,46 @@ test "past the bound on its sweeps a mismatch keeps the rows it had and says so"
     }
     try testing.expect(rows[0] > 10 * rows[1]);
 }
+
+/// Rings of inverters, one of each length of `rings`; a net is named by its
+/// ring's length and its place there, whichever ring comes first.
+fn ringsOf(rings: []const u32) !Graph {
+    var nets: u32 = 2;
+    for (rings) |n| nets += n;
+    var b = common.GraphBuilder.init(nets);
+    defer b.deinit();
+    var from: u32 = 2;
+    for (rings) |n| {
+        for (0..n) |i| {
+            const in = from + @as(u32, @intCast(i));
+            const out = from + @as(u32, @intCast((i + 1) % n));
+            _ = try b.device(.mos, common.nch, &.{ .{ .gate, in }, .{ .source, vss }, .{ .drain, out } });
+            _ = try b.device(.mos, common.pch, &.{ .{ .gate, in }, .{ .source, vdd }, .{ .drain, out } });
+            try b.nameNet(in, common.id(1000 + 100 * n + @as(u32, @intCast(i))));
+        }
+        from += n;
+    }
+    return b.finish();
+}
+
+test "known false mismatch: rings of two lengths, the names pair every node, and the rows stay" {
+    // Oracle: by hand: both sides are one ring of three and one of twelve
+    // inverters, written in another order, so they are the same circuit; the
+    // other way round they match. Nothing about one inverter tells the ring
+    // it is in, and the tie-break tries eight of the fifteen, all of them in
+    // the longer ring (refine/trial.zig, `tries`). The names then pair every
+    // node with nothing left to report. A mismatch without a row would not
+    // say so; when this matches, the marker goes.
+    var short_first = try ringsOf(&.{ 3, 12 });
+    defer short_first.deinit(testing.allocator);
+    var long_first = try ringsOf(&.{ 12, 3 });
+    defer long_first.deinit(testing.allocator);
+    var turned = try common.compare(&long_first, &short_first, common.decisive());
+    defer turned.deinit(testing.allocator);
+    try common.expectMatch(&turned);
+    var r = try common.compare(&short_first, &long_first, common.decisive());
+    defer r.deinit(testing.allocator);
+    try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.verdict));
+    try testing.expect(!r.spread);
+    try testing.expect(r.found.items.len > 0);
+}

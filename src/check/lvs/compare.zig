@@ -331,9 +331,9 @@ fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *con
 }
 
 /// The findings again from a pairing that keeps an error where it is
-/// (locate/root.zig), when that leaves fewer of them; the verdict stays. It
-/// says nothing when it finds none, as every node then has its partner and
-/// refinement only did not get that far.
+/// (locate/root.zig), when that leaves fewer of them; the verdict stays, and
+/// so do the rows when it leaves none: refinement's mismatch is false then
+/// (trial.zig, `tries`), and a mismatch without a row would hide it.
 fn nearError(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
     if (out.found.items.len < 2) return;
     const layout_nodes = w.layout.deviceCount() + w.layout.netCount();

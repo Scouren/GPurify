@@ -343,20 +343,32 @@ test "a comparison with no device on either side says so, and which reference po
     };
 }
 
-test "a search given up is one note that says where the rows may lie" {
-    // Oracle: by hand: the note names the bound the search has. Compared in
-    // full, the same two graphs have none. That the comparison says when it
-    // gives up is tested where its bound can be set (check/lvs/near_error).
+test "a search for what is near the error that is given up says so, flat and cell by cell" {
+    // Oracle: by hand. A chain of transistors, each with its gate and source
+    // on the last one's drain, and each sized as its partner is not: a wrong
+    // size pairs only beside a pair, so the search takes a step a transistor
+    // from either end. Sixty are within its bound, and there is no note; six
+    // hundred need more steps than it has, and one note states the bound. A
+    // mismatch every time.
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var strings: @import("geom").StrTable = .empty;
-    defer strings.deinit(gpa);
-    var g: @import("check").lvs.Graph = .{};
-    defer g.deinit(gpa);
-    const given_up = try lvs_result.notes.notesOf(arena, &strings, &g, &g, true);
-    try testing.expectEqual(1, given_up.len);
-    const bound = try std.fmt.allocPrint(arena, "gone through {d} times without an end", .{@import("check").lvs.locate.max_sweeps});
-    try testing.expect(std.mem.find(u8, given_up[0], bound) != null);
-    for (try lvs_result.notes.notesOf(arena, &strings, &g, &g, false)) |note| try testing.expect(!std.mem.eql(u8, note, given_up[0]));
+    const bound = try std.fmt.allocPrint(arena, "gone through {d} times without an end", .{lvs.locate.max_sweeps});
+    for ([_]u32{ 60, 600 }) |stages| {
+        var sides: [2]Circuit = undefined;
+        for (&sides, [_][2]i64{ .{ 1500, 1000 }, .{ 1000, 1500 } }) |*side, widths| {
+            const devs = try arena.alloc(Dev, stages);
+            for (devs, 0..) |*dev, i| dev.* = Dev.mos(.n, i, i, i + 1).sized(widths[@intFromBool(i % 3 == 0)], 150);
+            side.* = try Circuit.init(arena, stages + 1, devs);
+            @memset(side.ports, false);
+        }
+        const drawn = try circuit.draw(arena, &sides[1]);
+        for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| {
+            const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, try circuit.spice(arena, &sides[0]), .full);
+            try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+            try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.outputs.lvs.?.verdict));
+            try testing.expectEqual(@as(usize, @intFromBool(stages == 600)), r.outputs.lvs_notes.len);
+            for (r.outputs.lvs_notes) |note| try testing.expect(std.mem.find(u8, note, bound) != null);
+        }
+    }
 }
