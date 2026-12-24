@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- LVS splits look-alike devices by size before it tries any pair. A layout with many copies of a circuit whose signals are not wired together, told apart only by sizes several devices away, could pair two copies wrongly and report their sizes: 3,024 false size mismatches on 3,795 gf180mcu cells in rows, which now match. A wrong size among look-alikes is reported on its own device alone. No tolerance changed.
 - The antenna rows of a run share the rectangles, nets and overlaps of the layers they name instead of building them once a row. ERC of a routed ihp_sg13g2 block with 30,083 cells, one thread, took 231 s and takes 27 s; a sky130 block with 35,590 cells took 26 s and takes 12 s. No finding changes.
 - A run that runs out of memory names the stage it was in (`error: out of memory: ERC`), and a file it was asked to write is whole or absent: it is written under a temporary name and renamed at the end. A device, a FIFO or a symlink at the path is written through instead. A run whose standard output cannot take the whole report, a full disk, now fails; it exited 0 when the checks passed.
 - ERC gives each antenna row's working memory back before the next row runs, and builds the supply networks the same way. ERC of a routed ihp_sg13g2 block with 30,083 cells passed 10 GB and was killed; it now finishes at 376 MB. A sky130 block with 35,590 cells went from 4.2 GB to 452 MB. No finding changes.
