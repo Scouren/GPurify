@@ -208,8 +208,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("via3_box", l("via3").withHoles(&.{.{ .exactly = 0 }}));
     try b.derived("via4_ring", l("via4").withHoles(&.{.{ .at_least = 1 }}));
     try b.derived("via4_box", l("via4").withHoles(&.{.{ .exactly = 0 }}));
-    try b.derived("ngate", l("nfet").not(l("psdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")));
-    try b.derived("pgate", l("pfet").not(l("nsdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")));
+    try b.derived("ngate", l("nfet").not(l("psdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")).not(l("tunm")));
+    try b.derived("pgate", l("pfet").not(l("nsdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")).not(l("tunm")));
     try b.derived("nfet_01v8", l("ngate").not(l("hvi")).group().not(l("lvtn")));
     try b.derived("nfet_01v8_lvt", l("ngate").@"and"(l("lvtn")).group().not(l("hvi")));
     try b.derived("nfet_g5v0d10v5", l("ngate").@"and"(l("hvi")).group().not(l("lvtn")).group().not(l("areaid_ed")));

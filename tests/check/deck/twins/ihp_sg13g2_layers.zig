@@ -70,8 +70,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.layer("edgeseal_bound", .{ 39, 4 });
     try b.layer("radhard", .{ 68, 0 });
     try b.layer("activ_lvs", .{ 1, 19 });
-    try b.layer("heattrans", .{ 51, 0 });
-    try b.layer("heatres", .{ 52, 0 });
     try b.layer("fbe", .{ 54, 0 });
     try b.layer("digisub", .{ 60, 0 });
     try b.layer("memcap", .{ 69, 0 });
@@ -275,6 +273,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.ignore(.{ 49, 3 });
     try b.ignore(.{ 50, 1 });
     try b.ignore(.{ 50, 3 });
+    try b.ignore(.{ 51, 0 });
+    try b.ignore(.{ 52, 0 });
     try b.ignore(.{ 66, 3 });
     try b.ignore(.{ 67, 1 });
     try b.ignore(.{ 67, 3 });

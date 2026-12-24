@@ -109,9 +109,12 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("gatpoly_c", l("gatpoly").not(l("res_mk")));
     try b.derived("pwell_own", l("nwell").holes().@"and"(l("nbulay")).group().@"or"(l("digisub").not(l("nwell")).group()).group().not(l("pwell_block")));
     try b.derived("psub", l("activ").not(l("nwell")).group().not(l("pwell_block")).group().not(l("pwell_own")));
-    try b.derived("psub_tie", l("ptap").@"and"(l("psub")));
-    try b.derived("pwell_tie", l("ptap").@"and"(l("pwell_own")));
-    try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")));
+    try b.derived("tap1_exc", l("gatpoly").@"or"(l("nsd")).@"or"(l("trans")).@"or"(l("emwind")).@"or"(l("emwihv")).group().@"or"(l("salblock")).@"or"(l("polyres")).@"or"(l("extblock")).group().@"or"(l("res").@"or"(l("activ_mask")).@"or"(l("recog_diode")).@"or"(l("ind")).group()));
+    try b.derived("ptap1", l("ptap").@"and"(l("substrate").not(l("pwell_block")).group().withTextAnyCase(l("text"), "sub!")).group().not(l("tap1_exc")));
+    try b.derived("ntap1", l("ntap").@"and"(l("nwell").withTextAnyCase(l("text"), "well")).group().not(l("tap1_exc")));
+    try b.derived("psub_tie", l("ptap").@"and"(l("psub")).group().not(l("ptap1")));
+    try b.derived("pwell_tie", l("ptap").@"and"(l("pwell_own")).group().not(l("ptap1")));
+    try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")).group().not(l("ntap1")));
     try b.derived("pact_nw", l("pact").@"and"(l("nwell")));
     try b.derived("pact_pw", l("pact").not(l("nwell")).group().not(l("pwell_block")));
     try b.derived("nact_pw", l("nact").not(l("nwell")).group().not(l("pwell_block")));
@@ -150,6 +153,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("esd_vdd", l("recog_esd").interacting(l("psd_c")).notInteracting(l("gatpoly")).notInteracting(l("nbulay")));
     try b.derived("esd_vss", l("recog_esd").interacting(l("nsd_c")).notInteracting(l("psd_c")).notInteracting(l("gatpoly")).notInteracting(l("nbulay")));
     try b.derived("topvia1_m5", l("topvia1").not(l("mim")));
+    try b.derived("mim_via", l("topvia1").@"or"(l("vmim")).group().@"and"(l("mim")));
     try b.derived("activ_den", l("activ").@"or"(l("activ_filler")).group().@"or"(l("activ_mask")));
     try b.derived("gatpoly_den", l("gatpoly").@"or"(l("gatpoly_filler")));
     try b.derived("metal1_den", l("metal1").@"or"(l("metal1_filler")).group().not(l("metal1_slit")));

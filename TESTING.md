@@ -22,6 +22,12 @@ By hand, hold a deck to its foundry ledger in ReleaseSafe, one deck per run
 foundry's structures take most of a Debug run, over half an hour for
 gf180mcu, against ten minutes and a compile in ReleaseSafe.
 
+A PDK's devices are a table, `tests/xcheck/<deck>.devices.tsv`: each one the
+foundry ships a layout of, as the foundry's LVS deck extracts it and as ours
+does. `-Dcomparison-tests=true -Dtest-filter="device table"` measures it whole,
+and a row that changes fails. A new foundry library gets its rows here before
+its cells are run.
+
 ## Keeping the default tier in budget
 
 - One test takes at most about 30 s of CPU in Debug. Draw the smallest layout

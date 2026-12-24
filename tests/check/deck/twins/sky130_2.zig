@@ -355,6 +355,16 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     b.doc.netlist_scale_all = true;
     _ = b.doc.lvs.defaultTolerance(0.02);
     b.doc.extraction = .{ .coupling_halo = 10.0 };
+    try b.derived("pdiode_nw", l("diff").@"and"(l("psdm")).group().@"and"(l("nwell")).group().@"and"(l("areaid_diode")).group().not(l("poly")).not(l("nsdm")).not(l("dnwell")).group().notInteracting(l("areaid_ed")));
+    try b.derived("diode_pd2nw_05v5", l("pdiode_nw").not(l("hvtp")).not(l("hvi")).not(l("lvtn")));
+    try b.derived("diode_pd2nw_05v5_lvt", l("pdiode_nw").@"and"(l("lvtn")).group().not(l("hvtp")).not(l("hvi")));
+    try b.derived("diode_pd2nw_05v5_hvt", l("pdiode_nw").@"and"(l("hvtp")).group().not(l("hvi")).not(l("lvtn")));
+    try b.derived("diode_pd2nw_11v0", l("pdiode_nw").@"and"(l("hvi")).group().not(l("hvtp")).not(l("lvtn")));
+    try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pd2nw_05v5", .model = "sky130_fd_pr__diode_pd2nw_05v5", .terminals = &.{ "psd", "nwell" } });
+    try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pd2nw_05v5_lvt", .model = "sky130_fd_pr__diode_pd2nw_05v5_lvt", .terminals = &.{ "psd", "nwell" } });
+    try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pd2nw_05v5_hvt", .model = "sky130_fd_pr__diode_pd2nw_05v5_hvt", .terminals = &.{ "psd", "nwell" } });
+    try b.doc.devices.append(a, .{ .kind = .diode, .marker = "diode_pd2nw_11v0", .model = "sky130_fd_pr__diode_pd2nw_11v0", .terminals = &.{ "psd", "nwell" } });
+    try b.derived("diode_other", l("areaid_diode").notInteracting(l("ndiode_sub").@"or"(l("diode_pd2nw_05v5")).@"or"(l("diode_pd2nw_05v5_lvt")).@"or"(l("diode_pd2nw_05v5_hvt")).@"or"(l("diode_pd2nw_11v0"))));
     try b.derived("gate_n_other", l("gate").not(l("nfet_01v8")).not(l("nfet_01v8_lvt")).not(l("nfet_g5v0d10v5")).not(l("esd_nfet_g5v0d10v5")));
     try b.derived("gate_other", l("gate_n_other").not(l("pfet_01v8")).not(l("pfet_01v8_lvt")).not(l("pfet_01v8_hvt")).not(l("pfet_g5v0d10v5")).not(l("esd_pfet_g5v0d10v5")));
     try b.derived("tap_gate_other", l("poly").@"and"(l("tap")).group().not(l("cap_var_lvt")).not(l("cap_var_hvt")).not(l("cap_var_5v")));

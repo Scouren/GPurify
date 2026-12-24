@@ -121,9 +121,9 @@ Four decks ship in `pdks/`:
 
 | File | Drawn layers | Rules | `device` statements |
 |---|---:|---:|---:|
-| `ihp_sg13g2` | 268 | 656 | 17 |
-| `gf180mcu` | 105 | 902 | 51 |
-| `sky130` | 391 | 419 | 32 |
+| `ihp_sg13g2` | 266 | 656 | 29 |
+| `gf180mcu` | 105 | 902 | 53 |
+| `sky130` | 391 | 419 | 36 |
 | `asap7` (also `generic_finfet`) | 54 | 248 | 8 |
 
 `asap7` recognises its FinFETs by fin count (`nfin`) and LVS-matches the

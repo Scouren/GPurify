@@ -84,6 +84,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "pplus_u_r", .model = "pplus_u", .terminals = &.{ "sd", "sd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "nplus_s_r", .model = "nplus_s", .terminals = &.{ "sd", "sd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "pplus_s_r", .model = "pplus_s", .terminals = &.{ "sd", "sd" } });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "nwell_r", .model = "nwell", .terminals = &.{ "nwell_con", "nwell_con", "psub" } });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "pwell_r", .model = "pwell", .terminals = &.{ "lvpwell_con", "lvpwell_con", "dnwell" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rm1_r", .model = "rm1", .terminals = &.{ "metal1_con", "metal1_con" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rm2_r", .model = "rm2", .terminals = &.{ "metal2_con", "metal2_con" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rm3_r", .model = "rm3", .terminals = &.{ "metal3_con", "metal3_con" } });

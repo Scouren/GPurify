@@ -158,6 +158,29 @@ test "a well formed graph is structurally clean and the check says it looked" {
     }
 }
 
+test "a resistor and a capacitor may have a body as a third terminal, and no fourth" {
+    // Oracle: the devices, by hand: two ends, or two ends and the well under
+    // them; an inductor and a diode have two ends and no body here.
+    const roles = [_]topology.TerminalRole{ .{ .pin = 0 }, .{ .pin = 1 }, .bulk, .bulk };
+    const Case = struct { @import("ingest").deck.DeviceKind, usize, usize };
+    for ([_]Case{ .{ .resistor, 2, 0 }, .{ .resistor, 3, 0 }, .{ .resistor, 4, 1 }, .{ .capacitor, 2, 0 }, .{ .capacitor, 3, 0 }, .{ .capacitor, 4, 1 }, .{ .inductor, 3, 1 }, .{ .diode, 3, 1 } }) |c| {
+        errdefer std.debug.print("{t} with {d} terminals\n", .{ c[0], c[1] });
+        var b = common.GraphBuilder.init(4);
+        defer b.deinit();
+        var terminals: [4]common.T = undefined;
+        for (&terminals, roles, 0..) |*t, role, net| t.* = .{ role, @intCast(net) };
+        _ = try b.deviceWithParams(c[0], common.res, terminals[0..c[1]], &.{});
+        var g = try b.finish();
+        defer g.deinit(gpa);
+        var out: Violations = .{};
+        defer out.deinit(gpa);
+        var runs: std.ArrayList(RuleRun) = .empty;
+        defer runs.deinit(gpa);
+        try checkTopology(&g, &out, &runs);
+        try assertRan(runs.items, &out, c[2]);
+    }
+}
+
 test "a terminal naming a net that does not exist is found" {
     // Oracle: construct-from-answer. One terminal repointed at net 6 of a
     // six-net graph: nothing can be on the other end of it.

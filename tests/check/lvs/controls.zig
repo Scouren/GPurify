@@ -554,6 +554,34 @@ test "relaxed series passives merge only on one body" {
     }
 }
 
+test "a chain of resistors joins as far as its body goes" {
+    // Oracle: KLayout's `DeviceClassResistorWithBulk`, `combine_devices` run
+    // on these three chains of 100 ohm between nets 0 and 3: bodies 4, 4, 5
+    // leave 200 ohm on net 4 and 100 on net 5; bodies 4, 5, 4 join nothing;
+    // one body, 300 ohm.
+    const r = id(42);
+    const relaxed: lvs.ParamNames = .{ .length = length, .width = width, .multiplier = mult, .values = .{ r, null, null, null, null, null }, .relaxed = true };
+    const p0: TerminalRole = .{ .pin = 0 };
+    const value = [_]P{.{ r, 100.0 }};
+    const Case = struct { bodies: [3]u32, ohms: []const f64 };
+    for ([_]Case{ .{ .bodies = .{ 4, 4, 5 }, .ohms = &.{ 200, 100 } }, .{ .bodies = .{ 4, 5, 4 }, .ohms = &.{ 100, 100, 100 } }, .{ .bodies = .{ 4, 4, 4 }, .ohms = &.{300} } }) |c| {
+        var chain: [3][3]T = undefined;
+        for (&chain, c.bodies, 0..) |*t, body, i| t.* = .{ .{ p0, @intCast(i) }, .{ p0, @intCast(i + 1) }, .{ .bulk, body } };
+        var g = try build(.resistor, common.res, 6, &.{ 0, 3, 4, 5 }, &.{ .{ &chain[0], &value }, .{ &chain[1], &value }, .{ &chain[2], &value } });
+        defer g.deinit(gpa);
+        var out = try common.reduce(&g, relaxed);
+        defer out.deinit();
+        try testing.expectEqual(c.ohms.len, out.g.deviceCount());
+        var total: f64 = 0;
+        for (0..c.ohms.len) |d| total += paramOf(&out.g, @intCast(d), r).?;
+        try testing.expect(close(total, 300.0));
+        for (c.ohms) |ohms| {
+            const has = for (0..c.ohms.len) |d| (if (close(paramOf(&out.g, @intCast(d), r).?, ohms)) break true) else false;
+            try testing.expect(has);
+        }
+    }
+}
+
 test "relaxed series passives combine their value by its law" {
     // Oracle: closed form, Kirchhoff's laws in series as KLayout's serial
     // combiners state them (R = R1 + R2, L adding; C = C1 C2/(C1 + C2);

@@ -1,0 +1,99 @@
+# What the shipped deck finds in every device layout of IHP-Open-PDK's LVS tests, beside what the
+# foundry's own LVS deck finds there (tests/foundry/devices.zig, run by KLayout; both pinned
+# in tests/foundry/pdks.tsv). One line per layout and model, measured whole: a row that
+# changes is a failure, better or worse. Rewritten with -Dupdate-goldens.
+#   layout   the file
+#   model    as either deck names it, in lower case; - a layout neither finds a device in
+#   source   foundry: the PDK's own layout; us: drawn by sky130_devices.rb
+#   switches what the foundry's own test of the layout sets otherwise than this run, which has the options
+#            the shipped deck is written for; - nothing
+#   theirs   how many the foundry's deck finds, after it joins fingers and parallel devices
+#   ours     how many ours draws, one a finger, before LVS joins them
+#   refused  the `<name>.unrecognised` rows our run refuses on the layout
+#   state    equal    our LVS matches the foundry's netlist of the layout: count, model, wiring, sizes
+#            named    ours finds none, and the run is refused by the row that names it
+#            neither  no device to either deck
+#            stops    the foundry's deck stops on the layout, which is therefore not on its sheet
+#            not compared  the foundry's deck finds none, under other switches than its own test's
+#            fails    a known failure, and its cause:
+#              missing     ours finds none and says nothing
+#              model       ours finds it as another model
+#              extra       ours finds it and the foundry's deck does not
+#              unwired     ours finds none, and reports a terminal on no net
+#              unmeasured  the foundry's netlist states a size ours does not measure
+#              size, wiring, nets, unpaired   the first difference of the comparison
+#              <Name>      our reader or extraction refuses with this error
+# layout	model	source	switches	theirs	ours	refused	state
+cap_cmim	cap_cmim	foundry	-	69	72	-	fails unmeasured
+cap_cmomf	cap_cmomf	foundry	-	3	0	special	named
+cap_cmomf_config	cap_cmomf	foundry	-	8	0	special	named
+cap_cmomf_hier	cap_cmomf	foundry	-	3	0	special	named
+cap_cmomi	cap_cmomi	foundry	-	2	0	special	named
+cap_cmomi_config	cap_cmomi	foundry	-	7	0	special	named
+cap_cmomi_hier	cap_cmomi	foundry	-	3	0	special	named
+cmim_sbd	cap_cmim	foundry	-	1	1	diode	fails TerminalCount
+cmim_sbd	schottky_nbl1	foundry	-	1	0	diode	named
+dantenna	dantenna	foundry	-	71	75	-	equal
+diodevdd_2kv	diodevdd_2kv	foundry	-	3	7	diode	fails TerminalCount
+diodevdd_4kv	diodevdd_4kv	foundry	-	2	3	-	fails TerminalCount
+diodevss_2kv	diodevss_2kv	foundry	-	2	3	-	fails TerminalCount
+diodevss_4kv	diodevss_4kv	foundry	-	2	3	-	fails TerminalCount
+dpantenna	dpantenna	foundry	-	70	71	-	equal
+idiodevdd_2kv	idiodevdd_2kv	foundry	-	2	3	-	fails TerminalCount
+idiodevdd_4kv	idiodevdd_4kv	foundry	-	2	3	-	fails TerminalCount
+idiodevss_2kv	idiodevss_2kv	foundry	-	2	3	-	fails TerminalCount
+idiodevss_4kv	idiodevss_4kv	foundry	-	2	3	-	fails TerminalCount
+inductor	inductor	foundry	-	20	0	special	named
+inductor	sg13_lv_nmos	foundry	-	1	1	special	fails UndefinedParam
+inductor	sg13_lv_pmos	foundry	-	1	1	special	fails UndefinedParam
+inductor3	inductor3	foundry	-	9	0	special	named
+isolbox	isolbox	foundry	-	1	0	diode	named
+isolbox	ptap1	foundry	-	1	1	diode	fails TerminalCount
+isolbox	sg13_lv_nmos	foundry	-	1	1	diode	fails TerminalCount
+nmoscl_2	nmoscl_2	foundry	-	2	3	special	equal
+nmoscl_4	nmoscl_4	foundry	-	2	3	special	equal
+npn13G2	npn13g2	foundry	-	3	0	npn	named
+npn13G2l	npn13g2l	foundry	-	67	0	npn	named
+npn13G2v	npn13g2v	foundry	-	67	0	npn	named
+npn_adv	npn13g2	foundry	-	4	0	npn	named
+npn_adv	npn13g2l	foundry	-	3	0	npn	named
+npn_adv	npn13g2v	foundry	-	3	0	npn	named
+ntap1	ntap1	foundry	-	67	67	-	equal
+pnpMPA	pnpmpa	foundry	-	70	72	-	fails unmeasured
+ptap1	ptap1	foundry	-	67	67	-	equal
+res_metal1	res_metal1	foundry	-	3	0	metal_res	named
+res_metal2	res_metal2	foundry	-	3	0	metal_res	named
+res_metal3	res_metal3	foundry	-	3	0	metal_res	named
+res_metal4	res_metal4	foundry	-	3	0	metal_res	named
+res_metal5	res_metal5	foundry	-	3	0	metal_res	named
+res_topmetal1	res_topmetal1	foundry	-	3	0	metal_res	named
+res_topmetal2	res_topmetal2	foundry	-	3	0	metal_res	named
+rfcmim	rfcmim	foundry	-	79	0	mim	named
+rfcmim_combiner_cases	rfcmim	foundry	-	9	0	mim,norcx	named
+rfnmos	sg13_lv_nmos	foundry	-	15	16	-	equal
+rfnmoshv	sg13_hv_nmos	foundry	-	4	5	-	equal
+rfpmos	sg13_lv_pmos	foundry	-	20	21	-	equal
+rfpmoshv	sg13_hv_pmos	foundry	-	4	5	-	equal
+rhigh	rhigh	foundry	-	89	96	-	fails unpaired
+rhigh	sg13_lv_nmos	foundry	-	1	1	-	fails unpaired
+rppd	rppd	foundry	-	84	84	-	equal
+rsil	rsil	foundry	-	86	88	-	fails unpaired
+schottky_nbl1	schottky_nbl1	foundry	-	3	0	diode	named
+sg13_hv_nmos	sg13_hv_nmos	foundry	-	4	5	-	equal
+sg13_hv_pmos	sg13_hv_pmos	foundry	-	4	5	-	equal
+sg13_hv_svaricap	sg13_hv_svaricap	foundry	-	27	0	gate	named
+sg13_lv_nmos	sg13_lv_nmos	foundry	-	28	36	special	equal
+sg13_lv_pmos	sg13_lv_pmos	foundry	-	15	16	-	equal
+sg13_moscap_n	sg13_moscap_n	foundry	-	6	6	-	fails unpaired
+sg13_moscap_p	sg13_moscap_p	foundry	-	6	6	-	equal
+test_ntap_ptap_ext	ntap1	foundry	run_mode=deep,disable_tap_extraction=true	1	1	-	equal
+test_ntap_ptap_ext	ptap1	foundry	run_mode=deep,disable_tap_extraction=true	1	1	-	equal
+test_ntap_ptap_ext	sg13_lv_nmos	foundry	run_mode=deep,disable_tap_extraction=true	2	22	-	equal
+test_ntap_ptap_ext	sg13_lv_pmos	foundry	run_mode=deep,disable_tap_extraction=true	2	22	-	equal
+test_ntap_ptap_ext_deep	ntap1	foundry	run_mode=deep	1	1	-	equal
+test_ntap_ptap_ext_deep	ptap1	foundry	run_mode=deep	1	1	-	equal
+test_ntap_ptap_ext_deep	sg13_lv_nmos	foundry	run_mode=deep	2	22	-	equal
+test_ntap_ptap_ext_deep	sg13_lv_pmos	foundry	run_mode=deep	2	22	-	equal
+test_ptap_dnw_ext	isolbox	foundry	run_mode=deep,disable_tap_extraction=true	1	0	diode	named
+test_ptap_dnw_ext	ptap1	foundry	run_mode=deep,disable_tap_extraction=true	2	2	diode	fails TerminalCount
+test_ptap_dnw_ext	sg13_lv_nmos	foundry	run_mode=deep,disable_tap_extraction=true	1	1	diode	fails TerminalCount

@@ -1,0 +1,199 @@
+# What the shipped deck finds in every device layout of gf180mcu_fd_pv's LVS tests, beside what the
+# foundry's own LVS deck finds there (tests/foundry/devices.zig, run by KLayout; both pinned
+# in tests/foundry/pdks.tsv). One line per layout and model, measured whole: a row that
+# changes is a failure, better or worse. Rewritten with -Dupdate-goldens.
+#   layout   the file
+#   model    as either deck names it, in lower case; - a layout neither finds a device in
+#   source   foundry: the PDK's own layout; us: drawn by sky130_devices.rb
+#   switches what the foundry's own test of the layout sets otherwise than this run, which has the options
+#            the shipped deck is written for; - nothing
+#   theirs   how many the foundry's deck finds, after it joins fingers and parallel devices
+#   ours     how many ours draws, one a finger, before LVS joins them
+#   refused  the `<name>.unrecognised` rows our run refuses on the layout
+#   state    equal    our LVS matches the foundry's netlist of the layout: count, model, wiring, sizes
+#            named    ours finds none, and the run is refused by the row that names it
+#            neither  no device to either deck
+#            stops    the foundry's deck stops on the layout, which is therefore not on its sheet
+#            not compared  the foundry's deck finds none, under other switches than its own test's
+#            fails    a known failure, and its cause:
+#              missing     ours finds none and says nothing
+#              model       ours finds it as another model
+#              extra       ours finds it and the foundry's deck does not
+#              unwired     ours finds none, and reports a terminal on no net
+#              unmeasured  the foundry's netlist states a size ours does not measure
+#              size, wiring, nets, unpaired   the first difference of the comparison
+#              <Name>      our reader or extraction refuses with this error
+# layout	model	source	switches	theirs	ours	refused	state
+cap_mim_1f0fF_A_1p0	-	foundry	mim_option=A,metal_level=3LM,mim_cap=1	0	0	-	not compared
+cap_mim_1f0fF_B_4LM_1p0	-	foundry	metal_level=4LM,mim_cap=1	0	0	-	not compared
+cap_mim_1f0fF_B_5LM_1p0	cap_mim_2f0ff	foundry	metal_level=5LM,mim_cap=1	10	10	-	fails size
+cap_mim_1f0fF_B_6LM_1p0	cap_mim_2f0ff	foundry	mim_cap=1	10	10	-	fails size
+cap_mim_1f5fF_A_1p5	-	foundry	mim_option=A,metal_level=3LM,mim_cap=1.5	0	0	-	not compared
+cap_mim_1f5fF_B_4LM_1p5	-	foundry	metal_level=4LM,mim_cap=1.5	0	0	-	not compared
+cap_mim_1f5fF_B_5LM_1p5	cap_mim_2f0ff	foundry	metal_level=5LM,mim_cap=1.5	10	10	-	fails size
+cap_mim_1f5fF_B_6LM_1p5	cap_mim_2f0ff	foundry	mim_cap=1.5	10	10	-	fails size
+cap_mim_2f0fF_A_2p0	-	foundry	mim_option=A,metal_level=3LM	0	0	-	not compared
+cap_mim_2f0fF_B_4LM_2p0	-	foundry	metal_level=4LM	0	0	-	not compared
+cap_mim_2f0fF_B_5LM_2p0	cap_mim_2f0ff	foundry	metal_level=5LM	10	10	-	fails size
+cap_mim_2f0fF_B_6LM_2p0	cap_mim_2f0ff	foundry	-	10	10	-	fails size
+cap_nmos_03v3	cap_nmos_03v3	foundry	-	10	10	-	fails unmeasured
+cap_nmos_03v3_b	cap_nmos_03v3_b	foundry	-	10	10	-	fails unmeasured
+cap_nmos_03v3_dn	cap_nmos_03v3	foundry	consider_dn_dw_features=true	10	10	-	fails unmeasured
+cap_nmos_06v0	cap_nmos_06v0	foundry	-	10	10	-	fails unmeasured
+cap_nmos_06v0_b	cap_nmos_06v0_b	foundry	-	10	10	-	fails unmeasured
+cap_nmos_06v0_dn	cap_nmos_06v0	foundry	consider_dn_dw_features=true	10	10	-	fails unmeasured
+cap_pmos_03v3	cap_pmos_03v3	foundry	-	10	10	-	fails unmeasured
+cap_pmos_03v3_b	cap_pmos_03v3_b	foundry	-	10	10	-	fails unmeasured
+cap_pmos_03v3_dn	cap_pmos_03v3	foundry	consider_dn_dw_features=true	10	0	-	fails unwired
+cap_pmos_06v0	cap_pmos_06v0	foundry	-	10	10	-	fails unmeasured
+cap_pmos_06v0_b	cap_pmos_06v0_b	foundry	-	10	10	-	fails unmeasured
+cap_pmos_06v0_dn	cap_pmos_06v0	foundry	consider_dn_dw_features=true	10	0	-	fails unwired
+diode_dw2ps_03v3	diode_dw2ps_03v3	foundry	-	10	0	diode	named
+diode_dw2ps_06v0	diode_dw2ps_06v0	foundry	-	10	0	diode	named
+diode_nd2ps_03v3	diode_nd2ps_03v3	foundry	-	17	17	-	equal
+diode_nd2ps_03v3_dn	diode_nd2ps_03v3	foundry	consider_dn_dw_features=true	17	17	-	equal
+diode_nd2ps_06v0	diode_nd2ps_06v0	foundry	-	17	17	-	equal
+diode_nd2ps_06v0_dn	diode_nd2ps_03v3	foundry	consider_dn_dw_features=true	17	17	-	equal
+diode_nw2ps_03v3	diode_nw2ps_03v3	foundry	-	17	0	diode	named
+diode_nw2ps_06v0	diode_nw2ps_06v0	foundry	-	17	0	diode	named
+diode_pd2nw_03v3	diode_pd2nw_03v3	foundry	-	17	17	-	equal
+diode_pd2nw_03v3_dn	diode_pd2nw_03v3	foundry	consider_dn_dw_features=true	17	17	-	equal
+diode_pd2nw_06v0	diode_pd2nw_06v0	foundry	-	17	17	-	equal
+diode_pd2nw_06v0_dn	diode_pd2nw_06v0	foundry	consider_dn_dw_features=true	17	17	-	equal
+diode_pw2dw_03v3	diode_pw2dw_03v3	foundry	-	10	0	diode	named
+diode_pw2dw_06v0	diode_pw2dw_06v0	foundry	-	10	0	diode	named
+efuse	efuse	foundry	-	1	0	memory	named
+gf180mcu_fd_io__asig_5p0	cap_nmos_06v0	foundry	-	36	36	-	fails unmeasured
+gf180mcu_fd_io__asig_5p0	diode_nd2ps_06v0	foundry	-	8	8	-	fails unmeasured
+gf180mcu_fd_io__asig_5p0	diode_pd2nw_06v0	foundry	-	4	4	-	fails unmeasured
+gf180mcu_fd_io__bi_24t	cap_nmos_06v0	foundry	-	12	0	-	fails unwired
+gf180mcu_fd_io__bi_24t	diode_nd2ps_06v0	foundry	-	2	2	-	fails TerminalCount
+gf180mcu_fd_io__bi_24t	diode_pd2nw_06v0	foundry	-	14	14	-	fails TerminalCount
+gf180mcu_fd_io__bi_24t	nfet_06v0	foundry	-	127	127	-	fails TerminalCount
+gf180mcu_fd_io__bi_24t	nfet_06v0_dss	foundry	-	8	8	-	fails TerminalCount
+gf180mcu_fd_io__bi_24t	pfet_06v0	foundry	-	124	124	-	fails TerminalCount
+gf180mcu_fd_io__bi_24t	pfet_06v0_dss	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__bi_24t	ppolyf_u	foundry	-	14	14	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	cap_nmos_06v0	foundry	-	14	0	-	fails unwired
+gf180mcu_fd_io__bi_t	diode_nd2ps_06v0	foundry	-	2	2	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	diode_pd2nw_06v0	foundry	-	14	14	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	nfet_06v0	foundry	-	127	127	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	nfet_06v0_dss	foundry	-	8	8	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	pfet_06v0	foundry	-	124	124	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	pfet_06v0_dss	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__bi_t	ppolyf_u	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__brk2	-	foundry	-	0	0	-	neither
+gf180mcu_fd_io__brk5	-	foundry	-	0	0	-	neither
+gf180mcu_fd_io__cor	cap_nmos_06v0	foundry	-	86	0	-	fails UnsupportedTransform
+gf180mcu_fd_io__cor	nfet_06v0	foundry	-	186	0	-	fails UnsupportedTransform
+gf180mcu_fd_io__cor	pfet_06v0	foundry	-	62	0	-	fails UnsupportedTransform
+gf180mcu_fd_io__cor	ppolyf_u	foundry	-	24	0	-	fails UnsupportedTransform
+gf180mcu_fd_io__dvdd	cap_nmos_06v0	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__dvdd	diode_nd2ps_06v0	foundry	-	4	4	-	fails TerminalCount
+gf180mcu_fd_io__dvdd	nfet_06v0	foundry	-	93	93	-	fails TerminalCount
+gf180mcu_fd_io__dvdd	pfet_06v0	foundry	-	31	31	-	fails TerminalCount
+gf180mcu_fd_io__dvdd	ppolyf_u	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__dvss	cap_nmos_06v0	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__dvss	diode_nd2ps_06v0	foundry	-	4	4	-	fails TerminalCount
+gf180mcu_fd_io__dvss	nfet_06v0	foundry	-	93	93	-	fails TerminalCount
+gf180mcu_fd_io__dvss	pfet_06v0	foundry	-	31	31	-	fails TerminalCount
+gf180mcu_fd_io__dvss	ppolyf_u	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__fill1	-	foundry	-	0	0	-	neither
+gf180mcu_fd_io__fill10	cap_nmos_06v0	foundry	-	32	32	-	fails unmeasured
+gf180mcu_fd_io__fill5	cap_nmos_06v0	foundry	-	70	70	-	fails unmeasured
+gf180mcu_fd_io__fillnc	-	foundry	-	0	0	-	neither
+gf180mcu_fd_io__in_c	cap_nmos_06v0	foundry	-	12	0	-	fails unwired
+gf180mcu_fd_io__in_c	diode_nd2ps_06v0	foundry	-	2	2	-	fails TerminalCount
+gf180mcu_fd_io__in_c	diode_pd2nw_06v0	foundry	-	14	14	-	fails TerminalCount
+gf180mcu_fd_io__in_c	nfet_06v0	foundry	-	127	127	-	fails TerminalCount
+gf180mcu_fd_io__in_c	nfet_06v0_dss	foundry	-	8	8	-	fails TerminalCount
+gf180mcu_fd_io__in_c	pfet_06v0	foundry	-	124	124	-	fails TerminalCount
+gf180mcu_fd_io__in_c	pfet_06v0_dss	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__in_c	ppolyf_u	foundry	-	14	14	-	fails TerminalCount
+gf180mcu_fd_io__in_s	cap_nmos_06v0	foundry	-	12	0	-	fails unwired
+gf180mcu_fd_io__in_s	diode_nd2ps_06v0	foundry	-	2	2	-	fails TerminalCount
+gf180mcu_fd_io__in_s	diode_pd2nw_06v0	foundry	-	14	14	-	fails TerminalCount
+gf180mcu_fd_io__in_s	nfet_06v0	foundry	-	127	127	-	fails TerminalCount
+gf180mcu_fd_io__in_s	nfet_06v0_dss	foundry	-	8	8	-	fails TerminalCount
+gf180mcu_fd_io__in_s	pfet_06v0	foundry	-	124	124	-	fails TerminalCount
+gf180mcu_fd_io__in_s	pfet_06v0_dss	foundry	-	12	12	-	fails TerminalCount
+gf180mcu_fd_io__in_s	ppolyf_u	foundry	-	14	14	-	fails TerminalCount
+isosub_border	rm1	foundry	-	3	3	-	fails unpaired
+isosub_no_border	rm1	foundry	-	3	3	-	fails unpaired
+nfet_03v3	nfet_03v3	foundry	-	294	294	-	equal
+nfet_03v3_dn	nfet_03v3	foundry	consider_dn_dw_features=true	287	287	-	equal
+nfet_03v3_dn_dss	nfet_03v3_dss	foundry	consider_dn_dw_features=true	484	484	-	equal
+nfet_03v3_dss	nfet_03v3_dss	foundry	-	448	448	-	equal
+nfet_05v0	nfet_05v0	foundry	-	276	276	-	equal
+nfet_05v0_dn	nfet_05v0	foundry	consider_dn_dw_features=true	287	287	-	equal
+nfet_05v0_dn_dss	nfet_05v0_dss	foundry	consider_dn_dw_features=true	736	0	gate	named
+nfet_05v0_dss	nfet_05v0_dss	foundry	-	712	0	gate	named
+nfet_06v0	nfet_06v0	foundry	-	288	288	-	equal
+nfet_06v0_dn	nfet_06v0	foundry	consider_dn_dw_features=true	290	290	-	equal
+nfet_06v0_dn_dss	nfet_06v0_dss	foundry	consider_dn_dw_features=true	736	736	-	equal
+nfet_06v0_dss	nfet_06v0_dss	foundry	-	712	712	-	equal
+nfet_06v0_nvt	nfet_06v0_nvt	foundry	-	260	260	-	equal
+nfet_10v0_asym	nfet_10v0_asym	foundry	-	394	0	gate,ldmos	named
+nplus_s	nplus_s	foundry	-	217	217	-	fails TerminalCount
+nplus_s_dw	nplus_s	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+nplus_u	nplus_u	foundry	-	217	217	-	fails TerminalCount
+nplus_u_dw	nplus_u	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+npn_00p54x02p00	npn_00p54x02p00	foundry	-	3	0	bjt	named
+npn_00p54x04p00	npn_00p54x04p00	foundry	-	1	0	bjt	named
+npn_00p54x08p00	npn_00p54x08p00	foundry	-	1	0	bjt	named
+npn_00p54x16p00	npn_00p54x16p00	foundry	-	1	0	bjt	named
+npn_05p00x05p00	npn_05p00x05p00	foundry	-	1	0	bjt	named
+npn_10p00x10p00	npn_10p00x10p00	foundry	-	1	0	bjt	named
+npolyf_s	npolyf_s	foundry	-	217	217	-	fails TerminalCount
+npolyf_s_dw	npolyf_s	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+npolyf_u	npolyf_u	foundry	-	217	217	-	fails TerminalCount
+npolyf_u_dw	npolyf_u	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+nwell	nwell	foundry	-	217	217	-	fails TerminalCount
+pfet_03v3	pfet_03v3	foundry	-	290	290	-	equal
+pfet_03v3_dn	pfet_03v3	foundry	consider_dn_dw_features=true	277	277	-	equal
+pfet_03v3_dn_dss	pfet_03v3_dss	foundry	consider_dn_dw_features=true	406	406	-	equal
+pfet_03v3_dss	pfet_03v3_dss	foundry	-	398	398	-	equal
+pfet_05v0	pfet_05v0	foundry	-	288	288	-	equal
+pfet_05v0_dn	pfet_05v0	foundry	consider_dn_dw_features=true	288	288	-	equal
+pfet_05v0_dn_dss	pfet_05v0_dss	foundry	consider_dn_dw_features=true	1072	0	gate	named
+pfet_05v0_dss	pfet_05v0_dss	foundry	-	1018	0	gate	named
+pfet_06v0	pfet_06v0	foundry	-	277	277	-	equal
+pfet_06v0_dn	pfet_06v0	foundry	consider_dn_dw_features=true	277	277	-	equal
+pfet_06v0_dn_dss	pfet_06v0_dss	foundry	consider_dn_dw_features=true	1072	1072	-	equal
+pfet_06v0_dss	pfet_06v0_dss	foundry	-	1018	1018	-	equal
+pfet_10v0_asym	pfet_10v0_asym	foundry	-	94	0	gate,ldmos	named
+pnp_05p00x00p42	pnp_05p00x00p42	foundry	-	1	0	bjt	named
+pnp_05p00x05p00	pnp_05p00x05p00	foundry	-	1	0	bjt	named
+pnp_10p00x00p42	pnp_10p00x00p42	foundry	-	1	0	bjt	named
+pnp_10p00x10p00	pnp_10p00x10p00	foundry	-	1	0	bjt	named
+pplus_s	pplus_s	foundry	-	217	217	-	fails TerminalCount
+pplus_s_dw	pplus_s	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+pplus_u	pplus_u	foundry	-	217	217	-	fails TerminalCount
+pplus_u_dw	pplus_u	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+ppolyf_s	ppolyf_s	foundry	-	217	217	-	fails TerminalCount
+ppolyf_s_dw	ppolyf_s	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+ppolyf_u	ppolyf_u	foundry	-	217	217	-	fails TerminalCount
+ppolyf_u_1k	ppolyf_u_1k	foundry	-	217	217	-	fails TerminalCount
+ppolyf_u_1k_6p0	ppolyf_u_1k_6p0	foundry	-	217	217	-	fails TerminalCount
+ppolyf_u_1k_6p0_dw	ppolyf_u_1k_6p0	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+ppolyf_u_1k_dw	ppolyf_u_1k	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+ppolyf_u_2k	ppolyf_u_1k	foundry	poly_res=2k	217	217	-	fails TerminalCount
+ppolyf_u_2k_6p0	ppolyf_u_1k	foundry	poly_res=2k	217	217	-	fails TerminalCount
+ppolyf_u_2k_6p0_dw	ppolyf_u_1k_6p0	foundry	consider_dn_dw_features=true,poly_res=2k	217	217	-	fails TerminalCount
+ppolyf_u_2k_dw	ppolyf_u_1k	foundry	poly_res=2k,consider_dn_dw_features=true	217	217	-	fails TerminalCount
+ppolyf_u_3k	ppolyf_u_1k	foundry	poly_res=3k	217	217	-	fails TerminalCount
+ppolyf_u_3k_6p0	ppolyf_u_1k_6p0	foundry	poly_res=3k	217	217	-	fails TerminalCount
+ppolyf_u_3k_6p0_dw	ppolyf_u_1k_6p0	foundry	consider_dn_dw_features=true,poly_res=3k	217	217	-	fails TerminalCount
+ppolyf_u_3k_dw	ppolyf_u_1k	foundry	consider_dn_dw_features=true,poly_res=3k	217	217	-	fails TerminalCount
+ppolyf_u_dw	ppolyf_u	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
+ppolyf_u_nwell	ppolyf_u	foundry	-	8	8	-	fails TerminalCount
+pwell	pwell	foundry	-	217	217	-	fails TerminalCount
+rm1	rm1	foundry	-	10	10	-	fails unmeasured
+rm2	rm2	foundry	-	10	10	-	fails unmeasured
+rm3	rm3	foundry	-	10	10	-	fails unmeasured
+sample_nfet_03v3	nfet_03v3	foundry	metal_top=30K,mim_option=A,metal_level=3LM	1	1	-	equal
+sc_diode	sc_diode	foundry	-	62	0	diode	named
+tm11k	tm9k	foundry	metal_top=11K	10	10	-	fails unmeasured
+tm30k	tm9k	foundry	metal_top=30K	10	10	-	fails unmeasured
+tm6k	tm9k	foundry	metal_top=6K	10	10	-	fails unmeasured
+tm9k	tm9k	foundry	-	10	10	-	fails unmeasured
