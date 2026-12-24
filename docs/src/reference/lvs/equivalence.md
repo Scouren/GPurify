@@ -72,6 +72,8 @@ device, as Netgen's `permute` of a subcircuit's pins and KLayout's `equivalent_p
 box ([LVS-033](#lvs-033-black-boxes)) or a child in a hierarchical comparison. A swappable pin
 that is no port of the reference subcircuit refuses the comparison, naming it. The deck is
 refused when it permutes a pin with itself, or an asymmetric transistor's source with its drain.
+A swapped device is a mismatch only where the circuit tells its nets apart: a lone capacitor between
+two ports matches either way round, as port names only break ties without `lvs ports_by_name`.
 
 **Sources.** Netgen `permute` (<http://opencircuitdesign.com/netgen/reference.html>); KLayout LVS
 `equivalent_pins` (<https://www.klayout.de/doc/about/lvs_ref_netter.html>).

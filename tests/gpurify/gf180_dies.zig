@@ -1,6 +1,8 @@
 //! gf180mcu's fill rules that read the whole die, DCF.1a, DCF.1b, DCF.1d and
 //! the least densities of Poly2 and the metals: a die at the limit and one a
-//! 5 nm grid step past it, each a layout of its own.
+//! 5 nm grid step past it, each a layout of its own. DF.2b, the widest COMP,
+//! stands here too: it refuses a layout with a 45 degree COMP on it, and the
+//! sheet of gf180_rules.zig has some.
 //! gf180_rules.zig holds the rules that read one structure.
 //!
 //! Contents:
@@ -30,7 +32,7 @@ pub const all = gaps ++ [_]Die{
     share("DCF.1d", false, 22, 3_500, 3_500),
     share("DCF.1d", true, 22, 3_500, 3_505),
 } ++ least("PL.8", 30, 1_400) ++ least("M1.4", 34, 3_000) ++ least("M2.4", 36, 3_000) ++
-    least("M3.4", 42, 3_000) ++ least("M4.4", 46, 3_000) ++ least("M5.4", 81, 3_000) ++ least("MT.3", 53, 3_000);
+    least("M3.4", 42, 3_000) ++ least("M4.4", 46, 3_000) ++ least("M5.4", 81, 3_000) ++ least("MT.3", 53, 3_000) ++ wide;
 
 /// One rectangle: GDS layer and datatype, then `x0, y0, x1, y1` in nm.
 const Box = @typeInfo(@FieldType(testgen.gds.Structure, "rects")).pointer.child;
@@ -47,6 +49,15 @@ const gaps = [_]Die{
     kept(12, 0), // dnwell
     kept(204, 0), // lvpwell
     kept(55, 0), // dualgate
+};
+
+/// DF.2b: a COMP 100 um wide less 5 nm and one 5 nm wider than that; the
+/// wider one inside MOS_CAP_MK, and with 5 nm of it past the marker.
+const wide = [_]Die{
+    .{ .check = "DF.2b", .fails = false, .shapes = &.{.{ 22, 0, .{ 0, 0, 99_995, 99_995 } }} },
+    .{ .check = "DF.2b", .fails = true, .shapes = &.{.{ 22, 0, .{ 0, 0, 100_005, 100_005 } }} },
+    .{ .check = "DF.2b", .fails = false, .shapes = &.{ .{ 22, 0, .{ 5, 5, 100_010, 100_010 } }, .{ 166, 5, .{ 0, 0, 100_015, 100_015 } } } },
+    .{ .check = "DF.2b", .fails = false, .shapes = &.{ .{ 22, 0, .{ 0, 0, 100_005, 100_005 } }, .{ 166, 5, .{ 0, 0, 100_000, 100_005 } } } },
 };
 
 /// The die as one GDSII layout.
@@ -87,10 +98,11 @@ fn least(comptime check: []const u8, comptime layer: i16, comptime width: i32) [
 
 // ---- tests ----
 
-test "gf180mcu's whole-die fill rules flag the die past the limit and pass the one at it" {
+test "gf180mcu's whole-die rules flag the die past the limit and pass the one at it" {
     // Oracle: construct-from-answer, the limits of fd_pv's dummy_comp.rb and
     // density.rb: an unfilled gap past 20 um; COMP under 25 % or over 70 % of
-    // the die, Poly2 under 14 %, a metal under 30 %, dummy fill counted in. The
+    // the die, Poly2 under 14 %, a metal under 30 %, dummy fill counted in; and
+    // of comp.rb: COMP over 100 um wide past MOS_CAP_MK. The
     // comparison harness runs the foundry's KLayout deck on the same dies.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

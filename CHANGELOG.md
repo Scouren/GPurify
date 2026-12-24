@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+- gf180mcu reads two cuts that meet at a corner as the foundry's deck does: each keeps its own size (`CO.1`, `V1.1` to `V5.1`), and two contacts that meet there are 0 apart (`CO.2a.corner`), which `CO.2a` missed. A cut with a part under 10 nm wide is flagged too (`.1.spur`) (DECKS-GF).
+- gf180mcu finds two shapes that meet at a corner in six more spacings: `DV.2`, `ESD.2`, `MT.2a`, `MIMTM.6`, `MIMTM.9` and `NAT.7` (DECKS-GF).
+- gf180mcu's `DV.6` leaves alone a COMP of which the substrate tap alone is under Dualgate, as the foundry's deck does (DECKS-GF).
+- gf180mcu's LDMOS rules drop 26 false findings on the foundry's own structures and find what the foundry's deck finds beside them: `MDN.3b`, `MDN.5b.butt`, `MDN.10d.max`, `MDN.12`, `MDP.1a`, `MDP.9b`, `MDP.9c`, `MDP.10` and `MDP.11`; `MDN.8a` holds the space from MVSD to an Nwell on the same net alone (DECKS-GF).
 - `space(<a>, <b>; nets: same)` also runs between two layers, on the pairs of one net; it was refused (DECKS-GF).
+- gf180mcu's `DF.2b` leaves out the part of a COMP under MOS_CAP_MK, as the foundry's deck does, not the whole COMP only when it lies inside the marker (DECKS-GF).
 - gf180mcu recognises its MiM capacitor and extracts the net through its FuseTop plate: LVS compares it with the PDK's `cap_mim_2f0fF`, or the option the deck's new `mim_option` line names, `pex` gives the plate its 0.18 ohm/sq and leaves the plates' capacitance to the model, and `ANT.14` holds the plate's MetalTop to 400 times its area (DECKS-GF).
 - A capacitor card may write a rectangular plate's sides either way round: with `measure plate`, `w=12u l=5u` was a mismatch against the plate drawn 5 by 12 um (DECKS-GF).
 - A `device` row's model may be a name a `let` or `for` binds to a string (DECKS-GF).
