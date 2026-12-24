@@ -131,6 +131,7 @@ test {
     if (@import("paths").comparison_tests) _ = @import("check/drc/lvtn_magic.zig");
     _ = @import("check/drc/drc_kinds/root.zig");
     _ = @import("check/drc/well_nets.zig");
+    _ = @import("check/drc/memory.zig");
     _ = @import("check/drc/sky130_rules.zig");
     _ = @import("check/drc/pdk_decks.zig");
     _ = @import("check/erc/fixture.zig");

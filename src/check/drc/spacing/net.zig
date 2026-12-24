@@ -144,9 +144,9 @@ pub fn rowNetsFromInto(c: *const Ctx, poly_net: []const u32, layer: LayerId, sou
         defer lr.deinit(gpa);
         try lr.build(gpa, c.store, source, try s.validated.get(gpa, c.store, source) orelse return false);
         try lr.rowLabelsInto(gpa, &labels);
-        var sorted: SortedRects = .{};
+        const sorted = try under.addOne(gpa);
+        sorted.* = .{};
         try sorted.build(gpa, lr.rects.items, labels.items);
-        try under.append(gpa, sorted);
     }
     var found: std.ArrayList(u32) = .empty;
     defer found.deinit(gpa);

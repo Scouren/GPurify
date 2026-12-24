@@ -213,6 +213,33 @@ test "every shipped deck reports the sequential run's bytes under every schedule
     }
 }
 
+test "a region's store that memory fails is empty, for its owner to free" {
+    // Oracle: std.testing.checkAllAllocationFailures, every allocation of
+    // `subStore` failed in turn under a caller that frees the store on every
+    // path, as each of its callers does: nothing is freed twice or kept.
+    var builder: geom.GeometryStoreBuilder = .empty;
+    defer builder.deinit(gpa);
+    for (0..6) |k| {
+        const x: i64 = @intCast(100 * k);
+        _ = try builder.push(gpa, @fromBackingInt(@as(u16, @intCast(k % 2))), &.{ x, x + 50, x + 50, x }, &.{ 0, 0, 50, 50 });
+    }
+    var store: geom.GeometryStore = .empty;
+    defer store.deinit(gpa);
+    var perm: std.ArrayList(u32) = .empty;
+    defer perm.deinit(gpa);
+    try builder.finish(gpa, 4, &store, &perm);
+    try store.markUncomputed(gpa, @fromBackingInt(2));
+    try store.skip(gpa, @fromBackingInt(3));
+    try testing.checkAllAllocationFailures(gpa, struct {
+        fn region(a: Allocator, whole: *const geom.GeometryStore) !void {
+            var part: geom.GeometryStore = .empty;
+            defer part.deinit(a);
+            try gpurify.regions.subStore(a, whole, &.{ @fromBackingInt(1), @fromBackingInt(4) }, &part);
+            try testing.expectEqual(2, part.polyCount());
+        }
+    }.region, .{&store});
+}
+
 test "the any-angle kinds and a tolerance report the sequential run's bytes under every schedule" {
     // Oracle: the sequential run (1 thread, deck order), on three seeded
     // layouts whose every edge is diagonal: each schedule, 1 to 4 threads,
