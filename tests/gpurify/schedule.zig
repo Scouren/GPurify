@@ -229,7 +229,7 @@ test "a region's store that memory fails is empty, for its owner to free" {
     defer perm.deinit(gpa);
     try builder.finish(gpa, 4, &store, &perm);
     try store.markUncomputed(gpa, @fromBackingInt(2));
-    try store.skip(gpa, @fromBackingInt(3));
+    try store.skip(gpa, @fromBackingInt(3), "left_out");
     try testing.checkAllAllocationFailures(gpa, struct {
         fn region(a: Allocator, whole: *const geom.GeometryStore) !void {
             var part: geom.GeometryStore = .empty;

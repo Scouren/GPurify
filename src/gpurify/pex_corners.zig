@@ -446,7 +446,7 @@ test "a layer the load left out is left out of every store PEX makes of it" {
     var store: GeometryStore = .empty;
     var permutation: std.ArrayList(u32) = .empty;
     try b.finish(arena, 4, &store, &permutation);
-    try store.skip(arena, @fromBackingInt(1));
+    try store.skip(arena, @fromBackingInt(1), "left_out");
     inline for (@typeInfo(copies).@"struct".decl_names) |name| {
         const copy = @field(copies, name)(arena, &store) catch |err| {
             std.debug.print("{s}: {t}\n", .{ name, err });
