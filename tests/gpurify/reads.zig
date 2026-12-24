@@ -69,19 +69,69 @@ const cases = [_]Case{
     .{ .checks = .all, .left_out = &.{"by_nothing"} },
 };
 
+/// Two crossing bars.
+const crossing = [_]gds.Structure{.{ .name = "TOP", .rects = &.{ .{ 1, 0, .{ 0, 0, 1000, 100 } }, .{ 2, 0, .{ 400, -400, 500, 500 } } } }};
+
+/// Each operation that copies stored rows, its result read by one other
+/// layer alone; and `under`, read by `nets_touching` alone. The parser holds
+/// the rest of what they read to drawn layers and to conductors, which a run
+/// always keeps.
+const copied_deck =
+    \\grid 1nm
+    \\layer a = gds(1, 0)
+    \\layer b = gds(2, 0)
+    \\layer t = gds(3, 0)
+    \\layer metal = a or b
+    \\layer under = b not a
+    \\layer cells = a.in_cells("IN")
+    \\layer boxes = placements("IN")
+    \\layer whole = extent()
+    \\layer named = metal.nets("A*")
+    \\layer touched = metal.nets_touching(under)
+    \\layer supply = metal.supply_nets()
+    \\layer of_cells = cells.sized(5nm)
+    \\layer of_boxes = boxes and b
+    \\layer of_whole = whole not metal
+    \\layer of_named = named.sized(5nm)
+    \\layer of_touched = touched.sized(5nm)
+    \\layer of_supply = supply.sized(5nm)
+    \\connect conductors [metal]
+    \\connect touch_within_layer
+    \\connect label t names metal
+    \\lvs supply "VDD"
+    \\rule cells forbidden(of_cells)
+    \\rule boxes forbidden(of_boxes)
+    \\rule whole forbidden(of_whole)
+    \\rule named forbidden(of_named)
+    \\rule touched forbidden(of_touched)
+    \\rule supply forbidden(of_supply)
+    \\
+;
+
+/// `A1` on `a`, `VDD` on `b`, and `IN`'s two bars, crossing.
+const copied_cells = [_]gds.Structure{
+    .{ .name = "IN", .rects = &.{ .{ 1, 0, .{ 0, 0, 400, 100 } }, .{ 2, 0, .{ 100, -100, 200, 200 } } } },
+    .{
+        .name = "TOP",
+        .rects = &.{ .{ 1, 0, .{ 0, 0, 1000, 100 } }, .{ 2, 0, .{ 0, 300, 700, 400 } } },
+        .refs = &.{.{ .cell = "IN", .at = .{ 2000, 1000 } }},
+        .texts = &.{ .{ 3, 0, 50, 50, "A1" }, .{ 3, 0, 50, 350, "VDD" } },
+    },
+};
+
 // ---- private ----
 
-/// `deck` over two crossing bars, loaded for a run of `options`.
-fn loadFor(a: Allocator, dir: std.Io.Dir, options: gpurify.RunOptions, rules: []const []const u8) !gpurify.Loaded {
-    return loadBeside(a, dir, options, rules, .{ .layout = "t.gds", .deck = "t.deck" });
+/// `text` over `cells`, loaded for a run of `options`.
+fn loadFor(a: Allocator, dir: std.Io.Dir, text: []const u8, cells: []const gds.Structure, options: gpurify.RunOptions, rules: []const []const u8) !gpurify.Loaded {
+    return loadBeside(a, dir, text, cells, options, rules, .{ .layout = "t.gds", .deck = "t.deck" });
 }
 
 /// `loadFor` with the files beside the layout that `beside` names.
-fn loadBeside(a: Allocator, dir: std.Io.Dir, options: gpurify.RunOptions, rules: []const []const u8, beside: gpurify.Inputs) !gpurify.Loaded {
+fn loadBeside(a: Allocator, dir: std.Io.Dir, text: []const u8, cells: []const gds.Structure, options: gpurify.RunOptions, rules: []const []const u8, beside: gpurify.Inputs) !gpurify.Loaded {
     var bytes: std.ArrayList(u8) = .empty;
-    try gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = &.{ .{ 1, 0, .{ 0, 0, 1000, 100 } }, .{ 2, 0, .{ 400, -400, 500, 500 } } } }}, &bytes);
+    try gds.writeLibrary(a, cells, &bytes);
     try dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
-    try dir.writeFile(io, .{ .sub_path = "t.deck", .data = deck });
+    try dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
     var inputs = beside;
     inputs.request = gpurify.requestOf(options);
     if (inputs.request.?.select) |*sel| sel.rules = rules else std.debug.assert(rules.len == 0);
@@ -102,7 +152,7 @@ test "a run derives the layers its checks read, and those they are made from" {
         defer state.deinit();
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        const loaded = try loadFor(state.allocator(), tmp.dir, .{ .checks = case.checks }, case.rules);
+        const loaded = try loadFor(state.allocator(), tmp.dir, deck, &crossing, .{ .checks = case.checks }, case.rules);
         try testing.expect(loaded.hierarchy == null);
         for (names) |name| {
             errdefer std.debug.print("{s}\n", .{name});
@@ -114,6 +164,45 @@ test "a run derives the layers its checks read, and those they are made from" {
             if (use == .check) try testing.expect(loaded.store.polysOnLayer(layer).len() != 0);
         }
     }
+}
+
+test "a layer made by copying stored rows, or read by it, is held as long as it is read" {
+    // Oracle: metamorphic, against the run that computes and keeps every
+    // layer: the same report. By hand, the shapes each rule is to report:
+    // one of `IN`'s bars; `b` in its box; the extent's rest, whose corner
+    // `IN`'s cross cuts off; the net `A1`; the nets holding `b`, `VDD` and `IN`'s; `VDD`.
+    const want = [_]struct { []const u8, u32 }{ .{ "cells", 1 }, .{ "boxes", 1 }, .{ "whole", 2 }, .{ "named", 1 }, .{ "touched", 2 }, .{ "supply", 1 } };
+    var state: std.heap.ArenaAllocator = .init(gpa);
+    defer state.deinit();
+    const a = state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var reports: [2][]const u8 = undefined;
+    for (&reports, [_]bool{ false, true }) |*report, keeps_all| {
+        const options: gpurify.RunOptions = .{ .checks = .{ .drc = true }, .reads_layout = keeps_all };
+        var loaded = try loadFor(a, tmp.dir, copied_deck, &copied_cells, options, &.{});
+        const layers = &loaded.deck.deck.layers;
+        for ([_][]const u8{ "under", "cells", "boxes", "whole", "named", "touched", "supply" }) |name| {
+            errdefer std.debug.print("{s}\n", .{name});
+            try testing.expectEqual(!keeps_all, layers.useOf(layers.id(&loaded.strings, name).?) == .operand);
+        }
+        var why: gpurify.ExtractDiagnostic = .none;
+        var extracted = try gpurify.extract(gpa, a, &loaded, &why);
+        try gpurify.deriveByNet(a, &loaded, &extracted);
+        var out: gpurify.Outputs = .{};
+        _ = try gpurify.runChecks(gpa, a, &loaded, &extracted, options, &out);
+        try testing.expectEqual(want.len, out.runs.items.len);
+        for (want, out.runs.items) |w, run| {
+            errdefer std.debug.print("{s}\n", .{w[0]});
+            try testing.expectEqualStrings(w[0], loaded.strings.resolve(run.rule));
+            try testing.expect(run.outcome == .ran);
+            try testing.expectEqual(w[1], run.violations);
+        }
+        var text: std.Io.Writer.Allocating = .init(a);
+        try gpurify.@"export".text.writeViolations(&text.writer, &loaded.strings, layers, loaded.grid, &out.violations, &out.waived);
+        report.* = text.written();
+    }
+    try testing.expectEqualStrings(reports[1], reports[0]);
 }
 
 test "a run that reads a layer its load left out is refused by the layer's name" {
@@ -131,7 +220,7 @@ test "a run that reads a layer its load left out is refused by the layer's name"
         const a = state.allocator();
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        const loaded = try loadFor(a, tmp.dir, .{ .checks = l.checks }, l.rules);
+        const loaded = try loadFor(a, tmp.dir, deck, &crossing, .{ .checks = l.checks }, l.rules);
         var why: gpurify.ExtractDiagnostic = .none;
         const extracted = try gpurify.extract(gpa, a, &loaded, &why);
         var out: gpurify.Outputs = .{};
@@ -172,8 +261,7 @@ test "a well-antenna rule reads the finished nets past a layer the run left out"
     const a = state.allocator();
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    var bytes: std.ArrayList(u8) = .empty;
-    try gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = &.{
+    const cells = [_]gds.Structure{.{ .name = "TOP", .rects = &.{
         .{ 1, 0, .{ 0, 0, 1000, 3000 } },
         .{ 7, 0, .{ 0, 0, 1000, 1000 } },
         .{ 5, 0, .{ 400, 2500, 600, 2700 } },
@@ -182,12 +270,9 @@ test "a well-antenna rule reads the finished nets past a layer the run left out"
         .{ 2, 0, .{ 11000, 2000, 13000, 3000 } },
         .{ 5, 0, .{ 11900, 2500, 12100, 2700 } },
         .{ 3, 0, .{ -1500, -1500, 2500, 3500 } },
-    } }}, &bytes);
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
-    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data = text });
+    } }};
     const options: gpurify.RunOptions = .{ .checks = .{ .erc = true } };
-    var diag: gpurify.LoadDiagnostic = .{};
-    const loaded = try gpurify.load(gpa, a, io, tmp.dir, .{ .layout = "t.gds", .deck = "t.deck", .request = gpurify.requestOf(options) }, &.{}, &diag);
+    const loaded = try loadFor(a, tmp.dir, text, &cells, options, &.{});
     try testing.expect(loaded.store.isSkipped(loaded.deck.deck.layers.id(&loaded.strings, "spare").?));
     var why: gpurify.ExtractDiagnostic = .none;
     const extracted = try gpurify.extract(gpa, a, &loaded, &why);
@@ -213,7 +298,7 @@ test "a run that may read any layer has every one derived" {
         defer state.deinit();
         var tmp = testing.tmpDir(.{});
         defer tmp.cleanup();
-        const loaded = try loadFor(state.allocator(), tmp.dir, options, &.{});
+        const loaded = try loadFor(state.allocator(), tmp.dir, deck, &crossing, options, &.{});
         for (names) |name| try testing.expect(!loaded.store.isSkipped(loaded.deck.deck.layers.id(&loaded.strings, name).?));
     }
 }
@@ -246,9 +331,9 @@ test "a file beside the layout names no layer, so the run leaves out what it doe
         defer tmp.cleanup();
         try tmp.dir.writeFile(io, .{ .sub_path = "beside", .data = @field(texts, field) });
         var beside: gpurify.Inputs = .{ .layout = "t.gds", .deck = "t.deck" };
-        const without = try loadBeside(a, tmp.dir, options, &.{}, beside);
+        const without = try loadBeside(a, tmp.dir, deck, &crossing, options, &.{}, beside);
         @field(beside, field) = "beside";
-        const with = try loadBeside(a, tmp.dir, options, &.{}, beside);
+        const with = try loadBeside(a, tmp.dir, deck, &crossing, options, &.{}, beside);
         for (names) |name| {
             const layer = with.deck.deck.layers.id(&with.strings, name).?;
             try testing.expectEqual(without.store.isSkipped(layer), with.store.isSkipped(layer));
