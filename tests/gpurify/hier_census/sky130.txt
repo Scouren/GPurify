@@ -1,4 +1,4 @@
-rules 375, per cell 344 (by the flat store's derived ids 0); flat: 31 (flat kind on drawn layers 7, flat kind on a derived layer 16, local kind on a derived layer 8)
+rules 379, per cell 348 (by the flat store's derived ids 0); flat: 31 (flat kind on drawn layers 7, flat kind on a derived layer 16, local kind on a derived layer 8)
 deck level: black_box
 allowed_width flat derived rpm.1b
 angle flat drawn x.3a

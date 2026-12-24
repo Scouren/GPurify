@@ -412,16 +412,16 @@ unconnected_conductor	unconnected_conductor	-	theirs_missing	an electrical (ERC)
 Padb.a.max	Padb.a.max	-	theirs_missing	a size other than 60 um is a warning ([LR] §6.9.1 sends it to the bumping provider); the foundry deck holds the least size only
 Padc.a.size	Padc.a.size	-	theirs_missing	a size outside [LR] table 6.1 is a warning; the foundry deck holds the least size only
 Padc.b.45	Padc.b.45	-	theirs_missing	[LR] table 6.1 spaces 45 um openings 50 um; the foundry deck holds 40 um for every size
-M1.e	M1.e	M1.e	agrees	
-M1.f	M1.f	M1.f	agrees	
-M2.e	M2.e	M2.e	agrees	
-M2.f	M2.f	M2.f	agrees	
-M3.e	M3.e	M3.e	agrees	
-M3.f	M3.f	M3.f	agrees	
-M4.e	M4.e	M4.e	agrees	
-M4.f	M4.f	M4.f	agrees	
-M5.e	M5.e	M5.e	agrees	
-M5.f	M5.f	M5.f	agrees	
+M1.e M1.e.notch	M1.e	M1.e	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M1.f M1.f.notch	M1.f	M1.f	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M2.e M2.e.notch	M2.e	M2.e	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M2.f M2.f.notch	M2.f	M2.f	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M3.e M3.e.notch	M3.e	M3.e	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M3.f M3.f.notch	M3.f	M3.f	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M4.e M4.e.notch	M4.e	M4.e	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M4.f M4.f.notch	M4.f	M4.f	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M5.e M5.e.notch	M5.e	M5.e	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
+M5.f M5.f.notch	M5.f	M5.f	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
 Cnt.g	Cnt.g	Cnt.g	agrees	
 Cnt.j	Cnt.j	Cnt.j	agrees	
 nSDB.e	nSDB.e	nSDB.e	agrees	
@@ -559,7 +559,7 @@ Slt.e1_M4	Slt.e1_M4	Slt.e1_M4	agrees
 Slt.e1_M5	Slt.e1_M5	Slt.e1_M5	agrees	
 Slt.e1_TM1	Slt.e1_TM1	Slt.e1_TM1	agrees	
 Slt.e1_TM2	Slt.e1_TM2	Slt.e1_TM2	agrees	
-TM2.bR	TM2.bR	TM2.bR	agrees	
+TM2.bR TM2.bR.notch	TM2.bR	TM2.bR	differs	Two lines both wide enough: each is in both layers of the foundry's `sep`, whose sides shield each other, and it finds nothing, joined at one end or apart. The rule, "if, at least one line is wider than", holds them. A narrow stub folded back beside a wide line both flag.
 Angle.Activ	activ_drw_Angle45	activ_drw_Angle45	agrees	
 Angle.GatPoly	gatpoly_drw_Angle45	gatpoly_drw_Angle45	agrees	
 Angle.Metal1	metal1_drw_Angle45	metal1_drw_Angle45	agrees	

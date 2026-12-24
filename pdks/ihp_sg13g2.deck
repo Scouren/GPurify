@@ -1647,6 +1647,32 @@ for (n, m, below, den) in thin_metals {
     rule M{n}.e space_table(m; prl: [0um, 1um], width: [0um, 390nm], space: [[0nm, 0nm], [0nm, 240nm]])
     rule M{n}.f space_table(m; prl: [0um, 10um], width: [0um, 10um], space: [[0nm, 0nm], [0nm, 600nm]])
 }
+# The same rows along a line's own sides: a gap that one shape closes elsewhere,
+# a slot in a line, two lines joined at their ends, a stub folded back. A side of
+# a line's wide part reaches the row's space out from it, and what metal it meets
+# there may not face it over more than the row's run.
+layer metal1_wide_side = (metal1.sized(-150nm).sized(150nm) and metal1).edges() and metal1.edges()
+layer metal2_wide_side = (metal2.sized(-195nm).sized(195nm) and metal2).edges() and metal2.edges()
+layer metal3_wide_side = (metal3.sized(-195nm).sized(195nm) and metal3).edges() and metal3.edges()
+layer metal4_wide_side = (metal4.sized(-195nm).sized(195nm) and metal4).edges() and metal4.edges()
+layer metal5_wide_side = (metal5.sized(-195nm).sized(195nm) and metal5).edges() and metal5.edges()
+layer metal1_broad_side = (metal1.sized(-5um).sized(5um) and metal1).edges() and metal1.edges()
+layer metal2_broad_side = (metal2.sized(-5um).sized(5um) and metal2).edges() and metal2.edges()
+layer metal3_broad_side = (metal3.sized(-5um).sized(5um) and metal3).edges() and metal3.edges()
+layer metal4_broad_side = (metal4.sized(-5um).sized(5um) and metal4).edges() and metal4.edges()
+layer metal5_broad_side = (metal5.sized(-5um).sized(5um) and metal5).edges() and metal5.edges()
+let wide_lines = [(M1.e, metal1, metal1_wide_side, 220nm, 1um), (M2.e, metal2, metal2_wide_side, 240nm, 1um),
+                  (M3.e, metal3, metal3_wide_side, 240nm, 1um), (M4.e, metal4, metal4_wide_side, 240nm, 1um),
+                  (M5.e, metal5, metal5_wide_side, 240nm, 1um), (M1.f, metal1, metal1_broad_side, 600nm, 10um),
+                  (M2.f, metal2, metal2_broad_side, 600nm, 10um), (M3.f, metal3, metal3_broad_side, 600nm, 10um),
+                  (M4.f, metal4, metal4_broad_side, 600nm, 10um), (M5.f, metal5, metal5_broad_side, 600nm, 10um)]
+for (id, m, side, s, run) in wide_lines {
+    rule {id}.notch forbidden(((side.horizontal().extended(begin: 0nm, end: 0nm, out: s, in: 0nm) and m).edges() and m.edges()).horizontal().with_length(> run)
+                           or ((side.vertical().extended(begin: 0nm, end: 0nm, out: s, in: 0nm) and m).edges() and m.edges()).vertical().with_length(> run))
+}
+layer topmetal2_wide_side = (topmetal2_noind.sized(-2.5um).sized(2.5um) and topmetal2_noind).edges() and topmetal2_noind.edges()
+rule TM2.bR.notch warning forbidden(((topmetal2_wide_side.horizontal().extended(begin: 0nm, end: 0nm, out: 5um, in: 0nm) and topmetal2_noind).edges() and topmetal2_noind.edges()).horizontal().with_length(> 50um)
+                                 or ((topmetal2_wide_side.vertical().extended(begin: 0nm, end: 0nm, out: 5um, in: 0nm) and topmetal2_noind).edges() and topmetal2_noind.edges()).vertical().with_length(> 50um))
 
 # Forbidden layers [LR] §3.2: any shape on them is an error.
 layer biwind  = gds(3, 0)

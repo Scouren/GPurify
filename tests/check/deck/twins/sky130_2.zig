@@ -1,4 +1,4 @@
-//! The Zig twin of `pdks/sky130.deck`, part 2 of 2 (rules `hvi.1` to `hvntm.6b`, in
+//! The Zig twin of `pdks/sky130.deck`, part 2 of 2 (rules `rdl.1` to `hvntm.6b`, in
 //! statement order). Translated mechanically from
 //! crates/check/tests/deck/twins/sky130.rs, itself translated from the deck
 //! text by a reader independent of the parser; its `for` loops unrolled
@@ -25,6 +25,27 @@ const nfet_in_dnwell = false;
 pub fn build(b: *DeckBuilder) Allocator.Error!void {
     @setEvalBranchQuota(1_000_000);
     const a = b.arena;
+    try b.rule("rdl.1", row(.min_width, .{ .layer = l("rdl") }, .{ .limit = 10000 }));
+    try b.rule("rdl.2", row(.min_spacing, .{ .layer = l("rdl") }, .{ .limit = 10000 }));
+    try b.rule("rdl.2.notch", row(.notch, .{ .layer = l("rdl") }, .{ .limit = 10000 }));
+    try b.rule("capm.1", row(.min_width, .{ .layer = l("capm") }, .{ .limit = 1000 }));
+    try b.rule("capm.2a", row(.min_spacing, .{ .layer = l("capm") }, .{ .limit = 840 }));
+    try b.rule("capm.3", row(.min_enclosure, .{ .inner = l("capm"), .outer = l("met3") }, .{ .limit = 140 }));
+    try b.rule("capm.4", row(.min_enclosure, .{ .inner = l("via3").interacting(l("capm")), .outer = l("capm") }, .{ .limit = 140 }));
+    try b.rule("capm.5", row(.min_spacing_diff, .{ .a = l("via3").outside(l("capm")), .b = l("capm") }, .{ .limit = 140 }));
+    try b.rule("capm.11", row(.min_spacing_diff, .{ .a = l("capm_m3_free"), .b = l("capm") }, .{ .limit = 500 }));
+    try b.rule("capm.7", row(.forbidden, .{ .layer = l("capm").nonRectangles() }, .{}));
+    try b.rule("cap2m.1", row(.min_width, .{ .layer = l("cap2m") }, .{ .limit = 1000 }));
+    try b.rule("cap2m.2a", row(.min_spacing, .{ .layer = l("cap2m") }, .{ .limit = 840 }));
+    try b.rule("cap2m.3", row(.min_enclosure, .{ .inner = l("cap2m"), .outer = l("met4") }, .{ .limit = 140 }));
+    try b.rule("cap2m.4", row(.min_enclosure, .{ .inner = l("via4").interacting(l("cap2m")), .outer = l("cap2m") }, .{ .limit = 200 }));
+    try b.rule("cap2m.5", row(.min_spacing_diff, .{ .a = l("via4").outside(l("cap2m")), .b = l("cap2m") }, .{ .limit = 200 }));
+    try b.rule("cap2m.11", row(.min_spacing_diff, .{ .a = l("cap2m_m4_free"), .b = l("cap2m") }, .{ .limit = 500 }));
+    try b.rule("pad.2", row(.min_spacing, .{ .layer = l("pad") }, .{ .limit = 1270 }));
+    try b.derived("pad_huge", l("pad").withWidth(&.{.{ .above = 100000 }}));
+    try b.rule("pad.3", row(.forbidden, .{ .layer = l("pad_huge").not(l("met5")).group().withArea(&.{.{ .above = 30000000000 }}) }, .{}));
+    try b.rule("nsm.1", row(.min_width, .{ .layer = l("nsm") }, .{ .limit = 3000 }));
+    try b.rule("nsm.2", row(.min_spacing, .{ .layer = l("nsm") }, .{ .limit = 4000 }));
     try b.rule("hvi.1", row(.min_width, .{ .layer = l("hvi") }, .{ .limit = 600 }));
     try b.rule("hvi.2a", row(.min_spacing, .{ .layer = l("hvi") }, .{ .limit = 700 }));
     try b.rule("hvi.2a.notch", row(.notch, .{ .layer = l("hvi") }, .{ .limit = 700 }));
