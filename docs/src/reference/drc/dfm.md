@@ -208,7 +208,8 @@ area of 46 425 nm².
 
 **Status and limits.** Partial. These forms are checked against closed forms and a seeded Monte
 Carlo, not compared with another tool. A layer with an edge
-that is not horizontal or vertical is refused. The defect sizes, weights and limit are yours to
+that is not horizontal or vertical is refused, and so are `shorts` and `per: net` on a layer the
+deck's `connect` gives no net. The defect sizes, weights and limit are yours to
 state: no public deck gives them.
 
 **Sources.** Siemens Calibre YieldAnalyzer; C. H. Stapper, average critical area over a defect-size
