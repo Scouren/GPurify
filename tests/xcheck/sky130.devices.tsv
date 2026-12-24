@@ -1,0 +1,188 @@
+# What the shipped deck finds in every device layout of skywater-pdk-libs-sky130_fd_pr, beside what the
+# foundry's own LVS deck finds there (tests/foundry/devices.zig, run by KLayout; both pinned
+# in tests/foundry/pdks.tsv). One line per layout and model, measured whole: a row that
+# changes is a failure, better or worse. Rewritten with -Dupdate-goldens.
+#   layout   the file
+#   model    as either deck names it, in lower case; - a layout neither finds a device in
+#   source   foundry: the PDK's own layout; us: drawn by sky130_devices.rb
+#   switches what the foundry's own test of the layout sets otherwise than this run, which has the options
+#            the shipped deck is written for; - nothing
+#   theirs   how many the foundry's deck finds, after it joins fingers and parallel devices
+#   ours     how many ours draws, one a finger, before LVS joins them
+#   refused  the `<name>.unrecognised` rows our run refuses on the layout
+#   state    equal    our LVS matches the foundry's netlist of the layout: count, model, wiring, sizes
+#            named    ours finds none, and the run is refused by the row that names it
+#            neither  no device to either deck
+#            stops    the foundry's deck stops on the layout, which is therefore not on its sheet
+#            not compared  the foundry's deck finds none, under other switches than its own test's
+#            fails    a known failure, and its cause:
+#              missing     ours finds none and says nothing
+#              model       ours finds it as another model
+#              extra       ours finds it and the foundry's deck does not
+#              unwired     ours finds none, and reports a terminal on no net
+#              unmeasured  the foundry's netlist states a size ours does not measure
+#              size, wiring, nets, unpaired   the first difference of the comparison
+#              <Name>      our reader or extraction refuses with this error
+# layout	model	source	switches	theirs	ours	refused	state
+sky130_fd_pr__cap_mim_m3_1	sky130_fd_pr__cap_mim_m3_1	us	-	0	1	-	fails extra
+sky130_fd_pr__cap_mim_m3_1	sky130_fd_pr__model__cap_mim	us	-	1	0	-	fails model
+sky130_fd_pr__cap_mim_m3_2	sky130_fd_pr__cap_mim_m3_2	us	-	0	1	-	fails extra
+sky130_fd_pr__cap_mim_m3_2	sky130_fd_pr__model__cap_mim_m4	us	-	1	0	-	fails model
+sky130_fd_pr__cap_var_hvt	sky130_fd_pr__cap_var_hvt	us	-	1	1	-	fails UndefinedParam
+sky130_fd_pr__cap_var_lvt	sky130_fd_pr__cap_var_lvt	us	-	1	1	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_02p4x04p6_m1m2_noshield	sky130_fd_pr__cap_vpp_02p4x04p6_m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_02p7x06p1_m1m2m3m4_shieldl1_fingercap	sky130_fd_pr__cap_vpp_02p7x06p1_m1m2m3m4_shieldl1_fingercap	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_02p7x11p1_m1m2m3m4_shieldl1_fingercap	sky130_fd_pr__cap_vpp_02p7x11p1_m1m2m3m4_shieldl1_fingercap	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_02p7x21p1_m1m2m3m4_shieldl1_fingercap	sky130_fd_pr__cap_vpp_02p7x21p1_m1m2m3m4_shieldl1_fingercap	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_02p7x41p1_m1m2m3m4_shieldl1_fingercap	sky130_fd_pr__cap_vpp_02p7x41p1_m1m2m3m4_shieldl1_fingercap	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_02p9x06p1_m1m2m3m4_shieldl1_fingercap2	sky130_fd_pr__cap_vpp_02p9x06p1_m1m2m3m4_shieldl1_fingercap2	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_03p9x03p9_m1m2_shieldl1_floatm3	sky130_fd_pr__cap_vpp_03p9x03p9_m1m2_shieldl1_floatm3	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_04p4x04p6_l1m1m2_noshield	sky130_fd_pr__cap_vpp_04p4x04p6_l1m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_04p4x04p6_l1m1m2_noshield_o2subcell	sky130_fd_pr__cap_vpp_04p4x04p6_l1m1m2_noshield_o2subcell	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_04p4x04p6_l1m1m2_shieldpo_floatm3	sky130_fd_pr__cap_vpp_04p4x04p6_l1m1m2_shieldpo_floatm3	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_noshield	sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_noshield_o2	sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_noshield_o2	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_shieldl1	sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_shieldl1	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1	sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1m5_floatm4	sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1m5_floatm4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1m5_floatm4_top	sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1m5_floatm4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_05p9x05p9_m1m2m3m4_shieldl1_wafflecap	sky130_fd_pr__cap_vpp_05p9x05p9_m1m2m3m4_shieldl1_wafflecap	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_06p8x06p1_l1m1m2m3_shieldpom4	sky130_fd_pr__cap_vpp_06p8x06p1_l1m1m2m3_shieldpom4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_06p8x06p1_l1m1m2m3_shieldpom4_top	sky130_fd_pr__cap_vpp_06p8x06p1_l1m1m2m3_shieldpom4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_06p8x06p1_m1m2m3_shieldl1m4	sky130_fd_pr__cap_vpp_06p8x06p1_m1m2m3_shieldl1m4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_06p8x06p1_m1m2m3_shieldl1m4_top	sky130_fd_pr__cap_vpp_06p8x06p1_m1m2m3_shieldl1m4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_noshield	sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_noshield_o2subcell	sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_noshield_o2subcell	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_shieldpo_floatm3	sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_shieldpo_floatm3	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_08p6x07p8_m1m2_noshield	sky130_fd_pr__cap_vpp_08p6x07p8_m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_08p6x07p8_m1m2_shieldl1	sky130_fd_pr__cap_vpp_08p6x07p8_m1m2_shieldl1	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1	sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1m5_floatm4	sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1m5_floatm4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1m5_floatm4_top	sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1m5_floatm4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p3x11p3_m1m2m3m4_shieldl1_wafflecap	sky130_fd_pr__cap_vpp_11p3x11p3_m1m2m3m4_shieldl1_wafflecap	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p3x11p8_l1m1m2m3m4_shieldm5_nhv	-	foundry	-	0	0	gate	stops
+sky130_fd_pr__cap_vpp_11p3x11p8_l1m1m2m3m4_shieldm5_nhvtop	-	foundry	-	0	0	gate	stops
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2_noshield	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2_shieldpom3	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2_shieldpom3	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldm4	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldm4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldm4_top	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldm4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldpom4	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldpom4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldpom4_top	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldpom4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5_top	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5	sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2_noshield	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2_shieldl1	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2_shieldl1	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1m5_floatm4	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1m5_floatm4	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1m5_floatm4_top	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1m5_floatm4	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldl1m5	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldl1m5	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldl1m5_top	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldl1m5	foundry	-	4	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldm5	sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldm5	foundry	-	1	0	-	fails TerminalCount
+sky130_fd_pr__cap_vpp_11p5x11p7_m1m4_noshield	sky130_fd_pr__cap_vpp_11p5x11p7_m1m4_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p5x11p7_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_11p5x11p7_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_11p5x23p1_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_11p5x23p1_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_22p5x11p7_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_22p5x11p7_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_22p5x23p1_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_22p5x23p1_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_33p6x11p7_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_33p6x11p7_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_33p6x23p1_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_33p6x23p1_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_44p7x11p7_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_44p7x11p7_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_44p7x23p1_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_44p7x23p1_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_55p8x11p7_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_55p8x11p7_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_55p8x11p7_pol1m1m2m3m4m5_noshield_m5pullin	sky130_fd_pr__cap_vpp_55p8x11p7_pol1m1m2m3m4m5_noshield_m5pullin	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_m5pullin	sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_m5pullin	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_test	sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_test	foundry	-	1	0	-	fails UndefinedParam
+sky130_fd_pr__diode_pd2nw_05v5	sky130_fd_pr__diode_pd2nw_05v5	us	-	1	0	-	fails missing
+sky130_fd_pr__diode_pd2nw_05v5_hvt	sky130_fd_pr__diode_pd2nw_05v5_hvt	us	-	1	0	-	fails missing
+sky130_fd_pr__diode_pd2nw_05v5_lvt	sky130_fd_pr__diode_pd2nw_05v5_lvt	us	-	1	0	-	fails missing
+sky130_fd_pr__diode_pd2nw_11v0	sky130_fd_pr__diode_pd2nw_11v0	us	-	1	0	-	fails missing
+sky130_fd_pr__diode_pw2nd_05v5	sky130_fd_pr__diode_pw2nd_05v5	us	-	1	1	-	equal
+sky130_fd_pr__diode_pw2nd_05v5_lvt	sky130_fd_pr__diode_pw2nd_05v5_lvt	us	-	1	1	-	equal
+sky130_fd_pr__diode_pw2nd_05v5_nvt	sky130_fd_pr__diode_pw2nd_05v5_nvt	us	-	1	1	-	equal
+sky130_fd_pr__diode_pw2nd_11v0	sky130_fd_pr__diode_pw2nd_11v0	us	-	1	1	-	equal
+sky130_fd_pr__esd_nfet_01v8	sky130_fd_pr__nfet_01v8	us	-	1	1	-	equal
+sky130_fd_pr__esd_nfet_05v0_nvt	-	us	-	0	0	gate	neither
+sky130_fd_pr__esd_nfet_g5v0d10v5	sky130_fd_pr__esd_nfet_g5v0d10v5	us	-	0	1	-	fails extra
+sky130_fd_pr__esd_nfet_g5v0d10v5	sky130_fd_pr__nfet_g5v0d10v5	us	-	1	0	-	fails model
+sky130_fd_pr__esd_pfet_g5v0d10v5	sky130_fd_pr__esd_pfet_g5v0d10v5	us	-	0	1	-	fails extra
+sky130_fd_pr__esd_pfet_g5v0d10v5	sky130_fd_pr__pfet_g5v0d10v5	us	-	1	0	-	fails model
+sky130_fd_pr__esd_rf_nfet_20v0_hbm_21vW60p00	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__esd_rf_nfet_20v0_hbm_32vW60p00	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__esd_rf_nfet_20v0_iec_21vW60p00	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__esd_rf_nfet_20v0_iec_32vW60p00	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__nfet_01v8	sky130_fd_pr__nfet_01v8	us	-	1	1	-	equal
+sky130_fd_pr__nfet_01v8_lvt	sky130_fd_pr__nfet_01v8_lvt	us	-	1	1	-	equal
+sky130_fd_pr__nfet_03v3_nvt	sky130_fd_pr__nfet_03v3_nvt	us	-	1	0	native,gate	named
+sky130_fd_pr__nfet_05v0_nvt	sky130_fd_pr__nfet_05v0_nvt	us	-	1	0	gate	named
+sky130_fd_pr__nfet_g5v0d10v5	sky130_fd_pr__nfet_g5v0d10v5	us	-	1	1	-	equal
+sky130_fd_pr__pfet_01v8	sky130_fd_pr__pfet_01v8	us	-	1	1	-	equal
+sky130_fd_pr__pfet_01v8_hvt	sky130_fd_pr__pfet_01v8_hvt	us	-	1	1	-	equal
+sky130_fd_pr__pfet_01v8_lvt	sky130_fd_pr__pfet_01v8_lvt	us	-	1	1	-	equal
+sky130_fd_pr__pfet_01v8_mvt	-	us	-	0	0	gate	neither
+sky130_fd_pr__pfet_g5v0d10v5	sky130_fd_pr__pfet_g5v0d10v5	us	-	1	1	-	equal
+sky130_fd_pr__photodiode	sky130_fd_pr__photodiode	us	-	1	0	special	named
+sky130_fd_pr__res_generic_l1	sky130_fd_pr__res_generic_l1	us	-	1	1	-	fails unmeasured
+sky130_fd_pr__res_generic_m1	sky130_fd_pr__res_generic_m1	us	-	1	0	metal_res	named
+sky130_fd_pr__res_generic_m2	sky130_fd_pr__res_generic_m2	us	-	1	0	metal_res	named
+sky130_fd_pr__res_generic_m3	sky130_fd_pr__res_generic_m3	us	-	1	0	metal_res	named
+sky130_fd_pr__res_generic_m4	sky130_fd_pr__res_generic_m4	us	-	1	0	metal_res	named
+sky130_fd_pr__res_generic_m5	sky130_fd_pr__res_generic_m5	us	-	1	0	metal_res	named
+sky130_fd_pr__res_generic_nd	sky130_fd_pr__res_generic_nd	us	-	1	1	-	fails unmeasured
+sky130_fd_pr__res_generic_nd__hv	sky130_fd_pr__res_generic_nd__hv	us	-	0	1	-	fails extra
+sky130_fd_pr__res_generic_nd__hv	sky130_fd_pr__res_generic_nd_hv	us	-	1	0	-	fails model
+sky130_fd_pr__res_generic_pd	sky130_fd_pr__res_generic_pd	us	-	1	1	-	fails unmeasured
+sky130_fd_pr__res_generic_pd__hv	sky130_fd_pr__res_generic_pd__hv	us	-	0	1	-	fails extra
+sky130_fd_pr__res_generic_pd__hv	sky130_fd_pr__res_generic_pd_hv	us	-	1	0	-	fails model
+sky130_fd_pr__res_generic_po	sky130_fd_pr__res_generic_po	us	-	1	1	-	fails unmeasured
+sky130_fd_pr__res_high_po_0p35	sky130_fd_pr__res_high_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_high_po_0p35	sky130_fd_pr__res_high_po_0p35	us	-	1	0	-	fails model
+sky130_fd_pr__res_high_po_0p69	sky130_fd_pr__res_high_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_high_po_0p69	sky130_fd_pr__res_high_po_0p69	us	-	1	0	-	fails model
+sky130_fd_pr__res_high_po_1p41	sky130_fd_pr__res_high_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_high_po_1p41	sky130_fd_pr__res_high_po_1p41	us	-	1	0	-	fails model
+sky130_fd_pr__res_high_po_2p85	sky130_fd_pr__res_high_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_high_po_2p85	sky130_fd_pr__res_high_po_2p85	us	-	1	0	-	fails model
+sky130_fd_pr__res_high_po_5p73	sky130_fd_pr__res_high_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_high_po_5p73	sky130_fd_pr__res_high_po_5p73	us	-	1	0	-	fails model
+sky130_fd_pr__res_iso_pw	-	us	-	0	0	metal_res	neither
+sky130_fd_pr__res_xhigh_po_0p35	sky130_fd_pr__res_xhigh_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_xhigh_po_0p35	sky130_fd_pr__res_xhigh_po_0p35	us	-	1	0	-	fails model
+sky130_fd_pr__res_xhigh_po_0p69	sky130_fd_pr__res_xhigh_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_xhigh_po_0p69	sky130_fd_pr__res_xhigh_po_0p69	us	-	1	0	-	fails model
+sky130_fd_pr__res_xhigh_po_1p41	sky130_fd_pr__res_xhigh_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_xhigh_po_1p41	sky130_fd_pr__res_xhigh_po_1p41	us	-	1	0	-	fails model
+sky130_fd_pr__res_xhigh_po_2p85	sky130_fd_pr__res_xhigh_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_xhigh_po_2p85	sky130_fd_pr__res_xhigh_po_2p85	us	-	1	0	-	fails model
+sky130_fd_pr__res_xhigh_po_5p73	sky130_fd_pr__res_xhigh_po	us	-	0	1	-	fails extra
+sky130_fd_pr__res_xhigh_po_5p73	sky130_fd_pr__res_xhigh_po_5p73	us	-	1	0	-	fails model
+sky130_fd_pr__rf_aura_blocking	sky130_fd_pr__nfet_01v8_lvt	foundry	-	0	10	-	fails extra
+sky130_fd_pr__rf_aura_blocking	sky130_fd_pr__pfet_01v8	foundry	-	0	4	-	fails extra
+sky130_fd_pr__rf_aura_drc_flag_check	sky130_fd_pr__nfet_01v8_lvt	foundry	-	0	44	-	fails extra
+sky130_fd_pr__rf_aura_drc_flag_check	sky130_fd_pr__pfet_01v8	foundry	-	0	30	-	fails extra
+sky130_fd_pr__rf_aura_lvs_drc	sky130_fd_pr__nfet_01v8_lvt	foundry	-	0	30	-	fails extra
+sky130_fd_pr__rf_aura_lvs_drc	sky130_fd_pr__pfet_01v8	foundry	-	0	12	-	fails extra
+sky130_fd_pr__rf_nfet_01v8_aM02W1p65L0p15	sky130_fd_pr__nfet_01v8	foundry	-	0	2	-	fails extra
+sky130_fd_pr__rf_nfet_01v8_lvt_aF02W0p42L0p15	sky130_fd_pr__nfet_01v8_lvt	foundry	-	0	2	-	fails extra
+sky130_fd_pr__rf_nfet_20v0_aup	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_noptap_iso	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_nvt_aup	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_nvt_noptap_iso	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_nvt_withptap	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_nvt_withptap_iso	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_withptap	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_withptap_iso	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_20v0_zvt_withptap	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_nfet_g5v0d10v5_aM04W3p00L0p50	sky130_fd_pr__nfet_g5v0d10v5	foundry	-	4	4	-	equal
+sky130_fd_pr__rf_npn_05v5_W1p00L1p00	sky130_fd_pr__npn_05v5_w1p00l1p00	foundry	-	1	0	bipolar	named
+sky130_fd_pr__rf_npn_11v0_W1p00L1p00	-	foundry	-	0	0	bipolar,gate	stops
+sky130_fd_pr__rf_pfet_01v8_aF02W0p84L0p15	sky130_fd_pr__pfet_01v8	foundry	-	0	2	-	fails extra
+sky130_fd_pr__rf_pfet_01v8_lvt_aM02W3p00L0p35	sky130_fd_pr__pfet_01v8_lvt	foundry	-	0	2	-	fails extra
+sky130_fd_pr__rf_pfet_01v8_mvt_aF02W0p84L0p15	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_pfet_20v0_withptap	-	foundry	-	0	0	gate	neither
+sky130_fd_pr__rf_pnp_05v5_W0p68L0p68	sky130_fd_pr__pnp_05v5_w0p68l0p68	foundry	-	1	0	bipolar	named
+sky130_fd_pr__rf_pnp_05v5_W3p40L3p40	sky130_fd_pr__pnp_05v5_w3p40l3p40	foundry	-	1	0	bipolar	named
+sky130_fd_pr__rf_test_coil1	-	foundry	-	0	0	special	neither
+sky130_fd_pr__rf_test_coil2	-	foundry	-	0	0	special	neither
+sky130_fd_pr__rf_test_coil3	-	foundry	-	0	0	special	neither
+sky130_fd_pr__special_sonosfet_star	sky130_fd_pr__nfet_01v8_lvt	us	-	0	1	sonos	fails extra

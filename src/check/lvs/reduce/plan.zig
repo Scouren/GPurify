@@ -460,8 +460,8 @@ fn groupIsSound(src: *const Graph, plan: *const Plan, group: []const u32) bool {
     return survivors == head_keys[1].len;
 }
 
-/// A series group of passives is one passive: one kind, model and body, and
-/// exactly two terminals left on unconsumed nets, two different ones.
+/// A series group of passives is one passive: one kind and model, and exactly
+/// two terminals left on unconsumed nets, two different ones.
 fn passiveGroupIsSound(src: *const Graph, plan: *const Plan, group: []const u32) bool {
     const head = group[0];
     var ends: [2]u32 = undefined;
@@ -470,7 +470,8 @@ fn passiveGroupIsSound(src: *const Graph, plan: *const Plan, group: []const u32)
         if (src.device_kind.items[device] != src.device_kind.items[head] or
             src.device_model.items[device] != src.device_model.items[head]) return false;
         const t = src.terminalsOf(device);
-        if (bodyOf(t) != bodyOf(src.terminalsOf(head))) return false;
+        // `passivePair` joined every two of the group on one body.
+        assert(bodyOf(t) == bodyOf(src.terminalsOf(head)));
         for (t.nets, t.roles) |n, role| {
             if (role == .bulk or plan.consumed.items[n]) continue;
             if (count == ends.len) return false;

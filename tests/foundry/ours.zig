@@ -6,6 +6,7 @@
 //! Contents:
 //! - `pub const Found = struct`, `pub const Ours`: per rule id, its outcome and flagged points.
 //! - `pub fn ours(gpa: Allocator, arena: Allocator, deck: []const u8, gds: []const u8, pairs: []const [2]u16, dir: []const u8) !Ours`: a load or run error is returned as is.
+//! - `pub fn ignoring(arena: Allocator, deck: []const u8, pairs: []const [2]u16) ![]const u8`: the deck, those pairs ignored.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -32,21 +33,9 @@ pub const Ours = std.StringArrayHashMapUnmanaged(Found);
 /// `gpurify.run`'s error, returned unchanged.
 pub fn ours(gpa: Allocator, arena: Allocator, deck: []const u8, gds: []const u8, pairs: []const [2]u16, dir: []const u8) !Ours {
     assert(std.fs.path.isAbsolute(gds));
-    const text = extended: {
-        var strings: geom.StrTable = .empty;
-        var diag: ingest.deck.Diag = .{};
-        const parsed = try ingest.deck.parseDeck(arena, arena, deck, try .init(1000), &strings, &diag);
-        var out: std.ArrayList(u8) = .empty;
-        try out.appendSlice(arena, deck);
-        for (pairs) |p| if (parsed.layers.ofStream(p[0], p[1]) == null and !parsed.layers.isIgnored(p[0], p[1])) {
-            try out.print(arena, "\nignore gds({d}, {d})", .{ p[0], p[1] });
-        };
-        try out.append(arena, '\n');
-        break :extended out.items;
-    };
     var cwd = try std.Io.Dir.cwd().openDir(io, dir, .{});
     defer cwd.close(io);
-    try cwd.writeFile(io, .{ .sub_path = "ours.deck", .data = text });
+    try cwd.writeFile(io, .{ .sub_path = "ours.deck", .data = try ignoring(arena, deck, pairs) });
     var diag: gpurify.RunDiagnostic = .{};
     const r = try gpurify.run(gpa, arena, io, cwd, .{ .layout = gds, .deck = "ours.deck" }, .{ .checks = .{ .drc = true } }, &.{}, &diag);
     var found: Ours = .empty;
@@ -58,4 +47,20 @@ pub fn ours(gpa: Allocator, arena: Allocator, deck: []const u8, gds: []const u8,
     }
     assert(found.count() <= r.outputs.runs.items.len);
     return found;
+}
+
+/// `deck` with `ignore gds(L, D)` added for each pair of `pairs` it neither
+/// declares nor ignores.
+pub fn ignoring(arena: Allocator, deck: []const u8, pairs: []const [2]u16) ![]const u8 {
+    var strings: geom.StrTable = .empty;
+    var diag: ingest.deck.Diag = .{};
+    const parsed = try ingest.deck.parseDeck(arena, arena, deck, try .init(1000), &strings, &diag);
+    var out: std.ArrayList(u8) = .empty;
+    try out.appendSlice(arena, deck);
+    for (pairs) |p| if (parsed.layers.ofStream(p[0], p[1]) == null and !parsed.layers.isIgnored(p[0], p[1])) {
+        try out.print(arena, "\nignore gds({d}, {d})", .{ p[0], p[1] });
+    };
+    try out.append(arena, '\n');
+    assert(out.items.len > deck.len);
+    return out.items;
 }
