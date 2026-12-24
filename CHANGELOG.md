@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ERC `conditional_tie` finds each shape's neighbours, and the nearest well to them, through an index. ERC of a routed gf180mcu block with 68,000 transistor pairs, which had not finished after 20 minutes in that rule, takes 80 s of CPU time and 996 MB.
 - A flat DRC of a layout of a million drawn vertices or more makes its derived layers a group of rules at a time. Peak memory of a routed gf180mcu block with 68,000 transistor pairs goes from 1,957 to 1,231 MB on one thread and from 2,152 to 1,758 MB on four, and CPU time on one thread from 216 to 240 s. The report does not change (docs/src/explanation/scale.md).
 - A layer's drawn shapes are freed once its merged ones are kept, and `and`, `or` and `not` read the merged ones. Peak memory of a flat DRC, one thread, of a routed gf180mcu block with 68,000 transistor pairs goes from 2,143 to 1,957 MB. No finding changes.
 - `sized` with a negative length shrinks a merged layer's boxes directly, and only its other shapes through the complement. Peak memory of a flat DRC, one thread, of a routed ihp_sg13g2 block with 30,083 cells goes from 525 to 443 MB. No finding changes.
