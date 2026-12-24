@@ -91,7 +91,7 @@ pub fn ruleBytes(a: Allocator, r: *const gpurify.Run, rule: geom.StrId) ![]const
     var out: std.Io.Writer.Allocating = .init(a);
     var runs: std.ArrayList(check.report.RuleRun) = .empty;
     for (r.outputs.runs.items) |run| if (run.rule == rule) try runs.append(a, run);
-    try text.writeRuns(&out.writer, &r.loaded.strings, runs.items, r.outputs.refusals.items);
+    try text.writeRuns(&out.writer, &r.loaded.strings, runs.items, r.outputs.refusals.items, r.outputs.spared.items);
     var mine: check.report.Violations = .{};
     var none: check.report.Violations = .{};
     for (r.outputs.violations.rule.items, 0..) |id, row| if (id == rule) try mine.pushRow(a, &r.outputs.violations, @intCast(row));

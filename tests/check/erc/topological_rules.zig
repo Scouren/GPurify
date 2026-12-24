@@ -147,9 +147,11 @@ test "a labelled gate only net is clean only where labels are ports" {
         try topo.checkFloatingGate(s.record(), e.design(), &e.facts, &ports, &t);
         if (are_ports) try testgen.assertClean(s.runs.items, &s.out, id) else try oneViolationOn(&e, &s.out, id, 0);
         // The run says which net it passed for its label alone.
-        const spared = s.runs.items[0].spared;
-        try testing.expectEqual(@as(u32, @intFromBool(are_ports)), spared.count);
-        if (are_ports) try testing.expectEqualStrings("in", e.strings.resolve(spared.names[0]));
+        try testing.expectEqual(@as(usize, @intFromBool(are_ports)), s.spared.items.len);
+        if (check.report.Spared.of(s.spared.items, id)) |spared| {
+            try testing.expectEqual(@as(u32, 1), spared.count);
+            try testing.expectEqualStrings("in", e.strings.resolve(spared.names[0]));
+        }
     }
 }
 

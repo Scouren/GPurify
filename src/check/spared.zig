@@ -1,10 +1,11 @@
 //! The gate nets a `floating_gate` row would flag and does not, because a
 //! label alone makes them ports. In: their names, one net at a time. Out: how
 //! many, and the first of the names, so that a label set on an undriven net
-//! by mistake shows in the report.
+//! by mistake shows in the report. A run keeps a row for each rule that
+//! spared a net, beside its `RuleRun`s, and none in any other run.
 //!
 //! Contents:
-//! - `pub const Spared = struct`, `Spared.most`, `add(s: *Spared, name: StrId) void`, `merge(s: *Spared, other: *const Spared) void`,
+//! - `pub const Spared = struct`, `Spared.most`, `of(rows: []const Spared, rule: StrId) ?*const Spared`, `add(s: *Spared, name: StrId) void`, `merge(s: *Spared, other: *const Spared) void`,
 //!   `sorted(s: *const Spared, strings: *const StrTable, buf: *[most]StrId) []const StrId`
 
 const std = @import("std");
@@ -13,9 +14,9 @@ const geom = @import("geom");
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 
-/// A run's spared nets. Holds no memory of its own, so it moves with the
-/// run row it is in.
+/// The nets one rule spared. Holds no memory of its own.
 pub const Spared = struct {
+    rule: StrId,
     /// Every net spared, named below or not.
     count: u32 = 0,
     /// The `most` lowest names, ascending; the slots past `count` hold 0.
@@ -23,6 +24,11 @@ pub const Spared = struct {
 
     /// The names a report shows at most.
     pub const most = 64;
+
+    /// `rule`'s row, if it spared a net; `rows` has one at most a rule.
+    pub fn of(rows: []const Spared, rule: StrId) ?*const Spared {
+        return for (rows) |*s| (if (s.rule == rule) break s) else null;
+    }
 
     /// One more net, called `name`.
     pub fn add(s: *Spared, name: StrId) void {

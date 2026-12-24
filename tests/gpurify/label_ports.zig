@@ -80,10 +80,12 @@ test "the report counts and names the gate nets it passed for their label alone"
         const r = try run(a, tmp.dir, try layoutOf(a, case.gates, case.named), layers ++ labelled, hierarchical, &diag);
         try testing.expectEqual(1, r.outputs.runs.items.len);
         const got = r.outputs.runs.items[0];
-        try testing.expectEqual(case.named, got.spared.count);
+        const spared = r.outputs.spared.items;
+        try testing.expectEqual(@as(usize, @intFromBool(case.named > 0)), spared.len);
+        if (spared.len > 0) try testing.expectEqual(case.named, spared[0].count);
         try testing.expectEqual(case.gates + 1 - case.named, got.violations);
         var text: std.Io.Writer.Allocating = .init(a);
-        try gpurify.@"export".text.writeRuns(&text.writer, &r.loaded.strings, r.outputs.runs.items, &.{});
+        try gpurify.@"export".text.writeRuns(&text.writer, &r.loaded.strings, r.outputs.runs.items, &.{}, spared);
         if (!std.mem.endsWith(u8, text.written(), case.line)) try testing.expectEqualStrings(case.line, text.written());
     };
 }

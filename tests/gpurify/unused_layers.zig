@@ -36,7 +36,7 @@ fn reported(a: Allocator, dir: std.Io.Dir, layout: []const u8, deck: []const u8)
     const r = try gpurify.run(gpa, a, io, dir, .{ .layout = layout, .deck = "t.deck" }, .{ .checks = .{ .drc = true, .erc = true } }, &.{}, &diag);
     const o = &r.outputs;
     var text: std.Io.Writer.Allocating = .init(a);
-    try gpurify.@"export".text.writeRuns(&text.writer, &r.loaded.strings, o.runs.items, o.refusals.items);
+    try gpurify.@"export".text.writeRuns(&text.writer, &r.loaded.strings, o.runs.items, o.refusals.items, o.spared.items);
     try gpurify.@"export".text.writeViolations(&text.writer, &r.loaded.strings, &r.loaded.deck.deck.layers, r.loaded.grid, &o.violations, &o.waived);
     return text.written();
 }

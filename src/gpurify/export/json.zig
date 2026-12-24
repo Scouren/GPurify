@@ -34,7 +34,7 @@
 //! - `pub const Error = error{Unrepresentable} || std.Io.Writer.Error`
 //! - `pub fn writeReport(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary) Error!void`
 //! - `pub fn writeReportWith(w: *std.Io.Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, thermal: ?*const ThermalOut) Error!void`
-//! - `pub const Extra = struct { thermal, dynamic, debug, stale_waivers, whatif, pex_notes }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
+//! - `pub const Extra = struct { spared, thermal, dynamic, debug, stale_waivers, whatif, pex_notes }`, `pub fn writeReportExtra(w: *std.Io.Writer, header: *const Header, strings: *const StrTable,
 //!   layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain,
 //!   refusals: []const Refusal, summary: Summary, extra: Extra) Error!void`
 //! - `pub fn writeString(w: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void`
@@ -71,11 +71,12 @@ const assert = std.debug.assert;
 /// which JSON cannot carry (RFC 8259 §6), refused before the first byte.
 pub const Error = error{Unrepresentable} || Writer.Error;
 
-/// The tables a run may add after `runs`: the thermal map's wires, the
+/// What a run may add: the nets a rule took as ports by label alone, in its
+/// `runs` row, and the tables after `runs`: the thermal map's wires, the
 /// dynamic IR drop report (dynamic.zig), the path debug (debug.zig) and
 /// the stale waivers (stale.zig) and a what-if run's rows (whatif.zig);
 /// null or empty writes none.
-pub const Extra = struct { thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{}, whatif: []const WhatifRow = &.{}, pex_notes: []const []const u8 = &.{} };
+pub const Extra = struct { spared: []const report.Spared = &.{}, thermal: ?*const ThermalOut = null, dynamic: ?*const DynamicOut = null, debug: ?*const Debug = null, stale_waivers: []const []const u8 = &.{}, whatif: []const WhatifRow = &.{}, pex_notes: []const []const u8 = &.{} };
 
 /// The report, rows in their tables' own order: sort them canonically first.
 /// `strings` resolves every rule id; `grid` turns dbu into nm. `layer` is
@@ -101,7 +102,8 @@ pub fn writeReportWith(w: *Writer, header: *const Header, strings: *const StrTab
     return writeReportExtra(w, header, strings, layers, grid, violations, waived, runs, run_domains, refusals, summary, .{ .thermal = thermal });
 }
 
-/// `writeReport`, and each table `extra` holds after `runs`, in field order.
+/// `writeReport`, and what `extra` holds: `spared` in `runs`, then each table
+/// after it, in field order.
 pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations, runs: []const RuleRun, run_domains: []const Domain, refusals: []const Refusal, summary: Summary, extra: Extra) Error!void {
     assert(run_domains.len == runs.len);
     if (!representable(violations, waived)) return error.Unrepresentable;
@@ -146,10 +148,10 @@ pub fn writeReportExtra(w: *Writer, header: *const Header, strings: *const StrTa
             try writeString(w, r.why);
         };
         try w.print(",\"examined\":{d},\"violations\":{d}", .{ run.examined, run.violations });
-        if (run.spared.count > 0) {
-            try w.print(",\"ports\":{{\"count\":{d},\"names\":[", .{run.spared.count});
+        if (report.Spared.of(extra.spared, run.rule)) |s| {
+            try w.print(",\"ports\":{{\"count\":{d},\"names\":[", .{s.count});
             var buf: [report.Spared.most]geom.StrId = undefined;
-            for (run.spared.sorted(strings, &buf), 0..) |name, k| {
+            for (s.sorted(strings, &buf), 0..) |name, k| {
                 if (k > 0) try w.writeByte(',');
                 try writeString(w, strings.resolve(name));
             }

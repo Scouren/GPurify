@@ -433,7 +433,7 @@ pub fn parseKeeping(arena: Allocator, bytes: []const u8, strings: *StrTable, dia
 fn ercCellsInto(arena: Allocator, out: *Loaded) Allocator.Error!void {
     assert(out.hierarchy != null and out.library != null);
     var done: hier_erc.Done = .{};
-    if (try hier_erc.checkCells(arena, arena, .{ .rs = &out.deck.erc, .loaded = out }, &done.violations, &done.runs, &done.trace)) |why| {
+    if (try hier_erc.checkCells(arena, arena, .{ .rs = &out.deck.erc, .loaded = out }, &done.violations, &done.runs, &done.spared, &done.trace)) |why| {
         out.erc_cells_because = why;
         out.flat_need = .{ .why = .erc_cells };
         out.read_hierarchy = out.hierarchy;

@@ -26,8 +26,9 @@ test "a run keeps every net's count and the lowest names, in one table or merged
         var all: [300]StrId = undefined;
         const names = all[0..if (seed % 2 == 0) rng.below(300) else Spared.most - 3 + rng.below(7)];
         for (names) |*n| n.* = @fromBackingInt(@as(u32, @intCast(1 + rng.below(400))));
-        var whole: Spared = .{};
-        var parts: [2]Spared = .{ .{}, .{} };
+        const rule: StrId = @fromBackingInt(7);
+        var whole: Spared = .{ .rule = rule };
+        var parts: [2]Spared = .{ whole, whole };
         const at = rng.below(names.len + 1);
         for (names, 0..) |n, i| {
             whole.add(n);
@@ -35,7 +36,7 @@ test "a run keeps every net's count and the lowest names, in one table or merged
         }
         parts[0].merge(&parts[1]);
         std.mem.sort(StrId, names, {}, lessId);
-        var want: Spared = .{ .count = @intCast(names.len) };
+        var want: Spared = .{ .rule = rule, .count = @intCast(names.len) };
         const held = @min(names.len, Spared.most);
         @memcpy(want.names[0..held], names[0..held]);
         try testing.expectEqualDeep(want, whole);

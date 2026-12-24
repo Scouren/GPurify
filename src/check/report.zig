@@ -741,8 +741,12 @@ pub const RuleRun = struct {
     examined: u64,
     /// Rows this rule added, saturating at `maxInt(u32)`.
     violations: u32,
-    /// The nets a `floating_gate` row took as ports by their label alone.
-    spared: Spared = .{},
+
+    // Every domain has a row a rule, copied from job to job: what one kind
+    // alone says goes in a table of its own (`Spared`).
+    comptime {
+        assert(@sizeOf(RuleRun) == 24);
+    }
 };
 
 /// Whether a rule executed; anything but `.ran` fails the run, but a rule

@@ -233,6 +233,9 @@ pub const Outputs = struct {
     /// Why a refused rule was refused, for the rules that can say (a
     /// simulated ERC rule without its simulator; simulate.zig).
     refusals: std.ArrayList(Refusal) = .empty,
+    /// The nets a `floating_gate` rule took as ports by their label alone,
+    /// a row for each rule that did.
+    spared: std.ArrayList(report.Spared) = .empty,
     /// The unplaced labels whose name no net carries (unplaced.zig).
     lost: []const unplaced.Lost = &.{},
     /// Each run's stage, parallel to `runs` once `summarize` has run.

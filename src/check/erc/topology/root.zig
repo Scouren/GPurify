@@ -79,7 +79,7 @@ const Cover = struct {
 
 /// A gate net with nothing driving it (its role mask exactly gate);
 /// `labels_are_ports` spares a labelled net, and the run names it
-/// (`RuleRun.spared`). `examined` counts nets with a gate; a finding
+/// (`Record.spared`). `examined` counts nets with a gate; a finding
 /// measures 0 non-gate terminals against 1.
 pub fn checkFloatingGate(r: Record, design: Design, facts: *const NetFacts, ports: *const PortTable, t: *const FloatingGateTable) Allocator.Error!void {
     var examined: u64 = 0;
@@ -87,7 +87,7 @@ pub fn checkFloatingGate(r: Record, design: Design, facts: *const NetFacts, port
     defer flagged.deinit(r.gpa);
     var unlabelled: std.ArrayList(u32) = .empty;
     defer unlabelled.deinit(r.gpa);
-    var spared: report.Spared = .{};
+    var spared: report.Spared = .{ .rule = undefined }; // each row's own, below
     for (facts.role.items, 0..) |role, n| {
         examined += @intFromBool(role.gate);
         if (@as(u8, @bitCast(role)) != @as(u8, @bitCast(facts_.RoleMask{ .gate = true }))) continue;
@@ -98,7 +98,9 @@ pub fn checkFloatingGate(r: Record, design: Design, facts: *const NetFacts, port
         const before = r.out.len();
         try r.netViolations(design, if (labels) unlabelled.items else flagged.items, rule, severity, .count(0), .count(1));
         try r.run(rule, before, .ran, examined);
-        if (labels) r.runs.items[r.runs.items.len - 1].spared = spared;
+        if (!labels or spared.count == 0) continue;
+        spared.rule = rule;
+        if (r.spared) |rows| try rows.append(r.gpa, spared);
     }
     assert(unlabelled.items.len + spared.count == flagged.items.len);
 }

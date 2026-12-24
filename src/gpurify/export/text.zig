@@ -15,7 +15,7 @@
 //! - `pub const Domain = enum { drc, erc, lvs, pex }`
 //! - `pub const Summary = struct`, `Summary.passed(s: Summary) bool`
 //! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`, `pub const bent_gate`
-//! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) std.Io.Writer.Error!void`
+//! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal, spared: []const report.Spared) std.Io.Writer.Error!void`
 //! - `pub fn shapeOf(v: *const Violations, shape: PolyId) ?report.LayerShape`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
 //! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
@@ -103,8 +103,9 @@ pub const Summary = struct {
 pub const bent_gate = "its gate is not a rectangle between its source and drain, so its box gives no w or l; put `measure edges` on its `device` line";
 
 /// The rule records, even when clean: they tell "ran, found nothing" from
-/// "never ran". A refused rule with a `refusals` row says why.
-pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal) Writer.Error!void {
+/// "never ran". A refused rule with a `refusals` row says why, and one with
+/// a `spared` row names the nets it took as ports by label alone.
+pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal, spared: []const report.Spared) Writer.Error!void {
     try w.writeAll("rules:\n");
     if (runs.len == 0) try w.writeAll("  none recorded — nothing was checked\n");
     for (runs) |run| {
@@ -127,7 +128,7 @@ pub fn writeRuns(w: *Writer, strings: *const StrTable, runs: []const RuleRun, re
             }}),
         }
         try w.print(", examined {d} shapes, found {d} violations", .{ run.examined, run.violations });
-        try writeSpared(w, strings, &run.spared);
+        if (report.Spared.of(spared, run.rule)) |s| try writeSpared(w, strings, s);
         try w.writeByte('\n');
     }
 }
@@ -251,9 +252,9 @@ pub fn writeSummary(w: *Writer, summary: Summary) Writer.Error!void {
 // ---- private ----
 
 /// `, 2 gate nets nothing drives taken as ports by their label alone: a, b`,
-/// `and N more` past the names held; nothing when there is none.
+/// `and N more` past the names held.
 fn writeSpared(w: *Writer, strings: *const StrTable, spared: *const report.Spared) Writer.Error!void {
-    if (spared.count == 0) return;
+    assert(spared.count > 0);
     var buf: [report.Spared.most]StrId = undefined;
     const names = spared.sorted(strings, &buf);
     try w.print(", {d} gate {s} nothing drives taken as {s} by label alone: ", .{ spared.count, if (spared.count == 1) "net" else "nets", if (spared.count == 1) "a port" else "ports" });
@@ -430,7 +431,7 @@ test "a run renders to this exact text" {
     var out: Writer.Allocating = .init(gpa);
     defer out.deinit();
     const no_merges: Merges = .{};
-    try writeRuns(&out.writer, &strings, &runs, &refusals);
+    try writeRuns(&out.writer, &strings, &runs, &refusals, &.{});
     try writeViolations(&out.writer, &strings, &layers, grid, &violations, &waived);
     try writeMerges(&out.writer, &strings, &.{}, &.{}, &no_merges, &no_merges);
     try writeVerdict(&out.writer, &strings, null, &.{}, &.{}, false);

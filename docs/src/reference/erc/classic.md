@@ -300,6 +300,9 @@ names one shape in each of two pieces.
 A supply strap tied to the substrate through its own tap is one piece and passes. Two straps of
 one net that meet only through their taps and the substrate are two pieces and are flagged.
 
+A window cut out of a larger layout can lose the straps that join two pieces: what is flagged there
+may be one piece in the whole layout.
+
 ![Left, two met1 pieces on n-taps joined only through the n-well, flagged; right, one met1 strap on a p-tap over the global substrate, which passes](../../diagrams/erc-g5.svg)
 
 **In the deck.**
