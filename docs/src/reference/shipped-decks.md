@@ -54,10 +54,11 @@ rules the periphery table leaves unclear; SkyWater's KLayout deck `sky130A_mr.dr
 - Antenna ratios (table Ig), electromigration limits per metal and via, and the operating voltage
   of each transistor family.
 - Connectivity from the wells to `met5`, with the substrate as a net.
-- 27 device models in 32 `device` statements (each n-channel transistor model is recognised
+- 31 device models in 36 `device` statements (each n-channel transistor model is recognised
   twice, over the substrate and over an isolated p-well): the 1.8 V and 5 V transistors and their
   low- and high-threshold variants, the ESD transistors, poly, diffusion and local-interconnect
-  resistors, the `short` resistor, varactors, MiM capacitors and the p-well diodes.
+  resistors, the `short` resistor, varactors, MiM capacitors and the p-well and
+  n-well diodes.
 - A parasitic stack for every conductor and contact, from diffusion to `met5`.
 - Resistor mismatch coefficients for the precision poly resistors.
 
@@ -75,7 +76,7 @@ rules the periphery table leaves unclear; SkyWater's KLayout deck `sky130A_mr.dr
   (RF transistors the manual lists elsewhere), `poly.X.1` (its table of W and L is not public),
   `x.24` (the `condiode` label) and `hv.nwell.1` (the `shv_nwell` label).
 - `x.29`, an nfet inside deep n-well, is checked with the deck's switch `nfet_in_dnwell` on.
-- The `pd2nw` diode, the bipolar transistors, the 20 V devices, the native transistors and the
+- The bipolar transistors, the 20 V devices, the native transistors and the
   metal resistors have no recogniser. VPP capacitors are fixed cells with no marker layer.
 - A `short` marker on poly or local interconnect splits the net, as in `sky130_fd_sc_hd__conb_1`,
   and the split is a resistor of model `short`. On `met1` to `met5` the split is not recognised.
@@ -103,9 +104,9 @@ sheet resistance; the open_pdks Magic technology file.
 - Antenna ratios, electromigration at 85 °C, latch-up rules (tables 55 and 56), butted-diffusion,
   end-of-line and guard-ring rules. The [ESD tables](erc/esd.md) are a recommended set, off by
   default.
-- 38 device models: the 3.3 V, 5 V and 6 V transistors, the native 6 V transistor, the salicide-blocked
-  ESD transistors, eight MOS capacitors, four diodes, the diffusion, poly and metal resistors, and the
-  MiM capacitor. The layout does not show which MiM dielectric the process run has, so the deck's
+- 40 device models: the 3.3 V, 5 V and 6 V transistors, the native 6 V transistor, the salicide-blocked
+  ESD transistors, eight MOS capacitors, four diodes, the diffusion, well, poly and metal
+  resistors, and the MiM capacitor. The layout does not show which MiM dielectric the process run has, so the deck's
   `mim_option` line says it: `cap_mim_2f0fF` as shipped, the foundry's own default. For a run at 1 or
   1.5 fF/µm², copy the deck and write there one of the two other tuples its comment gives. A netlist
   of another option than the deck's is a model mismatch that prints both names.
@@ -137,8 +138,9 @@ ngspice MOS mismatch models.
   IHP's KLayout decks, the spacings of wells on different nets among them. The recommended rules
   are warnings.
 - Current limits and supply voltages from the process specification.
-- 12 device models: the low- and high-voltage MOS transistors, the ESD diodes and clamps, the
-  MiM capacitor and the `rsil`, `rppd` and `rhigh` resistors.
+- 25 device models: the low- and high-voltage MOS transistors, the ESD diodes, isolated ones
+  included, and clamps, the antenna diodes, the `pnpMPA` bipolar transistor, the MiM and MOS
+  capacitors, the `rsil`, `rppd` and `rhigh` resistors and the `ntap1` and `ptap1` ties.
 - A parasitic stack from the diffusion contacts to TopMetal2, and MOS mismatch coefficients.
 
 **Does not cover.**
@@ -157,7 +159,7 @@ ngspice MOS mismatch models.
 - `well_bias`: no rule yet, and no check of IHP's decks asks for one.
 - The number of gate fingers `ng` of a transistor, which the kit's netlists state: LVS compares the
   whole width.
-- `diodevdd_4kv`, `diodevss_4kv`, the isolated ESD diodes, `scr1`, `isolbox`, `rfmos`, `moscap`,
+- `scr1`, `isolbox`, `rfmos`,
   `SVaricap`, the Schottky diode, the npn13G2 bipolar transistors and the metal
   resistors have no recogniser. A pad protected only by an unrecognised device is reported
   unclamped.

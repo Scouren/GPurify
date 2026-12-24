@@ -117,7 +117,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("nwell_tie", l("ntap").@"and"(l("nwell_con")));
     try b.derived("dnwell_tie", l("dntap").@"or"(l("nwell")).group().@"and"(l("dnwell")));
     try b.derived("lvpwell_tie", l("pwtap").@"and"(l("lvpwell_con")));
-    try b.derived("psub", l("comp").not(l("nwell")).not(l("dnwell")));
+    try b.derived("nwell_r", l("nwell_res").@"and"(l("nwell").interacting(l("ncomp"))).group().not(l("poly2")).not(l("dualgate")).not(l("resistor")));
+    try b.derived("pwell_r", l("lvpwell").interacting(l("pcomp")).@"and"(l("res_mk")).@"and"(l("dnwell")).group().not(l("poly2")).not(l("dualgate")).not(l("resistor")));
+    try b.derived("psub", l("comp").not(l("nwell")).not(l("dnwell")).group().@"or"(l("nwell_r")));
     try b.derived("psub_tie", l("ptap").@"and"(l("psub")));
     try b.derived("poly2_con", l("poly2").not(l("res_mk")).not(l("plfuse")));
     try b.derived("metal1_con", l("metal1").not(l("metal1_res")));

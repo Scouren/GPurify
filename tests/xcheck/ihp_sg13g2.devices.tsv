@@ -35,22 +35,20 @@ cmim_sbd	cap_cmim	foundry	-	1	1	diode,special	fails TerminalCount
 cmim_sbd	schottky_nbl1	foundry	-	1	0	diode,special	named
 dantenna	dantenna	foundry	-	71	75	-	equal
 diodevdd_2kv	diodevdd_2kv	foundry	-	3	7	diode	fails TerminalCount
-diodevdd_4kv	diodevdd_2kv	foundry	-	0	3	-	fails extra
-diodevdd_4kv	diodevdd_4kv	foundry	-	2	0	-	fails model
+diodevdd_4kv	diodevdd_4kv	foundry	-	2	3	-	fails TerminalCount
 diodevss_2kv	diodevss_2kv	foundry	-	2	3	-	fails TerminalCount
-diodevss_4kv	diodevss_2kv	foundry	-	0	3	-	fails extra
-diodevss_4kv	diodevss_4kv	foundry	-	2	0	-	fails model
+diodevss_4kv	diodevss_4kv	foundry	-	2	3	-	fails TerminalCount
 dpantenna	dpantenna	foundry	-	70	71	-	equal
-idiodevdd_2kv	idiodevdd_2kv	foundry	-	2	0	-	fails TerminalCount
-idiodevdd_4kv	idiodevdd_4kv	foundry	-	2	0	-	fails TerminalCount
-idiodevss_2kv	idiodevss_2kv	foundry	-	2	0	-	fails TerminalCount
-idiodevss_4kv	idiodevss_4kv	foundry	-	2	0	-	fails TerminalCount
+idiodevdd_2kv	idiodevdd_2kv	foundry	-	2	3	-	fails TerminalCount
+idiodevdd_4kv	idiodevdd_4kv	foundry	-	2	3	-	fails TerminalCount
+idiodevss_2kv	idiodevss_2kv	foundry	-	2	3	-	fails TerminalCount
+idiodevss_4kv	idiodevss_4kv	foundry	-	2	3	-	fails TerminalCount
 inductor	inductor	foundry	-	20	0	special	named
 inductor	sg13_lv_nmos	foundry	-	1	1	special	fails UndefinedParam
 inductor	sg13_lv_pmos	foundry	-	1	1	special	fails UndefinedParam
 inductor3	inductor3	foundry	-	9	0	special	named
 isolbox	isolbox	foundry	-	1	0	diode,special	named
-isolbox	ptap1	foundry	-	1	0	diode,special	named
+isolbox	ptap1	foundry	-	1	1	diode,special	fails TerminalCount
 isolbox	sg13_lv_nmos	foundry	-	1	1	diode,special	fails TerminalCount
 nmoscl_2	nmoscl_2	foundry	-	2	3	special	equal
 nmoscl_4	nmoscl_4	foundry	-	2	3	special	equal
@@ -60,9 +58,9 @@ npn13G2v	npn13g2v	foundry	-	67	0	npn,special	named
 npn_adv	npn13g2	foundry	-	4	0	npn,special	named
 npn_adv	npn13g2l	foundry	-	3	0	npn,special	named
 npn_adv	npn13g2v	foundry	-	3	0	npn,special	named
-ntap1	ntap1	foundry	-	67	0	-	fails missing
-pnpMPA	pnpmpa	foundry	-	70	0	-	fails missing
-ptap1	ptap1	foundry	-	67	0	-	fails missing
+ntap1	ntap1	foundry	-	67	67	-	equal
+pnpMPA	pnpmpa	foundry	-	70	72	-	fails unmeasured
+ptap1	ptap1	foundry	-	67	67	-	equal
 res_metal1	res_metal1	foundry	-	3	0	metal_res	named
 res_metal2	res_metal2	foundry	-	3	0	metal_res	named
 res_metal3	res_metal3	foundry	-	3	0	metal_res	named
@@ -70,10 +68,8 @@ res_metal4	res_metal4	foundry	-	3	0	metal_res	named
 res_metal5	res_metal5	foundry	-	3	0	metal_res	named
 res_topmetal1	res_topmetal1	foundry	-	3	0	metal_res	named
 res_topmetal2	res_topmetal2	foundry	-	3	0	metal_res	named
-rfcmim	cap_cmim	foundry	-	0	79	special	fails extra
-rfcmim	rfcmim	foundry	-	79	0	special	fails model
-rfcmim_combiner_cases	cap_cmim	foundry	-	0	14	special,norcx	fails extra
-rfcmim_combiner_cases	rfcmim	foundry	-	9	0	special,norcx	fails model
+rfcmim	rfcmim	foundry	-	79	0	mim,special	named
+rfcmim_combiner_cases	rfcmim	foundry	-	9	0	mim,special,norcx	named
 rfnmos	sg13_lv_nmos	foundry	-	15	16	-	equal
 rfnmoshv	sg13_hv_nmos	foundry	-	4	5	-	equal
 rfpmos	sg13_lv_pmos	foundry	-	20	21	-	equal
@@ -88,18 +84,16 @@ sg13_hv_pmos	sg13_hv_pmos	foundry	-	4	5	special	equal
 sg13_hv_svaricap	sg13_hv_svaricap	foundry	-	27	0	gate	named
 sg13_lv_nmos	sg13_lv_nmos	foundry	-	28	36	special	equal
 sg13_lv_pmos	sg13_lv_pmos	foundry	-	15	16	special	equal
-sg13_moscap_n	sg13_lv_nmos	foundry	-	0	6	-	fails extra
-sg13_moscap_n	sg13_moscap_n	foundry	-	6	0	-	fails model
-sg13_moscap_p	sg13_lv_pmos	foundry	-	0	6	-	fails extra
-sg13_moscap_p	sg13_moscap_p	foundry	-	6	0	-	fails model
-test_ntap_ptap_ext	ntap1	foundry	run_mode=deep,disable_tap_extraction=true	1	0	special	named
-test_ntap_ptap_ext	ptap1	foundry	run_mode=deep,disable_tap_extraction=true	1	0	special	named
-test_ntap_ptap_ext	sg13_lv_nmos	foundry	run_mode=deep,disable_tap_extraction=true	2	22	special	fails unpaired
-test_ntap_ptap_ext	sg13_lv_pmos	foundry	run_mode=deep,disable_tap_extraction=true	2	22	special	fails unpaired
-test_ntap_ptap_ext_deep	ntap1	foundry	run_mode=deep	1	0	special	named
-test_ntap_ptap_ext_deep	ptap1	foundry	run_mode=deep	1	0	special	named
-test_ntap_ptap_ext_deep	sg13_lv_nmos	foundry	run_mode=deep	2	22	special	fails unpaired
-test_ntap_ptap_ext_deep	sg13_lv_pmos	foundry	run_mode=deep	2	22	special	fails unpaired
+sg13_moscap_n	sg13_moscap_n	foundry	-	6	6	-	fails unpaired
+sg13_moscap_p	sg13_moscap_p	foundry	-	6	6	-	equal
+test_ntap_ptap_ext	ntap1	foundry	run_mode=deep,disable_tap_extraction=true	1	1	special	equal
+test_ntap_ptap_ext	ptap1	foundry	run_mode=deep,disable_tap_extraction=true	1	1	special	equal
+test_ntap_ptap_ext	sg13_lv_nmos	foundry	run_mode=deep,disable_tap_extraction=true	2	22	special	equal
+test_ntap_ptap_ext	sg13_lv_pmos	foundry	run_mode=deep,disable_tap_extraction=true	2	22	special	equal
+test_ntap_ptap_ext_deep	ntap1	foundry	run_mode=deep	1	1	special	equal
+test_ntap_ptap_ext_deep	ptap1	foundry	run_mode=deep	1	1	special	equal
+test_ntap_ptap_ext_deep	sg13_lv_nmos	foundry	run_mode=deep	2	22	special	equal
+test_ntap_ptap_ext_deep	sg13_lv_pmos	foundry	run_mode=deep	2	22	special	equal
 test_ptap_dnw_ext	isolbox	foundry	run_mode=deep,disable_tap_extraction=true	1	0	diode,special	named
-test_ptap_dnw_ext	ptap1	foundry	run_mode=deep,disable_tap_extraction=true	2	0	diode,special	named
+test_ptap_dnw_ext	ptap1	foundry	run_mode=deep,disable_tap_extraction=true	2	2	diode,special	fails TerminalCount
 test_ptap_dnw_ext	sg13_lv_nmos	foundry	run_mode=deep,disable_tap_extraction=true	1	1	diode,special	fails TerminalCount

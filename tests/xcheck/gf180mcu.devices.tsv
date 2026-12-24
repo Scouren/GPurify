@@ -13,6 +13,7 @@
 #   state    equal    our LVS matches the foundry's netlist of the layout: count, model, wiring, sizes
 #            named    ours finds none, and the run is refused by the row that names it
 #            neither  no device to either deck
+#            stops    the foundry's deck stops on the layout, which is therefore not on its sheet
 #            not compared  the foundry's deck finds none, under other switches than its own test's
 #            fails    a known failure, and its cause:
 #              missing     ours finds none and says nothing
@@ -147,7 +148,7 @@ npolyf_s	npolyf_s	foundry	-	217	217	-	fails TerminalCount
 npolyf_s_dw	npolyf_s	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
 npolyf_u	npolyf_u	foundry	-	217	217	-	fails TerminalCount
 npolyf_u_dw	npolyf_u	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
-nwell	nwell	foundry	-	217	0	-	fails TerminalCount
+nwell	nwell	foundry	-	217	217	-	fails TerminalCount
 pfet_03v3	pfet_03v3	foundry	-	290	290	-	equal
 pfet_03v3_dn	pfet_03v3	foundry	consider_dn_dw_features=true	277	277	-	equal
 pfet_03v3_dn_dss	pfet_03v3_dss	foundry	consider_dn_dw_features=true	406	406	-	equal
@@ -186,7 +187,7 @@ ppolyf_u_3k_6p0_dw	ppolyf_u_1k_6p0	foundry	consider_dn_dw_features=true,poly_res
 ppolyf_u_3k_dw	ppolyf_u_1k	foundry	consider_dn_dw_features=true,poly_res=3k	217	217	-	fails TerminalCount
 ppolyf_u_dw	ppolyf_u	foundry	consider_dn_dw_features=true	217	217	-	fails TerminalCount
 ppolyf_u_nwell	ppolyf_u	foundry	-	8	8	-	fails TerminalCount
-pwell	pwell	foundry	-	217	0	-	fails TerminalCount
+pwell	pwell	foundry	-	217	217	-	fails TerminalCount
 rm1	rm1	foundry	-	10	10	-	fails unmeasured
 rm2	rm2	foundry	-	10	10	-	fails unmeasured
 rm3	rm3	foundry	-	10	10	-	fails unmeasured

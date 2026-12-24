@@ -116,6 +116,7 @@ test {
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
     _ = @import("gpurify/ihp_resistors.zig");
+    _ = @import("gpurify/device_neighbours.zig");
     _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gate_census.zig");
     _ = @import("gpurify/gf180_hv_rings.zig");

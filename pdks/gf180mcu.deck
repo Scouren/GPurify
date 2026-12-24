@@ -223,7 +223,10 @@ layer lvpwell_con = lvpwell.interacting(dnwell) not res_mk
 layer nwell_tie = ntap and nwell_con
 layer dnwell_tie = (dntap or nwell) and dnwell
 layer lvpwell_tie = pwtap and lvpwell_con
-layer psub = comp not nwell not dnwell
+# Substrate too under an Nwell resistor, whose third pin it is.
+layer nwell_r = (nwell_res and nwell.interacting(ncomp)) not poly2 not dualgate not resistor
+layer pwell_r = (lvpwell.interacting(pcomp) and res_mk and dnwell) not poly2 not dualgate not resistor
+layer psub = (comp not nwell not dnwell) or nwell_r
 layer psub_tie = ptap and psub
 layer poly2_con = poly2 not res_mk not plfuse
 layer metal1_con = metal1 not metal1_res
@@ -757,6 +760,9 @@ device resistor nplus_u_r model "nplus_u" terminals [sd, sd]
 device resistor pplus_u_r model "pplus_u" terminals [sd, sd]
 device resistor nplus_s_r model "nplus_s" terminals [sd, sd]
 device resistor pplus_s_r model "pplus_s" terminals [sd, sd]
+# The wells' resistors stand on the substrate and in the DNWELL.
+device resistor nwell_r model "nwell" terminals [nwell_con, nwell_con, psub]
+device resistor pwell_r model "pwell" terminals [lvpwell_con, lvpwell_con, dnwell]
 device resistor rm1_r model "rm1" terminals [metal1_con, metal1_con]
 device resistor rm2_r model "rm2" terminals [metal2_con, metal2_con]
 device resistor rm3_r model "rm3" terminals [metal3_con, metal3_con]

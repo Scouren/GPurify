@@ -93,10 +93,10 @@ sky130_fd_pr__cap_vpp_55p8x11p7_pol1m1m2m3m4m5_noshield_m5pullin	sky130_fd_pr__c
 sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield	sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield	foundry	-	1	0	-	fails UndefinedParam
 sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_m5pullin	sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_m5pullin	foundry	-	1	0	-	fails UndefinedParam
 sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_test	sky130_fd_pr__cap_vpp_55p8x23p1_pol1m1m2m3m4m5_noshield_test	foundry	-	1	0	-	fails UndefinedParam
-sky130_fd_pr__diode_pd2nw_05v5	sky130_fd_pr__diode_pd2nw_05v5	us	-	1	0	-	fails missing
-sky130_fd_pr__diode_pd2nw_05v5_hvt	sky130_fd_pr__diode_pd2nw_05v5_hvt	us	-	1	0	-	fails missing
-sky130_fd_pr__diode_pd2nw_05v5_lvt	sky130_fd_pr__diode_pd2nw_05v5_lvt	us	-	1	0	-	fails missing
-sky130_fd_pr__diode_pd2nw_11v0	sky130_fd_pr__diode_pd2nw_11v0	us	-	1	0	-	fails missing
+sky130_fd_pr__diode_pd2nw_05v5	sky130_fd_pr__diode_pd2nw_05v5	us	-	1	1	-	equal
+sky130_fd_pr__diode_pd2nw_05v5_hvt	sky130_fd_pr__diode_pd2nw_05v5_hvt	us	-	1	1	-	equal
+sky130_fd_pr__diode_pd2nw_05v5_lvt	sky130_fd_pr__diode_pd2nw_05v5_lvt	us	-	1	1	-	equal
+sky130_fd_pr__diode_pd2nw_11v0	sky130_fd_pr__diode_pd2nw_11v0	us	-	1	1	-	equal
 sky130_fd_pr__diode_pw2nd_05v5	sky130_fd_pr__diode_pw2nd_05v5	us	-	1	1	-	equal
 sky130_fd_pr__diode_pw2nd_05v5_lvt	sky130_fd_pr__diode_pw2nd_05v5_lvt	us	-	1	1	-	equal
 sky130_fd_pr__diode_pw2nd_05v5_nvt	sky130_fd_pr__diode_pw2nd_05v5_nvt	us	-	1	1	-	equal
@@ -185,4 +185,4 @@ sky130_fd_pr__rf_pnp_05v5_W3p40L3p40	sky130_fd_pr__pnp_05v5_w3p40l3p40	foundry	-
 sky130_fd_pr__rf_test_coil1	-	foundry	-	0	0	special	neither
 sky130_fd_pr__rf_test_coil2	-	foundry	-	0	0	special	neither
 sky130_fd_pr__rf_test_coil3	-	foundry	-	0	0	special	neither
-sky130_fd_pr__special_sonosfet_star	sky130_fd_pr__nfet_01v8_lvt	us	-	0	1	sonos	fails extra
+sky130_fd_pr__special_sonosfet_star	-	us	-	0	0	sonos,gate	neither
