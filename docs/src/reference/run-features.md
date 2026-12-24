@@ -460,6 +460,11 @@ state written with other options: findings with markers (`--rdb`, `--area`) and 
 that is truncated, corrupt or written by another GPurify version is set aside with a note, and the
 run checks everything and replaces it.
 
+Such a run holds every derived layer at once, where a plain flat DRC of a layout of a million drawn
+vertices or more holds [a group of rules' layers at a time](../explanation/scale.md#a-few-rules-at-a-time).
+On a routed gf180mcu block with 68,000 transistor pairs that is a peak of 1,957 MB instead of
+1,231 on one thread, and 2,152 instead of 1,758 on four, before the state itself.
+
 For DRC, a rule whose kind goes by region cuts its shapes into regions. A region is a union of
 groups of shapes, where each shape of a group lies within the rule's reach of another one. The rule's findings
 and its count of examined shapes add up over the regions. The state keeps each region's shapes,
@@ -842,6 +847,11 @@ ERC, LVS and PEX stages. A unit is one file, written to a temporary name, synced
 a run stopped at any instant leaves only whole units. `--resume <dir>` reads the units there, runs
 the ones that are missing, and writes them too; its report is the uninterrupted run's, byte for
 byte, whatever the thread count of either run.
+
+Both hold every derived layer at once, where a plain flat DRC of a layout of a million drawn
+vertices or more holds [a group of rules' layers at a time](../explanation/scale.md#a-few-rules-at-a-time).
+On a routed gf180mcu block with 68,000 transistor pairs that is a peak of 1,957 MB instead of
+1,231 on one thread, and 2,152 instead of 1,758 on four.
 
 Every unit file carries a checksum and the content hashes of the run's deck (every file it
 includes), layout (and LEF files), other inputs (the reference, intent, currents, power, activity,

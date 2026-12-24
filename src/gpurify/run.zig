@@ -18,7 +18,7 @@
 //! - `pub const Summary`, `pub const StageStatus`, `pub const Domain`, `pub const Refusal` (export/text.zig's)
 //! - `pub const Error`, `pub const RunError`, `pub const Diagnostic`, `pub const Stage`, `pub const Run = struct`
 //! - `pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs: Inputs, options: RunOptions, decks: []const NamedDeck, diag: *Diagnostic) RunError!Run`
-//! - `pub fn requestOf(options: RunOptions) hier_drc.need.Request`
+//! - `pub fn requestOf(options: RunOptions) hier_drc.need.Request`, `pub fn groupsOf(options: RunOptions) ?rule_groups.How`
 //! - `pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary`
 //! - `pub fn summarize(run_arena: Allocator, out: *Outputs, stages: [4]StageStatus) Allocator.Error!Summary`
 //! - `pub fn appendStage(run_arena: Allocator, out: *Outputs, violations: *const Violations, runs: []const RuleRun) Allocator.Error!void`
@@ -67,6 +67,7 @@ const erc_debug = @import("erc_debug.zig");
 const floorplan = @import("floorplan.zig");
 const unplaced = @import("unplaced.zig");
 const unwritten = @import("unwritten.zig");
+const rule_groups = @import("rule_groups.zig");
 
 /// Which checks to run; the default selects none, which passes having
 /// checked nothing.
@@ -136,6 +137,10 @@ pub const RunOptions = struct {
     /// default is the production schedule; the rest is for tests. The
     /// report is the same whatever it says.
     schedule: schedule.Plan = .{},
+    /// How a flat DRC of a large layout is cut into groups of rules, each
+    /// with its own derived layers (rule_groups.zig): the default is the
+    /// production cut; the rest is for tests. The report is the same.
+    groups: rule_groups.Plan = .{},
     /// Deck rule ids not to run, ascending (selection.zig): each is
     /// recorded `skipped: not_selected`, which does not fail the run.
     deselected: []const geom.StrId = &.{},
@@ -372,6 +377,7 @@ pub fn run(gpa: Allocator, run_arena: Allocator, io: std.Io, dir: std.Io.Dir, in
     staged.stage = &diag.at;
     diag.at = .load;
     asked.request = requestOf(options);
+    asked.groups = groupsOf(options);
     asked.every_cell_a_box = asked.every_cell_a_box or options.lvs_mode == .early;
     out.loaded = try load_.load(gpa, run_arena, io, dir, asked, decks, &diag.load);
     // Without a flat store there is nothing to extract, and nothing reads
@@ -408,14 +414,25 @@ pub fn requestOf(options: RunOptions) hier_drc.need.Request {
     return r;
 }
 
+/// How the DRC of a run with `options` may run in groups inside the load
+/// (`Inputs.groups`); null when its rules wait for the checks: none is
+/// selected, or a checkpoint stores each as it ends.
+pub fn groupsOf(options: RunOptions) ?rule_groups.How {
+    if (!options.checks.drc or options.checkpoint != null) return null;
+    return .{ .mode = options.drc_mode, .device = options.device, .schedule = options.schedule, .request = .{ .markers = options.markers }, .plan = options.groups };
+}
+
 /// Runs the selected checks into `out` (empty on entry). `loaded` comes
 /// from `load` and `extracted` from `extract` over it.
 pub fn runChecks(gpa: Allocator, run_arena: Allocator, loaded: *const Loaded, extracted: *const Extracted, options: RunOptions, out: *Outputs) Error!Summary {
+    // A state kept for another run names shapes by their ids in the store,
+    // which are not those of a run in groups.
+    assert(loaded.early == null or (options.checkpoint == null and options.incremental == null));
     // A `hierarchy` control this build cannot honour, or a layout loaded for
     // a run that reads less, refuses every selected check, with the reason,
     // rather than be ignored (fail closed).
     const cannot = try ingest.deck.hierarchy.refusal(run_arena, &loaded.deck.deck.hierarchy, &loaded.strings) orelse
-        try reads.refusal(run_arena, &loaded.deck, &loaded.strings, selectOf(options));
+        try reads.refusal(run_arena, &loaded.deck, &loaded.strings, try leftOf(run_arena, loaded, selectOf(options)));
     if (cannot) |why| {
         const c = options.checks;
         const refused: StageStatus = .{ .refused = why };
@@ -557,6 +574,12 @@ fn selectOf(options: RunOptions) ?reads.Select {
     return .{ .drc = options.checks.drc, .erc = options.checks.erc, .deselected = options.deselected, .recipe = options.recipe };
 }
 
+/// `sel` less the rules that ran inside the load.
+fn leftOf(run_arena: Allocator, loaded: *const Loaded, sel: ?reads.Select) Allocator.Error!?reads.Select {
+    const e = if (loaded.early) |*e| e else return sel;
+    return try e.rest(run_arena, sel orelse return null);
+}
+
 /// Runs one domain with a scratch arena over `gpa`, freed on return.
 fn domain(gpa: Allocator, comptime f: anytype, args: anytype) @typeInfo(@TypeOf(f)).@"fn".return_type.? {
     var scratch: std.heap.ArenaAllocator = .init(gpa);
@@ -592,6 +615,7 @@ fn nameShapes(run_arena: Allocator, loaded: *const Loaded, out: *Outputs) Alloca
             const end = start[l + 1];
             if (first != end) try v.layers.name(run_arena, layers.name(@fromBackingInt(@as(u16, @intCast(l)))), @fromBackingInt(first));
         }
+        if (loaded.early) |*e| try e.nameInto(run_arena, layers, v);
     };
 }
 

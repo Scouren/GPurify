@@ -56,6 +56,7 @@ const hier_lvs = @import("hier_lvs/root.zig");
 const top_cell = @import("top_cell.zig");
 const reads = @import("reads.zig");
 const lvs_by_cell = @import("lvs_by_cell.zig");
+const rule_groups = @import("rule_groups.zig");
 
 /// A run with no layout reads its deck's lengths on a 1 nm grid.
 pub const netlist_grid: Grid = Grid.init(1000) catch unreachable;
@@ -96,6 +97,10 @@ pub const Inputs = struct {
     /// What the run will check, so load may leave out the flat store when
     /// nothing reads it (`hier_drc.need.flatNeed`); null always builds it.
     request: ?hier_drc.need.Request = null,
+    /// How the DRC may run in groups inside the load (rule_groups.zig), of
+    /// a run whose `request` selects its rules; null leaves every rule to
+    /// the checks.
+    groups: ?rule_groups.How = null,
     /// The cell whose subtree is checked (top_cell.zig): by default every
     /// root, flattened together; the command line asks for `.only`, which
     /// refuses a layout with several.
@@ -191,6 +196,9 @@ pub const Loaded = struct {
     /// other than 1), each once, in name order, each read at the whole
     /// scaling its placements state; empty when none is.
     magnified: []const StrId = &.{},
+    /// What the DRC found inside the load (rule_groups.zig); null when it
+    /// kept one group. `store` then lacks the layers those rules alone read.
+    early: ?rule_groups.Early = null,
 };
 
 /// One layout read with its deck: what `load` reads besides the reference
@@ -582,7 +590,17 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         const layers = &out.deck.deck.layers;
         // The boxes first: flattening records the rows each one draws.
         try ingest.layout.blackBoxesInto(arena, &lib, try boxPatterns(arena, &out.deck.deck.lvs, true), layers, &out.strings, &out.provenance, &diag.gds);
-        ingest.layout.layoutInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &out.store, &out.provenance, &diag.gds) catch |e| return withUnknown(arena, e, &lib, &out.deck.deck, &out.strings, diag);
+        // Built and derived on `gpa`, which takes back what a column grows
+        // past and a freed layer held; the arena gets the finished columns.
+        var work: GeometryStore = .empty;
+        defer work.deinit(gpa);
+        var cell_tags: std.ArrayList(u64) = .empty;
+        defer cell_tags.deinit(gpa);
+        ingest.layout.drawnInto(gpa, arena, &lib, layers, &out.strings, .reject, out.deck.deck.layout.text_depth, &work, &out.provenance, &cell_tags, &diag.gds) catch |e| return withUnknown(arena, e, &lib, &out.deck.deck, &out.strings, diag);
+        if (inputs.groups) |how| if (inputs.request) |request| if (request.select) |sel| {
+            out.early = rule_groups.run(gpa, arena, how, sel, out, &work, cell_tags.items);
+        };
+        try ingest.layout.derivedInto(gpa, arena, layers, &out.strings, &out.provenance, cell_tags.items, &work, &out.store, &diag.gds);
         diag.stage = .labels;
         // Label texts follow the deck's text policy (catalog LVS-001); colon
         // labels lose their colon before they bind (catalog LVS-002).

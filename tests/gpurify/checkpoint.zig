@@ -67,7 +67,7 @@ const changed_options = .{
 
 /// The `RunOptions` fields the key leaves out (checkpoint/key.zig), or
 /// varied elsewhere: with `changed_options`, every field.
-const unkeyed_options = [_][]const u8{ "device", "schedule", "stage", "simulator", "checkpoint", "incremental", "deselected", "markers" };
+const unkeyed_options = [_][]const u8{ "device", "schedule", "stage", "simulator", "checkpoint", "incremental", "deselected", "markers", "groups" };
 
 /// A checkpoint for one run: its directory under the test's, how it is
 /// used, and where the test hook stops it.

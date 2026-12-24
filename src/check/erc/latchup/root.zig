@@ -24,7 +24,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const geom = @import("geom");
 const Dbu = geom.Dbu;
-const DbuArea = geom.DbuArea;
 const Bbox = geom.Bbox;
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
@@ -41,6 +40,7 @@ const Design = head.Design;
 const IntentMap = @import("../facts.zig").IntentMap;
 const NetVoltage = @import("../voltage.zig").NetVoltage;
 const rings = @import("../rings.zig");
+const bands = @import("bands.zig");
 const ring = @import("ring.zig");
 const victim = @import("victim.zig");
 const pocket = @import("pocket.zig");
@@ -193,48 +193,20 @@ pub fn checkForwardDiode(r: Record, design: Design, intent: *const IntentMap, vo
 pub fn checkConditionalTie(r: Record, design: Design, t: *const ConditionalTieTable, scratch: *Scratch) Allocator.Error!void {
     const gpa = r.gpa;
     const store = design.store;
-    var others: std.ArrayList(PolyId) = .empty;
-    defer others.deinit(gpa);
-    var wells: std.ArrayList(PolyId) = .empty;
-    defer wells.deinit(gpa);
     var limits: std.ArrayList(?Dbu) = .empty;
     defer limits.deinit(gpa);
     var untied: taps.Untied = .{};
     defer untied.deinit(gpa);
     for (t.head.rule.items, t.head.severity.items, 0..) |rule, severity, row| {
         const before = r.out.len();
-        const spacing = t.spacing.items[t.spacing_start.items[row]..t.spacing_start.items[row + 1]];
-        const band_limit = t.max_distance.items[t.max_distance_start.items[row]..t.max_distance_start.items[row + 1]];
-        const within = t.within.items[row];
-        const within2 = geom.mulWide(within, within);
-        try ring.outersInto(gpa, store, t.other.items[row], &others);
-        try ring.outersInto(gpa, store, t.well.items[row], &wells);
-        // ponytail: every neighbour against every well per region; a spatial
-        // index if layouts grow large.
-        const region_rows = store.polysOnLayer(t.region.items[row]);
-        limits.clearRetainingCapacity();
-        for (region_rows.start..region_rows.end) |p| {
-            const region: PolyId = @fromBackingInt(@as(u32, @intCast(p)));
-            if (!isOuter(store, region)) {
-                try limits.append(gpa, null);
-                continue;
-            }
-            const rb = store.polyBbox(region);
-            var nearest: ?DbuArea = null;
-            for (others.items) |o| {
-                if (!(store.polyBbox(o).within(rb, within) and rings.regionDist2(store, region, o) <= within2)) continue;
-                for (wells.items) |w| {
-                    const d = rings.regionDist2(store, o, w);
-                    nearest = @min(nearest orelse d, d);
-                }
-            }
-            const band = if (nearest) |x| blk: {
-                var n: usize = 0;
-                for (spacing) |th| n += @intFromBool(geom.mulWide(th, th) <= x);
-                break :blk n;
-            } else spacing.len;
-            try limits.append(gpa, band_limit[band]);
-        }
+        try bands.limitsInto(gpa, store, .{
+            .region = t.region.items[row],
+            .other = t.other.items[row],
+            .well = t.well.items[row],
+            .within = t.within.items[row],
+            .spacing = t.spacing.items[t.spacing_start.items[row]..t.spacing_start.items[row + 1]],
+            .max_distance = t.max_distance.items[t.max_distance_start.items[row]..t.max_distance_start.items[row + 1]],
+        }, &limits);
         const examined = try taps.untiedPointsBy(gpa, store, t.region.items[row], t.tap.items[row], limits.items, &scratch.layer_b, &untied) orelse {
             try r.run(rule, before, .refused, 0);
             continue;
@@ -248,11 +220,6 @@ pub fn checkConditionalTie(r: Record, design: Design, t: *const ConditionalTieTa
 
 fn mv(v: f64) Measurement {
     return .voltage(.{ .raw = v });
-}
-
-fn isOuter(store: *const GeometryStore, poly: PolyId) bool {
-    const v = store.polyVerts(poly);
-    return geom.ops.windingOf(v.xs, v.ys) != .cw;
 }
 
 /// `layer` validated (into `drawn`) and merged (into `out`); false when it
