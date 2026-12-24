@@ -89,6 +89,27 @@ const Base = struct {
     }
 };
 
+const merged_or_drawn_deck =
+    \\grid 1nm
+    \\layer p = gds(2, 0)
+    \\layer q = gds(3, 0)
+    \\layer slant = gds(5, 0)
+    \\layer p_first = p.interacting(q)
+    \\layer q_first = q.interacting(p)
+    \\layer both = p and q
+    \\layer either = p or q
+    \\layer rest = p not q
+    \\layer other_rest = q not p
+    \\layer all = p or q or slant
+    \\layer slant_too = slant or p
+    \\layer slant_first = slant not q
+    \\layer on_slant = p and slant
+    \\layer off_slant = q not slant
+    \\layer p_last = p.interacting(q)
+    \\layer q_last = q.interacting(p)
+    \\
+;
+
 /// A deck whose layers are each read by several later ones, at both ends of
 /// the forms a pass keeps: as drawn, merged, and of another layer's result.
 const shared_deck =
@@ -182,6 +203,27 @@ fn expectBoxes(want: []const [4]i64, got: []const [4]i64) !void {
 
 fn square(comptime half: i32) fixture.Boundary {
     return .{ .layer = 1, .datatype = 0, .xs = &.{ -half, half, half, -half }, .ys = &.{ -half, -half, half, half } };
+}
+
+/// Every derived layer of `d` made by one pass over `stores[0]` is, ring for
+/// ring, the layer made alone over `stores[1]`, which holds the same shapes.
+fn expectAsAlone(d: *Deck, stores: *[2]GeometryStore) !void {
+    const layers = &d.deck.layers;
+    try ingest.layout.deriveLayersInto(gpa, &stores[0], layers, &.{}, &d.strings, &.{});
+    for (layers.derived_start..layers.len()) |i| {
+        const id = lid(@intCast(i));
+        try ingest.layout.deriveLayerInto(gpa, &stores[1], layers, id);
+        errdefer std.debug.print("layer {s}\n", .{d.strings.resolve(layers.name(id))});
+        try testing.expect(!stores[1].isUncomputed(id));
+        const rows = stores[1].polysOnLayer(id);
+        try testing.expectEqual(rows, stores[0].polysOnLayer(id));
+        for (rows.start..rows.end) |row| {
+            const want = stores[1].polyVerts(@fromBackingInt(@intCast(row)));
+            const got = stores[0].polyVerts(@fromBackingInt(@intCast(row)));
+            try testing.expectEqualSlices(i64, want.xs, got.xs);
+            try testing.expectEqualSlices(i64, want.ys, got.ys);
+        }
+    }
 }
 
 test "every derived operation reads through the deck into the store" {
@@ -423,6 +465,40 @@ test "a derived layer may be built on an earlier derived layer" {
     try expectBoxes(&.{ .{ 100, 0, 200, 200 }, .{ 250, 0, 400, 200 } }, try boxes(arena.allocator(), &r.store, lid(4), false));
 }
 
+test "a shrink reads the shapes that meet as one" {
+    // Oracle: hand-derived. Two drawn boxes side by side are one 40 x 10, and
+    // the boxes round an L and a square beside its open side, 40 x 40 and
+    // 10 x 10, meet over 20..30: shrunk by 2 the first is 36 x 6, the second
+    // keeps a neck 6 high through the line where they meet. A 30 x 8 box fits
+    // in the first pair and in neither box of it.
+    var d: Deck = try .init(
+        \\grid 1nm
+        \\layer a = gds(2, 0)
+        \\layer b = gds(3, 0)
+        \\layer a_small = a.sized(-2nm)
+        \\layer around = b.extents()
+        \\layer around_small = around.sized(-2nm)
+        \\layer a_fits = a.with_rect(30nm x 8nm)
+        \\
+    );
+    defer d.deinit();
+    var r: fx.Read = .{};
+    defer r.deinit();
+    try d.read(&r, &.{.{ .name = "TOP", .boundaries = &.{
+        .{ .layer = 2, .datatype = 0, .xs = &.{ 0, 20, 20, 0 }, .ys = &.{ 0, 0, 10, 10 } },
+        .{ .layer = 2, .datatype = 0, .xs = &.{ 20, 40, 40, 20 }, .ys = &.{ 0, 0, 10, 10 } },
+        .{ .layer = 3, .datatype = 0, .xs = &.{ 0, 40, 40, 10, 10, 0 }, .ys = &.{ 0, 0, 10, 10, 40, 40 } },
+        .{ .layer = 3, .datatype = 0, .xs = &.{ 40, 50, 50, 40 }, .ys = &.{ 20, 20, 30, 30 } },
+    } }});
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const s = &r.store;
+    try expectBoxes(&.{.{ 2, 2, 38, 8 }}, try boxes(arena.allocator(), s, d.id("a_small"), true));
+    try expectBoxes(&.{.{ 2, 2, 48, 38 }}, try boxes(arena.allocator(), s, d.id("around_small"), true));
+    try testing.expectEqual(36 * 36 + 10 * 6, area(s, d.id("around_small")));
+    try expectBoxes(&.{.{ 0, 0, 40, 10 }}, try boxes(arena.allocator(), s, d.id("a_fits"), true));
+}
+
 test "a derived layer with nothing under it is empty rather than absent" {
     // Oracle: construct-from-answer. A derived layer over a layer the layout
     // does not draw is a layer with no polygons, never a missing layer.
@@ -655,6 +731,109 @@ test "a pass that keeps its layers' forms gives what each layer gives alone" {
     }
     try testing.expect(freed > 60);
     try testing.expect(freed_edges > 60);
+}
+
+test "beside a slanted edge a boolean reads the drawn layer" {
+    // Oracle: as the test below. `p` is a frame whose bottom is drawn as two
+    // boxes: the hole's ring starts at the cut between them, which the
+    // merged form no longer has.
+    var d: Deck = try .init(merged_or_drawn_deck);
+    defer d.deinit();
+    var stores: [2]GeometryStore = @splat(.empty);
+    defer for (&stores) |*s| s.deinit(gpa);
+    for (&stores) |*store| {
+        var builder: geom.GeometryStoreBuilder = .empty;
+        defer builder.deinit(gpa);
+        for ([_][4]i64{ .{ 0, 0, 40, 10 }, .{ 40, 0, 80, 10 }, .{ 0, 10, 10, 50 }, .{ 70, 10, 80, 50 }, .{ 0, 50, 80, 60 } }) |b| {
+            _ = try builder.push(gpa, d.id("p"), &.{ b[0], b[2], b[2], b[0] }, &.{ b[1], b[1], b[3], b[3] });
+        }
+        _ = try builder.push(gpa, d.id("q"), &.{ 0, 5, 5, 0 }, &.{ 0, 0, 5, 5 });
+        _ = try builder.push(gpa, d.id("slant"), &.{ 200, 220, 240, 220 }, &.{ 0, 0, 20, 20 });
+        var perm: std.ArrayList(u32) = .empty;
+        defer perm.deinit(gpa);
+        try builder.finish(gpa, @intCast(d.deck.layers.len()), store, &perm);
+    }
+    try expectAsAlone(&d, &stores);
+}
+
+test "a boolean reads a merged layer as it reads the drawn one" {
+    // Oracle: the same layer derived alone, from the drawn shapes: ring for
+    // ring, first vertex and all. The first two steps merge `p` and `q`, the
+    // last two keep them until then, so every boolean between reads what the
+    // pass kept. The shapes have more than one way to be drawn, or to be
+    // walked: boxes that meet at a corner or lie on each other, a box twice,
+    // a hole at a concave corner of its outer, a ring through one point
+    // twice, and rings that cross or lie on themselves as a reader retraces
+    // them.
+    var d: Deck = try .init(merged_or_drawn_deck);
+    defer d.deinit();
+    const layers = &d.deck.layers;
+    const Drawn = struct { []const i64, []const i64 };
+    const odd = [_]Drawn{
+        // A hole whose corner is the L's concave one.
+        .{ &.{ 0, 60, 60, 30, 30, 0 }, &.{ 0, 0, 30, 30, 60, 60 } },
+        .{ &.{ 10, 10, 30, 30 }, &.{ 10, 30, 30, 10 } },
+        // Two squares walked as one ring through their corner.
+        .{ &.{ 100, 120, 120, 140, 140, 120, 120, 100 }, &.{ 0, 0, 20, 20, 40, 40, 20, 20 } },
+    };
+    const retraced = [_]Drawn{
+        // A square with a hole, drawn with a slit to it.
+        .{ &.{ 0, 0, 10, 10, 40, 40, 0, 0, 50, 50 }, &.{ 100, 130, 130, 110, 110, 130, 130, 150, 150, 100 } },
+        // Two arms that cross.
+        .{ &.{ 100, 160, 160, 120, 120, 140, 140, 100 }, &.{ 100, 100, 140, 140, 80, 80, 120, 120 } },
+    };
+    for (0..80) |seed| {
+        var rng: testgen.Rng = .init(seed);
+        var stores: [2]GeometryStore = @splat(.empty);
+        defer for (&stores) |*s| s.deinit(gpa);
+        for (&stores) |*store| {
+            rng = .init(seed);
+            var builder: geom.GeometryStoreBuilder = .empty;
+            defer builder.deinit(gpa);
+            for ([_][]const u8{ "p", "q" }) |name| {
+                const id = d.id(name);
+                const dx: i64 = @intCast(10 * rng.below(8));
+                const dy: i64 = @intCast(10 * rng.below(8));
+                for (odd) |ring| {
+                    var xs: [10]i64 = undefined;
+                    var ys: [10]i64 = undefined;
+                    const n = ring[0].len;
+                    for (xs[0..n], ys[0..n], ring[0], ring[1]) |*x, *y, rx, ry| {
+                        x.* = rx + dx;
+                        y.* = ry + dy;
+                    }
+                    _ = try builder.push(gpa, id, xs[0..n], ys[0..n]);
+                }
+                for (retraced) |ring| {
+                    var rings: geom.boolean.Rings = .{};
+                    defer rings.deinit(gpa);
+                    try geom.boolean.canonicalRingsInto(gpa, ring[0], ring[1], &rings);
+                    for (0..rings.count()) |k| {
+                        const lo, const hi = rings.range(k);
+                        _ = try builder.push(gpa, id, rings.xs.items[lo..hi], rings.ys.items[lo..hi]);
+                    }
+                }
+                for (0..8) |_| {
+                    const x: i64 = @intCast(200 + 10 * rng.below(12));
+                    const y: i64 = @intCast(10 * rng.below(12));
+                    const w: i64 = @intCast(10 * (1 + rng.below(4)));
+                    const h: i64 = @intCast(10 * (1 + rng.below(4)));
+                    for (0..1 + rng.below(2)) |_| _ = try builder.push(gpa, id, &.{ x, x + w, x + w, x }, &.{ y, y, y + h, y + h });
+                }
+            }
+            for (0..10) |_| {
+                const x: i64 = @intCast(5 * rng.below(60));
+                const y: i64 = @intCast(5 * rng.below(30));
+                const w: i64 = @intCast(10 * (1 + rng.below(4)));
+                _ = try builder.push(gpa, d.id("slant"), &.{ x, x + w, x + w + 20, x + 20 }, &.{ y, y, y + 20, y + 20 });
+            }
+            var perm: std.ArrayList(u32) = .empty;
+            defer perm.deinit(gpa);
+            try builder.finish(gpa, @intCast(layers.len()), store, &perm);
+        }
+        errdefer std.debug.print("seed {d}\n", .{seed});
+        try expectAsAlone(&d, &stores);
+    }
 }
 
 test "a chain of edge steps holds as much memory however long it is" {
