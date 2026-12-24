@@ -128,7 +128,7 @@ test "a shipped deck's MIM couples its plates once: in its card, not in the netw
     // the device, by hand from the deck's rows: TOP over BOT is 60 um^2, all of
     // it in the MIM. TOP's fringe on the side toward W lands within 2 um, the
     // gap, and the fraction atan(1/d) / atan(2/d) of it within the MIM's 1 um,
-    // some 85 %; that side is under a third of TOP's outline and has W to
+    // 87 and 74 %; that side is under a third of TOP's outline and has W to
     // share with, so 65 to 90 % of the fringe is left. W's couplings and
     // every ground C are those they have with no MIM.
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -141,8 +141,7 @@ test "a shipped deck's MIM couples its plates once: in its card, not in the netw
         try testing.expectEqual(1, with.extracted.devices.len());
         const plate = p.ff(60);
         const fringe = between(&without, "TOP", "BOT") - plate;
-        // ihp_sg13g2 states no fringe, so none is left.
-        try testing.expect(if (std.mem.eql(u8, p.marker, "mim")) @abs(fringe) < 1e-9 else fringe > 0);
+        try testing.expect(fringe > 0);
         const left = between(&with, "TOP", "BOT");
         try testing.expect(left <= fringe * 0.9 + 1e-9 and left >= fringe * 0.65 - 1e-9);
         for ([_][2][]const u8{ .{ "W", "BOT" }, .{ "W", "TOP" }, .{ "TOP", "TOP" }, .{ "BOT", "BOT" }, .{ "W", "W" } }) |pair| {
