@@ -566,6 +566,9 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
         try loadHierarchy(arena, &lib, asked, out);
     }
     out.library = lib;
+    // Naming respells the deck's lists; a run ERC sends back to the flat
+    // store names again, from the deck's own.
+    const stated = out.deck.deck.lvs;
     if (out.hierarchy) |*hs| if (inputs.netlist.case == .insensitive) {
         var labels: std.ArrayList(ingest.provenance.PlacedLabel) = .empty;
         for (hs.roots.items) |root| try hier_lvs.topLabelsInto(arena, &lib, root, &out.deck.deck.layers, &labels);
@@ -574,6 +577,7 @@ fn finish(gpa: Allocator, arena: Allocator, io: std.Io, dir: std.Io.Dir, inputs:
     if (out.hierarchy != null and inputs.request != null and inputs.request.?.erc) try ercCellsInto(arena, out);
     if (out.hierarchy == null) {
         // Flatten, derive, black boxes, labels.
+        out.deck.deck.lvs = stated;
         diag.* = .{ .stage = .layout, .path = inputs.layout };
         const layers = &out.deck.deck.layers;
         // The boxes first: flattening records the rows each one draws.
