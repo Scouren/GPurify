@@ -270,9 +270,11 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
     const strings = &ran.loaded.strings;
     const o = ran.outputs;
     // What can refuse, before the first byte: the deck's report lines (a
-    // few per cluster or pair, held), the JSON values, a netlist (held whole).
+    // few per cluster or pair, held), the JSON values, a netlist (written to
+    // nowhere first).
     var held: Writer.Allocating = .init(arena);
     const text = &held.writer;
+    var netlist: parasitics.Text = undefined;
     switch (cli_.format) {
         .text => {
             var why: []const u8 = "";
@@ -290,7 +292,7 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
         },
         .spef, .dspf, .spice, .gpdb => {
             const request: parasitics.Request = .{ .io = env.io, .dir = env.dir, .format = cli_.format, .output = cli_.output, .triplet = cli_.triplet, .inputs = inputs, .tool_version = tool_version };
-            try parasitics.write(arena, request, .{ .loaded = ran.loaded, .extracted = ran.extracted.?, .outputs = ran.outputs }, text, err);
+            try parasitics.prepareInto(env.gpa, arena, request, .{ .loaded = ran.loaded, .extracted = ran.extracted.?, .outputs = ran.outputs }, &netlist, err);
         },
         .rail => {
             var why: []const u8 = "";
@@ -324,7 +326,8 @@ fn render(env: Env, arena: Allocator, cli_: *const args.Cli, out: *Writer, err: 
             error.Unrepresentable => unreachable,
             error.WriteFailed => return error.WriteFailed,
         },
-        .spef, .dspf, .spice, .gpdb, .rail => try out.writeAll(held.written()),
+        .spef, .dspf, .spice, .gpdb => try netlist.writeTo(env.gpa, out, err),
+        .rail => try out.writeAll(held.written()),
     }
     return ran.summary;
 }

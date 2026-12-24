@@ -349,8 +349,10 @@ Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extr
 and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates
 in 662 ms, past the route cap.
 
-The report goes to standard output. GPurify builds the whole report before writing its first
-byte, so a run that fails leaves standard output empty.
+The report goes to standard output. GPurify makes every refusal before writing its first byte, so
+a run that is refused leaves standard output empty. A netlist's text (`--format spef`, `dspf`,
+`spice` and `gpdb`, and the files of `-o`) is not held in memory: it is written once to nowhere,
+which finds what a writer refuses, and then to its place.
 
 Standard error carries:
 
@@ -373,7 +375,8 @@ A run that cannot finish exits 1 and says why in one `error:` line on
 standard error, `error: out of memory: <stage>` when it ran out of memory,
 where the stage is `load`, `layers` (the derived layers), `nets`, `DRC`,
 `ERC`, `LVS`, `PEX` or `report`. It prints no part of a report, unless
-standard output itself fails. Each file it was to write is whole, or the
+standard output itself fails or memory runs out while a netlist is on its
+way there: only the exit code then tells the part from a whole one. Each file it was to write is whole, or the
 one that was there before, or not there: a file is written under a
 temporary name in the same directory and renamed at the end, with the
 permissions of the file it replaces; a write-protected file is an error and

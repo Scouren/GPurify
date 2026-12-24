@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A netlist (`--format spef`, `dspf` or `spice`) goes to its file as it is made and is no longer held whole in memory. A refusal still comes before the first byte, and a write that fails leaves the old file. The memory in use while a 139 MB SPEF is written goes from 1,089 to 954 MB; where extraction needs more than that, the peak of the run stays.
 - ERC `conditional_tie` finds each shape's neighbours, and the nearest well to them, through an index. ERC of a routed gf180mcu block with 68,000 transistor pairs, which had not finished after 20 minutes in that rule, takes 80 s of CPU time and 996 MB.
 - A flat DRC of a layout of a million drawn vertices or more makes its derived layers a group of rules at a time. Peak memory of a routed gf180mcu block with 68,000 transistor pairs goes from 1,957 to 1,231 MB on one thread and from 2,152 to 1,758 MB on four, and CPU time on one thread from 216 to 240 s. The report does not change (docs/src/explanation/scale.md).
 - A layer's drawn shapes are freed once its merged ones are kept, and `and`, `or` and `not` read the merged ones. Peak memory of a flat DRC, one thread, of a routed gf180mcu block with 68,000 transistor pairs goes from 2,143 to 1,957 MB. No finding changes.
