@@ -99,6 +99,7 @@ EF.21	gpurify	efuse	fail	EF.04a	-496277 542475 -481337 550735	the PLFUSE is draw
 EF.21	gpurify	efuse	fail	EF.04a	-585977 542475 -571037 550735	the PLFUSE is drawn 5 nm off its fuse; the manual backs ours; EF.04a flags it too, on both sides
 ESD.4b	gpurify	esd	fail	ESD.2	-57335 262294 -56246 265480	the overlap drawn is 438 nm against 450 nm; [KL] reads only edges that face; the manual backs ours; ESD.2 flags it too, on both sides
 ESD.4b	gpurify	esd	pass	ESD.2	-70677 277377 -40988 298277	the overlap drawn is 438 nm against 450 nm; [KL] reads only edges that face; the manual backs ours
+ESD.8	gpurify	esd	fail	ESD.7	-47966 113978 -43214 116434	ESD abuts NPLUS: spacing 0 to ours; the foundry's `.polygons` drops an edge pair with no area between
 HRES.10	gpurify	hres	fail	HRES.9	-224224 498659 -220664 503219	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours; HRES.9 flags it too, on both sides
 HRES.10	gpurify	hres	fail	HRES.9	-243894 498566 -240344 503126	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours; HRES.9 flags it too, on both sides
 HRES.10	gpurify	rules	fail	HRES.1	1456560 396010 1551051 413010	P+ covers the whole SAB, far over 0.1 um; [KL] misses a width that far over; the manual backs ours
@@ -146,6 +147,7 @@ LPW.2b	gpurify	rules	fail	LPW.2a_LV	316500 2290941 329500 2303941	two unnetted s
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	368500 2290941 381500 2303941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	420500 2290941 433500 2303941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
 LPW.2b	gpurify	rules	fail	LPW.2a_LV	472500 2290941 485500 2300941	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
+LPW.2b	gpurify	rules	fail	S.DF.7_MV	771629 4759606 876283 4775286	two unnetted shapes: ours names the same-net row, [KL] the other; both flag the pair; the manual does not say
 MC.2	foundry	mcell	fail	MC.4	-271623 231836 -270873 233234	one finding per figure: its narrowest gap lies in the structure beside this one; both flag the figure; MC.4 flags it too, on both sides
 MDN.10c	foundry	ldnmos	fail	MDN.6	-3687357 3734304 -3670837 3753144	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours; MDN.6 flags it too, on both sides
 MDN.10c	foundry	ldnmos	fail	MDN.6a	-3370426 3705464 -3353906 3724304	Dualgate or the marker ends across the device, and [KL] measures to that cut; as drawn Poly2 goes 200 nm past COMP, the limit; the manual backs ours; MDN.6a flags it too, on both sides
@@ -377,6 +379,8 @@ SB.9	gpurify	rules	fail	HRES.1	358500 2598941 371500 2611941	SAB flush with Poly
 SB.9	gpurify	rules	fail	HRES.1	410500 2598941 423500 2608941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
 SB.9	gpurify	rules	fail	HRES.1	51500 2598941 59500 2611941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
 SB.9	gpurify	rules	fail	HRES.1	98500 2598941 111500 2609941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	PP.7	347330 4759606 350164 4763258	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
+SB.9	gpurify	rules	fail	PRES.6	389164 4759606 392429 4763341	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
 SB.9	gpurify	rules	pass	HRES.1	1433765 2536941 1446765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
 SB.9	gpurify	rules	pass	HRES.1	1485765 2536941 1498765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
 SB.9	gpurify	rules	pass	HRES.1	1537765 2536941 1550765 2549941	SAB flush with Poly2, 0 nm; [KL] drops a pair of edges with no area between them; the manual backs ours
