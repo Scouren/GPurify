@@ -149,7 +149,9 @@ fn reportOf(a: Allocator, r: *const gpurify.Run) !Ran {
     for (0..o.violations.len()) |row| if (o.violations.markerOf(@intCast(row))) |m| try w.print("{any}\n", .{m});
     // The waiver file, whose lines name nets and devices by the shapes.
     var keys: gpurify.waiver_keys.Keys = .{ .loaded = &r.loaded, .extracted = &r.extracted };
-    try w.print("{d} without a name\n", .{try gpurify.waiver_keys.writeLines(w, a, &keys, &o.violations)});
+    const left = try gpurify.waiver_keys.writeLines(w, a, &keys, &o.violations);
+    try w.print("{d} without a name, {d} of no rule line\n", .{ left.unnamed, left.unruled });
+    for (left.rules) |rule| try w.print("no rule line: {s}\n", .{rule});
     const header: gpurify.@"export".Header = .{ .tool_version = "test", .deck_path = "deck", .layout_path = "layout" };
     var json: std.Io.Writer.Allocating = .init(a);
     try gpurify.@"export".json.writeReport(&json.writer, &header, &r.loaded.strings, layers, r.loaded.grid, &o.violations, &o.waived, o.runs.items, o.run_domain.items, o.refusals.items, r.summary);
