@@ -93,6 +93,7 @@ fn publish(gpa: Allocator, p: *Partition, split: u32) Allocator.Error!void {
     p.ref_first.clearRetainingCapacity();
     try p.ref_first.appendNTimes(gpa, no_net, p.start.items.len);
     for (p.class.items[split..], split..) |class, node| {
+        if (class == part.no_class) continue;
         p.ref_first.items[class] = @min(p.ref_first.items[class], @as(u32, @intCast(node)) - split);
     }
     p.layout_class.clearRetainingCapacity();

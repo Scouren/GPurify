@@ -25,6 +25,7 @@ const no_net = graph.no_net;
 const ParamNames = @import("reduce/root.zig").law.ParamNames;
 const bound = @import("controls.zig").bound;
 const Partition = @import("refine/root.zig").partition.Partition;
+const no_class = @import("refine/root.zig").partition.no_class;
 const verdict = @import("verdict.zig");
 const Verdict = verdict.Verdict;
 const Discrepancy = verdict.Discrepancy;
@@ -79,6 +80,7 @@ pub fn interpretInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
     @memset(ref_mate, unpaired);
     // Classes holding exactly one node per side, ascending by layout node.
     for (partition.layout_class.items, 0..) |class, node| {
+        if (class == no_class) continue;
         if (partition.layout_tally.items[class] != 1 or partition.ref_tally.items[class] != 1) continue;
         const mate = partition.ref_first.items[class];
         // Classes seed devices apart from nets and only ever split.

@@ -73,6 +73,7 @@ test {
     _ = @import("check/lvs/filters.zig");
     _ = @import("check/lvs/near_error.zig");
     _ = @import("check/lvs/certificate.zig");
+    _ = @import("check/lvs/idle_nets.zig");
     _ = @import("check/lvs/order.zig");
     _ = @import("check/lvs/sizes.zig");
     _ = @import("check/lvs/stacks.zig");

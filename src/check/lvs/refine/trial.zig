@@ -121,14 +121,16 @@ pub fn agreed(p: *const Partition, sides: Sides, tolerance: f64) bool {
 /// a symmetry only a tie-break resolves.
 pub fn stalled(p: *const Partition, node: u32) bool {
     const class = p.class.items[node];
+    if (class == part.no_class) return false;
     const layout = p.layout_size.items[class];
     return layout >= 2 and p.size.items[class] == 2 * layout;
 }
 
 /// A layout node's class can never stall again: paired one to one, or
-/// holding no reference node.
+/// holding no reference node, or it is in none.
 pub fn settled(p: *const Partition, node: u32) bool {
     const class = p.class.items[node];
+    if (class == part.no_class) return true;
     const layout = p.layout_size.items[class];
     return p.size.items[class] == layout or (layout == 1 and p.size.items[class] == 2);
 }

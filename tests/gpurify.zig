@@ -146,6 +146,7 @@ test {
     _ = @import("gpurify/lvs_lde.zig");
     _ = @import("gpurify/lvs_rows.zig");
     _ = @import("gpurify/lvs_report.zig");
+    _ = @import("gpurify/lvs_idle.zig");
     _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
     _ = @import("gpurify/lvs_named.zig");
