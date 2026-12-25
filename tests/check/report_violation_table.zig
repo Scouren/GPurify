@@ -483,6 +483,39 @@ test "every row's labels and place, set in any order and some replaced, survive 
     }
 }
 
+test "an LVS difference follows its row through the sort, extend and truncate" {
+    // Oracle: model, as for the labels: a random half of the rows are about
+    // a parameter numbered as the row's own `measured`, its place in the
+    // corpus, and stay so; the rest are about none.
+    const rows = orderedCorpus();
+    var rng = Rng.init(0xd1ff);
+    for (0..8) |_| {
+        var shuffled = rows;
+        rng.shuffle(Violation, &shuffled);
+        var table = try tableOf(&shuffled);
+        defer table.deinit(gpa);
+        var model: [rows.len]?report.Difference = @splat(null);
+        for (&shuffled, 0..) |*row, at| {
+            if (rng.below(2) == 0) continue;
+            const id: usize = @intCast(row.measured.exact());
+            model[id] = .{ .what = .{ .param = @fromBackingInt(@as(u32, @intCast(id))) } };
+            try table.differences.append(gpa, @intCast(at), model[id].?);
+        }
+        try table.sortCanonical(gpa);
+        var twice: Violations = .{};
+        defer twice.deinit(gpa);
+        for (0..table.len()) |r| try twice.pushRow(gpa, &table, @intCast(r));
+        try twice.extend(gpa, &table);
+        for ([_]*const Violations{ &table, &twice }) |t| for (0..t.len()) |r| {
+            const id: usize = @intCast(t.get(@intCast(r)).measured.exact());
+            const got: ?report.Difference = if (t.differences.of(@intCast(r))) |x| x.* else null;
+            try testing.expectEqualDeep(model[id], got);
+        };
+        twice.truncate(rows.len);
+        try testing.expectEqualSlices(u32, table.differences.row.items, twice.differences.row.items);
+    }
+}
+
 test "placed rows of one rule list short by short, route by route, step by step" {
     // Oracle: model. Steps of two shorts' routes pushed shuffled, each at a
     // random point, sort to the order a nested loop over (short, route,

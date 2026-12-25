@@ -18,6 +18,8 @@ const geom = @import("geom");
 const StrId = geom.StrId;
 const NetId = @import("../topology/net.zig").NetId;
 const DeviceId = @import("../topology/device.zig").DeviceId;
+const conductsOn = @import("../topology/ends.zig").conductsOn;
+const currentNets = @import("../topology/ends.zig").currentNets;
 const Design = @import("head.zig").Design;
 const IntentMap = @import("facts.zig").IntentMap;
 
@@ -67,8 +69,8 @@ pub fn clampReachInto(gpa: Allocator, design: Design, intent: *const IntentMap, 
         try walk.reached.append(gpa, net);
         for (devices.devicesOn(net)) |d| {
             const model = devices.model.items[@backingInt(d)];
-            if (std.mem.indexOfScalar(StrId, clamps, model) == null or !reverseBiased(design, intent, d)) continue;
-            for (devices.terminalsOf(d).nets) |next| {
+            if (std.mem.indexOfScalar(StrId, clamps, model) == null or !conductsOn(devices, d, net) or !reverseBiased(design, intent, d)) continue;
+            for (currentNets(devices, d)) |next| {
                 if (next == .none or walk.seen.items[@backingInt(next)]) continue;
                 walk.seen.items[@backingInt(next)] = true;
                 try walk.stack.append(gpa, next);

@@ -448,7 +448,7 @@ That moves Ant.h per cell and Ant.i and Gat.f off the flat layout's numbers.
 | ihp_sg13g2 | 418 | 209 (50%) | 227 (54%) | 339 (81%) | 343 (82%) | 343 (82%) | 350 (84%) | 361 (86%) | 365 (87%) | 365 (87%) | 366 (88%) | 114 | 0 | 21 | 31 | 0 |
 | sky130 | 265 | 113 (43%) | 136 (51%) | 224 (85%) | 240 (91%) | 240 (91%) | 243 (92%) | 243 (92%) | 243 (92%) | 249 (94%) | 249 (94%) | 88 | 0 | 7 | 9 | 0 |
 
-sky130 has since grown to 375 rules: 344 (92%) run cell by cell, none by flat numbers, and 31 run
+sky130 has since grown to 379 rules: 348 (92%) run cell by cell, none by flat numbers, and 31 run
 flat (7 flat kinds on drawn layers, 16 on a derived layer, and 8 local kinds on a derived layer
 not computed per cell: by an edge's length, by boxes on edges and by cell placements). The table and the
 counts below are from before.
@@ -507,6 +507,48 @@ parses). A results database, heat map or layer dump is written under a temporary
 into place. The findings themselves are still held whole until the run ends: waivers, selection,
 `--area` and clustering read the whole findings table, and nothing hands the report a rule's
 findings as the rule finishes.
+
+## A few rules at a time
+
+A foundry deck makes hundreds of derived layers, and most serve one or two rules. A flat DRC of a
+layout of a million drawn vertices or more therefore runs its rules in four groups. Each group's layers
+are made from the drawn ones, its rules run, and the layers are dropped before the next group's are
+made. A layer two groups read is made twice. The report is the same, byte for byte.
+
+Where the groups are cut depends on the deck and the layout alone: deck order, at equal shares of
+the derived layers the rules read. The last group also holds what the rest of the run reads: every
+rule that reads nets, the `measure` rules, the waiver layers, and all that ERC, LVS and PEX read.
+
+Flat DRC of routed blocks with the shipped decks, one thread, on 24 December 2026, with other work
+running (load average 1.3 to 16.7). The CPU times include that load's noise.
+
+| Block | Drawn vertices | Peak, one group | Peak, four groups | CPU, one group | CPU, four groups |
+|---|---:|---:|---:|---:|---:|
+| gf180mcu, 68,000 transistor pairs | 7.35 million | 1,957 MB | 1,231 MB | 216 s | 240 s |
+| gf180mcu, a 400 um window of it | 1.96 million | 543 MB | 352 MB | 45 s | 52 s |
+| ihp_sg13g2, 30,083 cells | 1.97 million | 420 MB | 319 MB | 30 s | 30 s |
+| sky130, a quarter of a chip | 1.98 million | 357 MB | 240 MB | 18 s | 21 s |
+| sky130, a routed block | 2.21 million | 394 MB | 262 MB | 18 s | 20 s |
+
+On four threads the first block's peak goes from 2,152 to 1,758 MB: more rules hold their own memory
+at once.
+
+These runs keep one group:
+
+- a DRC cell by cell or in tiles (`--hierarchy hierarchical`, `--tile`), which reads the flat layout
+  for a few rules or not at all;
+- `--early-rules` and `--incremental`, which read every layer's shapes after the layout is loaded;
+- each DRC check of `gpurify serve`, which keeps such a state;
+- `--checkpoint` and `--resume`, whose units are stored after it;
+- a deck with stages, where a stage waits for the one before it;
+- a deck with a `waive <rule> path` line, which looks up the shapes of a finding, and one built in
+  code with custom rules, which may read any layer.
+
+A run that keeps or reads a state pays for it in memory: it needs what the table gives for one
+group, and the state on top, which is not in the table.
+
+If a group runs out of memory, what the groups found is dropped and the run goes on in one group,
+so it stops where a run without groups stops, with the same message.
 
 ## The early subset
 

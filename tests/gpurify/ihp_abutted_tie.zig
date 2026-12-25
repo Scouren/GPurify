@@ -28,6 +28,8 @@ const Case = struct {
     rects: []const Rect = &.{},
     texts: []const Text = &.{},
     one_net: bool,
+    /// The marker and text make the tie a tap device, which LVS names.
+    tap: bool = false,
 };
 
 // ---- private ----
@@ -63,6 +65,10 @@ fn verdict(a: Allocator, dir: std.Io.Dir, case: Case) !bool {
     const traced = r.outputs.lvs.?;
     // One transistor is read whatever the source reaches.
     try testing.expectEqual(1, traced.layout_row.items.len);
+    const named = for (r.outputs.runs.items) |x| {
+        if (std.mem.eql(u8, r.loaded.strings.resolve(x.rule), "tap.unrecognised")) break x.outcome == .refused;
+    } else false;
+    try testing.expectEqual(case.tap, named);
     return traced.verdict == .match;
 }
 
@@ -85,8 +91,8 @@ test "an abutted tie is one net with its source, and a grid step or a blocked sa
         .{ .pfet = true, .rects = &apart_n, .one_net = false },
         .{ .pfet = false, .rects = &.{.{ 99, 31, .{ -50, -50, 400, 1050 } }}, .one_net = false },
         .{ .pfet = true, .rects = &.{.{ 99, 31, .{ -50, -50, 400, 1050 } }}, .one_net = false },
-        .{ .pfet = false, .rects = &.{.{ 40, 0, .{ -50, -50, 400, 1050 } }}, .texts = &.{.{ 63, 0, 200, 900, "SUB!" }}, .one_net = false },
-        .{ .pfet = true, .texts = &.{.{ 63, 0, 200, 900, "well" }}, .one_net = false },
+        .{ .pfet = false, .rects = &.{.{ 40, 0, .{ -50, -50, 400, 1050 } }}, .texts = &.{.{ 63, 0, 200, 900, "SUB!" }}, .one_net = false, .tap = true },
+        .{ .pfet = true, .texts = &.{.{ 63, 0, 200, 900, "well" }}, .one_net = false, .tap = true },
         // The substrate marker with another text is no ptap1 device.
         .{ .pfet = false, .rects = &.{.{ 40, 0, .{ -50, -50, 400, 1050 } }}, .texts = &.{.{ 63, 0, 200, 900, "core" }}, .one_net = true },
     };

@@ -700,6 +700,10 @@ pub const DeviceGeometry = enum(u8) {
     /// between its two terminals' faces, each right-angle bend counted as
     /// the row's `corner` squares, `w` the mean face (catalog LVS-061).
     path,
+    /// `measure folds`, a `resistor` only: a body folded back and forth as a
+    /// PDK's serpentine cell draws it: `l` one run to the turn's far side, `b` the folds,
+    /// `ps` the gap between two runs, `w` the mean face (catalog LVS-061).
+    folds,
     /// `measure plate`, a `capacitor` only: `w` and `l` the plate's sides,
     /// shorter first, where the marker is a rectangle (catalog LVS-062).
     plate,
@@ -803,6 +807,10 @@ pub const LvsControls = struct {
     /// stating `LEF58_MUSTJOINALLPORTS` must lie on one layout net
     /// (`lvs.must_join`, catalog LVS-002; report id L01).
     must_join_all_ports: bool = false,
+    /// The run reads net names without case (`--case insensitive`): the name
+    /// patterns here and in the deck's `.nets(...)` layers match so. Written
+    /// by the run's load, which respells the names themselves (`NetNames`).
+    any_case: bool = false,
     /// The names a colon label gave, ascending, each once: written by the
     /// run's load from the layout's labels, empty without `virtual_colon`.
     colon_names: []const StrId = &.{},
@@ -1020,7 +1028,7 @@ pub fn absoluteUnit(param: []const u8) ?AbsoluteUnit {
         .{ &.{"r"}, .{ .unit = "ohm", .to_si = 1.0 } },
         .{ &.{"c"}, .{ .unit = "aF", .to_si = 1e-18 } },
         .{ &.{"ind"}, .{ .unit = "nH", .to_si = 1e-9 } },
-        .{ &.{ "m", "nf", "nfin" }, .{ .unit = "", .to_si = 1.0 } },
+        .{ &.{ "m", "nf", "nfin", "b" }, .{ .unit = "", .to_si = 1.0 } },
     };
     for (table) |row| for (row[0]) |p| if (std.mem.eql(u8, p, param)) return row[1];
     return null;

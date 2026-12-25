@@ -142,8 +142,8 @@ ESD.3a	ESD.3a	ESD.3a	agrees
 ESD.4b	ESD.4b	ESD.4b	differs	on structures of other checks only (cross.tsv)
 ESD.5a	ESD.5a	ESD.5a	agrees	
 ESD.5b	ESD.5b	ESD.5b	agrees	
-ESD.8	ESD.8	ESD.8	agrees	
-CO.1 CO.1.corner CO.1.spur	CO.1	CO.1	agrees	
+ESD.8	ESD.8	ESD.8	differs	an implant that abuts ESD is at spacing 0 to GPurify, as the manual's 0.3 um reads (on ESD.7's own structure, cross.tsv); the foundry's `.polygons` drops an edge pair with no area between.
+CO.1 CO.1.corner CO.1.edge	CO.1	CO.1	agrees	
 CO.2a CO.2a.corner	CO.2a	CO.2a	agrees	
 CO.2b	CO.2b	CO.2b	agrees	
 CO.3	CO.3	CO.3	differs	on structures of other checks only (cross.tsv)
@@ -153,46 +153,46 @@ CO.7	CO.7	CO.7	differs	on structures of other checks only (cross.tsv)
 CO.8	CO.8	CO.8	differs	on structures of other checks only (cross.tsv)
 M1.1	M1.1	M1.1	agrees	
 M1.2a M1.2a.notch M1.2a.corner	M1.2a	M1.2a	agrees	
-M1.2b M1.2b.diag M1.2b.diag2	M1.2b	M1.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M1.2b.diag). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too (M1.2b.diag2); the manual, "space to wide metal", backs it.
+M1.2b M1.2b.notch	M1.2b	M1.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M1.2b.notch). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too, and as well where one strap joins the two, however far off, or the gap is a slot in one plate; the manual, "space to wide metal", backs it. A narrow finger folded back beside its own plate both flag.
 M1.3	M1.3	M1.3	agrees	
 M1.4	M1.4	M1.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M2.1	M2.1	M2.1	agrees	
 M2.2a M2.2a.notch M2.2a.corner	M2.2a	M2.2a	agrees	
-M2.2b M2.2b.diag M2.2b.diag2	M2.2b	M2.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M2.2b.diag). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too (M2.2b.diag2); the manual, "space to wide metal", backs it.
+M2.2b M2.2b.notch	M2.2b	M2.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M2.2b.notch). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too, and as well where one strap joins the two, however far off, or the gap is a slot in one plate; the manual, "space to wide metal", backs it. A narrow finger folded back beside its own plate both flag.
 M2.3	M2.3	M2.3	agrees	
 M2.4	M2.4	M2.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M3.1	M3.1	M3.1	agrees	
 M3.2a M3.2a.notch M3.2a.corner	M3.2a	M3.2a	agrees	
-M3.2b M3.2b.diag M3.2b.diag2	M3.2b	M3.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M3.2b.diag). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too (M3.2b.diag2); the manual, "space to wide metal", backs it.
+M3.2b M3.2b.notch	M3.2b	M3.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M3.2b.notch). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too, and as well where one strap joins the two, however far off, or the gap is a slot in one plate; the manual, "space to wide metal", backs it. A narrow finger folded back beside its own plate both flag.
 M3.3	M3.3	M3.3	agrees	
 M3.4	M3.4	M3.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M4.1	M4.1	M4.1	agrees	
 M4.2a M4.2a.notch M4.2a.corner	M4.2a	M4.2a	agrees	
-M4.2b M4.2b.diag M4.2b.diag2	M4.2b	M4.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M4.2b.diag). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too (M4.2b.diag2); the manual, "space to wide metal", backs it.
+M4.2b M4.2b.notch	M4.2b	M4.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M4.2b.notch). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too, and as well where one strap joins the two, however far off, or the gap is a slot in one plate; the manual, "space to wide metal", backs it. A narrow finger folded back beside its own plate both flag.
 M4.3	M4.3	M4.3	agrees	
 M4.4	M4.4	M4.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 M5.1	M5.1	M5.1	agrees	
 M5.2a M5.2a.notch M5.2a.corner	M5.2a	M5.2a	agrees	
-M5.2b M5.2b.diag M5.2b.diag2	M5.2b	M5.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M5.2b.diag). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too (M5.2b.diag2); the manual, "space to wide metal", backs it.
+M5.2b M5.2b.notch	M5.2b	M5.2b	differs	The foundry deck misses its own two fail structures, a 45-degree square 10.05 um across (wide by the rule text's "length & width > 10um") beside a small shape: its one-axis sizing of wide metal, sized(-5um, 0).sized(0, -5um), shrinks a 45-degree shape twice and finds nothing. GPurify flags both (M5.2b.notch). Nor does it find two plates over 10 um wide under 300 nm apart: each is in both layers of its separation check, and the plates shield each other (with `transparent` KLayout flags them). GPurify flags them, by their 45-degree sides too, and as well where one strap joins the two, however far off, or the gap is a slot in one plate; the manual, "space to wide metal", backs it. A narrow finger folded back beside its own plate both flag.
 M5.3	M5.3	M5.3	agrees	
 M5.4	M5.4	M5.4	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
-V1.1 V1.1.corner V1.1.spur	V1.1	V1.1	agrees	
+V1.1 V1.1.corner V1.1.edge	V1.1	V1.1	agrees	
 V1.2a V1.2a.corner	V1.2a	V1.2a	agrees	
 V1.2b	V1.2b	V1.2b	agrees	
 V1.4a	V1.4a	V1.4a	agrees	
-V2.1 V2.1.corner V2.1.spur	V2.1	V2.1	agrees	
+V2.1 V2.1.corner V2.1.edge	V2.1	V2.1	agrees	
 V2.2a V2.2a.corner	V2.2a	V2.2a	agrees	
 V2.2b	V2.2b	V2.2b	agrees	
 V2.4a	V2.4a	V2.4a	agrees	
-V3.1 V3.1.corner V3.1.spur	V3.1	V3.1	agrees	
+V3.1 V3.1.corner V3.1.edge	V3.1	V3.1	agrees	
 V3.2a V3.2a.corner	V3.2a	V3.2a	agrees	
 V3.2b	V3.2b	V3.2b	agrees	
 V3.4a	V3.4a	V3.4a	agrees	
-V4.1 V4.1.corner V4.1.spur	V4.1	V4.1	agrees	
+V4.1 V4.1.corner V4.1.edge	V4.1	V4.1	agrees	
 V4.2a V4.2a.corner	V4.2a	V4.2a	agrees	
 V4.2b	V4.2b	V4.2b	agrees	
 V4.4a	V4.4a	V4.4a	agrees	
-V5.1 V5.1.corner V5.1.spur	V5.1	V5.1	agrees	
+V5.1 V5.1.corner V5.1.edge	V5.1	V5.1	agrees	
 V5.2a V5.2a.corner	V5.2a	V5.2a	agrees	
 V5.2b	V5.2b	V5.2b	agrees	
 V5.4a	V5.4a	V5.4a	agrees	
@@ -202,7 +202,7 @@ V4.3b	V4.3b	V4.3b	agrees
 V5.3b	V5.3b	V5.3b	agrees	
 MT.1	MT.1	MT.1	differs	on structures of other checks only (cross.tsv)
 MT.2a MT.2a.notch MT.2a.corner	MT.2a	MT.2a	differs	on structures of other checks only (cross.tsv)
-MT.2b	MT.2b	MT.2b	agrees	
+MT.2b MT.2b.notch	MT.2b	MT.2b	differs	The foundry deck takes a shape for wide MetalTop only when it has no edge under 10.005 um, so a plate with a strap, a stub or a jog is none to it, and a gap closed by one shape is never measured. GPurify takes the part of a shape over 10 um wide, as Mn.2b is; the manual, "Space between wide (length & width > 10um) MetalTop", backs it.
 MT.3	MT.3	MT.3	differs	The density unit structures' die is their 2/222 or 3/222 marker box, which the foundry's extent counts and GPurify's die (the deck's drawn layers) does not: a 13.99 % fail reads 100 %.
 MT.4	MT.4	MT.4	agrees	
 MIMTM.1	MIMTM.1	MIMTM.1	agrees	
@@ -392,14 +392,14 @@ GR.4_M1 GR.4_M2 GR.4_M3 GR.4_M4 GR.4_M5 GR.4_M6	GR.4	GR.4	agrees
 GR.6	GR.6	GR.6	agrees	
 HRES.10 HRES.10.out	HRES.10	HRES.10	differs	on structures of other checks only (cross.tsv)
 HRES.12a	HRES.12a	HRES.12a	agrees	
-HRES.12b HRES.12b.big	HRES.12b	HRES.12b	agrees	
+HRES.12b HRES.12b.big HRES.12b.corner	HRES.12b	HRES.12b	agrees	
 HRES.9 HRES.9.on HRES.9.hole HRES.9.end	HRES.9	HRES.9	agrees	
 LPW.2a_3.3V	LPW.2a_LV	LPW.2a_LV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 LPW.2a_5V LPW.2a_5V.mixed	LPW.2a_MV	LPW.2a_MV	differs	A definition: two shapes meeting only at a corner (the fd_pv Singular fail) are one figure on one net to GPurify, so no pair on different nets is left; the structure is flagged by LPW.2b.corner. The foundry's KLayout space reads them as two shapes 0 apart.
 LPW.5	LPW.5	LPW.5	agrees	
 LRES.6	LRES.6	LRES.6	agrees	
 LRES.9a	LRES.9a	LRES.9a	agrees	
-LRES.9b LRES.9b.big	LRES.9b	LRES.9b	agrees	
+LRES.9b LRES.9b.big LRES.9b.corner	LRES.9b	LRES.9b	agrees	
 LVS_BJT.1	LVS_BJT.1	LVS_BJT.1	agrees	
 MC.1	MC.1	MC.1	agrees	
 MC.2 MC.2.notch MC.2.corner	MC.2	MC.2	differs	on structures of other checks only (cross.tsv)
@@ -597,7 +597,7 @@ PP.5dii	PP.5dii	PP.5dii	differs	One pass structure of the unit layout has an PPL
 PP.6	PP.6	PP.6	agrees	
 PRES.6	PRES.6	PRES.6	agrees	
 PRES.9a	PRES.9a	PRES.9a	agrees	
-PRES.9b PRES.9b.big	PRES.9b	PRES.9b	agrees	
+PRES.9b PRES.9b.big PRES.9b.corner	PRES.9b	PRES.9b	agrees	
 S.CO.3_LV	S.CO.3_LV	S.CO.3_LV	agrees	
 S.CO.4_LV	S.CO.4_LV	S.CO.4_LV	agrees	
 S.CO.4_MV	S.CO.4_MV	S.CO.4_MV	agrees	

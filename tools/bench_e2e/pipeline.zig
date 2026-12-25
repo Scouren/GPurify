@@ -81,7 +81,12 @@ pub fn run(gpa: Allocator, found_arena: Allocator, io: Io, dir: Io.Dir, threads:
     out.flat_need = loaded.flat_need;
     if (loaded.hierarchy == null) {
         const layers = &loaded.deck.deck.layers;
-        try ingest.layout.layoutInto(gpa, arena, &lib, layers, &loaded.strings, .reject, .top, &loaded.store, &loaded.provenance, &gds_diag);
+        var work: geom.GeometryStore = .empty;
+        defer work.deinit(gpa);
+        var cell_tags: std.ArrayList(u64) = .empty;
+        defer cell_tags.deinit(gpa);
+        try ingest.layout.drawnInto(gpa, arena, &lib, layers, &loaded.strings, .reject, .top, &work, &loaded.provenance, &cell_tags, &gds_diag);
+        try ingest.layout.derivedInto(gpa, arena, layers, &loaded.strings, &loaded.provenance, cell_tags.items, &work, &loaded.store, &gds_diag);
         var unplaced: ingest.provenance.PlacedLabel = undefined;
         try ingest.resolveLabels(arena, &loaded.provenance, &loaded.store, &loaded.deck.deck.connectivity, &unplaced);
     }

@@ -16,7 +16,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const StrId = @import("geom").StrId;
 const assert = std.debug.assert;
+const DeviceKind = @import("ingest").deck.DeviceKind;
 const TerminalRole = @import("../../topology/device.zig").TerminalRole;
+const isBody = @import("../../topology/ends.zig").isBody;
+const isEnd = @import("../../topology/ends.zig").isEnd;
 const graph = @import("../graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
@@ -123,7 +126,7 @@ const ParallelCtx = struct {
     }
 };
 
-const Far = struct { other: u32, symmetric: bool };
+const Far = struct { other: u32, symmetric: bool, body: u32 };
 
 /// Decides one pass under `mode` into `plan`; returns whether anything
 /// merged, the fixed-point test. Groups first, then (series) validation,
@@ -229,7 +232,7 @@ fn prepare(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan) Al
 
         // A relaxed resistor or capacitor stating its value merges in
         // series by its law; any other device by its `L`.
-        const passive: ?law.Sums = if (device_law) |l| (if (t.roles.len == 2) l.seriesSums(kind, names) else null) else null;
+        const passive: ?law.Sums = if (device_law) |l| (if (twoEnded(kind, t.roles)) l.seriesSums(kind, names) else null) else null;
         var stressed = false;
         for (names.stress) |s| stressed = stressed or law.states(params, s);
         const series_on = r.on(kind, model, .series) and r.eligible(kind, model, .series, params);
@@ -327,23 +330,49 @@ fn joinSeries(gpa: Allocator, src: *const Graph, names: ParamNames, plan: *Plan)
 }
 
 /// Whether two relaxed passives meet in series at `net`: one kind, one
-/// model, agreeing series signatures, far ends on two other nets; ordered
+/// model, one body, agreeing series signatures, an end of each at `net` and
+/// the far ends on two other nets; ordered
 /// plates (unless one role covers both pins) chain plate to plate.
 fn passivePair(src: *const Graph, plan: *const Plan, net: u32, first: u32, second: u32, roles: []const TerminalRole) bool {
     if (src.device_kind.items[first] != src.device_kind.items[second] or
         src.device_model.items[first] != src.device_model.items[second] or
         !plan.seriesAgree(first, second)) return false;
+    const kind = src.device_kind.items[first];
     const fa = far(src, first, net);
     const fb = far(src, second, net);
-    return fa.other != net and fb.other != net and fa.other != fb.other and (fa.symmetric or !graph.roleEql(roles[0], roles[1]));
+    return isEnd(kind, roles[0]) and isEnd(kind, roles[1]) and fa.body == fb.body and fa.other != net and fb.other != net and fa.other != fb.other and (fa.symmetric or !graph.roleEql(roles[0], roles[1]));
 }
 
 fn far(src: *const Graph, device: u32, net: u32) Far {
     const t = src.terminalsOf(device);
-    return .{
-        .other = if (t.nets[0] == net) t.nets[1] else t.nets[0],
-        .symmetric = graph.roleEql(t.roles[0], t.roles[1]),
+    assert(twoEnded(src.device_kind.items[device], t.roles));
+    var end: [2]usize = undefined;
+    var count: usize = 0;
+    for (t.roles, 0..) |role, at| if (role != .bulk) {
+        end[count] = at;
+        count += 1;
     };
+    return .{
+        .other = if (t.nets[end[0]] == net) t.nets[end[1]] else t.nets[end[0]],
+        .symmetric = graph.roleEql(t.roles[end[0]], t.roles[end[1]]),
+        .body = bodyOf(t),
+    };
+}
+
+/// A two-ended device's body net; `no_net` without one.
+fn bodyOf(t: graph.Terminals) u32 {
+    return for (t.nets, t.roles) |n, role| (if (role == .bulk) break n) else no_net;
+}
+
+/// Two ends and at most one body.
+fn twoEnded(kind: DeviceKind, roles: []const TerminalRole) bool {
+    var ends: usize = 0;
+    var bodies: usize = 0;
+    for (roles) |role| {
+        ends += @intFromBool(isEnd(kind, role));
+        bodies += @intFromBool(isBody(kind, role));
+    }
+    return ends == 2 and bodies <= 1 and ends + bodies == roles.len;
 }
 
 /// The far net of a two-terminal channel from `net`; `net` itself when both
@@ -431,8 +460,8 @@ fn groupIsSound(src: *const Graph, plan: *const Plan, group: []const u32) bool {
     return survivors == head_keys[1].len;
 }
 
-/// A series group of passives is one passive: one kind and model, and
-/// exactly two terminals left on unconsumed nets, two different ones.
+/// A series group of passives is one passive: one kind and model, and exactly
+/// two terminals left on unconsumed nets, two different ones.
 fn passiveGroupIsSound(src: *const Graph, plan: *const Plan, group: []const u32) bool {
     const head = group[0];
     var ends: [2]u32 = undefined;
@@ -440,8 +469,11 @@ fn passiveGroupIsSound(src: *const Graph, plan: *const Plan, group: []const u32)
     for (group) |device| {
         if (src.device_kind.items[device] != src.device_kind.items[head] or
             src.device_model.items[device] != src.device_model.items[head]) return false;
-        for (src.terminalsOf(device).nets) |n| {
-            if (plan.consumed.items[n]) continue;
+        const t = src.terminalsOf(device);
+        // `passivePair` joined every two of the group on one body.
+        assert(bodyOf(t) == bodyOf(src.terminalsOf(head)));
+        for (t.nets, t.roles) |n, role| {
+            if (role == .bulk or plan.consumed.items[n]) continue;
             if (count == ends.len) return false;
             ends[count] = n;
             count += 1;

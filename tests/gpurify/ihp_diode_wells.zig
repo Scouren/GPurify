@@ -2,8 +2,8 @@
 //! engine: Ant.h and Ant.i (catalog ERC-A10), a diode in the well its
 //! kind may not sit in flagged, the same diode in the right well, under
 //! recog_esd, or (Ant.h) in a labelled isolation box clean; and Ant.g
-//! (ERC-A9), the diode's least size. And which n-wells nBuLay makes one net,
-//! read through NW.b1.
+//! (ERC-A9), the diode's least size. And which n-wells nBuLay or their ties make
+//! one net, read through NW.b1 and NBL.c.
 
 const std = @import("std");
 const testing = std.testing;
@@ -120,4 +120,26 @@ test "n-wells over one drawn nBuLay are one net, and generated nBuLay joins none
     try testing.expectEqual(1, try violations(a, "NW.b1", &wells, &.{}));
     try testing.expectEqual(0, try violations(a, "NW.b1", &(wells ++ [_]Rect{.{ "nbulay", 500, 500, 8500, 3500 }}), &.{}));
     try testing.expectEqual(1, try violations(a, "NW.b1", &(wells ++ [_]Rect{.{ "nbulay", 500, 500, 3500, 3500 }}), &.{}));
+}
+
+test "a tie IHP's LVS reads as an ntap1 still joins its well for DRC" {
+    // Oracle: 5_3_nbulay.drc holds NBL.c, 3.20 um, between nBuLay on different
+    // nets, and ihp-sg13g2.drc joins every N+ tie to its well whatever its
+    // text. tap_derivations.lvs reads the tie of a well labelled "well" as the
+    // device ntap1. Two such wells 2.5 um apart, on one metal and on two.
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const wells = [_]Rect{
+        .{ "nwell", 0, 0, 4000, 4000 },       .{ "nbulay", 0, 0, 4000, 4000 },
+        .{ "activ", 1500, 1500, 2500, 2500 }, .{ "cont", 1920, 1920, 2080, 2080 },
+        .{ "nwell", 6500, 0, 10500, 4000 },   .{ "nbulay", 6500, 0, 10500, 4000 },
+        .{ "activ", 8000, 1500, 9000, 2500 }, .{ "cont", 8420, 1920, 8580, 2080 },
+    };
+    const joined = wells ++ [_]Rect{.{ "metal1", 1800, 1800, 8700, 2200 }};
+    const apart = wells ++ [_]Rect{ .{ "metal1", 1800, 1800, 2200, 2200 }, .{ "metal1", 8300, 1800, 8700, 2200 } };
+    for ([_][]const Text{ &.{}, &.{ .{ "text", 500, 500, "well" }, .{ "text", 7000, 500, "well" } } }) |texts| {
+        try testing.expectEqual(0, try violations(a, "NBL.c", &joined, texts));
+        try testing.expectEqual(1, try violations(a, "NBL.c", &apart, texts));
+    }
 }

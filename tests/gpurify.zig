@@ -59,6 +59,7 @@ test {
     _ = @import("gpurify/drc_memory.zig");
     _ = @import("gpurify/erc_memory.zig");
     _ = @import("gpurify/schedule.zig");
+    _ = @import("gpurify/rule_groups.zig");
     _ = @import("gpurify/checkpoint.zig");
     _ = @import("gpurify/early/root.zig");
     _ = @import("gpurify/hier_store.zig");
@@ -92,6 +93,7 @@ test {
     _ = @import("gpurify/hier_lvs_fixtures.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/hier_klayout.zig");
     _ = @import("gpurify/net_select/root.zig");
+    _ = @import("gpurify/name_case.zig");
     _ = @import("gpurify/cut_pg.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/net_select/klayout.zig");
     if (@import("paths").comparison_tests) _ = @import("gpurify/synth_klayout.zig");
@@ -115,6 +117,8 @@ test {
     _ = @import("foundry/root.zig");
     _ = @import("gpurify/sky130_rules.zig");
     _ = @import("gpurify/ihp_diode_wells.zig");
+    _ = @import("gpurify/ihp_resistors.zig");
+    _ = @import("gpurify/device_neighbours.zig");
     _ = @import("gpurify/ihp_abutted_tie.zig");
     _ = @import("gpurify/gate_census.zig");
     _ = @import("gpurify/gf180_hv_rings.zig");
@@ -142,8 +146,10 @@ test {
     _ = @import("gpurify/lvs_lde.zig");
     _ = @import("gpurify/lvs_rows.zig");
     _ = @import("gpurify/lvs_report.zig");
+    _ = @import("gpurify/lvs_idle.zig");
     _ = @import("gpurify/xref/read_back.zig");
     _ = @import("gpurify/lvs_boxes.zig");
+    _ = @import("gpurify/lvs_named.zig");
     _ = @import("gpurify/lvs_box_cells.zig");
     _ = @import("gpurify/lvs_filters.zig");
     _ = @import("gpurify/lvs_conventions.zig");
@@ -204,6 +210,7 @@ test {
     _ = @import("gpurify/lay_edge_checks.zig");
     _ = @import("gpurify/lay_edge_ops.zig");
     _ = @import("gpurify/lay_enclosure/root.zig");
+    _ = @import("gpurify/lay_exact.zig");
     _ = @import("gpurify/lay_extension.zig");
     _ = @import("gpurify/lay_fill.zig");
     _ = @import("gpurify/lay_flags.zig");

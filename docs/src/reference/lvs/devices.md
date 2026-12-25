@@ -84,10 +84,10 @@ gpurify lvs mos.gds --deck example.deck --reference mos_l.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in l: 0.00000014999999999999997 against 0.00000018
+violations: 1
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: l is 1.5e-7 on layout nfet, 1.8e-7 on reference M1 (nfet)
 ```
 
 The drawn length, 0.15 µm, is 17% short of the card's 0.18 µm. The drain's 0.7 µm² and
@@ -101,7 +101,8 @@ gate whose source and drain are one diffusion has no `as`, `ad`, `ps` or `pd`. M
 that is not a rectangle its own way and disagrees on a notched gate's `w` and `l`
 (`tests/xcheck/mos_measure.tsv`). Fingers merged in series are refused, not combined. `nf` counts
 drawn channels only: a card's `nf` agrees with the number of fingers merged
-into the device. When the deck lists no bulk terminal, the reference card's bulk is dropped.
+into the device. When the deck lists no bulk terminal, the reference card's bulk is dropped, and an
+`lvs note:` line says how many were.
 
 **Sources.** KLayout LVS MOS3 and MOS4 device extractors
 (<https://www.klayout.de/doc/about/lvs_ref.html>); Netgen
@@ -124,7 +125,15 @@ conformal-mapping value for the corner square of a bend (Thin Solid Films 1, 196
 Magic count a corner as a whole square, which is `corner 1`. A body 0.2 µm wide bent once, 1.8 µm
 of area over its width, gives \\( l = 1.8 - 0.2 \cdot 0.441 = 1.7118 \\) µm. A body that is not
 drawn on the axes, has a hole, or does not share a face with two distinct ends measures no `w` or
-`l`. With a `sheet` resistance on the `device` line,
+`l`. With `measure folds` they are what the card of a serpentine states, as IHP's `rppd` does:
+`w`, the folds `b`, the gap `ps` between two runs, and in `l` one run from its end to
+the far side of its turn: its straight part \\( s \\) and, where \\( b > 0 \\), one \\( w \\). The straight part
+is the mean one, from
+\\[ \frac{A}{w} = (b + 1) \, s + 2 b w + \sum \mathit{gaps} \\]
+A body 0.5 µm wide with two straight runs of 1 µm and 0.2 µm between them has `l` = 1.5 µm, `b` = 1
+and `ps` = 0.2 µm. A body with a corner that is no fold (an L, a step) measures none of the four. A
+card without `b` is of a straight resistor, and a folded one in its place is a mismatch. With a
+`sheet` resistance on the `device` line,
 \\[ r = \mathit{sheet} \cdot \frac{l}{w} \\]
 where \\( l \\) and \\( w \\) are the body's length and width. A 300 Ω sheet over a body 5 µm long
 and 0.5 µm wide gives 300 Ω × 10 = 3 kΩ. A card's positional value (`R1 a b 1k rpoly`) is read as
@@ -135,7 +144,7 @@ and 0.5 µm wide gives 300 Ω × 10 = 3 kΩ. A card's positional value (`R1 a b 
 **In the deck.**
 
 ```text
-device resistor <marker> model "<model>" terminals [<end>, <end>] [sheet <resistance>] [measure path] [corner <squares>]
+device resistor <marker> model "<model>" terminals [<end>, <end>] [sheet <resistance>] [measure path | measure folds] [corner <squares>]
 ```
 
 ```text
@@ -159,10 +168,10 @@ gpurify lvs res.gds --deck example.deck --reference res.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in r: 2999.9999999999995 against 2500
+violations: 1
+  lvs.parameter_mismatch error layer rbody at (500 nm, 0 nm) on shape 0: r is 3e3 on layout rpoly, 2.5e3 on reference R1 (rpoly)
 ```
 
 The drawn resistor is 3 kΩ against the card's 2.5 kΩ; its `w` and `l` agree.
@@ -173,10 +182,11 @@ The drawn resistor is 3 kΩ against the card's 2.5 kΩ; its `w` and `l` agree.
 |---|---|---|
 | `sheet` | resistance per square | The body's sheet resistance. Without it, `r` is not measured, and a card that states `r` is reported as `lvs.undeclared_param`. |
 | `measure path` | | Measure `w` and `l` along the drawn path rather than from the bounding box. |
+| `measure folds` | | Measure `w`, one run `l`, the folds `b` and the gap `ps` of a body folded back and forth. |
 | `corner` | squares, more than 0 and at most 1 | Under `measure path`, what one corner of a bend counts for. 0.559 when not given. |
 
-**Status and limits.** Partial. Without `measure path` a bent body reads its bounding box, so its
-`w`, `l` and `r` are wrong. Under it, a body that is not drawn on the axes, or one whose current
+**Status and limits.** Partial. Without `measure path` or `measure folds` a bent body reads its bounding box, so its
+`w`, `l` and `r` are wrong. Under either, a body that is not drawn on the axes, or one whose current
 does not run end to end between two faces (a contact in its middle, a branch), measures nothing.
 Resistors in series merge only under `lvs topology relaxed` (see
 [Netlist reduction](reduction.md)).
@@ -228,10 +238,10 @@ gpurify lvs cap.gds --deck example.deck --reference cap.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in c: 0.00000000000004999999999999999 against 0.000000000000040000000000000006
+violations: 1
+  lvs.parameter_mismatch error layer capm at (0 nm, 0 nm) on shape 0: c is 5e-14 on layout cmim, 4e-14 on reference C1 (cmim)
 ```
 
 The drawn plate gives 50 fF against the card's 40 fF.
@@ -290,10 +300,10 @@ gpurify lvs diode.gds --deck example.deck --reference diode.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in area: 0.000000000003999999999999998 against 0.000000000003
+violations: 1
+  lvs.parameter_mismatch error layer ndiode at (0 nm, 0 nm) on shape 0: area is 4e-12 on layout dn, 3e-12 on reference D1 (dn)
 ```
 
 The drawn diode is 4 µm² against the card's 3 µm²; its 8 µm perimeter agrees.
@@ -351,10 +361,10 @@ gpurify lvs bjt.gds --deck example.deck --reference bjt.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in ae: 0.0000000000009999999999999996 against 0.0000000000015
+violations: 1
+  lvs.parameter_mismatch error layer pnp at (-500 nm, -500 nm) on shape 0: ae is 1e-12 on layout pnp, 1.5e-12 on reference Q1 (pnp)
 ```
 
 The drawn emitter is 1 µm² against the card's 1.5 µm²; its 4 µm perimeter agrees.
@@ -423,10 +433,10 @@ gpurify lvs ind.gds --deck example.deck --reference coil.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in ind: 0.000000002 against 0.0000000030000000000000004
+violations: 1
+  lvs.parameter_mismatch error layer indm at (500 nm, 0 nm) on shape 0: ind is 2e-9 on layout ind, 3e-9 on reference L1 (ind)
 ```
 
 The deck's 2 nH differs from the card's 3 nH.
@@ -500,10 +510,10 @@ gpurify lvs hvt.gds --deck hvt.deck --reference mos.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in model: nfet_hvt against nfet
+violations: 1
+  lvs.model_mismatch error layer ngate_hvt at (700 nm, 0 nm) on shape 0: layout nfet_hvt is paired with reference M1 (nfet), another model
 ```
 
 The drawn gate is `nfet_hvt`, against the card's `nfet`. The same layout without the implant
@@ -553,10 +563,10 @@ gpurify lvs res.gds --deck example.deck --reference xres.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in r: 2999.9999999999995 against 2500
+violations: 1
+  lvs.parameter_mismatch error layer rbody at (500 nm, 0 nm) on shape 0: r is 3e3 on layout rpoly, 2.5e3 on reference XR1 (rpoly)
 ```
 
 `XR1` is compared as an `rpoly` resistor: the drawn 3 kΩ against the call's 2.5 kΩ.
@@ -615,6 +625,8 @@ gpurify lvs two.gds --deck limits.deck --reference two.spice
 ```
 
 ```text
+lvs: match
+...
 rules:
 ...
   lvs.param_range: ran, examined 2 shapes, found 1 violations
@@ -622,7 +634,6 @@ rules:
 violations: 2
   lvs.param_range error layer ngate at (700 nm, 1000 nm) measured 1000 nm against limit 2000 nm on shape 0
   lvs.device_count error layer ngate at (3450 nm, 3000 nm) measured 2 against limit 1 on shape 1
-lvs: match
 ```
 
 The 1 µm transistor's gate at (700 nm, 1000 nm) is under the 2 µm minimum. The second gate, at
@@ -704,10 +715,10 @@ gpurify lvs mos.gds --deck lde.deck --reference mos_lde.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in sa: 0.0000006999999999999999 against 0.0000005
+violations: 1
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: sa is 7e-7 on layout nfet, 5e-7 on reference M1 (nfet)
 ```
 
 The drawn transistor's smaller distance is 0.7 µm, against the card's 0.5 µm. Without the `lvs lde`
@@ -788,13 +799,12 @@ gpurify lvs INVx2_ASAP7_75t_R.gds --deck asap7 --reference INVx2_nfin4.cdl
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
+violations: 1
+  lvs.parameter_mismatch error layer NMOS_RVT at (71 nm, 27 nm) on shape 0: nfin is 6 on layout nmos_rvt (1 more merged), 4 on reference MM0 (nmos_rvt)
 lvs merges:
-  layout parallel: 2 devices of nmos_rvt (0, 1) are one
-  layout parallel: 2 devices of pmos_rvt (2, 3) are one
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in nfin: 6 against 4
+  layout parallel: 4 devices in 2 groups, each one device
 ```
 
 The two n-channel fingers merge into one transistor of 6 fins, against the card's 4. With the

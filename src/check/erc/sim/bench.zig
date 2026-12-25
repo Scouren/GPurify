@@ -39,6 +39,7 @@ const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const NetId = @import("../../topology/net.zig").NetId;
 const DeviceId = @import("../../topology/device.zig").DeviceId;
+const isBody = @import("../../topology/ends.zig").isBody;
 const card = @import("../../topology/card.zig");
 const DeviceRecognition = @import("ingest").deck.DeviceRecognition;
 const head_ = @import("../head.zig");
@@ -199,7 +200,7 @@ const Builder = struct {
             for (terms.nets, terms.roles) |n, role| {
                 if (n != net) continue;
                 const is_gate = kind == .mos and role == .gate;
-                if (!is_gate and kind != .capacitor) return false;
+                if (!is_gate and kind != .capacitor and !isBody(kind, role)) return false;
                 gate = gate or is_gate;
             }
         }

@@ -53,7 +53,7 @@ OASIS, so its output must be named `*.oas`.
 | `--reference` | file | None | `lvs` (required), `pex`, `all`, `lib`, `system` (exactly one), `erc` (with `--currents` or `--power`, or with no layout to check the netlist alone) | The reference netlist: SPICE, CDL or Spectre. Repeat it to give Verilog files (`.v`) for the top level beside one SPICE or Spectre cell library. |
 | `--define` | `NAME` or `NAME=VALUE` | None | any command given `--reference`, but `system` | Defines a Verilog macro before the reference is read, so `` `ifdef USE_POWER_PINS `` selects the powered ports. Repeat for more. See [Netlists](lvs/netlists.md#reading-options). |
 | `--tie-low`, `--tie-high` | net name | None | as `--define` | The supply net a Verilog constant's 0 bits (`1'b0`) or 1 bits connect to. A constant whose bit has no tie net is refused. |
-| `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. |
+| `--case` | `sensitive`, `insensitive` | `sensitive` | as `--define` | Whether SPICE and CDL names are compared without case, as SPICE reads them. The layout's labels and the deck's net names follow it: [Names without case](lvs/netlists.md#names-without-case). |
 | `--bus` | `square`, `angle` | `square` | as `--define` | How a Verilog bus bit is named: `d[3]` or `d<3>`, to meet the cell library's pins. |
 | `--intent` | file | None | `erc`, `all` | The design intent file: supply voltages and per-net limits. Without it, the rules that need it are skipped. |
 | `--currents` | file | None | `erc`, `all` | Simulated per-terminal currents (`espice-emir/1`, or a plain table) for the electromigration and IR-drop rules. Requires `--reference`. |
@@ -103,12 +103,12 @@ OASIS, so its output must be named `*.oas`.
 | `--threads` | 1 to 65535 | one per CPU | every command but `compare` and `deck` | CPU worker threads; for `serve`, each check's. |
 | `--hierarchy` | `flat`, `hierarchical`, `tiled` | the deck's [`hierarchy`](deck/hierarchy.md) line, else `flat` | `drc`, `erc`, `pex`, `all` | How DRC, ERC and PEX run the deck; for DRC and ERC it wins over the deck's line, and PEX runs `flat` unless it is given. For ERC, `hierarchical` checks the per-cell kinds once per cell and the nets crossing cells once, with the same report as `flat`, and leaves out the flat layout when every ERC rule is per cell and nothing else reads it; `tiled` is refused for `erc` and runs ERC flat under `all`. See [ERC-I1](erc/hierarchy.md#erc-i1-hierarchical-erc). For DRC, `hierarchical` checks the local rules once per cell and orientation and places the findings, and leaves out the flat layout when nothing in the run reads it; the report is the same as `flat`'s. See [DRC-123](drc/infrastructure.md#drc-123-hierarchical-processing). `tiled` checks the rules whose kind tiles tile by tile from the hierarchy, the rest as `hierarchical`; see [FLOW-012](run-features.md#flow-012-tiled-drc-with-halos-sized-by-rule-reach). For PEX, `hierarchical` extracts each cell's nets once per cell and orientation and the rest in context, gives the flat run's network, and writes a hierarchical SPEF, DSPF or SPICE netlist; `tiled` is refused. See [PEX-019](pex/hierarchy.md#pex-019-hierarchical-extraction-and-netlisting). |
 | `--tile` | a length in um | an edge per rule from its shape count | `drc`, `all` | The tile edge under `--hierarchy tiled`; the report does not depend on it. |
-| `--checkpoint` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Writes each DRC rule and each ERC, LVS and PEX stage to the directory as it finishes, so `--resume` can continue a run that was stopped. The directory is created if need be and must hold no unit (E4606). Not with `--incremental` (E4608). See [FLOW-014](run-features.md#flow-014-checkpoint-and-resume). |
-| `--resume` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Continues a `--checkpoint` run with the same command line: its finished units are read, not run again, and the report is the uninterrupted run's. A unit from another deck, layout, input or option set refuses by code; a damaged one runs again, named in a note. Not with `--checkpoint`, nor with `--incremental` (E4608). |
-| `--incremental` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Reads the state the previous run left in this directory and writes the next one: DRC re-checks only the regions an edit reached, and the report is the same. A state of another deck or other options is refused. See [FLOW-008](run-features.md#flow-008-incremental-re-verification). |
+| `--checkpoint` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Writes each DRC rule and each ERC, LVS and PEX stage to the directory as it finishes, so `--resume` can continue a run that was stopped. The directory is created if need be and must hold no unit (E4606). Not with `--incremental` (E4608). See [FLOW-014](run-features.md#flow-014-checkpoint-and-resume). On a layout of a million drawn vertices or more it needs [more memory](run-features.md#flow-014-checkpoint-and-resume) than a plain run. |
+| `--resume` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Continues a `--checkpoint` run with the same command line: its finished units are read, not run again, and the report is the uninterrupted run's. A unit from another deck, layout, input or option set refuses by code; a damaged one runs again, named in a note. Not with `--checkpoint`, nor with `--incremental` (E4608). On a layout of a million drawn vertices or more it needs [more memory](run-features.md#flow-014-checkpoint-and-resume) than a plain run. |
+| `--incremental` | directory | None | `drc`, `erc`, `lvs`, `pex`, `all` | Reads the state the previous run left in this directory and writes the next one: DRC re-checks only the regions an edit reached, and the report is the same. A state of another deck or other options is refused. See [FLOW-008](run-features.md#flow-008-incremental-re-verification). On a layout of a million drawn vertices or more it needs [more memory](run-features.md#flow-008-incremental-re-verification) than a plain run. |
 | `--whatif` | file | None | `drc`, `erc`, `all` | Runs the checks again with the file's edits (`sheet <layer> <v>ohm`, `add <layer> (x, y) (x, y)`, `remove <layer> (x, y) (x, y)`, one a line) without touching the layout, and reports that run, then a `whatif` line per rule whose findings changed (JSON: `whatif`). Not with `--rule`, `--skip-rule`, `--area`, `--checkpoint`, `--resume` or `--incremental`. See [FLOW-017](run-features.md#flow-017-what-if-and-floorplan-stage-runs). |
 | `--floorplan` | none | Off | `erc`, `all` | A floorplan-stage run: each grid or ESD rule over a layer with no shapes is refused, naming the layers, and fails the run. See [FLOW-017](run-features.md#flow-017-what-if-and-floorplan-stage-runs). |
-| `--write-waivers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes a waiver file: one keyed `waive` line per finding, which waives every finding of this run when the deck includes it. A note counts the findings no net or device names. See [FLOW-016](run-features.md#flow-016-keyed-and-stale-waivers). |
+| `--write-waivers` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes a waiver file: one keyed `waive` line per finding a deck can waive, which waives them when the deck includes it. A note counts those left out: no net or device names them, or no rule of the deck does, as with `lvs.` findings. See [FLOW-016](run-features.md#flow-016-keyed-and-stale-waivers). |
 | `--rdb` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes every finding with its marker shape as a results database. See [Marker outputs](#marker-outputs). |
 | `--rdb-format` | `lyrdb`, `ascii` | `lyrdb` | with `--rdb` | `lyrdb`: KLayout's report database (XML). `ascii`: the ASCII results database format. |
 | `--heatmap` | file | None | `drc`, `erc`, `lvs`, `pex`, `all` | Also writes the number of violations per window over the die, as JSON. |
@@ -349,8 +349,10 @@ Measured on one thread in ReleaseFast: a chain of 1,000,000 touching shapes extr
 and isolates in 495 ms; a 300 by 300 via mesh of 90,600 shapes extracts in 348 ms and isolates
 in 662 ms, past the route cap.
 
-The report goes to standard output. GPurify builds the whole report before writing its first
-byte, so a run that fails leaves standard output empty.
+The report goes to standard output. GPurify makes every refusal before writing its first byte, so
+a run that is refused leaves standard output empty. A netlist's text (`--format spef`, `dspf`,
+`spice` and `gpdb`, and the files of `-o`) is not held in memory: it is written once to nowhere,
+which finds what a writer refuses, and then to its place.
 
 Standard error carries:
 
@@ -373,7 +375,8 @@ A run that cannot finish exits 1 and says why in one `error:` line on
 standard error, `error: out of memory: <stage>` when it ran out of memory,
 where the stage is `load`, `layers` (the derived layers), `nets`, `DRC`,
 `ERC`, `LVS`, `PEX` or `report`. It prints no part of a report, unless
-standard output itself fails. Each file it was to write is whole, or the
+standard output itself fails or memory runs out while a netlist is on its
+way there: only the exit code then tells the part from a whole one. Each file it was to write is whole, or the
 one that was there before, or not there: a file is written under a
 temporary name in the same directory and renamed at the end, with the
 permissions of the file it replaces; a write-protected file is an error and

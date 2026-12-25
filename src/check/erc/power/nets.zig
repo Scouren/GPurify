@@ -24,6 +24,7 @@ const bridge = @import("../../topology/bridge.zig");
 const NetId = net_.NetId;
 const NetTable = net_.NetTable;
 const DeviceTable = @import("../../topology/device.zig").DeviceTable;
+const isBody = @import("../../topology/ends.zig").isBody;
 const grid_ = @import("grid.zig");
 const Process = grid_.Process;
 const PowerGrid = grid_.PowerGrid;
@@ -154,7 +155,11 @@ pub fn extractNetsInto(gpa: Allocator, store: *const GeometryStore, nets: *const
                 const local = index.host(marker_box);
                 const host = store.polyBbox(shapes[local]);
                 const req = try s.taps.push(gpa, local, chain.tapOn(host, Bbox.point(marker.x, marker.y)));
-                if (std.mem.indexOfScalar(NetId, devices.terminalsOf(d).nets, id) != null) try attach.append(gpa, req);
+                const t = devices.terminalsOf(d);
+                for (t.nets, t.roles) |on, role| if (on == id and !isBody(devices.kind.items[@backingInt(d)], role)) {
+                    try attach.append(gpa, req);
+                    break;
+                };
             }
         }
         try s.taps.finish(gpa, @intCast(shapes.len));

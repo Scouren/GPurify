@@ -584,7 +584,7 @@ fn lessLayer(_: void, a: LayerId, b: LayerId) bool {
 
 /// Whether `v` carries no sparse column a state does not hold.
 fn onlyMarkers(v: *const Violations) bool {
-    return v.fix_row.items.len == 0 and v.load_row.items.len == 0 and v.subject_row.items.len == 0 and v.label_row.items.len == 0 and v.prop_row.items.len == 0;
+    return v.fix_row.items.len == 0 and v.load_row.items.len == 0 and v.subject_row.items.len == 0 and v.label_row.items.len == 0 and v.prop_row.items.len == 0 and v.differences.len() == 0;
 }
 
 /// Whether a box of `sorted` (by `xlo`, none wider than `widest`) comes

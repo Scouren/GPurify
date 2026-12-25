@@ -5,7 +5,9 @@
 //! and one record per finding in integer grid units: `p <n> <vertices>`
 //! with one `x y` line per vertex for a polygon or box, `e <n> <edges>`
 //! with one `x1 y1 x2 y2` line per edge for an edge or edge pair; a finding
-//! with no marker is the degenerate edge at its point. Cites: the ASCII
+//! with no marker is the degenerate edge at its point. A difference LVS found
+//! has one property line under its record's head, `differs <sentence>`, which
+//! KLayout reads past. Cites: the ASCII
 //! DRC results format as KLayout's `rdb` reader takes it
 //! (`dbRdbASCIIReader`): a missing date on the count line, an empty rule
 //! and a zero-length edge all read back.
@@ -22,6 +24,7 @@ const geom = @import("geom");
 const Point = geom.Point;
 const check = @import("check");
 const Marker = check.report.Marker;
+const difference = @import("../difference.zig");
 const categories_ = @import("categories.zig");
 const Report = categories_.Report;
 const Categories = categories_.Categories;
@@ -51,30 +54,38 @@ pub fn writeAscii(gpa: Allocator, w: *Writer, report: *const Report) Error!void 
             const row: u32 = @intCast(i);
             assert(v.rule.items[row] == rule);
             const point = [2]Point{ v.at.items[row], v.at.items[row] };
-            try record(w, ordinal, v.markerOf(row) orelse .{ .shape = .edge, .points = &point });
+            described.clearRetainingCapacity();
+            if (v.differences.of(row)) |x| {
+                const r = v.get(row);
+                try described.writer.writeAll("differs ");
+                try difference.writeText(&described.writer, report.strings, x, r.measured, r.limit);
+                try described.writer.writeByte('\n');
+            }
+            try record(w, ordinal, v.markerOf(row) orelse .{ .shape = .edge, .points = &point }, described.written());
         }
     }
 }
 
 // ---- private ----
 
-/// One finding's record: `p` for an area, `e` for edges.
-fn record(w: *Writer, ordinal: usize, m: Marker) Writer.Error!void {
+/// One finding's record: `p` for an area, `e` for edges, the `property`
+/// line between its head and its points.
+fn record(w: *Writer, ordinal: usize, m: Marker, property: []const u8) Writer.Error!void {
     assert(ordinal > 0);
     assert(m.shape.fits(m.points.len));
     switch (m.shape) {
         .polygon => {
-            try w.print("p {d} {d}\n", .{ ordinal, m.points.len });
+            try w.print("p {d} {d}\n{s}", .{ ordinal, m.points.len, property });
             for (m.points) |p| try w.print("{d} {d}\n", .{ p.x, p.y });
         },
         .box => {
             const lo = m.points[0];
             const hi = m.points[1];
-            try w.print("p {d} 4\n{d} {d}\n{d} {d}\n{d} {d}\n{d} {d}\n", .{ ordinal, lo.x, lo.y, hi.x, lo.y, hi.x, hi.y, lo.x, hi.y });
+            try w.print("p {d} 4\n{s}{d} {d}\n{d} {d}\n{d} {d}\n{d} {d}\n", .{ ordinal, property, lo.x, lo.y, hi.x, lo.y, hi.x, hi.y, lo.x, hi.y });
         },
         .edge, .edge_pair => {
             const edges = m.points.len / 2;
-            try w.print("e {d} {d}\n", .{ ordinal, edges });
+            try w.print("e {d} {d}\n{s}", .{ ordinal, edges, property });
             for (0..edges) |k| try w.print("{d} {d} {d} {d}\n", .{ m.points[2 * k].x, m.points[2 * k].y, m.points[2 * k + 1].x, m.points[2 * k + 1].y });
         },
     }

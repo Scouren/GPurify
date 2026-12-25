@@ -1,25 +1,25 @@
-//! The text report, for a human. In: the rule records, the violation rows,
-//! what LVS merged and concluded, and the run summary. Out: the lines the
-//! CLI prints by default, in that order. Ported from src/cli/format.rs.
+//! The text report, for a human. In: what LVS concluded, the rule records,
+//! the violation rows, what LVS merged, and the run summary. Out: the lines
+//! the CLI prints by default, in that order. Ported from src/cli/format.rs.
 //!
-//! Each section is its own call, so the engine (wave 5) calls them in
-//! order: `writeRuns`, `writeViolations`, `writeMerges`, `writeVerdict`,
-//! `writeSummary`, Rust's `write_violations` then `write_summary`. Numbers
-//! are Rust's `{}` (geom.float). The LVS verdict is one plain sentence per
-//! discrepancy, names resolved, where Rust printed its `{:?}`. `Summary` and `StageStatus` are the minimal shape the
-//! summary prints; the engine fills them. Rust's `write_error` (an error's
+//! Each section is its own call, and the CLI calls them in order:
+//! `writeVerdict`, `writeRuns`, `writeViolations`, `writeMerges`,
+//! `writeSummary`. Numbers are Rust's `{}` (geom.float). A row LVS found is
+//! one plain sentence (difference.zig), where Rust printed its `{:?}`.
+//! `Summary` and `StageStatus` are the minimal shape the summary prints;
+//! the engine fills them. Rust's `write_error` (an error's
 //! cause chain) stays with the CLI: a Zig error has no chain.
 //!
 //! Contents:
 //! - `pub const StageStatus = union(enum) { ran, not_selected, skipped: []const u8, refused: []const u8 }`
 //! - `pub const Domain = enum { drc, erc, lvs, pex }`
 //! - `pub const Summary = struct`, `Summary.passed(s: Summary) bool`
-//! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`, `pub const bent_gate`
+//! - `pub const Refusal = struct { rule: StrId, why: []const u8 }`
 //! - `pub fn writeRuns(w: *std.Io.Writer, strings: *const StrTable, runs: []const RuleRun, refusals: []const Refusal, spared: []const report.Spared) std.Io.Writer.Error!void`
 //! - `pub fn shapeOf(v: *const Violations, shape: PolyId) ?report.LayerShape`
 //! - `pub fn writeViolations(w: *std.Io.Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) std.Io.Writer.Error!void`
-//! - `pub fn writeMerges(w: *std.Io.Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
-//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, lost: []const Lost, early: bool) std.Io.Writer.Error!void`
+//! - `pub fn writeMerges(w: *std.Io.Writer, layout_merges: *const Merges, reference_merges: *const Merges) std.Io.Writer.Error!void`
+//! - `pub fn writeVerdict(w: *std.Io.Writer, strings: *const StrTable, verdict: ?Verdict, found: usize, lost: []const Lost, early: bool) std.Io.Writer.Error!void`
 //! - `pub fn writeSummary(w: *std.Io.Writer, summary: Summary) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -29,7 +29,6 @@ const Grid = geom.Grid;
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
 const ingest = @import("ingest");
-const Placement = ingest.netlist.Placement;
 const LayerTable = ingest.deck.LayerTable;
 const check = @import("check");
 const report = check.report;
@@ -38,11 +37,12 @@ const RuleRun = report.RuleRun;
 const Violations = report.Violations;
 const lvs = check.lvs;
 const Merges = lvs.Merges;
-const UnpairedInstance = lvs.UnpairedInstance;
+const MergeKind = lvs.MergeKind;
 const Verdict = lvs.verdict.Verdict;
-const Discrepancy = lvs.verdict.Discrepancy;
 const float = geom.float;
 const assert = std.debug.assert;
+const difference = @import("difference.zig");
+const Alike = @import("alike.zig").Alike;
 const lvs_result = @import("../lvs_result/root.zig");
 const Lost = @import("../unplaced.zig").Lost;
 
@@ -98,10 +98,6 @@ pub const Summary = struct {
     }
 };
 
-/// Why a layout transistor has no `w` and `l`, and the way out
-/// (`Discrepancy.undeclared_param.bent_gate`).
-pub const bent_gate = "its gate is not a rectangle between its source and drain, so its box gives no w or l; put `measure edges` on its `device` line";
-
 /// The rule records, even when clean: they tell "ran, found nothing" from
 /// "never ran". A refused rule with a `refusals` row says why, and one with
 /// a `spared` row names the nets it took as ports by label alone.
@@ -153,7 +149,8 @@ pub fn shapeOf(v: *const Violations, shape: geom.PolyId) ?report.LayerShape {
 /// labels (`labels VDD and VSS`), and a row placed among its short's
 /// rows says where in place of its measured and limit (`route 2 of 3,
 /// step 4 of 5`; `report.Place`). `layers` is the run's deck's
-/// table; a run with no one deck (a system) passes an empty one. Asserts
+/// table; an LVS difference's row says in words what differs, in place of
+/// its measured and limit, and `at` only where the layout has an end of it. A run with no one deck (a system) passes an empty one. Asserts
 /// that every row's layer is in `layers` or is `report.no_layer`.
 pub fn writeViolations(w: *Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, violations: *const Violations, waived: *const Violations) Writer.Error!void {
     try w.print("violations: {d}\n", .{violations.len()});
@@ -164,35 +161,32 @@ pub fn writeViolations(w: *Writer, strings: *const StrTable, layers: *const Laye
     }
 }
 
-/// The reference instances a mismatch left unpaired, then every merge LVS
-/// made, layout's first, so a paired device traces back to its rows.
-pub fn writeMerges(w: *Writer, strings: *const StrTable, placements: []const Placement, unpaired: []const UnpairedInstance, layout_merges: *const Merges, reference_merges: *const Merges) Writer.Error!void {
-    if (unpaired.len > 0) try w.writeAll("lvs unpaired instances:\n");
-    for (unpaired) |u| {
-        const p = placements[u.placement];
-        try w.print("  {s} ({s}): none of its {d} devices has a partner in the layout\n", .{ strings.resolve(p.path), strings.resolve(p.cell), u.devices });
-    }
+/// What LVS reduced before it compared, one line per side and kind of
+/// merge: `layout parallel: 40 devices in 12 groups, each one device`. The
+/// `--lvs-report` file lists the groups.
+pub fn writeMerges(w: *Writer, layout_merges: *const Merges, reference_merges: *const Merges) Writer.Error!void {
     if (layout_merges.len() + reference_merges.len() > 0) try w.writeAll("lvs merges:\n");
     for ([_]*const Merges{ layout_merges, reference_merges }, [_][]const u8{ "layout", "reference" }) |merges, side| {
-        for (0..merges.len()) |i| {
-            const merge: u32 = @intCast(i);
-            const rows = merges.devicesOf(merge);
-            try w.print("  {s} {t}: {d} devices of {s} (", .{ side, merges.kind.items[merge], rows.len, strings.resolve(merges.model.items[merge]) });
-            for (rows, 0..) |row, k| try w.print("{s}{d}", .{ if (k > 0) ", " else "", row });
-            try w.writeAll(") are one\n");
+        for (std.enums.values(MergeKind)) |kind| {
+            var groups: u32 = 0;
+            var devices: u64 = 0;
+            for (merges.kind.items, 0..) |k, i| if (k == kind) {
+                groups += 1;
+                devices += merges.devicesOf(@intCast(i)).len;
+            };
+            if (groups == 0) continue;
+            try w.print("  {s} {t}: {d} devices in {d} {s}, each one device\n", .{ side, kind, devices, groups, if (groups == 1) "group" else "groups" });
         }
     }
 }
 
 /// `lvs: ` and the verdict, when LVS compared: `match`, `inconclusive, <why>`,
-/// or `mismatch, <n> discrepancies:` then one indented sentence per entry
-/// of `found` (already error rows above). Devices and nets are their
-/// netlist's indices; every name prints bare as `strings` resolves it, and
-/// a net with no name as `unnamed`. An `early` comparison (catalog
-/// LVS-082) says so on the verdict line, `lvs (early): `, and after it
-/// names every check it left out. Whatever the verdict, the names `lost` to
-/// labels on no shape follow it, each with its label.
-pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: []const Discrepancy, lost: []const Lost, early: bool) Writer.Error!void {
+/// or `mismatch, <n> discrepancies`, each of the `found` a row of the
+/// violations. An `early` comparison (catalog LVS-082) says so on the verdict
+/// line, `lvs (early): `, and after it names every check it left out.
+/// Whatever the verdict, the names `lost` to labels on no shape follow it,
+/// each with its label.
+pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, found: usize, lost: []const Lost, early: bool) Writer.Error!void {
     const v = verdict orelse return;
     try w.writeAll(if (early) "lvs (early): " else "lvs: ");
     switch (v) {
@@ -203,9 +197,8 @@ pub fn writeVerdict(w: *Writer, strings: *const StrTable, verdict: ?Verdict, fou
         }}),
         .mismatch => {
             // A mismatch always names what differs (verdict.zig's `Verdict`).
-            assert(found.len > 0);
-            try w.print("mismatch, {d} discrepancies:\n", .{found.len});
-            for (found) |d| try writeDiscrepancy(w, strings, d);
+            assert(found > 0);
+            try w.print("mismatch, {d} {s}\n", .{ found, if (found == 1) "discrepancy" else "discrepancies" });
         },
     }
     if (lost.len > 0) {
@@ -265,26 +258,35 @@ fn writeSpared(w: *Writer, strings: *const StrTable, spared: *const report.Spare
 fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, grid: Grid, v: *const Violations) Writer.Error!void {
     // The sentinel sits past every table, so it never reads as a name.
     assert(layers.len() <= @backingInt(report.no_layer));
+    var alike: Alike = .{};
     for (0..v.len()) |i| {
         const row: u32 = @intCast(i);
         const r = v.get(row);
         if (r.layer != report.no_layer) assert(@backingInt(r.layer) < layers.len());
+        const differs = v.differences.of(row);
+        if (differs) |x| if (!alike.lists(r.rule, x, if (v.markerOf(row) != null) r.at else null)) continue;
         // A second shape is only ever the partner of a first.
         if (r.shape_a == report.no_shape) assert(r.shape_b == report.no_shape);
         try w.print("  {s} {s}", .{ strings.resolve(r.rule), @tagName(r.severity) });
         if (r.layer != report.no_layer) try w.print(" layer {s}", .{strings.resolve(layers.name(r.layer))});
-        try w.writeAll(" at (");
-        try float.display(w, grid.toLength(r.at.x).raw);
-        try w.writeAll(" nm, ");
-        try float.display(w, grid.toLength(r.at.y).raw);
+        if (differs) |x| {
+            // One the reference alone has lies nowhere.
+            if (v.markerOf(row) != null) try writeAt(w, grid, r.at);
+            try writeShapes(w, strings, if (r.layer == report.no_layer) null else layers.name(r.layer), .{ shapeOf(v, r.shape_a), null });
+            try w.writeAll(": ");
+            try difference.writeText(w, strings, x, r.measured, r.limit);
+            try w.writeByte('\n');
+            continue;
+        }
+        try writeAt(w, grid, r.at);
         const place = v.placeOf(row);
         if (place == .none) {
-            try w.writeAll(" nm) measured ");
+            try w.writeAll(" measured ");
             try writeMeasurement(w, grid, r.measured);
             try w.writeAll(" against limit ");
             try writeMeasurement(w, grid, r.limit);
         } else {
-            try w.writeAll(" nm) ");
+            try w.writeByte(' ');
             try place.write(w, r.measured.exact(), r.limit.exact());
         }
         try writeShapes(w, strings, if (r.layer == report.no_layer) null else layers.name(r.layer), .{ shapeOf(v, r.shape_a), shapeOf(v, r.shape_b) });
@@ -301,6 +303,16 @@ fn writeRows(w: *Writer, strings: *const StrTable, layers: *const LayerTable, gr
         }
         try w.writeByte('\n');
     }
+    try alike.writeText(w, strings, grid);
+}
+
+/// ` at (2100 nm, 4300 nm)`.
+fn writeAt(w: *Writer, grid: Grid, at: geom.Point) Writer.Error!void {
+    try w.writeAll(" at (");
+    try float.display(w, grid.toLength(at.x).raw);
+    try w.writeAll(" nm, ");
+    try float.display(w, grid.toLength(at.y).raw);
+    try w.writeAll(" nm)");
 }
 
 /// ` on shape 7 and shape 9` when both are on the row's `layer`; else each
@@ -340,37 +352,6 @@ fn writeMeasurement(w: *Writer, grid: Grid, m: Measurement) Writer.Error!void {
             });
         },
     }
-}
-
-/// One discrepancy as an indented sentence, as `writeVerdict` documents.
-fn writeDiscrepancy(w: *Writer, strings: *const StrTable, d: Discrepancy) Writer.Error!void {
-    try w.writeAll("  ");
-    switch (d) {
-        .unpaired_device => |u| try w.print("{t} device {d} ({s}) has no partner", .{ u.side, u.device, strings.resolve(u.model) }),
-        .unpaired_net => |u| try w.print("{t} net {d} ({s}) has no partner", .{ u.side, u.net, if (u.name) |n| strings.resolve(n) else "unnamed" }),
-        .terminal_mismatch => |t| {
-            try w.print("layout device {d} and reference device {d} disagree on the net at ", .{ t.layout_device, t.ref_device });
-            switch (t.role) {
-                .pin => |k| try w.print("pin {d}", .{k}),
-                else => try w.writeAll(@tagName(t.role)),
-            }
-        },
-        .parameter_mismatch => |p| {
-            try w.print("layout device {d} and reference device {d} differ in {s}: ", .{ p.layout_device, p.ref_device, strings.resolve(p.param) });
-            try float.display(w, p.layout_value);
-            try w.writeAll(" against ");
-            try float.display(w, p.ref_value);
-        },
-        .undeclared_param => |u| {
-            // Only the reference states a parameter the layout lacks (verdict.zig).
-            assert(u.side == .reference);
-            try w.print("reference device {d} states {s}, which layout device {d} does not measure", .{ u.ref_device, strings.resolve(u.param), u.layout_device });
-            if (u.bent_gate) try w.writeAll(": " ++ bent_gate);
-        },
-        .model_mismatch => |m| try w.print("layout device {d} and reference device {d} differ in model: {s} against {s}", .{ m.layout_device, m.ref_device, strings.resolve(m.layout_model), strings.resolve(m.ref_model) }),
-        .class_imbalance => |c| try w.print("a class holds {d} layout nodes against {d} reference nodes", .{ c.layout_nodes, c.ref_nodes }),
-    }
-    try w.writeByte('\n');
 }
 
 // ---- tests ----
@@ -433,8 +414,8 @@ test "a run renders to this exact text" {
     const no_merges: Merges = .{};
     try writeRuns(&out.writer, &strings, &runs, &refusals, &.{});
     try writeViolations(&out.writer, &strings, &layers, grid, &violations, &waived);
-    try writeMerges(&out.writer, &strings, &.{}, &.{}, &no_merges, &no_merges);
-    try writeVerdict(&out.writer, &strings, null, &.{}, &.{}, false);
+    try writeMerges(&out.writer, &no_merges, &no_merges);
+    try writeVerdict(&out.writer, &strings, null, 0, &.{}, false);
     try writeSummary(&out.writer, summary);
     try std.testing.expectEqualStrings(
         \\rules:
@@ -488,43 +469,72 @@ test "the lvs merges and verdict render as plain sentences, names bare" {
     try reference_merges.model.append(gpa, nch);
     try reference_merges.device_start.appendSlice(gpa, &.{ 0, 2 });
     try reference_merges.device.appendSlice(gpa, &.{ 1, 2 });
-    const placements = [_]Placement{.{ .path = path, .cell = cell, .devices = .{ 0, 2 } }};
-    const unpaired = [_]UnpairedInstance{.{ .placement = 0, .devices = 2 }};
-    const found = [_]Discrepancy{
-        .{ .unpaired_device = .{ .side = .layout, .device = 3, .model = nch } },
-        .{ .unpaired_net = .{ .side = .reference, .net = 2, .name = null } },
-        .{ .unpaired_net = .{ .side = .layout, .net = 0, .name = vdd } },
-        .{ .terminal_mismatch = .{ .layout_device = 1, .ref_device = 2, .role = .{ .pin = 1 } } },
-        .{ .terminal_mismatch = .{ .layout_device = 1, .ref_device = 2, .role = .drain } },
-        .{ .parameter_mismatch = .{ .layout_device = 0, .ref_device = 1, .param = w_param, .layout_value = 1e-6, .ref_value = 1.5 } },
-        .{ .undeclared_param = .{ .side = .reference, .layout_device = 0, .ref_device = 1, .param = l_param } },
-        .{ .undeclared_param = .{ .side = .reference, .layout_device = 2, .ref_device = 0, .param = w_param, .bent_gate = true } },
-        .{ .model_mismatch = .{ .layout_device = 4, .ref_device = 5, .layout_model = nch, .ref_model = pch } },
-        .{ .class_imbalance = .{ .layout_nodes = 2, .ref_nodes = 3 } },
+    // One row per kind of difference, `at` where the layout has an end, in
+    // nm on a 1 nm grid, with its shape's number on its layer.
+    var entries = [_]LayerTable.Entry{.{ .name = try strings.intern(gpa, "ngate"), .layer = 0, .datatype = 0 }};
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const layers = try LayerTable.build(arena.allocator(), &entries);
+    const rule = try strings.intern(gpa, "lvs.r");
+    const m0 = try strings.intern(gpa, "M0");
+    const card: report.End = .{ .model = nch, .path = path, .name = m0 };
+    const drawn: report.End = .{ .model = nch };
+    const on = struct {
+        fn net(end: report.End, n: report.End.Net) report.End {
+            var out = end;
+            out.net = n;
+            return out;
+        }
+    }.net;
+    const rows = [_]struct { report.Difference, bool, Measurement, Measurement }{
+        .{ .{ .layout = drawn }, true, .count(1), .count(0) },
+        .{ .{ .reference = .{ .model = nch, .path = path, .name = m0, .more = 2 } }, false, .count(1), .count(0) },
+        .{ .{ .reference = .{ .model = cell, .path = path } }, false, .count(2), .count(0) },
+        .{ .{ .reference = .{ .net = .unnamed } }, false, .count(1), .count(0) },
+        .{ .{ .layout = .{ .net = .{ .named = vdd }, .cell = cell } }, true, .count(1), .count(0) },
+        .{ .{ .what = .{ .terminal = .{ .pin = 1 } }, .layout = on(drawn, .{ .named = vdd }), .reference = on(card, .unnamed) }, true, .count(1), .count(0) },
+        .{ .{ .what = .{ .terminal = .drain }, .layout = drawn, .reference = on(card, .{ .named = vdd }) }, true, .count(1), .count(0) },
+        .{ .{ .what = .{ .param = w_param }, .layout = drawn, .reference = card }, true, .ratio(1e-6), .ratio(1.5) },
+        .{ .{ .what = .{ .unmeasured = l_param }, .layout = drawn, .reference = card }, true, .count(1), .count(0) },
+        .{ .{ .what = .{ .bent_gate = w_param }, .layout = drawn, .reference = card }, true, .count(1), .count(0) },
+        .{ .{ .layout = .{ .model = nch, .more = 1 }, .reference = .{ .model = pch, .name = m0 } }, true, .count(1), .count(0) },
+        .{ .{}, false, .count(2), .count(3) },
     };
+    var found: Violations = .{};
+    defer found.deinit(gpa);
+    try found.layers.name(gpa, layers.name(@fromBackingInt(0)), @fromBackingInt(5));
+    for (rows, 0..) |r, k| {
+        const layer: geom.LayerId = if (r[1]) @fromBackingInt(0) else report.no_layer;
+        const shape: geom.PolyId = if (r[1]) @fromBackingInt(8) else report.no_shape;
+        try found.push(gpa, .{ .rule = rule, .layer = layer, .severity = .@"error", .at = .{ .x = 3, .y = 4 }, .measured = r[2], .limit = r[3], .shape_a = shape, .shape_b = report.no_shape });
+        try found.differences.append(gpa, @intCast(k), r[0]);
+        if (r[1]) try found.setMarker(gpa, @intCast(k), .{ .shape = .box, .points = &.{ .{ .x = 3, .y = 4 }, .{ .x = 5, .y = 6 } } });
+    }
     var out: Writer.Allocating = .init(gpa);
     defer out.deinit();
-    try writeMerges(&out.writer, &strings, &placements, &unpaired, &layout_merges, &reference_merges);
-    try writeVerdict(&out.writer, &strings, .mismatch, &found, &.{}, false);
-    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, &.{}, &.{}, false);
-    try writeVerdict(&out.writer, &strings, .match, &.{}, &.{.{ .name = vdd, .why = "a port of the reference: its label at (1, 2) um on met1_label in cell TOP lies on no shape" }}, false);
+    try writeVerdict(&out.writer, &strings, .mismatch, rows.len, &.{}, false);
+    try writeViolations(&out.writer, &strings, &layers, .{ .dbu_per_um = 1000 }, &found, &.{});
+    try writeMerges(&out.writer, &layout_merges, &reference_merges);
+    try writeVerdict(&out.writer, &strings, .{ .inconclusive = .round_limit }, 0, &.{}, false);
+    try writeVerdict(&out.writer, &strings, .match, 0, &.{.{ .name = vdd, .why = "a port of the reference: its label at (1, 2) um on met1_label in cell TOP lies on no shape" }}, false);
     try std.testing.expectEqualStrings(
-        \\lvs unpaired instances:
-        \\  X1.X2 (inv): none of its 2 devices has a partner in the layout
+        \\lvs: mismatch, 12 discrepancies
+        \\violations: 12
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: layout nch has no partner
+        \\  lvs.r error: reference X1.X2.M0 (nch, 2 more merged) has no partner
+        \\  lvs.r error: none of the 2 devices of reference X1.X2 (inv) has a partner
+        \\  lvs.r error: an unnamed reference net has no partner
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: layout net VDD in cell inv has no partner
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: the pin 1 of layout nch is on net VDD, of reference X1.X2.M0 (nch) on an unnamed net
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: the drain of reference X1.X2.M0 (nch) is on net VDD, where layout nch has none
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: w is 1e-6 on layout nch, 1.5 on reference X1.X2.M0 (nch)
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: reference X1.X2.M0 (nch) states l, which layout nch does not measure
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: reference X1.X2.M0 (nch) states w, which layout nch does not measure: its gate is not a rectangle between its source and drain, so its box gives no w or l; put `measure edges` on its `device` line
+        \\  lvs.r error layer ngate at (3 nm, 4 nm) on shape 3: layout nch (1 more merged) is paired with reference M0 (pch), another model
+        \\  lvs.r error: a class holds 2 layout nodes against 3 reference nodes
         \\lvs merges:
-        \\  layout parallel: 3 devices of nch (0, 4, 7) are one
-        \\  reference series: 2 devices of nch (1, 2) are one
-        \\lvs: mismatch, 10 discrepancies:
-        \\  layout device 3 (nch) has no partner
-        \\  reference net 2 (unnamed) has no partner
-        \\  layout net 0 (VDD) has no partner
-        \\  layout device 1 and reference device 2 disagree on the net at pin 1
-        \\  layout device 1 and reference device 2 disagree on the net at drain
-        \\  layout device 0 and reference device 1 differ in w: 0.000001 against 1.5
-        \\  reference device 1 states l, which layout device 0 does not measure
-        \\  reference device 0 states w, which layout device 2 does not measure: its gate is not a rectangle between its source and drain, so its box gives no w or l; put `measure edges` on its `device` line
-        \\  layout device 4 and reference device 5 differ in model: nch against pch
-        \\  a class holds 2 layout nodes against 3 reference nodes
+        \\  layout parallel: 3 devices in 1 group, each one device
+        \\  reference series: 2 devices in 1 group, each one device
         \\lvs: inconclusive, refinement kept splitting a class past its round limit
         \\lvs: match
         \\lvs names no net carries:

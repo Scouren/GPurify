@@ -32,6 +32,8 @@ const NetId = net_.NetId;
 const NetTable = net_.NetTable;
 const device_ = @import("../../topology/device.zig");
 const DeviceTable = device_.DeviceTable;
+const currentNets = @import("../../topology/ends.zig").currentNets;
+const isBody = @import("../../topology/ends.zig").isBody;
 const DeviceId = device_.DeviceId;
 const IntentMap = @import("../facts.zig").IntentMap;
 const grid_ = @import("grid.zig");
@@ -356,8 +358,9 @@ pub fn extractInto(gpa: Allocator, store: *const GeometryStore, nets: *const Net
         const s = r.supply;
         for (devices.devicesOn(r.net)) |d| {
             const req = try b.tapDevice(from, devices.marker.items[@backingInt(d)]);
-            const here = std.mem.count(NetId, devices.terminalsOf(d).nets, &.{r.net});
-            try attach.appendNTimes(gpa, req, here);
+            const kind = devices.kind.items[@backingInt(d)];
+            const t = devices.terminalsOf(d);
+            for (t.nets, t.roles) |n, role| if (n == r.net and !isBody(kind, role)) try attach.append(gpa, req);
         }
         // A rail with no terminal stays unloaded; `discardedBudget` reports
         // it to the rules rather than refusing the stage. Ground injects.
@@ -493,7 +496,7 @@ pub fn extractStressInto(gpa: Allocator, store: *const GeometryStore, nets: *con
     defer touched.deinit(gpa);
     for (stress.devices) |d| {
         touched.clearRetainingCapacity();
-        for (devices.terminalsOf(d).nets) |n| if (run.find(n) != null) try touched.append(gpa, n);
+        for (currentNets(devices, d)) |n| if (run.find(n) != null) try touched.append(gpa, n);
         std.mem.sortUnstable(NetId, touched.items, {}, lessNet);
         touched.shrinkRetainingCapacity(dedupNets(touched.items));
         if (touched.items.len < 2) continue;

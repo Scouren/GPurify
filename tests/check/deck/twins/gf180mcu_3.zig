@@ -54,7 +54,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("poly_sram_mv", l("poly2").@"and"(l("sram_mv")));
     try b.rule("S.DF.4c_MV", row(.min_enclosure, .{ .inner = l("pcomp_out_dn").@"and"(l("sram_mv")).group().interacting(l("nw_sram_mv")), .outer = l("nw_sram_mv") }, .{ .limit = 450 }));
     try b.rule("S.DF.6_MV", row(.enclosure_euclidean, .{ .inner = l("poly_sram_mv"), .outer = l("comp_sram_mv") }, .{ .limit = 320, .by_outer = false }));
-    try b.rule("S.DF.7_MV", row(.min_spacing_diff, .{ .a = l("pcomp_in_dn").@"and"(l("sram_mv")).group().outside(l("lvp_sram_mv")), .b = l("lvp_sram_mv") }, .{ .limit = 450 }));
+    try b.rule("S.DF.7_MV", row(.separation_euclidean, .{ .a = l("pcomp_in_dn").@"and"(l("sram_mv")), .b = l("lvp_sram_mv") }, .{ .limit = 450 }));
     try b.rule("S.DF.8_MV", row(.min_enclosure, .{ .inner = l("ncomp_in_dn").@"and"(l("sramcore")).group().interacting(l("lvp_sram_mv")), .outer = l("lvp_sram_mv") }, .{ .limit = 450 }));
     try b.rule("S.DF.16_MV", row(.min_spacing_diff, .{ .a = l("ncomp_psub").@"and"(l("sram_mv")), .b = l("nw_sram_mv") }, .{ .limit = 450 }));
     try b.rule("S.PL.5a_MV", row(.min_spacing_diff, .{ .a = l("poly_sram_mv").outside(l("comp_sram_mv")), .b = l("comp_sram_mv") }, .{ .limit = 120 }));
@@ -109,7 +109,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("O.SB.13_LV", row(.min_area, .{ .layer = l("sab_otp_lv") }, .{ .limit = 1488000 }));
     try b.rule("O.SB.13_MV", row(.min_area, .{ .layer = l("sab_otp").@"and"(l("v5_xtor")) }, .{ .limit = 2000000 }));
     try b.rule("O.CO.7", row(.min_spacing_diff, .{ .a = l("contact").interacting(l("comp_otp")), .b = l("tgate_otp") }, .{ .limit = 130 }));
-    try b.rule("O.PL.ORT", row(.forbidden, .{ .layer = l("comp_otp").not(l("poly_otp")).group().edges().@"and"(l("tgate").edges()).group().vertical().notInteracting(l("v5_xtor")) }, .{}));
+    try b.derived("otp_gate_edge", l("comp_otp").not(l("poly_otp")).group().edges().@"and"(l("tgate").edges()));
+    try b.rule("O.PL.ORT", row(.forbidden, .{ .layer = l("otp_gate_edge").not(l("otp_gate_edge").horizontal()).group().notInteracting(l("v5_xtor")) }, .{}));
     try b.derived("dcf_keepout", l("ndmy").@"or"(l("res_mk")).@"or"(l("pad")).@"or"(l("ind_mk")).@"or"(l("nwell").sized(1000).not(l("nwell").sized(-1000)).group()).@"or"(l("dnwell").sized(2000).not(l("dnwell").sized(-2000)).group()).@"or"(l("lvpwell").sized(1000).not(l("lvpwell").sized(-1000)).group()).@"or"(l("dualgate").sized(1000).not(l("dualgate").sized(-1000)).group()));
     try b.rule("DCF.1a", row(.forbidden, .{ .layer = check.deck.expr.extent().sized(-10000).not(l("comp")).not(l("comp_dummy")).not(l("dcf_keepout")).group().sized(-10000).sized(10000) }, .{}));
     try b.rule("DCF.1b", row(.global_density, .{ .layer = l("comp").@"or"(l("comp_dummy")) }, .{ .limit = 0.25, .maximum = false }));
@@ -119,10 +120,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("DCF.2b.corner", row(.min_width, .{ .layer = l("comp_dummy").interacting(l("comp_dummy").sized(5).not(l("comp_dummy")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("comp_dummy")) }, .{ .limit = 5 }));
     try b.rule("DCF.4", row(.min_spacing_diff, .{ .a = l("comp_dummy"), .b = l("comp") }, .{ .limit = 3500 }));
     try b.rule("DCF.5", row(.min_spacing_diff, .{ .a = l("comp_dummy"), .b = l("poly2") }, .{ .limit = 1500 }));
-    try b.rule("DCF.6a", row(.min_spacing_diff, .{ .a = l("comp_dummy").outside(l("nwell")), .b = l("nwell") }, .{ .limit = 1300 }));
-    try b.rule("DCF.6b", row(.min_spacing_diff, .{ .a = l("comp_dummy").outside(l("dnwell")), .b = l("dnwell") }, .{ .limit = 4000 }));
-    try b.rule("DCF.6c", row(.min_spacing_diff, .{ .a = l("comp_dummy").outside(l("lvpwell")), .b = l("lvpwell") }, .{ .limit = 1300 }));
-    try b.rule("DCF.6d", row(.min_spacing_diff, .{ .a = l("comp_dummy").outside(l("dualgate")), .b = l("dualgate") }, .{ .limit = 1300 }));
+    try b.rule("DCF.6a", row(.separation_euclidean, .{ .a = l("comp_dummy"), .b = l("nwell") }, .{ .limit = 1300 }));
+    try b.rule("DCF.6b", row(.separation_euclidean, .{ .a = l("comp_dummy"), .b = l("dnwell") }, .{ .limit = 4000 }));
+    try b.rule("DCF.6c", row(.separation_euclidean, .{ .a = l("comp_dummy"), .b = l("lvpwell") }, .{ .limit = 1300 }));
+    try b.rule("DCF.6d", row(.separation_euclidean, .{ .a = l("comp_dummy"), .b = l("dualgate") }, .{ .limit = 1300 }));
     try b.rule("DCF.6a.in", row(.min_enclosure, .{ .inner = l("comp_dummy").interacting(l("nwell")), .outer = l("nwell") }, .{ .limit = 1300 }));
     try b.rule("DCF.6b.in", row(.min_enclosure, .{ .inner = l("comp_dummy").interacting(l("dnwell")), .outer = l("dnwell") }, .{ .limit = 4000 }));
     try b.rule("DCF.6c.in", row(.min_enclosure, .{ .inner = l("comp_dummy").interacting(l("lvpwell")), .outer = l("lvpwell") }, .{ .limit = 1300 }));
@@ -140,10 +141,10 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("DPF.2b.corner", row(.min_width, .{ .layer = l("poly2_dummy").interacting(l("poly2_dummy").sized(5).not(l("poly2_dummy")).group().withWidth(&.{.{ .below = 5 }})).sized(10).not(l("poly2_dummy")) }, .{ .limit = 5 }));
     try b.rule("DPF.4", row(.min_spacing_diff, .{ .a = l("poly2_dummy"), .b = l("comp") }, .{ .limit = 3200 }));
     try b.rule("DPF.5", row(.min_spacing_diff, .{ .a = l("poly2_dummy"), .b = l("poly2") }, .{ .limit = 5000 }));
-    try b.rule("DPF.6a", row(.min_spacing_diff, .{ .a = l("poly2_dummy").outside(l("nwell")), .b = l("nwell") }, .{ .limit = 1000 }));
-    try b.rule("DPF.6b", row(.min_spacing_diff, .{ .a = l("poly2_dummy").outside(l("dnwell")), .b = l("dnwell") }, .{ .limit = 2000 }));
-    try b.rule("DPF.6c", row(.min_spacing_diff, .{ .a = l("poly2_dummy").outside(l("lvpwell")), .b = l("lvpwell") }, .{ .limit = 1000 }));
-    try b.rule("DPF.6d", row(.min_spacing_diff, .{ .a = l("poly2_dummy").outside(l("dualgate")), .b = l("dualgate") }, .{ .limit = 1000 }));
+    try b.rule("DPF.6a", row(.separation_euclidean, .{ .a = l("poly2_dummy"), .b = l("nwell") }, .{ .limit = 1000 }));
+    try b.rule("DPF.6b", row(.separation_euclidean, .{ .a = l("poly2_dummy"), .b = l("dnwell") }, .{ .limit = 2000 }));
+    try b.rule("DPF.6c", row(.separation_euclidean, .{ .a = l("poly2_dummy"), .b = l("lvpwell") }, .{ .limit = 1000 }));
+    try b.rule("DPF.6d", row(.separation_euclidean, .{ .a = l("poly2_dummy"), .b = l("dualgate") }, .{ .limit = 1000 }));
     try b.rule("DPF.8", row(.min_spacing_diff, .{ .a = l("poly2_dummy"), .b = l("res_mk") }, .{ .limit = 19700 }));
     try b.rule("DPF.9", row(.min_spacing_diff, .{ .a = l("poly2_dummy"), .b = l("pad") }, .{ .limit = 6700 }));
     try b.rule("DPF.11", row(.min_spacing_diff, .{ .a = l("poly2_dummy"), .b = l("ndmy") }, .{ .limit = 29700 }));
@@ -251,7 +252,7 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("gr_die", l("comp").@"or"(l("nwell")).@"or"(l("poly2_fill")).@"or"(l("metal1_fill")).@"or"(l("metal2_fill")).@"or"(l("metal3_fill")).@"or"(l("metal4_fill")).@"or"(l("metal5_fill")).@"or"(l("metaltop_fill")));
     try b.rule("GR.1", row(.forbidden, .{ .layer = l("guard_ring_mk").not(l("comp")) }, .{}));
     try b.rule("GR.1.out", row(.forbidden, .{ .layer = l("gr_comp").not(l("guard_ring_mk")) }, .{}));
-    try b.rule("GR.2", row(.min_spacing_diff, .{ .a = l("gr_die").outside(l("guard_ring_mk")), .b = l("guard_ring_mk") }, .{ .limit = 10000 }));
+    try b.rule("GR.2", row(.separation_euclidean, .{ .a = l("gr_die"), .b = l("guard_ring_mk") }, .{ .limit = 10000 }));
     try b.rule("GR.3", row(.forbidden, .{ .layer = l("gr_comp").not(l("pplus")) }, .{}));
     try b.rule("GR.6", row(.min_width, .{ .layer = l("gr_comp") }, .{ .limit = 16000 }));
     try b.rule("GR.11", row(.forbidden, .{ .layer = l("guard_ring_mk").notInteracting(l("pad")) }, .{}));

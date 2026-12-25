@@ -268,6 +268,173 @@ test "a staged deck holds back what the whole run holds back, and its deselected
     }
 }
 
+test "a rule run alone reports the place it reports with its whole deck, on a layer drawn in slanted pieces" {
+    // Oracle: metamorphic, the whole deck's run. Its first rule has `pieces`
+    // merged, a rectangle, before the booleans read it; without that rule
+    // they read its two slanted halves, whose cuts move a ring's first
+    // vertex, where `forbidden` reports.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const top: gds.Structure = .{ .name = "top", .rects = &.{
+        .{ 2, 0, .{ 0, 0, 10, 10 } },
+        .{ 3, 0, .{ 0, 200, 10, 210 } },
+        .{ 3, 0, .{ 1000, 0, 1010, 10 } },
+    }, .polys = &.{
+        .{ 6, 0, &.{ .{ 0, 0 }, .{ 60, 0 }, .{ 40, 100 }, .{ 0, 100 } } },
+        .{ 6, 0, &.{ .{ 40, 0 }, .{ 200, 0 }, .{ 200, 100 }, .{ 35, 100 } } },
+    } };
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &.{top}, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data =
+        \\grid 1nm
+        \\layer p = gds(2, 0)
+        \\layer q = gds(3, 0)
+        \\layer pieces = gds(6, 0)
+        \\layer first = pieces.interacting(q)
+        \\layer left = pieces or q
+        \\layer right = q or pieces
+        \\layer cut = pieces not q
+        \\layer three = q or pieces or p
+        \\rule first area(first) >= 1nm2
+        \\rule left forbidden(left)
+        \\rule right forbidden(right)
+        \\rule cut forbidden(cut)
+        \\rule three forbidden(three)
+        \\
+    });
+    const base = [_][]const u8{ "drc", "t.gds", "--deck", "t.deck" };
+    const rules = [_][]const u8{ "first", "left", "right", "cut", "three" };
+    const whole = try runIn(arena, tmp.dir, &base);
+    try testing.expectEqual(10, (try block(arena, whole[1], "violations:")).len);
+    for (rules) |rule| try expectFiltered(arena, tmp.dir, &base, whole[1], &rules, "--rule", &.{rule});
+}
+
+test "an ERC rule run alone reports the places it reports in its whole deck, on layers drawn in slanted pieces" {
+    // Oracle: metamorphic, as above: the DRC rules `first` and `second` have
+    // the pieces merged first, and a run of one ERC rule has neither. Each
+    // rule reports at a first vertex of a derived shape: the wells, a net's
+    // least shape, the pads, or a device's marker.
+    const intent =
+        \\{"domains":{"a":{"voltage_mv":1800}},"supplies":[{"net":"VSS","domain":"a","role":"ground"}]}
+    ;
+    const wells: gds.Structure = .{ .name = "top", .rects = &.{
+        .{ 3, 0, .{ 0, 20, 10, 30 } },
+        .{ 3, 0, .{ 1000, 20, 1010, 30 } },
+        .{ 3, 0, .{ 1000, 2020, 1010, 2030 } },
+        .{ 2, 0, .{ -50, 10, 1150, 40 } },
+        .{ 4, 0, .{ 1050, -50, 1070, 150 } },
+        .{ 7, 0, .{ 1100, 20, 1160, 50 } },
+    }, .polys = &.{
+        .{ 6, 0, &.{ .{ 0, 0 }, .{ 120, 0 }, .{ 100, 100 }, .{ 0, 100 } } },
+        .{ 6, 0, &.{ .{ 100, 0 }, .{ 200, 0 }, .{ 200, 100 }, .{ 95, 100 } } },
+        .{ 6, 0, &.{ .{ 1000, 0 }, .{ 1120, 0 }, .{ 1100, 100 }, .{ 1000, 100 } } },
+        .{ 6, 0, &.{ .{ 1100, 0 }, .{ 1200, 0 }, .{ 1200, 100 }, .{ 1095, 100 } } },
+        .{ 6, 0, &.{ .{ 1000, 2000 }, .{ 1120, 2000 }, .{ 1100, 2100 }, .{ 1000, 2100 } } },
+        .{ 6, 0, &.{ .{ 1100, 2000 }, .{ 1200, 2000 }, .{ 1200, 2100 }, .{ 1095, 2100 } } },
+    }, .texts = &.{.{ 8, 0, -40, 20, "VSS" }} };
+    const wells_deck =
+        \\grid 1nm
+        \\layer p = gds(2, 0)
+        \\layer q = gds(3, 0)
+        \\layer gate = gds(4, 0)
+        \\layer tag = gds(7, 0)
+        \\layer pieces = gds(6, 0)
+        \\layer txt = gds(8, 0)
+        \\layer first = pieces.interacting(q)
+        \\layer well = pieces or q
+        \\connect conductors [well, p]
+        \\connect label txt names p
+        \\connect via q [well, p]
+        \\rule first area(first) >= 1nm2
+        \\rule floating floating_well(well, tag)
+        \\rule pin unconnected_pin(well)
+        \\rule bias guard_ring_bias(well; power: true)
+        \\rule area tie_area(well, q, gate; min_ratio: 100%)
+        \\rule ring guard_ring(well, gate; max_space: 15um, min_width: none, pad: none, near: none, within: none, clear: none)
+        \\rule tie missing_tie(well, p; max_distance: 1nm)
+        \\rule tag mixed_tag(well, tag)
+        \\rule parasitic esd_parasitic(p, well; min_spacing: 2um)
+        \\rule net measure(nets, where: not port, require: terminals > 0)
+        \\
+    ;
+    // Two pads and a ground strip, a diode from each pad to it.
+    const pads: gds.Structure = .{ .name = "top", .rects = &.{
+        .{ 3, 0, .{ 100, 20, 110, 30 } },
+        .{ 3, 0, .{ 100, -5980, 110, -5970 } },
+        .{ 2, 0, .{ 0, -3000, 20000, -2000 } },
+        .{ 12, 0, .{ 18950, -3500, 18960, -3490 } },
+        .{ 12, 0, .{ 18950, -1500, 18960, -1490 } },
+    }, .polys = &.{
+        .{ 6, 0, &.{ .{ 0, 0 }, .{ 10020, 0 }, .{ 10000, 1000 }, .{ 0, 1000 } } },
+        .{ 6, 0, &.{ .{ 10000, 0 }, .{ 20000, 0 }, .{ 20000, 1000 }, .{ 9995, 1000 } } },
+        .{ 6, 0, &.{ .{ 0, -6000 }, .{ 10020, -6000 }, .{ 10000, -5000 }, .{ 0, -5000 } } },
+        .{ 6, 0, &.{ .{ 10000, -6000 }, .{ 20000, -6000 }, .{ 20000, -5000 }, .{ 9995, -5000 } } },
+        .{ 9, 0, &.{ .{ 18900, -2100 }, .{ 19020, -2100 }, .{ 19000, 100 }, .{ 18900, 100 } } },
+        .{ 9, 0, &.{ .{ 19000, -2100 }, .{ 19100, -2100 }, .{ 19100, 100 }, .{ 18995, 100 } } },
+        .{ 9, 0, &.{ .{ 18900, -5100 }, .{ 19020, -5100 }, .{ 19000, -2900 }, .{ 18900, -2900 } } },
+        .{ 9, 0, &.{ .{ 19000, -5100 }, .{ 19100, -5100 }, .{ 19100, -2900 }, .{ 18995, -2900 } } },
+    }, .texts = &.{ .{ 1, 0, 200, 500, "PAD" }, .{ 1, 0, 200, -5500, "PAD2" }, .{ 1, 0, 200, -2500, "VSS" } } };
+    const pads_deck =
+        \\grid 1nm
+        \\layer p = gds(2, 0)
+        \\layer q = gds(3, 0)
+        \\layer r = gds(12, 0)
+        \\layer pieces = gds(6, 0)
+        \\layer marks = gds(9, 0)
+        \\layer txt = gds(1, 0)
+        \\layer none = gds(11, 0)
+        \\layer first = pieces.interacting(q)
+        \\layer second = marks.interacting(r)
+        \\layer pad = pieces or q
+        \\layer mark = marks or r
+        \\connect conductors [pad, p]
+        \\connect touch_within_layer
+        \\connect label txt names pad
+        \\connect label txt names p
+        \\device diode mark model "down" terminals [p, pad]
+        \\device diode none model "other" terminals [p, pad]
+        \\pex pad thickness 100nm height 500nm sheet 0.0625ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
+        \\pex p thickness 100nm height 100nm sheet 0.125ohm dielectric 3.9 area_cap 1aF/um2 fringe_cap 1aF/um
+        \\rule first area(first) >= 1nm2
+        \\rule second area(second) >= 1nm2
+        \\rule path esd_path(pad; clamps: ["down"], current: 1000mA, clamp_resistance: 1ohm, max_resistance: 100mohm, clamp_it2: none, max_density: none, max_current_per_cut: none, max_voltage: none, min_width: none, clamp_voltage: none)
+        \\rule clamp esd_clamp_resistance(pad; clamps: ["down"], max_resistance: 100mohm)
+        \\rule pair esd_pin_pair(pad; clamps: ["down"], current: 1.33A, clamp_resistance: 1ohm, max_resistance: 1mohm)
+        \\rule bare esd_topological(pad; clamps: ["other"])
+        \\rule device measure(devices("down"), require: power_terminals > 5)
+        \\
+    ;
+    const well_rules = [_][]const u8{ "first", "floating", "pin", "bias", "area", "ring", "tie", "tag", "parasitic", "net" };
+    const pad_rules = [_][]const u8{ "first", "second", "path", "clamp", "pair", "bare", "device" };
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.json", .data = intent });
+    const Case = struct { gds.Structure, []const u8, []const []const u8 };
+    for ([_]Case{ .{ wells, wells_deck, &well_rules }, .{ pads, pads_deck, &pad_rules } }) |case| {
+        var bytes: std.ArrayList(u8) = .empty;
+        try gds.writeLibrary(arena, &.{case[0]}, &bytes);
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data = case[1] });
+        const base = [_][]const u8{ "all", "t.gds", "--deck", "t.deck", "--intent", "t.json" };
+        const whole = try runIn(arena, tmp.dir, &base);
+        const found = try block(arena, whole[1], "violations:");
+        for (case[2]) |rule| {
+            errdefer std.debug.print("rule {s}\n", .{rule});
+            var n: u32 = 0;
+            for (found) |line| n += @intFromBool(std.mem.eql(u8, violationRule(line), rule));
+            try testing.expectEqual(!std.mem.eql(u8, rule, "first") and !std.mem.eql(u8, rule, "second"), n > 0);
+            try expectFiltered(arena, tmp.dir, &base, whole[1], case[2], "--rule", &.{rule});
+        }
+    }
+}
+
 test "--top and --cell check what a file of that subtree alone checks, in GDSII and OASIS" {
     // Oracle: the layout writer (testgen/gds.zig) writes the subtree alone:
     // checking the two-root file with `--top a` (or b), and its OASIS copy,

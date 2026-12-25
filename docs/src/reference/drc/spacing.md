@@ -146,6 +146,28 @@ A wire 200 nm from a 4 µm plate breaks the 280 nm limit. The point is midway ac
 |---|---|---|
 | `width` | length | A part is wide where a square this size fits, so a part exactly this wide is wide. |
 
+**A gap inside one shape.** `wide_space` and `space_table` measure between two shapes. A slot in a
+plate, two plates joined by a strap and a finger folded back along its plate are gaps of one shape,
+which both pass over, and `notch` holds them to its own limit alone. The shipped sky130, gf180mcu and
+ihp_sg13g2 decks hold them by a second rule, from the wide part's own sides across the empty space
+beside the metal:
+
+```text
+grid 5nm
+layer met1 = gds(68, 20)
+layer m1_huge   = met1.sized(-1.5um).sized(1.5um) and met1
+layer m1_beside = m1_huge.sized(280nm) not met1
+rule m1.3b.notch enclosure(m1_huge.edges() and met1.edges(), m1_beside, euclidean) >= 280nm
+```
+
+`m1_beside` is the empty space within the limit of the wide part, so it ends short of the limit only
+at metal nearer than that. The rule holds gaps between two shapes as well.
+
+`sized` moves a 45° side by √2 times its number, so this form takes a 45° plate for wide past
+`3um × √2`. The shipped sky130 deck adds the 45° sides of `met1.sized(-1.06um).sized(1.06um)`, which
+is 1.4991 µm square to a side. The ihp_sg13g2 rows (`M1.f`, `TM2.bR`) read level and upright sides
+alone.
+
 **Status and limits.** Implemented. For a foundry rule written "wider than 3 µm", write the next grid
 step, `width: 3005nm` on a 5 nm grid. On a layer with a 45° edge the wide part is gf180mcu's: the layer merged, then `sized(-w/2, 0)`, `sized(0, -w/2)`, `sized(w/2, 0)`, `sized(0, w/2)`, then `and` the layer, each step one axis as KLayout sizes it, so a part exactly `w` wide is not wide there and a 45° wire is wide only past `2w` across x (see [DRC-037](#drc-037-bent-and-45-features)); an odd `w` is refused. A 45° layer with `attached:` is refused. A width and run-length table is `space_table`, described under
 [DRC-026](#drc-026-parallel-run-length-spacing).

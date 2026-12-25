@@ -24,6 +24,7 @@ const DeviceKind = deck.DeviceKind;
 const LvsControls = deck.LvsControls;
 const LvsFilter = deck.LvsFilter;
 const TerminalRole = @import("../topology/device.zig").TerminalRole;
+const isEnd = @import("../topology/ends.zig").isEnd;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
@@ -36,7 +37,7 @@ pub fn conducts(kind: DeviceKind, role: TerminalRole) bool {
     return switch (kind) {
         .mos => role == .source or role == .drain,
         .bjt => role == .emitter or role == .collector,
-        .resistor, .inductor, .diode => role == .pin and role.pin <= 1,
+        .resistor, .inductor, .diode => isEnd(kind, role),
         .capacitor, .cell => false,
     };
 }
@@ -88,7 +89,7 @@ pub fn filterDevices(gpa: Allocator, g: *Graph, controls: *const LvsControls, la
         const t = g.terminalsOf(d);
         var first: u32 = no_net;
         for (t.nets, t.roles) |n, role| {
-            const pin = conducts(kind, role) or (kind == .capacitor and role == .pin and role.pin <= 1);
+            const pin = conducts(kind, role) or (kind == .capacitor and isEnd(kind, role));
             if (n == no_net or !pin) continue;
             if (first == no_net) first = n else if (graph.find(root, n) != graph.find(root, first)) {
                 graph.join(root, first, n);

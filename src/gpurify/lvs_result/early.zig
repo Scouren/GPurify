@@ -26,7 +26,9 @@ pub fn strip(gpa: Allocator, g: *lvs.Graph) Allocator.Error!void {
     // `dropUnextractedBulk` drops a side's bulks when the layout it is
     // given has none: an empty graph has none.
     const no_bulk: lvs.Graph = .{};
-    try lvs.prepare.dropUnextractedBulk(gpa, &no_bulk, g);
+    var dropped: std.ArrayList(lvs.Bodiless) = .empty;
+    try lvs.prepare.dropUnextractedBulk(gpa, &no_bulk, g, &dropped);
+    assert(dropped.items.len == 0); // of no model it holds
     for (g.terminal_role.items) |role| assert(role != .bulk);
     assert(g.deviceCount() == devices);
 }

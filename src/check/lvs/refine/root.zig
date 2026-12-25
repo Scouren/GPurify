@@ -3,15 +3,16 @@
 //! program", ICCAD 1988, doi:10.1109/ICCAD.1988.122520. In: the two reduced
 //! graphs. Out: a class per layout node and per-class tallies in a
 //! `Partition`. Classes split by a hash of their neighbours' classes until
-//! stable (partition.zig), then by sizes no tolerance bridges (sizes.zig); a
-//! balanced stall is broken by a trial pairing (trial.zig), and refinement
-//! resumes. Ported from
+//! stable (partition.zig), then by sizes no tolerance bridges (sizes.zig),
+//! then by the connected part a node lies in (parts.zig); a balanced stall is
+//! broken by a trial pairing (trial.zig), and refinement resumes. Ported from
 //! crates/check/src/lvs/refine.rs (`refine_into`, `publish`).
 //!
 //! Contents:
 //! - `pub const Partition`, `pub const Sides`
 //! - `pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, max_rounds: u32, tolerance: f64, names: ParamNames, controls: *const LvsControls, seeds: []const u32, models_aside: bool, out: *Partition) Allocator.Error!bool`
 //! - `pub const partition` (partition.zig): the refinement partition over both graphs
+//! - `pub const trial` (trial.zig): breaking a stall, and its bounds
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -21,8 +22,9 @@ const Graph = graph.Graph;
 const no_net = graph.no_net;
 const ParamNames = @import("../reduce/root.zig").law.ParamNames;
 const part = @import("partition.zig");
+const parts = @import("parts.zig");
 const sizes = @import("sizes.zig");
-const trial = @import("trial.zig");
+pub const trial = @import("trial.zig");
 pub const partition = part;
 
 pub const Partition = part.Partition;
@@ -45,14 +47,20 @@ pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph,
     var uneven: std.ArrayList(u32) = .empty;
     defer uneven.deinit(gpa);
     if (!try sizes.splitBySize(out, gpa, sides, max_rounds, tolerance, &pass_no, &uneven)) return false;
+    out.apart = uneven.items.len != 0 or !trial.agreed(out, sides, tolerance);
     // A size too many on one side: the devices of that size that do have a
     // partner take it first, so the one without is what is left.
     var without: usize = 0;
     for (uneven.items) |node| {
         if (without == trial.tries) break;
         if (!trial.stalled(out, node)) continue;
-        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no, false)) return false;
+        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no)) return false;
         without += @intFromBool(trial.stalled(out, node));
+    }
+    switch (try parts.splitByPart(out, gpa, sides)) {
+        .none => {},
+        .some => if (!try trial.settle(out, gpa, sides, max_rounds, &pass_no)) return false,
+        .apart => out.apart = true,
     }
     while (true) {
         while (cursor < split and trial.settled(out, cursor)) cursor += 1;
@@ -60,7 +68,16 @@ pub fn refineInto(gpa: Allocator, layout: *const Graph, reference: *const Graph,
             try publish(gpa, out, split);
             return true;
         };
-        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no, true)) return false;
+        const classes = out.start.items.len;
+        if (!try trial.resolve(out, gpa, node, sides, max_rounds, tolerance, &pass_no)) return false;
+        if (out.start.items.len != classes) continue;
+        // No partner tried fits, and there may be more than are tried. The
+        // class with the fewest leaves the least out, and what a pair there
+        // brings may settle this one.
+        const other = trial.fewest(out);
+        if (!try trial.resolve(out, gpa, other, sides, max_rounds, tolerance, &pass_no)) return false;
+        if (out.start.items.len != classes) continue;
+        if (!try trial.giveUp(out, gpa, node, sides, max_rounds, &pass_no)) return false;
     }
 }
 
@@ -76,6 +93,7 @@ fn publish(gpa: Allocator, p: *Partition, split: u32) Allocator.Error!void {
     p.ref_first.clearRetainingCapacity();
     try p.ref_first.appendNTimes(gpa, no_net, p.start.items.len);
     for (p.class.items[split..], split..) |class, node| {
+        if (class == part.no_class) continue;
         p.ref_first.items[class] = @min(p.ref_first.items[class], @as(u32, @intCast(node)) - split);
     }
     p.layout_class.clearRetainingCapacity();

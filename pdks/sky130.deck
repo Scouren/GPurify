@@ -735,11 +735,12 @@ layer via4_box = via4.with_holes(== 0)
 # it are the plain ones [sky130_klayout_pdk tech/sky130/lvs/sky130.lvs:1161-1229
 # take it off no 1.8 V gate; sky130A.tech: `nfet`, `pfet` read no ESDID].
 # `ngate` and `pgate` leave out what neither tool reads as one of these rows:
-# both implants, tap, the poly resistor and diode markers, the SRAM cell; so do
+# both implants, tap, the poly resistor and diode markers, the SRAM cell, and the
+# tunnel mask, whose transistor is a SONOS memory cell [S9] sonos_exclude; so do
 # the rows under them hvtr (pfet_01v8_mvt) and lvtn under hvi (nfet_05v0_nvt).
 # `gate_other` names every gate left.
-layer ngate = nfet not psdm not tap not rpm not areaid_diode not areaid_ce
-layer pgate = pfet not nsdm not tap not rpm not areaid_diode not areaid_ce
+layer ngate = nfet not psdm not tap not rpm not areaid_diode not areaid_ce not tunm
+layer pgate = pfet not nsdm not tap not rpm not areaid_diode not areaid_ce not tunm
 layer nfet_01v8 = (ngate not hvi) not lvtn
 layer nfet_01v8_lvt = (ngate and lvtn) not hvi
 layer nfet_g5v0d10v5 = ((ngate and hvi) not lvtn) not areaid_ed
@@ -1040,20 +1041,50 @@ rule via4.3.max width(via4_ring) <= 800nm
 rule via4.3.seal forbidden(via4_ring not areaid_seal)
 
 # --- Metal stack [S1] ---
-# (metal, id prefix, width = space, huge-metal rule id, huge-metal space).
-# huge_metX is the part of metX wider than 3um ([S3]: sized(-1.5).sized(1.5)).
-let metals = [(met1, m1, 140nm, m1.3b, 280nm), (met2, m2, 140nm, m2.3b, 280nm), (met3, m3, 300nm, m3.3d, 400nm), (met4, m4, 300nm, m4.5b, 400nm)]
-for (m, id, w, huge, hs) in metals {
+# Huge metal is the part of a metal wider than 3um ([S3]: sized(-1.5).sized(1.5)).
+# {huge} holds two shapes, and {huge}.notch every gap along huge metal's own
+# sides, as [S3] does: between two shapes, and one that a single shape closes
+# elsewhere, a slot in a plate, two plates joined by a strap, a finger folded
+# back along its plate. `beside` is the empty space within the limit of huge
+# metal; it ends short of the limit only at metal nearer than that. wide_space
+# takes a part as wide as its width for wide, and refuses 45-degree metal at a
+# width whose half is off the grid, so 3010nm: {huge}.notch alone holds metal
+# 3005nm wide.
+layer m1_huge = met1.sized(-1.5um).sized(1.5um) and met1
+layer m2_huge = met2.sized(-1.5um).sized(1.5um) and met2
+layer m3_huge = met3.sized(-1.5um).sized(1.5um) and met3
+layer m4_huge = met4.sized(-1.5um).sized(1.5um) and met4
+# `sized` moves a 45-degree side by sqrt(2) times its number, so huge metal at 45
+# degrees is the part 1.06um each way keeps: 1.06um * sqrt(2) is 1.4991um, and no
+# 45-degree width on the grid lies between twice that and 3um. Its right-angle
+# corners lose 1.5um of each side that way, where [S3] keeps them.
+layer m1_slant = met1.sized(-1.06um).sized(1.06um) and met1
+layer m2_slant = met2.sized(-1.06um).sized(1.06um) and met2
+layer m3_slant = met3.sized(-1.06um).sized(1.06um) and met3
+layer m4_slant = met4.sized(-1.06um).sized(1.06um) and met4
+layer m1_side = (m1_huge.edges() or ((m1_slant.edges() not m1_slant.edges().horizontal()) not m1_slant.edges().vertical())) and met1.edges()
+layer m2_side = (m2_huge.edges() or ((m2_slant.edges() not m2_slant.edges().horizontal()) not m2_slant.edges().vertical())) and met2.edges()
+layer m3_side = (m3_huge.edges() or ((m3_slant.edges() not m3_slant.edges().horizontal()) not m3_slant.edges().vertical())) and met3.edges()
+layer m4_side = (m4_huge.edges() or ((m4_slant.edges() not m4_slant.edges().horizontal()) not m4_slant.edges().vertical())) and met4.edges()
+layer m1_beside = (m1_huge or m1_slant).sized(280nm) not met1
+layer m2_beside = (m2_huge or m2_slant).sized(280nm) not met2
+layer m3_beside = (m3_huge or m3_slant).sized(400nm) not met3
+layer m4_beside = (m4_huge or m4_slant).sized(400nm) not met4
+# (metal, id prefix, width = space, huge-metal rule id, huge-metal space, huge metal's own sides, beside).
+let metals = [(met1, m1, 140nm, m1.3b, 280nm, m1_side, m1_beside), (met2, m2, 140nm, m2.3b, 280nm, m2_side, m2_beside),
+              (met3, m3, 300nm, m3.3d, 400nm, m3_side, m3_beside), (met4, m4, 300nm, m4.5b, 400nm, m4_side, m4_beside)]
+for (m, id, w, huge, hs, side, beside) in metals {
     rule {id}.1 width(m) >= w
     rule {id}.2 space(m) >= w
     rule {id}.2.notch notch(m) >= w
-    rule {huge} wide_space(m; width: 3um) >= hs
+    rule {huge} wide_space(m; width: 3010nm) >= hs
+    rule {huge}.notch enclosure(side, beside, euclidean) >= hs
 }
 # Features attached to huge metal within 0.28um (met1, met2) or 0.4um (met3, met4).
-rule m1.3a wide_space(met1; width: 3um, attached: 280nm) >= 280nm
-rule m2.3a wide_space(met2; width: 3um, attached: 280nm) >= 280nm
-rule m3.3c wide_space(met3; width: 3um, attached: 400nm) >= 400nm
-rule m4.5a wide_space(met4; width: 3um, attached: 400nm) >= 400nm
+rule m1.3a wide_space(met1; width: 3010nm, attached: 280nm) >= 280nm
+rule m2.3a wide_space(met2; width: 3010nm, attached: 280nm) >= 280nm
+rule m3.3c wide_space(met3; width: 3010nm, attached: 400nm) >= 400nm
+rule m4.5a wide_space(met4; width: 3010nm, attached: 400nm) >= 400nm
 rule m1.6 area(met1) >= 0.083um2
 rule m2.6 area(met2) >= 0.0676um2
 rule m3.6 area(met3) >= 0.24um2
@@ -1697,7 +1728,7 @@ rule nsm.3a enclosure(frame_drawn.interacting(areaid_frameRect) not placements("
 #   ([S3] gives capm.2b as a bottom-plate spacing of 1.2um that needs same-net
 #   selection).
 # Devices: the substrate (psub), each n-well and each isolated p-well are
-#   nets, and every MOS has a bulk. pd2nw, the bipolars (npn, pnp) and the
+#   nets, and every MOS has a bulk. The bipolars (npn, pnp) and the
 #   20V devices have no recogniser yet, nor do the native nfets (03v3_nvt,
 #   05v0_nvt, areaid.le). VPP capacitors are fixed cells with no marker a
 #   recogniser can use.
@@ -1785,6 +1816,20 @@ unwritten special.unrecognised [
 # Every gate and every poly over tap no device row reads, under whatever
 # marker. Declared after the last rule: a derived layer above a rule's would
 # cost its cell-by-cell run the flat layout's shape numbers.
+# p+ diffusion diodes to the n-well [S9]: diff and psdm in an nwell under
+# areaid.diode, no poly or nsdm, outside a deep n-well and away from areaid.ed;
+# hvi, lvtn and hvtp pick the variant, one at most. Anode, then cathode.
+layer pdiode_nw = ((((diff and psdm) and nwell) and areaid_diode) not poly not nsdm not dnwell).not_interacting(areaid_ed)
+layer diode_pd2nw_05v5 = pdiode_nw not hvtp not hvi not lvtn
+layer diode_pd2nw_05v5_lvt = (pdiode_nw and lvtn) not hvtp not hvi
+layer diode_pd2nw_05v5_hvt = (pdiode_nw and hvtp) not hvi not lvtn
+layer diode_pd2nw_11v0 = (pdiode_nw and hvi) not hvtp not lvtn
+device diode diode_pd2nw_05v5 model "sky130_fd_pr__diode_pd2nw_05v5" terminals [psd, nwell]
+device diode diode_pd2nw_05v5_lvt model "sky130_fd_pr__diode_pd2nw_05v5_lvt" terminals [psd, nwell]
+device diode diode_pd2nw_05v5_hvt model "sky130_fd_pr__diode_pd2nw_05v5_hvt" terminals [psd, nwell]
+device diode diode_pd2nw_11v0 model "sky130_fd_pr__diode_pd2nw_11v0" terminals [psd, nwell]
+layer diode_other = areaid_diode.not_interacting(ndiode_sub or diode_pd2nw_05v5 or diode_pd2nw_05v5_lvt or diode_pd2nw_05v5_hvt or diode_pd2nw_11v0)
+unwritten diode.unrecognised diode_other devices ["a diode in a deep n-well, under areaid.ed or under two of hvi, lvtn and hvtp"]
 layer gate_n_other = gate not nfet_01v8 not nfet_01v8_lvt not nfet_g5v0d10v5 not esd_nfet_g5v0d10v5
 layer gate_other = gate_n_other not pfet_01v8 not pfet_01v8_lvt not pfet_01v8_hvt not pfet_g5v0d10v5 not esd_pfet_g5v0d10v5
 layer tap_gate_other = (poly and tap) not cap_var_lvt not cap_var_hvt not cap_var_5v

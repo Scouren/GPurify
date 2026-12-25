@@ -118,6 +118,43 @@ test "drc --incremental over an unchanged layout writes the same state bytes" {
     }
 }
 
+test "all --incremental keeps apart a run with case and one without" {
+    // Oracle: the same run without state. The deck picks the net `N1` for a
+    // width rule and the layout labels one narrow wire so and one `n1`: with
+    // case one is picked, without case both, and one state serves both in turn.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.deck", .data =
+        \\grid 1nm
+        \\layer a = gds(1, 0)
+        \\layer a_label = gds(1, 5)
+        \\layer s = a.nets("N1")
+        \\connect conductors [a]
+        \\connect label a_label names a
+        \\rule a.width width(a) >= 30nm
+        \\rule s.width width(s) >= 50nm
+        \\
+    });
+    var bytes: std.ArrayList(u8) = .empty;
+    try gds.writeLibrary(arena, &.{.{ .name = "TOP", .rects = &.{ .{ 1, 0, .{ 0, 0, 40, 400 } }, .{ 1, 0, .{ 5000, 0, 5040, 400 } } }, .texts = &.{ .{ 1, 5, 20, 20, "N1" }, .{ 1, 5, 5020, 20, "n1" } } }}, &bytes);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.gds", .data = bytes.items });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "t.spice", .data = ".subckt TOP N1\n.ends\n" });
+    const base = [_][]const u8{ "all", "t.gds", "--reference", "t.spice", "--deck", "t.deck", "--case" };
+    var last: ?[]const u8 = null;
+    for ([_][]const u8{ "sensitive", "insensitive", "sensitive" }) |case| {
+        const whole = try runIn(arena, tmp.dir, &(base ++ .{case}));
+        const again = try runIn(arena, tmp.dir, &(base ++ .{ case, "--incremental", "st" }));
+        try testing.expectEqual(whole[0], again[0]);
+        try testing.expectEqualStrings(whole[1], again[1]);
+        try testing.expectEqual(@as(usize, if (std.mem.eql(u8, case, "insensitive")) 2 else 1), std.mem.count(u8, whole[1], "  s.width error"));
+        if (last) |l| try testing.expect(!std.mem.eql(u8, l, whole[1]));
+        last = whole[1];
+    }
+}
+
 /// A sky130 met1 (68/20) or via (68/44) square, 100 nm to 1 um a side, in
 /// a 20 um field.
 fn square(rng: *testgen.Rng) Rect {

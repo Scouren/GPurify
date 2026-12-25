@@ -7,6 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Layers = struct { main: [3]?LayerId, more: [4]?LayerId }`, `pub fn layersOf(rule: Rule) Layers`
+//! - `pub fn readsNets(rule: Rule) bool`
 
 const geom = @import("geom");
 const LayerId = geom.LayerId;
@@ -105,6 +106,18 @@ pub fn layersOf(rule: Rule) Layers {
         .max_cut_spacing => |r| of(r.cut, r.others, null),
         .stack_spacing => |r| of(r.a, r.b, r.metal),
         .metal_width_via => |r| of(r.cut, r.below, r.above),
+    };
+}
+
+/// Whether `rule` reads the extraction's nets (`Ctx.poly_net`): without
+/// them it is refused.
+pub fn readsNets(rule: Rule) bool {
+    return switch (rule) {
+        .net_spacing, .stack_spacing, .defect_area => true,
+        .corner_spacing => |r| r.except_same == .net,
+        .cut_spacing => |r| r.except_pg != null,
+        .cut_class_spacing => |r| r.nets != .any,
+        else => false,
     };
 }
 

@@ -16,10 +16,12 @@
 //! - `pub fn cornersInto(gpa: Allocator, a: *const ValidatedLayer, half: Dbu, out: *ValidatedLayer) Error!void`
 //! - `pub fn boxesInto(gpa: Allocator, boxes: []const Bbox, out: *ValidatedLayer) Error!void`
 //! - `pub fn complementInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!bool`
-//! - `pub fn mergedInto(gpa: Allocator, builder: *const GeometryStoreBuilder, out: *ValidatedLayer) Error!void`
-//! - `pub fn pushRect(gpa: Allocator, builder: *GeometryStoreBuilder, r: Bbox) Allocator.Error!void`
+//! - `pub fn assertMerged(gpa: Allocator, a: *const ValidatedLayer) Allocator.Error!void`
+//! - `pub fn isBox(p: Polygon) bool`
+//! - `pub fn pushBox(gpa: Allocator, rings: *Rings, b: Bbox) Allocator.Error!void`
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const dbu = @import("../dbu.zig");
@@ -31,7 +33,9 @@ const store_mod = @import("../store.zig");
 const GeometryStoreBuilder = store_mod.GeometryStoreBuilder;
 const view = @import("../view.zig");
 const ValidatedLayer = view.ValidatedLayer;
+const Polygon = view.Polygon;
 const boolean = @import("../boolean/root.zig");
+const Rings = boolean.Rings;
 const width = @import("../width.zig");
 
 /// Why a derived layer could not be computed.
@@ -78,19 +82,37 @@ pub fn mergeInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer)
 /// in y (the box), where KLayout moves edges along their normals: the definition
 /// docs/src/reference/deck/layers.md (Angled edges) gives. Asserts `dx` and
 /// `dy` do not differ in sign: one axis grown and the other shrunk is no one
-/// Minkowski operation.
+/// Minkowski operation. `a` is merged: a shrink reads each figure alone.
 pub fn sizedInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void {
     assert(std.math.sign(dx) * std.math.sign(dy) >= 0);
     if (dx >= 0 and dy >= 0) return growInto(gpa, a, .even(dx, dy), out);
-    // Erosion is the complement of growing the complement, within a frame
-    // far enough out that its own border does not erode `a`.
-    var outside: ValidatedLayer = .empty;
-    defer outside.deinit(gpa);
-    if (!try complementInto(gpa, a, -dx, -dy, &outside)) return mergeInto(gpa, a, out);
-    var eaten: ValidatedLayer = .empty;
-    defer eaten.deinit(gpa);
-    try growInto(gpa, &outside, .even(-dx, -dy), &eaten);
-    try boolean.subtractionInto(gpa, a, &eaten, out);
+    if (builtin.mode == .debug) try assertMerged(gpa, a);
+    // The box is one piece and the figures of a merged layer are apart, so
+    // each figure shrinks by itself, and a box to a smaller box: only the
+    // others need a complement. (At skew angles all do: a second merge could
+    // round an eroded edge again.)
+    var rings: Rings = .{};
+    defer rings.deinit(gpa);
+    const others = try gpa.alloc(bool, a.len());
+    defer gpa.free(others);
+    for (others, 0..) |*other, i| {
+        const p = a.get(@intCast(i));
+        other.* = !a.isOctilinear() or !isBox(p);
+        if (other.*) continue;
+        const b = p.bbox();
+        if (b.width() > -2 * dx and b.height() > -2 * dy) try pushBox(gpa, &rings, .{ .xlo = b.xlo - dx, .ylo = b.ylo - dy, .xhi = b.xhi + dx, .yhi = b.yhi + dy });
+    }
+    const rest: usize = std.mem.countScalar(bool, others, true);
+    if (rest == 0) return boolean.mergeRingsInto(gpa, &rings, out);
+    if (rest == a.len()) return erodeInto(gpa, a, -dx, -dy, out);
+    var some: ValidatedLayer = .empty;
+    defer some.deinit(gpa);
+    try a.selectInto(gpa, others, &some);
+    var eroded: ValidatedLayer = .empty;
+    defer eroded.deinit(gpa);
+    try erodeInto(gpa, &some, -dx, -dy, &eroded);
+    try boolean.collectRings(gpa, &eroded, &rings);
+    try boolean.mergeRingsInto(gpa, &rings, out);
 }
 
 /// `a` grown by the box of `reach`: exact, since a point the sum adds lies
@@ -101,19 +123,18 @@ pub fn sizedInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out
 /// grows a complement, one figure with a hole per shape.
 pub fn growInto(gpa: Allocator, a: *const ValidatedLayer, reach: Reach, out: *ValidatedLayer) Error!void {
     assert(@min(reach.left, reach.right, reach.down, reach.up) >= 0);
-    var builder: GeometryStoreBuilder = .empty;
-    defer builder.deinit(gpa);
-    const straight = a.isRectilinear();
+    var rings: Rings = .{};
+    defer rings.deinit(gpa);
     for (0..a.len()) |i| {
         const p = a.get(@intCast(i));
-        if (straight and p.ringCount() == 1 and p.outer().xs.len == 4) {
-            try pushRect(gpa, &builder, try reach.of(p.bbox()));
+        if (isBox(p)) {
+            try pushBox(gpa, &rings, try reach.of(p.bbox()));
             continue;
         }
         // Outer and holes as rows: every ring adds its winding.
         for (0..p.ringCount()) |k| {
             const r = p.ring(@intCast(k));
-            _ = try builder.push(gpa, only, r.xs, r.ys);
+            try rings.pushRing(gpa, r.xs, r.ys);
         }
         var it = width.polyEdges(p);
         while (it.next()) |s| {
@@ -121,17 +142,17 @@ pub fn growInto(gpa: Allocator, a: *const ValidatedLayer, reach: Reach, out: *Va
             var ys: [6]Dbu = undefined;
             const n = try sweptBox(s.a, s.b, reach, &xs, &ys);
             if (n < 3) continue;
-            _ = try builder.push(gpa, only, xs[0..n], ys[0..n]);
+            try rings.pushRing(gpa, xs[0..n], ys[0..n]);
         }
     }
-    try mergedInto(gpa, &builder, out);
+    try boolean.mergeRingsInto(gpa, &rings, out);
 }
 
 /// KLayout `holes`: every hole of `a` as a filled polygon, merged, so a hole
 /// holding an island covers the island too.
 pub fn holesInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer) Error!void {
-    var builder: GeometryStoreBuilder = .empty;
-    defer builder.deinit(gpa);
+    var rings: Rings = .{};
+    defer rings.deinit(gpa);
     var xs: std.ArrayList(Dbu) = .empty;
     defer xs.deinit(gpa);
     var ys: std.ArrayList(Dbu) = .empty;
@@ -147,10 +168,10 @@ pub fn holesInto(gpa: Allocator, a: *const ValidatedLayer, out: *ValidatedLayer)
             try ys.appendSlice(gpa, r.ys);
             std.mem.reverse(Dbu, xs.items);
             std.mem.reverse(Dbu, ys.items);
-            _ = try builder.push(gpa, only, xs.items, ys.items);
+            try rings.pushRing(gpa, xs.items, ys.items);
         }
     }
-    try mergedInto(gpa, &builder, out);
+    try boolean.mergeRingsInto(gpa, &rings, out);
 }
 
 /// KLayout `extents`: each polygon's box, one polygon per box, unmerged
@@ -190,7 +211,7 @@ pub fn boxesInto(gpa: Allocator, boxes: []const Bbox, out: *ValidatedLayer) Erro
     var builder: GeometryStoreBuilder = .empty;
     defer builder.deinit(gpa);
     try builder.ensureUnusedCapacity(gpa, boxes.len, 4 * boxes.len);
-    for (boxes) |b| try pushRect(gpa, &builder, b);
+    for (boxes) |b| _ = try builder.push(gpa, only, &.{ b.xlo, b.xhi, b.xhi, b.xlo }, &.{ b.ylo, b.ylo, b.yhi, b.yhi });
     var store: store_mod.GeometryStore = .empty;
     defer store.deinit(gpa);
     var perm: std.ArrayList(u32) = .empty;
@@ -213,28 +234,50 @@ pub fn complementInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu
     return true;
 }
 
-/// Validates the builder's rings as one layer at any angle, then merges
-/// them into `out`.
-pub fn mergedInto(gpa: Allocator, builder: *const GeometryStoreBuilder, out: *ValidatedLayer) Error!void {
-    var store: store_mod.GeometryStore = .empty;
-    defer store.deinit(gpa);
-    var perm: std.ArrayList(u32) = .empty;
-    defer perm.deinit(gpa);
-    try builder.finish(gpa, 1, &store, &perm);
-    var raw: ValidatedLayer = .empty;
-    defer raw.deinit(gpa);
-    if (try view.validateLayer(gpa, &store, only, .any, &raw) != null) return error.Invalid;
-    try mergeInto(gpa, &raw, out);
+/// Fails an assertion for a layer with two polygons that touch or overlap:
+/// their union has fewer. Merges `a`, so for Debug builds.
+pub fn assertMerged(gpa: Allocator, a: *const ValidatedLayer) Allocator.Error!void {
+    var whole: ValidatedLayer = .empty;
+    defer whole.deinit(gpa);
+    try mergeInto(gpa, a, &whole);
+    assert(whole.len() == a.len());
 }
 
-pub fn pushRect(gpa: Allocator, builder: *GeometryStoreBuilder, r: Bbox) Allocator.Error!void {
-    _ = try builder.push(gpa, only, &.{ r.xlo, r.xhi, r.xhi, r.xlo }, &.{ r.ylo, r.ylo, r.yhi, r.yhi });
+/// Whether a polygon of a merged layer is one axis box with no hole. Such a
+/// ring has no collinear vertex, so four corners and only axis edges say it
+/// (a diamond has four corners too).
+pub fn isBox(p: Polygon) bool {
+    const r = p.outer();
+    if (p.ringCount() != 1 or r.xs.len != 4) return false;
+    for (0..4) |v| {
+        const e = ops.ringEdge(r.xs, r.ys, v);
+        if (e.a.x != e.b.x and e.a.y != e.b.y) return false;
+    }
+    return true;
+}
+
+/// The ring of box `b`, counter-clockwise.
+pub fn pushBox(gpa: Allocator, rings: *Rings, b: Bbox) Allocator.Error!void {
+    try rings.pushRing(gpa, &.{ b.xlo, b.xhi, b.xhi, b.xlo }, &.{ b.ylo, b.ylo, b.yhi, b.yhi });
 }
 
 // ---- private ----
 
 fn at(v: i64) Error!Dbu {
     return if (dbu.inDomain(v)) v else error.OutOfRange;
+}
+
+/// `a` eroded by `[-dx, dx] x [-dy, dy]`: the complement of growing its
+/// complement, within a frame far enough out that its own border does not
+/// erode `a`.
+fn erodeInto(gpa: Allocator, a: *const ValidatedLayer, dx: Dbu, dy: Dbu, out: *ValidatedLayer) Error!void {
+    var outside: ValidatedLayer = .empty;
+    defer outside.deinit(gpa);
+    if (!try complementInto(gpa, a, dx, dy, &outside)) return mergeInto(gpa, a, out);
+    var eaten: ValidatedLayer = .empty;
+    defer eaten.deinit(gpa);
+    try growInto(gpa, &outside, .even(dx, dy), &eaten);
+    try boolean.subtractionInto(gpa, a, &eaten, out);
 }
 
 /// The edge `p`-`q` swept by the box of `reach`: its convex hull,

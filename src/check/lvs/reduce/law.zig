@@ -42,6 +42,9 @@ pub const ParamNames = struct {
     /// `nfin`: a finned MOS's size, which a parallel merge sums and `m`
     /// multiplies as it does `W`; a count, compared exactly.
     fins: ?StrId = null,
+    /// `b`: a resistor's folds (`measure folds`), a count; a card that does
+    /// not state it draws none.
+    bends: ?StrId = null,
     /// `m`: folded into a MOS's `W` when `width` is named; any other
     /// device's count in parallel, which a parallel merge sums.
     multiplier: ?StrId = null,
@@ -70,10 +73,10 @@ pub const ParamNames = struct {
     }
 
     /// The run's relative tolerance for `name`: `default`, except a count
-    /// (`m`, `nf`, `nfin`), a whole number that agrees only exactly
+    /// (`m`, `nf`, `nfin`, `b`), a whole number that agrees only exactly
     /// (testing-plan F99).
     pub fn tolerance(n: ParamNames, name: StrId, default: f64) f64 {
-        return if (is(n.multiplier, name) or is(n.fingers, name) or is(n.fins, name)) 0.0 else default;
+        return if (is(n.multiplier, name) or is(n.fingers, name) or is(n.fins, name) or is(n.bends, name)) 0.0 else default;
     }
 
     /// How many of the four diffusion names `params` states.
@@ -188,7 +191,7 @@ pub fn isChannel(role: TerminalRole) bool {
     };
 }
 
-/// A passive a relaxed series merge takes: two pins each.
+/// A passive a relaxed series merge takes: two ends each, on one body.
 pub fn seriesPassive(kind: DeviceKind) bool {
     return switch (kind) {
         .resistor, .capacitor, .inductor => true,

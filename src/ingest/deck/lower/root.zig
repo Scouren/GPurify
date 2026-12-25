@@ -412,6 +412,9 @@ fn buildDevices(c: Ctx, declared: []const source.DeviceSource, layers: *const La
         try value.append(c.arena, device.value);
         try fins.append(c.arena, if (device.fins) |name| try devicePolygons(c, layers, name, user) else null);
         try measure.append(c.arena, device.measure);
+        // The one measure a card may leave out and mean 0 by it: named here,
+        // so that LVS finds it where neither netlist says it.
+        if (device.measure == .folds) _ = try c.strings.intern(c.gpa, "b");
         if (device.subckt and std.mem.indexOfScalar(StrId, called.items, model.items[model.items.len - 1]) == null) try called.append(c.arena, model.items[model.items.len - 1]);
     }
     std.mem.sortUnstable(StrId, called.items, {}, lessId);

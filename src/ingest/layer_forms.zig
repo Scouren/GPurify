@@ -9,6 +9,7 @@
 //!   `LayerForms.init(gpa: Allocator, store: *const GeometryStore, layers: *const LayerTable, from: usize, to: usize) Allocator.Error!LayerForms`,
 //!   `LayerForms.deinit`, `LayerForms.passes(f: *const LayerForms, id: LayerId) bool`,
 //!   `LayerForms.validated(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
+//!   `LayerForms.region(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer`,
 //!   `LayerForms.keep(f: *LayerForms, at: LayerId, result: *ValidatedLayer, is_merged: bool) void`,
 //!   `LayerForms.edges(f: *const LayerForms, id: LayerId) []const Seg`, `LayerForms.keepEdges(f: *LayerForms, at: LayerId, result: *std.ArrayList(Seg)) void`,
@@ -104,7 +105,21 @@ pub const LayerForms = struct {
         return null;
     }
 
+    /// Layer `id` as `validated` gives it, or merged when that is the form
+    /// kept: for a reader the area alone matters to. Null when it has a defect.
+    pub fn region(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer {
+        if (f.kept.len > 0) {
+            const k = &f.kept[@backingInt(id)];
+            if (k.whole == null and !k.slanted) if (k.merged) |*l| return l;
+        }
+        return f.validated(gpa, id, at, scratch);
+    }
+
     /// Layer `id` merged, kept as `validated`'s is. Null when it has a defect.
+    /// The drawn form of a stored layer with no slanted edge is freed once the
+    /// merged one is kept: `region` gives that, and `validated` can read the
+    /// store again. Slanted pieces may cover a rectilinear area, and their
+    /// drawn edges still move a boolean's ring starts, so those stay.
     pub fn merged(f: *LayerForms, gpa: Allocator, id: LayerId, at: LayerId, scratch: *ValidatedLayer) Allocator.Error!?*const ValidatedLayer {
         var whole: *const ValidatedLayer = &f.raw;
         if (f.kept.len > 0) {
@@ -123,6 +138,15 @@ pub const LayerForms = struct {
             out = &k.merged.?;
         }
         try geom.derive.mergeInto(gpa, whole, out);
+        if (out != scratch) {
+            const k = &f.kept[@backingInt(id)];
+            k.slanted = !whole.isRectilinear();
+            assert(k.slanted or out.isRectilinear());
+            if (!k.slanted and !f.passes(id)) {
+                if (k.whole) |*l| l.deinit(gpa);
+                k.whole = null;
+            }
+        }
         return out;
     }
 
@@ -174,6 +198,8 @@ const Kept = struct {
     merged: ?ValidatedLayer = null,
     /// `whole` is its own merge.
     whole_is_merged: bool = false,
+    /// The layer `merged` was made of has a slanted edge, `merged` or not.
+    slanted: bool = false,
     /// An edge layer's segments, when the store does not hold them.
     edges: ?std.ArrayList(Seg) = null,
 

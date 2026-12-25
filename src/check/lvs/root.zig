@@ -20,13 +20,14 @@
 //!    `filterUnusedBy`, `dropIgnoredDevices`, `filterDevices` (filter.zig),
 //!    `sortStressPair`, `sortPlateSides`, `protectLabelled`; on the layout `filterUnused`,
 //!    `dropIgnoredDevices`, `filterDevices`, `renameTraced` (trace.zig),
-//!    `keepDeclaredParams`; both sides `dropIgnoredParams`,
+//!    `keepDeclaredParams`, then `stateFolds` on the reference; both sides `dropIgnoredParams`,
 //!    `dropIgnoredPins`, `assignRoles`, `joinSplitGates` under `lvs
 //!    split_gates`, `reduceWith` (with gates.zig and stacks.zig under `lvs
 //!    recognize_gates`), `stateCount`, `portSeedsInto`, `userNamesInto`
 //!    `equivalenceSeedsInto` and `idleSeedsInto` (names.zig), `refineInto`,
 //!    `interpretInto`, models aside, `matesInto` (locate/root.zig) and the
-//!    findings from its pairs, `reportRoles`;
+//!    findings from its pairs, or a match when they leave none and `holds`
+//!    (certificate.zig), `reportRoles`;
 //! 8. on a mismatch, `unpairedInstancesInto` and `recordUnpairedInstances`,
 //!    then `recordDiscrepancies` (records.zig).
 //!
@@ -36,10 +37,11 @@
 //! - verdict.zig: `Verdict`, `Inconclusive`, `Side`, `Discrepancy`
 //! - split.zig: `joinSplitGates`
 //! - reduce/root.zig: `reduceWith`, `ParamNames`, `MergeKind`, `Merges`; its passes law.zig, plan.zig, emit.zig
-//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig and trial.zig; `interpret` (`interpretInto`)
+//! - refine/root.zig: `refineInto`, `Partition`; its partition.zig, sizes.zig, parts.zig and trial.zig; `interpret` (`interpretInto`)
 //! - locate/root.zig: `matesInto`, the pairs of a mismatch; its anchors.zig
+//! - certificate.zig: `holds`, whether a pairing covers both graphs one to one
 //! - compare.zig: `compareTraced`, `CompareOptions`, `Traced`
-//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`
+//! - checks.zig `checkNetSeedConflicts`, `checkSupplies`, `checkMustJoin`, `checkSoftConflicts`; records.zig `rule_ids`, `UnpairedInstance`, `Located`; prepare.zig `Bodiless`
 //! - retain.zig `keepPorts`: the ports `lvs port_text` names; `dropPorts`,
 //!   `addGlobalPorts`: `lvs ignore_ports`, `lvs globals_are_ports`;
 //!   `keepOneName`: `lvs open_names keep_one`
@@ -65,6 +67,7 @@ pub const conventions = @import("conventions.zig");
 pub const refine = @import("refine/root.zig");
 pub const interpret = @import("interpret.zig");
 pub const locate = @import("locate/root.zig");
+pub const certificate = @import("certificate.zig");
 pub const compare = @import("compare.zig");
 pub const lde = @import("lde.zig");
 pub const blackbox = @import("blackbox/root.zig");
@@ -85,6 +88,7 @@ pub const MergeKind = reduce.MergeKind;
 pub const Merges = reduce.Merges;
 pub const CompareOptions = compare.CompareOptions;
 pub const Traced = compare.Traced;
+pub const Bodiless = prepare.Bodiless;
 pub const fromLayoutInto = project.fromLayoutInto;
 pub const fromReferenceInto = project.fromReferenceInto;
 pub const addLdeParams = lde.addLdeParams;
@@ -111,3 +115,4 @@ pub const recordDiscrepancies = records.recordDiscrepancies;
 pub const unpairedInstancesInto = records.unpairedInstancesInto;
 pub const recordUnpairedInstances = records.recordUnpairedInstances;
 pub const UnpairedInstance = records.UnpairedInstance;
+pub const Located = records.Located;

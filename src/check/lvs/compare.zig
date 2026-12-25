@@ -42,6 +42,7 @@ const refine = @import("refine/root.zig");
 const Partition = refine.Partition;
 const interpret = @import("interpret.zig");
 const interpretInto = interpret.interpretInto;
+const certificate = @import("certificate.zig");
 const locate = @import("locate/root.zig");
 
 /// How to run a comparison. The default is 1000 rounds, a 2 % tolerance and
@@ -94,15 +95,20 @@ pub const Traced = struct {
     /// `reference_mate[n]` (numbered alike), or `unpaired`. Empty when the
     /// comparison did not conclude.
     reference_mate: std.ArrayList(u32) = .empty,
-    /// The pairing `found` was read from, numbered the same, where a
-    /// mismatch's is another one: it names the error, and decides nothing.
+    /// The pairing `found` was read from, numbered the same, where that is
+    /// another one than refinement's.
     near_mate: std.ArrayList(u32) = .empty,
+    /// The reference's bulk pins the comparison left out, by model.
+    bodiless: std.ArrayList(prepare.Bodiless) = .empty,
     /// `max_sweeps` ran out: the findings are refinement's own, which an
     /// error may have spread through.
     spread: bool = false,
+    /// The mismatch rests on pairs of look-alikes that were only tried, not
+    /// in every way (refine/trial.zig): another way might match.
+    unproven: bool = false,
 
     pub fn deinit(t: *Traced, gpa: Allocator) void {
-        inline for (@typeInfo(Traced).@"struct".field_names) |f| if (comptime !std.mem.eql(u8, f, "verdict") and !std.mem.eql(u8, f, "spread")) @field(t, f).deinit(gpa);
+        inline for (@typeInfo(Traced).@"struct".field_names) |f| if (comptime !std.mem.eql(u8, f, "verdict") and !std.mem.eql(u8, f, "spread") and !std.mem.eql(u8, f, "unproven")) @field(t, f).deinit(gpa);
     }
 
     /// `near_mate` where there is one, else `reference_mate`.
@@ -153,6 +159,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     options.params.rules = .{ .reduce = controls.reduce, .merge = controls.merge, .series_first = controls.reduction_priority == .series };
     out.verdict = .match;
     out.spread = false;
+    out.unproven = false;
     out.found.clearRetainingCapacity();
     out.reference_mate.clearRetainingCapacity();
     out.near_mate.clearRetainingCapacity();
@@ -173,7 +180,7 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     w.declared = try read_as.clone(gpa);
     try identityInto(gpa, reference.netCount(), &w.declared.net_origin);
     try identityInto(gpa, reference.deviceCount(), &w.ref_rows);
-    try prepare.dropUnextractedBulk(gpa, layout, &w.declared);
+    try prepare.dropUnextractedBulk(gpa, layout, &w.declared, &out.bodiless);
     // Unused devices are judged as given, before anything else leaves; a
     // threshold reads a device's own value, so devices go before measures.
     if (try retain.filterUnusedBy(gpa, &w.declared, controls, controls.filter_unused_reference, &w.kept)) compose(&w.ref_rows, w.kept.items);
@@ -191,7 +198,8 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     // The layout's traced names are the reference's from here on (L28).
     try trace.renameTraced(gpa, &w.measured, controls);
     prepare.sortPlateSides(&w.measured, .{ names.width, names.length });
-    try prepare.keepDeclaredParams(gpa, read_as, &w.measured, controls.subtypes == .loose);
+    try prepare.keepDeclaredParams(gpa, read_as, &w.measured, names.bends, controls.subtypes == .loose);
+    if (names.bends) |b| try prepare.stateFolds(gpa, &w.measured, &w.declared, b, controls.subtypes == .loose);
     try retain.dropIgnoredParams(gpa, &w.measured, controls);
     try retain.dropIgnoredParams(gpa, &w.declared, controls);
     try conventions.dropIgnoredPins(gpa, &w.measured, controls);
@@ -229,13 +237,16 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
     // them (L23). The names come back for the report.
     const users_only = controls.non_user_name.len != 0;
     if (users_only) {
-        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, options.strings, &w.layout_names);
-        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, options.strings, &w.ref_names);
+        try names_mod.userNamesInto(gpa, &w.layout, controls.non_user_name, controls.any_case, options.strings, &w.layout_names);
+        try names_mod.userNamesInto(gpa, &w.reference, controls.non_user_name, controls.any_case, options.strings, &w.ref_names);
     }
     if (controls.equivalence_points) {
         try names_mod.equivalenceSeedsInto(gpa, &w.layout, &w.reference, @intCast(w.ports.items.len + controls.same_nets.len), &w.seeds);
     }
     try names_mod.idleSeedsInto(gpa, &w.layout, &w.reference, &w.seeds);
+    if (users_only) swapNames(&w);
+    try names_mod.leaveIdleOut(gpa, &w.layout, &w.reference, &w.seeds);
+    if (users_only) swapNames(&w);
     // `lvs subtypes loose`: one kind's models start in one class (L28).
     const loose = controls.subtypes == .loose;
     const settled = try refine.refineInto(gpa, &w.layout, &w.reference, options.max_rounds, options.param_tolerance, names, controls, w.seeds.items, loose, &w.partition);
@@ -245,10 +256,12 @@ pub fn compareTraced(gpa: Allocator, layout: *const Graph, reference: *const Gra
         return;
     }
     out.verdict = try interpretInto(gpa, &w.layout, &w.reference, &w.partition, options.param_tolerance, names, controls, &out.found, &out.reference_mate);
+    // While no pair is kept every class stays even, or `apart` is set.
+    out.unproven = out.verdict == .mismatch and !w.partition.apart;
     if (out.verdict == .mismatch and unpairedOnBothSides(out.found.items)) {
         try modelsAside(gpa, &w, options, controls, users_only, out);
     }
-    if (out.verdict == .mismatch) try nearError(gpa, &w, options, controls, users_only, out);
+    if (out.verdict == .mismatch) try pairAgain(gpa, &w, options, controls, users_only, out);
     if (out.verdict == .mismatch) controls_mod.reportRoles(out.found.items, &w.reference, controls);
 }
 
@@ -330,12 +343,13 @@ fn modelsAside(gpa: Allocator, w: *Work, options: CompareOptions, controls: *con
     std.mem.swap(std.ArrayList(u32), &out.near_mate, &mate);
 }
 
-/// The findings again from a pairing that keeps an error where it is
-/// (locate/root.zig), when that leaves fewer of them; the verdict stays, and
-/// so do the rows when it leaves none: refinement's mismatch is false then
-/// (trial.zig, `tries`), and a mismatch without a row would hide it.
-fn nearError(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
-    if (out.found.items.len < 2) return;
+/// The comparison again from a pairing that keeps an error where it is
+/// (locate/root.zig). When that pairs every node and leaves nothing to
+/// report, the circuits are one and refinement, which tries only some of
+/// the look-alikes (trial.zig, `tries`), did not get that far: the verdict
+/// is `match` and the pairs are its own. Else its findings replace the
+/// report when they are fewer.
+fn pairAgain(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const LvsControls, users_only: bool, out: *Traced) Allocator.Error!void {
     const layout_nodes = w.layout.deviceCount() + w.layout.netCount();
     var mate: std.ArrayList(u32) = .empty;
     defer mate.deinit(gpa);
@@ -350,8 +364,17 @@ fn nearError(gpa: Allocator, w: *Work, options: CompareOptions, controls: *const
     var found: std.ArrayList(Discrepancy) = .empty;
     defer found.deinit(gpa);
     try interpret.matesInto(gpa, &w.layout, &w.reference, mate.items[0..layout_nodes], mate.items[layout_nodes..], options.param_tolerance, options.params, controls, &found);
-    if (found.items.len == 0 or found.items.len >= out.found.items.len) return;
+    // From no finding the verdict comes from these pairs alone, so they are
+    // checked whole, in every build.
+    const match = found.items.len == 0;
+    if (match and !certificate.holds(&w.layout, &w.reference, mate.items[0..layout_nodes], mate.items[layout_nodes..], w.seeds.items)) return;
+    if (found.items.len >= out.found.items.len) return;
     std.mem.swap(std.ArrayList(Discrepancy), &out.found, &found);
     out.near_mate.clearRetainingCapacity();
     try out.near_mate.appendSlice(gpa, mate.items[layout_nodes..]);
+    if (!match) return;
+    out.verdict = .match;
+    out.unproven = false;
+    out.reference_mate.clearRetainingCapacity();
+    try out.reference_mate.appendSlice(gpa, out.near_mate.items);
 }

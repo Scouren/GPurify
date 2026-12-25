@@ -5,7 +5,8 @@
 //! port text names; under `lvs port_polygon` only a port text inside a
 //! port polygon counts. A port stops a series merge: `lvs ignore_ports`
 //! drops every port, `lvs globals_are_ports` makes the reference's
-//! `.global` nets ports.
+//! `.global` nets ports. A port on no device pairs by its name alone, and
+//! `--case insensitive` reads a label and a port in two cases as one name.
 //!
 //! Contents:
 //! - `pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void`
@@ -74,9 +75,49 @@ pub fn fixturesInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
     try out.append(arena, f);
 
     try switchesInto(arena, out);
+    try idleInto(arena, out);
 }
 
 // ---- private ----
+
+/// Names on nets no device uses, and names written in another case: a port
+/// on no device has its name alone to pair it by, so both ports of one case
+/// rule answer alike.
+fn idleInto(arena: Allocator, out: *std.ArrayList(Fixture)) !void {
+    const dev = [_]Dev{Dev.mos(.n, 0, 1, 2)};
+    const three = try Circuit.init(arena, 3, &dev);
+    const four = try Circuit.init(arena, 4, &dev);
+    const used = try circuit.spice(arena, &three);
+    const idle = try circuit.spice(arena, &four);
+    var upper = four;
+    upper.names = try arena.dupe([]const u8, &.{ "N0", "N1", "N2", "N3" });
+    const idle_upper = try circuit.spice(arena, &upper);
+    upper = three;
+    upper.names = try arena.dupe([]const u8, &.{ "N0", "N1", "N2" });
+    const used_upper = try circuit.spice(arena, &upper);
+
+    const Case = struct { name: []const u8, extra: []const u8 = "", drawn: *const Circuit, reference: []const u8, blind: bool = false, match: bool };
+    for ([_]Case{
+        // `n3` is on no device: a port of both sides, then a label the
+        // reference has no port for, then a port the layout has no label for.
+        .{ .name = "idle", .drawn = &four, .reference = idle, .match = true },
+        .{ .name = "idle_stray", .drawn = &four, .reference = used, .match = false },
+        .{ .name = "idle_missing", .drawn = &three, .reference = idle, .match = false },
+        // `n3` against `N3`, and under `ports_by_name` `n0` against `N0`:
+        // two names, or with `--case insensitive` one.
+        .{ .name = "idle_case", .drawn = &four, .reference = idle_upper, .match = false },
+        .{ .name = "idle_case_blind", .drawn = &four, .reference = idle_upper, .blind = true, .match = true },
+        .{ .name = "port_case", .extra = "lvs ports_by_name\n", .drawn = &three, .reference = used_upper, .match = false },
+        .{ .name = "port_case_blind", .extra = "lvs ports_by_name\n", .drawn = &three, .reference = used_upper, .blind = true, .match = true },
+        // A `.global` line does not take the layout's spelling away.
+        .{ .name = "global_case_blind", .extra = "lvs ports_by_name\n", .drawn = &three, .reference = try std.mem.concat(arena, u8, &.{ ".global N0\n", used_upper }), .blind = true, .match = true },
+    }) |c| {
+        var f = try ported(arena, c.name, c.extra, try circuit.draw(arena, c.drawn), c.reference);
+        if (c.blind) f.netlist.case = .insensitive;
+        try f.claim(arena, .{ .lvs = c.match });
+        try out.append(arena, f);
+    }
+}
 
 /// The port switches on a stack of two `nmos` through `n3`, gates on `n0`
 /// (catalog LVS-041's series merge): a port never merges in series.

@@ -62,7 +62,9 @@ and the JSON report under `stale_waivers`. A waiver of a rule the run did not ch
 
 `gpurify.waiver_keys.writeLines` writes one keyed line per violation of a run, by device when the
 violation names one, else by net, each line once. The file is deck text: `include` it, and the same
-run waives every violation it was written from. On the command line, `--write-waivers <file>`
+run waives every violation it was written from. Left out, with a note that counts them, are a
+violation that names no net or device a pattern can state, and one of a rule that no `rule` line of
+the deck states, as every `lvs.` one is: a deck cannot waive those. On the command line, `--write-waivers <file>`
 writes it beside the report.
 
 ## Rules for waivers

@@ -27,14 +27,14 @@
 //! - `lefdef` (lefdef/root.zig): `readLefInto`, `readDef`, `defUnits`, `flatten`, `toGds`
 //! - `provenance` (provenance.zig), `Provenance`; `resolveLabels` (label_bind.zig);
 //!   `stripColons` (virtual_colon.zig); `portNames` (port_text.zig);
-//!   `TextPolicy`, `applyTextPolicy` (text_policy.zig)
-//! - `layout`: `flattenInto`, `layoutInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
+//!   `TextPolicy`, `applyTextPolicy` (text_policy.zig); `NetNames` (net_names.zig)
+//! - `layout`: `flattenInto`, `drawnInto`, `derivedInto`, `UnknownLayers`, `LabelDepth` (flatten.zig),
 //!   `flatPolygons`, `max_hierarchy_depth`, `max_flat_polygons` (flat_count.zig),
 //!   `deriveLayersInto`, `deriveLayerInto`, `deriveTextLayerInto`, `PlacedSlice`, `NetPicks`, `deriveNetLayersInto` (derive_layers.zig), `blackBoxesInto` (black_boxes.zig),
 //!   `withBoxes`, `withBoxesIn`, `StreamBox`, `boxesOnInto`, `Placed`, `withoutSpans` (gds/edit.zig), `hierarchyInto`, `rootLabelsOn` (hierarchy.zig), `CellTexts`, `cellTextsInto`, `selectionReads` (selection_texts.zig): the same library kept as cells,
 //!   `UnknownLayer`, `unknownInto` (unknown_layers.zig)
 //! - `layermap` (layermap.zig): `readInto`, `checkDeck`, `formatOf`, `Map`
-//! - `globMatches` (glob.zig)
+//! - `globMatches`, `globMatchesAnyCase` (glob.zig)
 //! - `foreign` (foreign/root.zig): `translate` an SVRF, PVL or PXL deck to GPurify deck text
 //! - `techfile` (techfile/root.zig): `readItf`, `readIct`, `writeItf`, `writeIct`, `Technology`
 
@@ -60,18 +60,21 @@ pub const layermap = @import("layermap.zig");
 pub const techfile = @import("techfile/root.zig");
 pub const provenance = @import("provenance.zig");
 pub const globMatches = @import("glob.zig").globMatches;
+pub const globMatchesAnyCase = @import("glob.zig").globMatchesAnyCase;
 pub const resolveLabels = @import("label_bind.zig").resolveLabels;
 pub const stripColons = @import("virtual_colon.zig").stripColons;
 pub const portNames = @import("port_text.zig").portNames;
 pub const TextPolicy = @import("text_policy.zig").TextPolicy;
 pub const applyTextPolicy = @import("text_policy.zig").applyTextPolicy;
+pub const NetNames = @import("net_names.zig").NetNames;
 
 pub const Provenance = provenance.Provenance;
 
 /// Flattening a parsed `gds.Library` into a `GeometryStore`, and its edits.
 pub const layout = struct {
     pub const flattenInto = flatten.flattenInto;
-    pub const layoutInto = flatten.layoutInto;
+    pub const drawnInto = flatten.drawnInto;
+    pub const derivedInto = flatten.derivedInto;
     pub const UnknownLayers = flatten.UnknownLayers;
     pub const LabelDepth = flatten.LabelDepth;
     pub const flatPolygons = counting.flatPolygons;
@@ -141,6 +144,7 @@ test {
     _ = @import("derive_layers.zig");
     _ = @import("label_bind.zig");
     _ = @import("virtual_colon.zig");
+    _ = @import("net_names.zig");
     _ = @import("port_text.zig");
     _ = @import("text_policy.zig");
     _ = @import("black_boxes.zig");

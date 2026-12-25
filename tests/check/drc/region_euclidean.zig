@@ -100,6 +100,16 @@ test "shape by shape: another inner shape shields only when the outer layer is t
     try expectValues(&shapes, .enclosing, &.{ 10, 10, 13 });
 }
 
+test "separation: a step in a shape's side hides the shape behind that side" {
+    // Oracle: KLayout 0.30's `a.separation(b, 30 nm, euclidian)` by hand on a
+    // bar inside a shape whose side steps by 1: nothing, the shape's own side
+    // stands between the step and the bar. A bar outside, past the same step,
+    // is 5 from it.
+    const stepped: Shape = .{ .layer = 1, .points = &.{ .{ 1, -50 }, .{ 200, -50 }, .{ 200, 200 }, .{ 0, 200 }, .{ 0, 105 }, .{ 1, 105 } } };
+    try expectValues(&.{ box(0, 15, 90, 60, 100), stepped }, .separated, &.{});
+    try expectValues(&.{ box(0, -60, 90, 1, 100), stepped }, .separated, &.{ 0, 5 });
+}
+
 test "separation: across the space between two layers, where crossing shapes face, never inside" {
     // Oracle: KLayout 0.30 by hand, `a.separation_check(b, 30, false,
     // Euclidian, 90)`: 15 apart; a corner 12 and 16 off (20, once per edge

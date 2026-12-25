@@ -6,34 +6,74 @@
 //! symlink) keeps its place, and the bytes are written through it.
 //!
 //! Contents:
+//! - `pub const Replacement = struct`, `open`, `commit`, `close`
 //! - `pub fn replace(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8) !void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const testing = std.testing;
 
-/// Puts `data` at `path` in `dir`, over any file there, whose permissions
-/// stay; one this process may not write is an error, as writing it would
-/// be. A symlink is written through as well: its target may be a stream this
-/// process already holds (`/dev/stdout`), which a rename would cut off.
+/// A file on its way to a path: `open`, write to `writer.interface`, then
+/// `commit`; `close` always, and without a `commit` it takes the bytes away
+/// again (those written through a path that is no regular file are out).
+pub const Replacement = struct {
+    io: std.Io,
+    /// The temporary name; null when the bytes go through the path.
+    temporary: ?std.Io.File.Atomic,
+    file: std.Io.File,
+    /// The permissions of the file replaced; null: none was there.
+    permissions: ?std.Io.File.Permissions,
+    /// `writer.err` says why a write failed.
+    writer: std.Io.File.Writer,
+
+    /// Opens a new file for `path` in `dir`, to take the place of any file
+    /// there and keep its permissions; one this process may not write is an
+    /// error, as writing it would be. A symlink is written through as well:
+    /// its target may be a stream this process already holds
+    /// (`/dev/stdout`), which a rename would cut off. `path` and `buffer`
+    /// live until `close`, and `r` stays where it is.
+    pub fn open(r: *Replacement, io: std.Io, dir: std.Io.Dir, path: []const u8, buffer: []u8) !void {
+        assert(path.len > 0);
+        const there: ?std.Io.File.Stat = dir.statFile(io, path, .{ .follow_symlinks = false }) catch |e| switch (e) {
+            error.FileNotFound => null,
+            else => return e,
+        };
+        r.io = io;
+        r.permissions = if (there) |stat| stat.permissions else null;
+        r.temporary = null;
+        if (there) |stat| if (stat.kind != .file) {
+            r.file = try dir.createFile(io, path, .{});
+            r.writer = r.file.writerStreaming(io, buffer);
+            return;
+        };
+        // A rename asks the directory alone, not the file it takes away.
+        if (there != null) (try dir.openFile(io, path, .{ .mode = .write_only })).close(io);
+        r.temporary = try dir.createFileAtomic(io, path, .{ .replace = true });
+        r.file = r.temporary.?.file;
+        r.writer = r.file.writer(io, buffer);
+    }
+
+    /// Puts the bytes written so far at the path.
+    pub fn commit(r: *Replacement) !void {
+        r.writer.interface.flush() catch return r.writer.err.?;
+        const temporary = if (r.temporary) |*t| t else return;
+        if (r.permissions) |kept| try r.file.setPermissions(r.io, kept);
+        try temporary.replace(r.io);
+    }
+
+    pub fn close(r: *Replacement) void {
+        if (r.temporary) |*t| t.deinit(r.io) else r.file.close(r.io);
+        r.* = undefined;
+    }
+};
+
+/// Puts `data` at `path` in `dir`, as `Replacement` does.
 pub fn replace(io: std.Io, dir: std.Io.Dir, path: []const u8, data: []const u8) !void {
-    assert(path.len > 0);
-    const there: ?std.Io.File.Stat = dir.statFile(io, path, .{ .follow_symlinks = false }) catch |e| switch (e) {
-        error.FileNotFound => null,
-        else => return e,
-    };
-    if (there) |stat| if (stat.kind != .file) {
-        const file = try dir.createFile(io, path, .{});
-        defer file.close(io);
-        return file.writeStreamingAll(io, data);
-    };
-    // A rename asks the directory alone, not the file it takes away.
-    if (there != null) (try dir.openFile(io, path, .{ .mode = .write_only })).close(io);
-    var file = try dir.createFileAtomic(io, path, .{ .replace = true });
-    defer file.deinit(io);
-    try file.file.writePositionalAll(io, data, 0);
-    if (there) |stat| try file.file.setPermissions(io, stat.permissions);
-    try file.replace(io);
+    var file: Replacement = undefined;
+    try file.open(io, dir, path, &.{});
+    defer file.close();
+    file.writer.interface.writeAll(data) catch return file.writer.err.?;
+    try file.commit();
 }
 
 // ---- tests ----

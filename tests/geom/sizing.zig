@@ -3,7 +3,7 @@
 //! holes, islands and pinches, half of them a filled frame with shapes cut
 //! out, as an erosion's complement is. The figures a box fits in, against a
 //! painted grid. Also the memory an erosion holds as the shapes in its frame
-//! multiply.
+//! multiply, and that a box takes no complement.
 //!
 //! Contents: tests only.
 
@@ -18,7 +18,7 @@ const LayerRect = prop.LayerRect;
 const fx = @import("fixture.zig");
 const ValidatedLayer = geom.ValidatedLayer;
 
-/// An operation that reads a layer's complement.
+/// An operation that shrinks a layer's figures.
 const Eroding = enum { sized, with_rect };
 
 // ---- private ----
@@ -95,15 +95,13 @@ fn fits(arena: Allocator, rects: []const LayerRect, why: *prop.Why) anyerror!voi
     }
 }
 
-/// Whether some whole-unit place puts every unit cell of the box in `p`,
-/// each cell read by even-odd crossings of `p`'s vertical edges.
-fn holdsBox(arena: Allocator, p: geom.Polygon, box: [2]i64) !bool {
-    const b = p.bbox();
+/// The unit cells of `b` that the polygons cover, each read by even-odd
+/// crossings of their vertical edges, row by row from below.
+fn paint(arena: Allocator, polys: []const geom.Polygon, b: geom.Bbox) ![]bool {
     const w: usize = @intCast(b.width());
-    const h: usize = @intCast(b.height());
-    const cells = try arena.alloc(bool, w * h);
+    const cells = try arena.alloc(bool, w * @as(usize, @intCast(b.height())));
     @memset(cells, false);
-    for (0..p.ringCount()) |k| {
+    for (polys) |p| for (0..p.ringCount()) |k| {
         const r = p.ring(@intCast(k));
         for (r.xs, r.ys, 0..) |x, y, i| {
             const j = (i + 1) % r.xs.len;
@@ -115,7 +113,16 @@ fn holdsBox(arena: Allocator, p: geom.Polygon, box: [2]i64) !bool {
                 for (cells[at * w ..][@intCast(x - b.xlo)..w]) |*c| c.* = !c.*;
             }
         }
-    }
+    };
+    return cells;
+}
+
+/// Whether some whole-unit place puts every unit cell of the box in `p`.
+fn holdsBox(arena: Allocator, p: geom.Polygon, box: [2]i64) !bool {
+    const b = p.bbox();
+    const w: usize = @intCast(b.width());
+    const h: usize = @intCast(b.height());
+    const cells = try paint(arena, &.{p}, b);
     const bw: usize = @intCast(box[0]);
     const bh: usize = @intCast(box[1]);
     if (bw > w or bh > h) return false;
@@ -126,6 +133,31 @@ fn holdsBox(arena: Allocator, p: geom.Polygon, box: [2]i64) !bool {
         if (full) return true;
     };
     return false;
+}
+
+/// Fails unless `got` is `figure` shrunk by `by`: a painted cell stays when
+/// every cell within `by` of it, along each axis, is painted.
+fn expectShrunk(arena: Allocator, figure: *const ValidatedLayer, by: [2]i64, got: *const ValidatedLayer) !void {
+    var frame = geom.Bbox.empty;
+    for (figure.bboxes()) |b| frame = frame.merge(b);
+    frame = .{ .xlo = frame.xlo - by[0], .ylo = frame.ylo - by[1], .xhi = frame.xhi + by[0], .yhi = frame.yhi + by[1] };
+    const w: usize = @intCast(frame.width());
+    var painted: [2][]bool = undefined;
+    for (&painted, [2]*const ValidatedLayer{ figure, got }) |*cells, layer| {
+        const polys = try arena.alloc(geom.Polygon, layer.len());
+        for (polys, 0..) |*p, i| p.* = layer.get(@intCast(i));
+        cells.* = try paint(arena, polys, frame);
+    }
+    const dx: usize = @intCast(by[0]);
+    const dy: usize = @intCast(by[1]);
+    for (painted[1], 0..) |has, at| {
+        const x = at % w;
+        const y = at / w;
+        const stays = x >= dx and x + dx < w and y >= dy and (y + dy + 1) * w <= painted[0].len and for (y - dy..y + dy + 1) |row| {
+            if (std.mem.indexOfScalar(bool, painted[0][row * w ..][x - dx .. x + dx + 1], false) != null) break false;
+        } else true;
+        try testing.expectEqual(stays, has);
+    }
 }
 
 /// `geom.derive.sizedInto` as it was.
@@ -156,19 +188,24 @@ fn grownByRectangles(gpa: Allocator, a: *const ValidatedLayer, dx: i64, dy: i64,
 
 /// Bytes live at once at most while `op` reads `side x side` bars, over the
 /// bars: `side` columns of them, each bar one unit right of the one below, so
-/// a column's bars all lie over one x and have no edge at the same one.
-fn erosionBytesPerBar(op: Eroding, side: usize) !usize {
+/// a column's bars all lie over one x and have no edge at the same one. A
+/// `stepped` bar is one unit taller over its left half, so it is no box and
+/// is shrunk by way of the complement.
+fn erosionBytesPerBar(op: Eroding, side: usize, stepped: bool) !usize {
     var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
-    const boxes = try arena_state.allocator().alloc(geom.Bbox, side * side);
+    const boxes = try arena_state.allocator().alloc(geom.Bbox, 2 * side * side);
     const width: i64 = @intCast(2 * side);
-    for (boxes, 0..) |*b, n| {
+    for (boxes[0 .. side * side], boxes[side * side ..], 0..) |*b, *step, n| {
         const x = 4 * width * @as(i64, @intCast(n / side)) + @as(i64, @intCast(n % side));
         const y = 100 * @as(i64, @intCast(n % side));
         b.* = .{ .xlo = x, .ylo = y, .xhi = x + width, .yhi = y + 20 };
+        step.* = .{ .xlo = x, .ylo = y + 20, .xhi = x + @divExact(width, 2), .yhi = y + 21 };
     }
+    var drawn: ValidatedLayer = .empty;
+    try geom.derive.boxesInto(arena_state.allocator(), boxes[0..if (stepped) boxes.len else side * side], &drawn);
     var bars: ValidatedLayer = .empty;
-    try geom.derive.boxesInto(arena_state.allocator(), boxes, &bars);
+    try geom.derive.mergeInto(arena_state.allocator(), &drawn, &bars);
     var counting: testgen.Counting = .{ .child = testing.allocator };
     const gpa = counting.allocator();
     var out: ValidatedLayer = .empty;
@@ -179,9 +216,10 @@ fn erosionBytesPerBar(op: Eroding, side: usize) !usize {
         .with_rect => try geom.derive.withRectInto(gpa, &bars, width, 20, true, &out),
     }
     try testing.expectEqual(@as(usize, side * side), out.len());
+    const half = @divExact(width, 2);
     const area: i64 = switch (op) {
-        .sized => 10 * (width - 10),
-        .with_rect => 20 * width,
+        .sized => 10 * (width - 10) + if (stepped) @max(half - 10, 0) else 0,
+        .with_rect => 20 * width + if (stepped) half else 0,
     };
     try testing.expectEqual(@as(i128, area) * @as(i128, @intCast(side * side)), fx.totalArea(&out));
     return counting.peak / (side * side);
@@ -208,8 +246,102 @@ test "an erosion's memory grows as its shapes" {
     // bytes per bar. One with a row per slab rectangle of the complement has
     // two slabs a bar, each cut by a column's bars: 8 times the bytes a bar.
     for (std.enums.values(Eroding)) |op| {
-        const few = try erosionBytesPerBar(op, 8);
-        const many = try erosionBytesPerBar(op, 64);
+        const few = try erosionBytesPerBar(op, 8, true);
+        const many = try erosionBytesPerBar(op, 64, true);
         try testing.expect(many <= 2 * few);
+    }
+}
+
+test "a box is shrunk without its complement" {
+    // Oracle: a count of live bytes, relative. A box is one ring in and at
+    // most one out; a stepped bar's complement grows a ring for each of its
+    // six edges and one for the hole, so it needs over three times the bytes.
+    for (std.enums.values(Eroding)) |op| {
+        const box = try erosionBytesPerBar(op, 64, false);
+        const bar = try erosionBytesPerBar(op, 64, true);
+        if (3 * box > bar) {
+            std.debug.print("{t}: {d} bytes a box, {d} a stepped bar\n", .{ op, box, bar });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "boxes that meet shrink as one figure, and a box to nothing at its half" {
+    // Oracle: the former method's rings, and a painted grid. Each layout
+    // holds 10 x 6 boxes, so (5, _) and (_, 3) leave a box no width or no
+    // height, and (4, 2) leaves it 2 x 2.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const Rects = []const [4]i64;
+    const layouts = [_]struct { figures: u32, drawn: Rects, cut: Rects = &.{} }{
+        .{ .figures = 1, .drawn = &.{.{ 0, 0, 10, 6 }} },
+        // One wider and one taller by a unit: what is left is a unit across.
+        .{ .figures = 2, .drawn = &.{ .{ 0, 0, 11, 7 }, .{ 20, 0, 30, 6 } } },
+        // Side by side, on top of each other, overlapping: one figure.
+        .{ .figures = 1, .drawn = &.{ .{ 0, 0, 10, 6 }, .{ 10, 0, 20, 6 } } },
+        .{ .figures = 1, .drawn = &.{ .{ 0, 0, 10, 6 }, .{ 0, 6, 10, 12 } } },
+        .{ .figures = 1, .drawn = &.{ .{ 0, 0, 10, 6 }, .{ 4, 0, 14, 6 } } },
+        .{ .figures = 1, .drawn = &.{ .{ 0, 0, 10, 6 }, .{ 10, 3, 20, 9 } } },
+        // Two at a corner, beside one alone.
+        .{ .figures = 2, .drawn = &.{ .{ 0, 0, 10, 6 }, .{ 10, 6, 20, 12 }, .{ 30, 0, 40, 6 } } },
+        // One in the hole of a frame, one a unit from it.
+        .{ .figures = 3, .drawn = &.{ .{ 0, 0, 40, 30 }, .{ 41, 0, 51, 6 } }, .cut = &.{ .{ 10, 10, 30, 11 }, .{ 10, 11, 11, 20 }, .{ 21, 11, 30, 20 }, .{ 10, 17, 30, 20 } } },
+    };
+    for (layouts) |l| {
+        var rects: std.ArrayList(LayerRect) = .empty;
+        for ([2]Rects{ l.drawn, l.cut }, 0..) |list, layer| for (list) |box| try rects.append(arena, .{ .layer = @intCast(layer), .box = box });
+        const figure = try figureOf(arena, rects.items);
+        try testing.expectEqual(l.figures, figure.len());
+        for ([_][2]i64{ .{ 1, 1 }, .{ 4, 2 }, .{ 5, 2 }, .{ 4, 3 }, .{ 5, 3 }, .{ 0, 2 }, .{ 0, 3 }, .{ 4, 0 }, .{ 5, 0 }, .{ 6, 1 } }) |by| {
+            var got: ValidatedLayer = .empty;
+            try geom.derive.sizedInto(arena, &figure, -by[0], -by[1], &got);
+            try expectShrunk(arena, &figure, by, &got);
+            var want: ValidatedLayer = .empty;
+            try sizedByRectangles(arena, &figure, -by[0], -by[1], &want);
+            const have = try fx.ringsOf(arena, &got);
+            const need = try fx.ringsOf(arena, &want);
+            inline for (.{ "start", "xs", "ys" }) |column| try testing.expectEqualSlices(std.meta.Elem(@TypeOf(@field(have, column).items)), @field(need, column).items, @field(have, column).items);
+        }
+        for ([_][2]i64{ .{ 10, 6 }, .{ 6, 10 }, .{ 11, 6 }, .{ 10, 7 }, .{ 7, 11 }, .{ 9, 6 } }) |box| {
+            var held: u32 = 0;
+            for (0..figure.len()) |i| {
+                const p = figure.get(@intCast(i));
+                held += @intFromBool(try holdsBox(arena, p, box) or try holdsBox(arena, p, .{ box[1], box[0] }));
+            }
+            var got: ValidatedLayer = .empty;
+            try geom.derive.withRectInto(arena, &figure, box[0], box[1], true, &got);
+            try testing.expectEqual(held, got.len());
+        }
+    }
+}
+
+test "growing holds its rings once" {
+    // Oracle: relative, a count of live bytes. Growing apart boxes merges one
+    // ring a box, and so does merging the boxes as they are; the layer read
+    // is not counted in either.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const boxes = try arena_state.allocator().alloc(geom.Bbox, 4096);
+    for (boxes, 0..) |*b, n| {
+        const x = 100 * @as(i64, @intCast(n / 64)) + @as(i64, @intCast(n % 64));
+        const y = 100 * @as(i64, @intCast(n % 64));
+        b.* = .{ .xlo = x, .ylo = y, .xhi = x + 20, .yhi = y + 20 };
+    }
+    var a: ValidatedLayer = .empty;
+    try geom.derive.boxesInto(arena_state.allocator(), boxes, &a);
+    var peak: [2]usize = undefined;
+    for (&peak, [_]bool{ false, true }) |*p, grow| {
+        var counting: testgen.Counting = .{ .child = testing.allocator };
+        const gpa = counting.allocator();
+        var out: ValidatedLayer = .empty;
+        defer out.deinit(gpa);
+        if (grow) try geom.derive.sizedInto(gpa, &a, 5, 5, &out) else try geom.derive.mergeInto(gpa, &a, &out);
+        try testing.expectEqual(@as(usize, boxes.len), out.len());
+        p.* = counting.peak;
+    }
+    if (peak[1] > peak[0] + peak[0] / 8) {
+        std.debug.print("growing holds {d} bytes, merging {d}\n", .{ peak[1], peak[0] });
+        return error.TestUnexpectedResult;
     }
 }

@@ -292,7 +292,7 @@ test "early: blocks by name and pins, top-level parameters left out, swapped por
         try testing.expect(std.mem.find(u8, text.written(), "(early: blocks and top-level connectivity only)") != null);
         for (lvs_result.early_left_out) |what| try testing.expect(std.mem.find(u8, text.written(), what) != null);
         var stdout: std.Io.Writer.Allocating = .init(arena);
-        try gpurify.@"export".text.writeVerdict(&stdout.writer, &early.loaded.strings, early.outputs.lvs.?.verdict, early.outputs.lvs.?.found.items, &.{}, true);
+        try gpurify.@"export".text.writeVerdict(&stdout.writer, &early.loaded.strings, early.outputs.lvs.?.verdict, early.outputs.lvs.?.found.items.len, &.{}, true);
         try testing.expect(std.mem.startsWith(u8, stdout.written(), "lvs (early): "));
         try testing.expect(std.mem.find(u8, stdout.written(), "device parameters") != null);
     }
@@ -343,6 +343,31 @@ test "a comparison with no device on either side says so, and which reference po
     };
 }
 
+test "body pins the deck does not extract are said to be left out, by model, flat and cell by cell" {
+    // Oracle: by hand. The deck's `nmos` and `pmos` list no bulk and its
+    // `nmosb` does; a card states one in each. The top has an `nmos`, a
+    // `pmos` and an `nmosb`, and places a cell of two `nmos` twice: 5 and 1.
+    // With the `pmos` written as an `nmos_hvt`, which the layout has none
+    // of, there is no pin left out but the `nmos`'s, and a mismatch.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const top = try Circuit.init(arena, 5, &.{ Dev.mos(.n, 3, 0, 1), Dev.mos(.p, 3, 1, 2), Dev.mos(.b, 3, 0, 2).bulk(4) });
+    const inner = try Circuit.init(arena, 3, &.{ Dev.mos(.n, 0, 1, 2), Dev.mos(.n, 1, 0, 2) });
+    const drawn = try boxes.boxedLayout(arena, &top, "BLK", &inner, 2, false);
+    const right = try boxes.boxedSpice(arena, &top, "BLK", &inner, &.{ &.{ 0, 1, 2 }, &.{ 0, 1, 2 } });
+    const wrong = try std.mem.replaceOwned(u8, arena, right, " pmos ", " nmos_hvt ");
+    const five = "nmos: the deck extracts no body, so 5 devices' body pins are not compared";
+    const one = "pmos: the deck extracts no body, so 1 device's body pin is not compared";
+    for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| for ([_][]const u8{ right, wrong }, [_][]const []const u8{ &.{ five, one }, &.{five} }) |reference, notes| {
+        const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, reference, .full);
+        try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+        try testing.expectEqual(notes.len == 2, r.outputs.lvs.?.verdict == .match);
+        try testing.expectEqualDeep(notes, r.outputs.lvs_notes);
+        try testing.expectEqualDeep(notes, r.outputs.lvs_report.?.notes);
+    };
+}
+
 test "a search for what is near the error that is given up says so, flat and cell by cell" {
     // Oracle: by hand. A chain of transistors, each with its gate and source
     // on the last one's drain, and each sized as its partner is not: a wrong
@@ -367,8 +392,53 @@ test "a search for what is near the error that is given up says so, flat and cel
             const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, try circuit.spice(arena, &sides[0]), .full);
             try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
             try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.outputs.lvs.?.verdict));
-            try testing.expectEqual(@as(usize, @intFromBool(stages == 600)), r.outputs.lvs_notes.len);
-            for (r.outputs.lvs_notes) |note| try testing.expect(std.mem.find(u8, note, bound) != null);
+            var gave_up: usize = 0;
+            for (r.outputs.lvs_notes) |note| gave_up += @intFromBool(std.mem.find(u8, note, bound) != null);
+            try testing.expectEqual(@as(usize, @intFromBool(stages == 600)), gave_up);
+            // The other note is of the bodies the deck does not extract.
+            try testing.expectEqual(gave_up + 1, r.outputs.lvs_notes.len);
         }
     }
+}
+
+test "a mismatch that is not proven says so, flat and cell by cell" {
+    // Oracle: by hand. Two rings of resistors with a resistor from each net
+    // to the same place in the other ring, against one ring of twice the
+    // length with one from each net to the net opposite. Every net is on
+    // three resistors, in one piece, in both, and they are two circuits:
+    // the shortest odd way round takes five of four a ring in the second
+    // and none in the first, and of five a ring it is the other way about.
+    // The eight nets of the small one are each tried, which proves the
+    // mismatch; the ten of the other are more than are tried, and the note
+    // says so. One resistor less anyone can count.
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_]usize{ 4, 5 }) |n| for ([_]bool{ false, true }) |short| {
+        var sides: [2]Circuit = undefined;
+        for (&sides, 0..) |*side, joined| {
+            const devs = try arena.alloc(Dev, 3 * n - @intFromBool(short and joined == 1));
+            for (devs, 0..) |*dev, i| {
+                const at = i % n;
+                const to = (at + 1) % n;
+                const cross = joined == 1 and to == 0;
+                const ends: [2]usize = switch (i / n) {
+                    0 => .{ at, if (cross) n else to },
+                    1 => .{ n + at, if (cross) 0 else n + to },
+                    else => .{ at, n + at },
+                };
+                dev.* = Dev.onPins(.r, &ends);
+            }
+            side.* = try Circuit.init(arena, 2 * n, devs);
+            @memset(side.ports, false);
+        }
+        const drawn = try circuit.draw(arena, &sides[1]);
+        for ([_][]const u8{ "", "lvs hierarchical\n" }) |how| {
+            const r = try runReport(arena, try std.mem.concat(arena, u8, &.{ circuit.full_deck, how }), &drawn, try circuit.spice(arena, &sides[0]), .full);
+            try testing.expectEqual(how.len != 0, r.outputs.lvs_cells != null);
+            try testing.expectEqual(.mismatch, @as(std.meta.Tag(lvs.Verdict), r.outputs.lvs.?.verdict));
+            try testing.expectEqual(@as(usize, @intFromBool(!short and n == 5)), r.outputs.lvs_notes.len);
+            for (r.outputs.lvs_notes) |note| try testing.expectEqualStrings(lvs_result.notes.unproven_note, note);
+        }
+    };
 }

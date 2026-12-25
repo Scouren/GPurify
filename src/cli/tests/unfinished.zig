@@ -202,11 +202,63 @@ test "a report standard output cannot take whole fails the run and says so" {
     try copyFixture(arena, tmp.dir);
     var full = try std.Io.Dir.openFileAbsolute(io, "/dev/full", .{ .mode = .write_only });
     defer full.close(io);
-    inline for (.{ 4096, 16 }, .{ &.{"--version"}, &.{ "drc", "t.gds", "--deck", "t.deck" } }) |size, argv| {
+    inline for (.{ 4096, 16, 16 }, .{ &.{"--version"}, &.{ "drc", "t.gds", "--deck", "t.deck" }, &.{ "pex", "t.gds", "--deck", "t.deck", "--format", "spef" } }) |size, argv| {
         var buffer: [size]u8 = undefined;
         var out = full.writer(io, &buffer);
         var err: std.Io.Writer.Allocating = .init(arena);
         try testing.expectEqual(1, main.runInto(testing.allocator, arena, tmp.dir, argv, &out.interface, &err.writer));
         try testing.expectEqualStrings("error: standard output cannot be written: the report is not whole\n", err.written());
+    }
+}
+
+test "a netlist refused at its last net has no byte out and leaves the file there" {
+    // Oracle: export/network.zig: no netlist can hold a name with a blank.
+    // The wire of that name is the last net, so a writer has the header and
+    // the first net behind it when it refuses. Named `b` instead, the same
+    // run writes both.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "t.deck", .data =
+        \\grid 1nm
+        \\layer met1 = gds(1, 0)
+        \\connect conductors [met1]
+        \\connect label met1 names met1
+        \\pex met1 thickness 100nm height 1000nm sheet 0.1ohm dielectric 3.9 area_cap 30aF/um2 fringe_cap 40aF/um
+        \\extraction rcc coupling_halo 10
+        \\corner wide bias met1 40nm
+        \\
+    });
+    for ([_][]const u8{ "b", "b d" }) |last| {
+        const wires = [_]gds.Structure{.{
+            .name = "TOP",
+            .rects = &.{ .{ 1, 0, .{ 0, 0, 1000, 200 } }, .{ 1, 0, .{ 0, 500, 1000, 700 } } },
+            .texts = &.{ .{ 1, 0, 100, 100, "a" }, .{ 1, 0, 100, 600, last } },
+        }};
+        var bytes: std.ArrayList(u8) = .empty;
+        try gds.writeLibrary(arena, &wires, &bytes);
+        try tmp.dir.writeFile(io, .{ .sub_path = "t.gds", .data = bytes.items });
+        for ([_][]const u8{ "spef", "dspf", "spice" }) |format| {
+            errdefer std.debug.print("{s} {s}\n", .{ last, format });
+            const plain = try main.runIn(arena, tmp.dir, &.{ "pex", "t.gds", "--deck", "t.deck", "--format", format });
+            try testing.expectEqual(@intFromBool(last.len > 1), plain[0]);
+            try testing.expectEqual(last.len == 1, plain[1].len > 0);
+            try tmp.dir.writeFile(io, .{ .sub_path = "f.wide", .data = "before\n" });
+            const had = try count(tmp.dir);
+            const got = try main.runIn(arena, tmp.dir, &.{ "pex", "t.gds", "--deck", "t.deck", "--format", format, "-o", "f" });
+            const file = (try read(arena, tmp.dir, "f.wide")).?;
+            try testing.expectEqual(had, try count(tmp.dir));
+            if (last.len == 1) {
+                try testing.expectEqual(0, got[0]);
+                try testing.expect(got[1].len > 0 and file.len > "before\n".len);
+                continue;
+            }
+            try testing.expectEqual(1, got[0]);
+            try testing.expectEqualStrings("", got[1]);
+            try testing.expectEqualStrings("before\n", file);
+            try testing.expect(std.mem.indexOf(u8, got[2], "error: ") != null);
+        }
     }
 }

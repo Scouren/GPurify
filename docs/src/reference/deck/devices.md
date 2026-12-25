@@ -36,8 +36,9 @@ A body is the substrate or well a PDK's resistor or capacitor model ties to its 
 sky130's `res_high_po_0p35` (`r0 r1 b`) and `cap_var_lvt` (`c0 c1 b`) do. It compares like a
 transistor's bulk: it never trades places with an end, and a reference call's body is dropped when
 no layout device of its kind has one, so a deck that does not draw it still matches. A reference
-calls such a model with three nets (`XR1 a b sub rpoly_3`); a primitive `R` or `C` card's third
-token is its value, so it cannot name a body.
+calls such a model with three nets (`XR1 a b sub rpoly_3`). An `R` or `C` card's third token is its
+value, except for a model whose rows say [`subckt`](#models-that-are-subcircuits), which takes no
+value: there a third name is the body, and so is CDL's `$SUB=` (`R1 a b sub rppd w=1u l=2u`).
 
 LVS lets a transistor's source and drain trade places, and a resistor's or an inductor's two ends.
 A diode and a capacitor are polar: a reversed diode is a mismatch, and so is a capacitor with its
@@ -88,6 +89,7 @@ once, and only on its own kind:
 | `fins` | `mos` | a layer | The fin layer: the transistor is sized by its fin count, `nfin` |
 | `measure` | `mos` | `edges` | Measure `w` and `l` from the gate's edges and each diffusion as one connected region ([LVS-060](../lvs/devices.md#lvs-060-mos-width-length-and-diffusions)) |
 | `measure` | `resistor` | `path` | Measure `w` and `l` along the body's drawn path, between the faces it shares with its two ends ([LVS-061](../lvs/devices.md#lvs-061-resistor-value-width-and-length)) |
+| `measure` | `resistor` | `folds` | Measure a body folded back and forth as a serpentine's card states it: the width `w`, one run `l`, the folds `b` and the gap `ps` between two runs ([LVS-061](../lvs/devices.md#lvs-061-resistor-value-width-and-length)) |
 | `measure` | `capacitor` | `plate` | Measure `w` and `l` as the sides of a rectangular plate ([LVS-062](../lvs/devices.md#lvs-062-capacitor-value-area-and-perimeter)) |
 | `measure` | `bjt` | `emitters` | Count the emitters as `ne`, sum their `ae` and `pe`, and measure the base (`ab`, `pb`) and the collector over it (`ac`, `pc`) ([LVS-064](../lvs/devices.md#lvs-064-bipolar-emitter-area-and-perimeter)) |
 | `measure` | `inductor` | `spiral` | Measure a square, hexagonal or octagonal spiral's turns, diameters, trace width and spacing, and its inductance by two closed forms ([LVS-065](../lvs/devices.md#lvs-065-inductor-value)) |
@@ -153,8 +155,8 @@ reference is kept as it is. LVS reads an `X` card that names a deck's model as t
 without the word.
 
 When several rows name one model, all of them say `subckt` or none does: a row without it beside one
-with it is an error. A resistor or capacitor with a body is always an `X` card, since a primitive
-card's third token is its value.
+with it is an error. A resistor or capacitor with a body is always written as an `X` card, since a
+simulator reads a primitive card's third token as its value.
 
 ## What LVS measures
 
@@ -164,6 +166,7 @@ under the card's name for it, within the [`lvs tolerance`](lvs-controls.md#toler
 | Name | Devices | Measured |
 |---|---|---|
 | `w`, `l` | `mos`, `resistor` | The marker's extent across and along the current. The current runs between the two opposite sides of the marker's box that the source and the drain lie against, however either bends past the gate (a resistor's runs toward its first end). Exact for a straight rectangle. A `mos` whose marker is not a rectangle, or whose diffusion lies against its end too, has no `w` and `l` from its box and needs `measure edges`; a bent resistor body reads its bounding box. A `mos` with `measure edges` reads `w` as the mean of the edges its gate shares with source and drain, and `l` as the gate's area over `w`. |
+| `b`, `ps` | `resistor` with `measure folds` | The folds, a count compared exactly, and the least gap between two runs, both 0 for a straight body. A card that leaves `b` out states 0 of them. |
 | `nf` | `mos` | 1: a marker is one channel, and fingers in parallel add up. |
 | `nfin` | `mos` with `fins` | The fin shapes under the marker, touching pieces counted once. Fingers in parallel add up, `m` multiplies it, and it is compared exactly. |
 | `area`, `perim` | every kind | The marker's area, less any hole in it, and its perimeter, a hole's edge included. A resistor, capacitor or diode card may also write them `A` and `P`, or the perimeter `pj`. |

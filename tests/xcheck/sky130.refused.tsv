@@ -4,8 +4,7 @@
 # until this file follows (rewritten, for review, by -Dupdate-goldens=true).
 # It is the by-name work list of the all-angle package (D01): each line is
 # one rule on one structure that GPurify does not measure today.
-# Granularity: one line per (rule, layout, structure), since the three
-# decks measure 133 such lines in all (gf180mcu 133, the others none); a
+# Granularity: one line per (rule, layout, structure); a
 # layout GPurify refuses to load at all (error.Geometry on a device's
 # channel layers) adds one `*` line, and its structures holding an odd
 # polygon a line per rule. Sorted; columns:
@@ -18,3 +17,19 @@
 #   labels   the rule ids the structure tests, / separated (- for none)
 #   box      x1 y1 x2 y2 of the structure, in the layout's database units
 #            (- for *)
+m1.3a	sky130_rules	fail	m1.3b	-2000 6398000 13210 6408000
+m1.3a	sky130_rules	fail	m1.3b	1398000 6295000 1413210 6308000
+m1.3a	sky130_rules	pass	m1.3b	1298000 6295000 1313215 6308000
+m1.3a	sky130_rules	pass	m1.3b	1498000 6295000 1513205 6308000
+m2.3a	sky130_rules	fail	m2.3b	1298000 6395000 1313210 6408000
+m2.3a	sky130_rules	fail	m2.3b	1498000 6398000 1513210 6408000
+m2.3a	sky130_rules	pass	m2.3b	1198000 6395000 1213215 6408000
+m2.3a	sky130_rules	pass	m2.3b	1398000 6395000 1413205 6408000
+m3.3c	sky130_rules	fail	m3.3d	1198000 6495000 1213375 6508000
+m3.3c	sky130_rules	fail	m3.3d	1398000 6498000 1413375 6508000
+m3.3c	sky130_rules	pass	m3.3d	1098000 6495000 1113385 6508000
+m3.3c	sky130_rules	pass	m3.3d	1298000 6495000 1313370 6508000
+m4.5a	sky130_rules	fail	m4.5b	1098000 6595000 1113375 6608000
+m4.5a	sky130_rules	fail	m4.5b	1298000 6598000 1313375 6608000
+m4.5a	sky130_rules	pass	m4.5b	1198000 6595000 1213370 6608000
+m4.5a	sky130_rules	pass	m4.5b	998000 6595000 1013385 6608000

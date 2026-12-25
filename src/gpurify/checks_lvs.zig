@@ -99,13 +99,15 @@ pub fn runLvs(scratch: Allocator, gpa: Allocator, run_arena: Allocator, loaded: 
         return .{ .refused = why };
     }
     out.lvs = traced;
-    out.lvs_notes = try lvs_result.notes.notesOf(run_arena, strings, &layout, &ref_graph, traced.spread);
+    out.lvs_notes = try lvs_result.notes.notesOf(run_arena, strings, &layout, &ref_graph, &traced);
     if (traced.verdict == .mismatch) {
         // The instances a mismatch left whole and unpaired, named by the
         // flattening's placements (catalog LVS-017).
         try lvs.records.unpairedInstancesInto(run_arena, traced.found.items, traced.reference_row_start.items, traced.reference_row.items, reference.placements.items, &out.lvs_unpaired);
-        try lvs.records.recordUnpairedInstances(run_arena, out.lvs_unpaired.items, strings, &out.violations);
-        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, strings, &out.violations);
+        try lvs.records.recordUnpairedInstances(run_arena, out.lvs_unpaired.items, reference.placements.items, strings, &out.violations);
+        var located: std.ArrayList(lvs.Located) = .empty;
+        try lvs_result.ends.flatInto(scratch, .{ .loaded = loaded, .extracted = extracted, .top = (try reference.top(scratch)).?, .layout = &layout, .box_owner = box_owner, .reference = &ref_graph, .traced = &traced }, &located);
+        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, located.items, strings, &out.violations);
     }
     if (how.report and traced.verdict != .inconclusive) {
         const in: lvs_result.Inputs = .{
@@ -242,7 +244,7 @@ pub fn compareInto(scratch: Allocator, run_arena: Allocator, loaded: *const Load
     return null;
 }
 
-/// The SPICE names of width, length, fingers, fins, multiplier, the diffusions,
+/// The SPICE names of width, length, fingers, fins, folds, multiplier, the diffusions,
 /// the passive values, inductance and stress, as both netlists intern
 /// them; null for a name no netlist interned.
 pub fn paramNames(strings: *const StrTable) ParamNames {
@@ -251,6 +253,7 @@ pub fn paramNames(strings: *const StrTable) ParamNames {
         .length = strings.get("l"),
         .fingers = strings.get("nf"),
         .fins = strings.get("nfin"),
+        .bends = strings.get("b"),
         .multiplier = strings.get("m"),
         .diffusion = .{ strings.get("as"), strings.get("ad"), strings.get("ps"), strings.get("pd") },
         .values = .{ strings.get("r"), strings.get("c"), strings.get("area"), strings.get("perim"), strings.get("ae"), strings.get("pe") },

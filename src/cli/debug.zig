@@ -89,8 +89,8 @@ pub fn whatIf(gpa: Allocator, io: std.Io, dir: std.Io.Dir, arena: Allocator, cli
 }
 
 /// Writes `--write-waivers`' file: one keyed `waive` line per finding of
-/// the run (waiver_keys.writeLines), which waives them all when the deck
-/// includes it; a note on stderr counts the findings no key names.
+/// the run (waiver_keys.writeLines), which waives them when the deck
+/// includes it; notes on stderr count the findings left out, and why.
 /// Nothing without the option.
 pub fn writeWaivers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const args.Cli, loaded: *const gpurify.Loaded, extracted: ?*const gpurify.Extracted, outputs: *const gpurify.Outputs, err: *Writer) Error!void {
     const path = cli_.debug.waivers orelse return;
@@ -101,7 +101,8 @@ pub fn writeWaivers(io: std.Io, dir: std.Io.Dir, arena: Allocator, cli_: *const 
     const left = try gpurify.waiver_keys.writeLines(&bytes.writer, arena, &keys, &outputs.violations);
     replaceFile(io, dir, path, bytes.written()) catch |e| return refuse(err, "--write-waivers {s}: {t}", .{ path, e });
     try err.print("wrote {s}\n", .{path});
-    if (left > 0) try err.print("note: --write-waivers: {d} findings name no net or device a waiver can key, and are left out\n", .{left});
+    if (left.unnamed > 0) try err.print("note: --write-waivers: {d} findings name no net or device a waiver can key, and are left out\n", .{left.unnamed});
+    if (left.unruled > 0) try err.print("note: --write-waivers: {d} findings are of rules no `rule` line of the deck states, which it cannot waive, and are left out: {s}\n", .{ left.unruled, try std.mem.join(arena, ", ", left.rules) });
 }
 
 // ---- private ----

@@ -18,6 +18,7 @@ const assert = std.debug.assert;
 const geom = @import("geom");
 const LayerId = geom.LayerId;
 const PolyId = geom.PolyId;
+const Connectivity = @import("ingest").deck.Connectivity;
 const topology = @import("check").topology;
 const Capacitors = @import("extract").capacitors.Capacitors;
 const Loaded = @import("load.zig").Loaded;
@@ -29,7 +30,9 @@ const placeName = @import("lvs_result/root.zig").placeName;
 const max_named = 16;
 
 /// Every `capacitor` device's marker rings with its first two terminals'
-/// layers and nets, in device order; its third, a body, is no plate.
+/// layers and nets, in device order; its third, a body, is no plate. A plate
+/// on a layer PEX has no row of (`pex <layer> sheet unstated`) is priced as
+/// the metal its vias join it to, and the marker is a row for each.
 pub fn capacitorsOf(arena: Allocator, loaded: *const Loaded, extracted: *const Extracted) Allocator.Error!Capacitors {
     const devices = &extracted.devices;
     const rows = &loaded.deck.deck.devices;
@@ -42,10 +45,13 @@ pub fn capacitorsOf(arena: Allocator, loaded: *const Loaded, extracted: *const E
         const on = devices.terminalsOf(@fromBackingInt(@as(u32, @intCast(d)))).nets;
         assert(terminals.len >= 2 and on.len == terminals.len);
         const holes = extracted.nets.holes.holesOf(marker);
-        try ring.append(arena, marker);
-        try ring.appendSlice(arena, holes);
-        try layers.appendNTimes(arena, terminals[0..2].*, 1 + holes.len);
-        try nets.appendNTimes(arena, .{ @backingInt(on[0]), @backingInt(on[1]) }, 1 + holes.len);
+        const conn = &loaded.deck.deck.connectivity;
+        for (try pricedAs(arena, conn, terminals[0])) |a| for (try pricedAs(arena, conn, terminals[1])) |b| {
+            try ring.append(arena, marker);
+            try ring.appendSlice(arena, holes);
+            try layers.appendNTimes(arena, .{ a, b }, 1 + holes.len);
+            try nets.appendNTimes(arena, .{ @backingInt(on[0]), @backingInt(on[1]) }, 1 + holes.len);
+        };
     }
     return .{ .store = &loaded.store, .ring = ring.items, .layers = layers.items, .nets = nets.items };
 }
@@ -87,6 +93,20 @@ pub fn refusedNotes(arena: Allocator, loaded: *const Loaded, extracted: *const E
 }
 
 // ---- private ----
+
+/// `layer`, or, when its sheet is unstated, the stated conductors a via joins
+/// it to, one row of the deck each; `layer` still where there is none.
+fn pricedAs(arena: Allocator, conn: *const Connectivity, layer: LayerId) Allocator.Error![]const LayerId {
+    var out: std.ArrayList(LayerId) = .empty;
+    if (std.mem.findScalar(LayerId, conn.unstated, layer) != null) for (conn.via_connects) |ends| {
+        if (ends[0] != layer and ends[1] != layer) continue;
+        const other = if (ends[0] == layer) ends[1] else ends[0];
+        if (std.mem.findScalar(LayerId, conn.unstated, other) != null) continue;
+        if (std.mem.findScalar(LayerId, out.items, other) == null) try out.append(arena, other);
+    };
+    if (out.items.len == 0) try out.append(arena, layer);
+    return out.items;
+}
 
 fn has(ascending: []const u32, net: u32) bool {
     return std.sort.binarySearch(u32, ascending, net, struct {

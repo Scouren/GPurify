@@ -319,6 +319,8 @@ pub const topology = struct {
     /// Selection by net: the rows each layer selected by net keeps.
     pub const picks = @import("topology/picks.zig");
     pub const taps = @import("topology/taps.zig");
+    /// Which terminals of a two-ended device conduct.
+    pub const ends = @import("topology/ends.zig");
     /// Nets joined only through a layer with no stated resistance.
     pub const bridge = @import("topology/bridge.zig");
     /// One-way soft vias: which net wins each lower piece.
@@ -370,6 +372,7 @@ test {
     // Every pub body analyzed, called by a test yet or not.
     refAll(@This());
     _ = report;
+    _ = @import("about.zig");
     _ = @import("shape_layers.zig");
     _ = marker;
     _ = box_tree;

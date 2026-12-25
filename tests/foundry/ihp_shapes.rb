@@ -182,9 +182,9 @@ sheet "blocks", gap: 8_000, width: 300_000 do
 end
 
 # 6.2 to 6.4 The poly resistors: `w` wide, its marks `past` the GatPoly, the Cont `cont` from the body's end at y = 1 um, the body `l` long.
-resistor = lambda do |pen, kind, w: 1_000, l: 3_000, cont: 200, ext: 200, imp: 200, nimp: imp|
-  pen.rect :gatpoly, 0, 0, w, l + 2_000
-  pen.rect :polyres, 0, 1_000, w, 1_000 + l
+resistor = lambda do |pen, kind, w: 1_000, l: 3_000, cont: 200, ext: 200, imp: 200, nimp: imp, body: %i[gatpoly polyres]|
+  [0, l + 1_000].each { |y| pen.rect :gatpoly, 0, y, w, y + 1_000 }
+  body.each { |layer| pen.rect layer, 0, 1_000, w, 1_000 + l }
   pen.rect :extblock, -ext, -200, w + 200, l + 2_200
   pen.rect :cont, w / 2 - 80, 840 - cont, w / 2 + 80, 1_000 - cont
   next pen.rect(:res, 0, 1_000, w, 1_000 + l) if kind == :rsil
@@ -199,7 +199,8 @@ sheet "resistors", gap: 6_000, width: 200_000 do
     rhigh: { "Rhi.a" => :a, "Rhi.c" => :imp, "Rhi.d" => :cont, "Rhi.e" => :ext, "Rhi.f" => :l } }.each do |kind, rules|
     rules.each do |id, which|
       what, at = least.fetch(which, which)
-      pair(id, at, at - 5) { |v| resistor.(self, kind, what => v) }
+      # The body on GatPoly, as "Device recognition" names it, on PolyRes, as IHP's own cells draw it, and on both.
+      [%i[gatpoly polyres], %i[gatpoly], %i[polyres]].each { |body| pair(id, at, at - 5) { |v| resistor.(self, kind, what => v, body: body) } }
       pair(id, at, at + 5) { |v| resistor.(self, kind, what => v) } if what == :cont && kind != :rsil  # "Min. and max."
     end
   end
@@ -478,6 +479,17 @@ sheet "slits", gap: 10_000, width: 1_000_000, turned: true do
   pair("TM2.bR", 5_000, 4_995) { |v| rect :topmetal2, 0, 0, 60_000, 5_005; rect :topmetal2, 0, 5_005 + v, 60_000, 8_000 + v }
   pair("TM2.bR", 50_000, 50_005) { |v| rect :topmetal2, 0, 0, 60_000, 5_005; rect :topmetal2, 0, 8_000, v, 11_000 }
   pair("TM2.bR", 5_000, 5_005) { |v| rect :topmetal2, 0, 0, 60_000, v; rect :topmetal2, 0, v + 3_000, 60_000, v + 6_000 }
+  # 5.16, 5.17, 5.25 A gap one shape closes: a stub folded back beside a wide line at the space, at the run and at
+  # the width, two wide lines joined at one end, and a step in a wide line's side.
+  back = ->(pen, m, w, run, gap, arm) { pen.rect m, 0, 0, w, run; pen.rect m, w + gap, -arm, w + gap + arm, run; pen.rect m, 0, -arm, w + gap, 0 }
+  lines = METALS.each_with_index.flat_map { |m, i| [["M#{i + 1}.e", m, i == 0 ? 300 : 390, 1_000, i == 0 ? 220 : 240, 200], ["M#{i + 1}.f", m, 10_000, 10_000, 600, 1_000]] }
+  (lines << ["TM2.bR", :topmetal2, 5_000, 50_000, 5_000, 3_000]).each do |id, m, wide, run, space, arm|
+    pair(id, space, space - 5) { |v| back.(self, m, 2 * wide, 2 * run, v, arm) }
+    pair(id, run, run + 5) { |v| back.(self, m, 2 * wide, v, space - 5, arm) }
+    pair(id, wide, wide + 5) { |v| back.(self, m, v, 2 * run, space - 5, arm) }
+    pair(id, space, space - 5) { |v| 2.times { |i| rect m, i * (2 * wide + v), 0, i * (2 * wide + v) + 2 * wide, 2 * run }; rect m, 0, -arm, 4 * wide + v, 0 }
+    pair(id, 1, 0) { |step| step == 1 ? (rect m, 0, 0, 2 * wide, 2 * run; rect m, 2 * wide, 0, 4 * wide, 2 * run - space) : back.(self, m, 2 * wide, 2 * run, space - 10, arm) }
+  end
 end
 
 # 5.1, 5.3 Wells on two nets, or on one through the Metal1 between their ties.

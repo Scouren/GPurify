@@ -165,7 +165,7 @@ fn eqlOpt(a: ?u32, b: ?u32) bool {
 }
 
 /// One series-merged device's terminals in `(roleCode, net)` order: a
-/// passive chain's two surviving ends with their roles; otherwise the head's
+/// passive chain's two surviving ends with their roles and its one body; otherwise the head's
 /// non-channel terminals plus one per surviving channel net.
 fn mergeTerminals(gpa: Allocator, src: *const Graph, plan: *const Plan, group: []const u32, out: *std.ArrayList(Terminal)) Allocator.Error!void {
     out.clearRetainingCapacity();
@@ -174,7 +174,9 @@ fn mergeTerminals(gpa: Allocator, src: *const Graph, plan: *const Plan, group: [
         for (group) |d| {
             const t = src.terminalsOf(d);
             for (t.nets, t.roles) |n, role| {
-                if (!plan.consumed.items[n]) try out.append(gpa, .{ .role = role, .net = n });
+                if (role == .bulk) {
+                    if (d == head) try out.append(gpa, .{ .role = role, .net = n });
+                } else if (!plan.consumed.items[n]) try out.append(gpa, .{ .role = role, .net = n });
             }
         }
         std.mem.sortUnstable(Terminal, out.items, {}, Terminal.less);

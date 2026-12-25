@@ -72,6 +72,9 @@ test {
     _ = @import("check/lvs/rules.zig");
     _ = @import("check/lvs/filters.zig");
     _ = @import("check/lvs/near_error.zig");
+    _ = @import("check/lvs/certificate.zig");
+    _ = @import("check/lvs/idle_nets.zig");
+    _ = @import("check/lvs/order.zig");
     _ = @import("check/lvs/sizes.zig");
     _ = @import("check/lvs/stacks.zig");
     _ = @import("check/lvs/names.zig");
@@ -155,6 +158,7 @@ test {
     _ = @import("check/erc/reference_topology.zig");
     _ = @import("check/erc/topological_rules.zig");
     _ = @import("check/erc/supply_rules.zig");
+    _ = @import("check/erc/resistor_body.zig");
     _ = @import("check/erc/ported_circuit.zig");
     _ = @import("check/erc/ported_topology.zig");
     _ = @import("check/erc/matching/root.zig");

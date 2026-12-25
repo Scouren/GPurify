@@ -48,10 +48,13 @@ rules:
   lvs.floating_net: ran, examined 6 shapes, found 0 violations
   lvs.label_conflict: ran, examined 6 shapes, found 1 violations
 ...
-violations: 7
-...
+violations: 6
+  lvs.unpaired_net error layer li at (3850 nm, 400 nm) on shape 5: layout net Y has no partner
+  lvs.terminal_mismatch error layer pgate at (3450 nm, 0 nm) on shape 0: the drain of layout pfet is on net Y, of reference M2 (pfet) on net Y
   lvs.label_conflict error layer met1 at (1000 nm, 4650 nm) measured 2 against limit 1 on shape 2 and shape 3
-...
+  lvs.open_piece error layer met1 at (1000 nm, 4650 nm) measured 1 against limit 2 on shape 2
+  lvs.open_piece error layer met1 at (3700 nm, 4650 nm) measured 2 against limit 2 on shape 3
+  lvs.open_gap error layer met1 at (1000 nm, 4650 nm) measured 2200 nm against limit 10000 nm on shape 2 and shape 3
 ```
 
 The label `Y` sits on two met1 nets, shapes 2 and 3; the row is placed on the corner of the first. The comparison then reports the pfet's drain, which is on the second piece, and that piece as a net without a partner.
@@ -108,10 +111,13 @@ gpurify lvs split_vss.gds --deck example.deck --reference two.spice
 ```
 
 ```text
-violations: 7
-...
+violations: 6
+  lvs.unpaired_net error layer li at (6250 nm, 400 nm) on shape 8: layout net VSS has no partner
+  lvs.terminal_mismatch error layer ngate at (6700 nm, 0 nm) on shape 1: the source of layout nfet is on net VSS, of reference M3 (nfet) on net VSS
   lvs.label_conflict error layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 0 and shape 1
-...
+  lvs.open_piece error layer met1 at (150 nm, 3450 nm) measured 1 against limit 2 on shape 0
+  lvs.open_piece error layer met1 at (6150 nm, 3450 nm) measured 2 against limit 2 on shape 1
+  lvs.open_gap error layer met1 at (150 nm, 3450 nm) measured 1650 nm against limit 10000 nm on shape 0 and shape 1
 ```
 
 With `lvs connect_implicit "VSS"`:
@@ -121,38 +127,47 @@ gpurify lvs split_vss.gds --deck implicit.deck --reference two.spice
 ```
 
 ```text
+lvs: match
+...
 rules:
   lvs.floating_net: ran, examined 7 shapes, found 0 violations
   lvs.label_conflict: ran, examined 7 shapes, found 1 violations
 ...
 violations: 4
   lvs.label_conflict warning layer met1 at (150 nm, 3450 nm) measured 2 against limit 1 on shape 0 and shape 1
-...
-lvs: match
+  lvs.open_piece warning layer met1 at (150 nm, 3450 nm) measured 1 against limit 2 on shape 0
+  lvs.open_piece warning layer met1 at (6150 nm, 3450 nm) measured 2 against limit 2 on shape 1
+  lvs.open_gap warning layer met1 at (150 nm, 3450 nm) measured 1650 nm against limit 10000 nm on shape 0 and shape 1
 ```
 
 The open between the two VSS straps drops from an error to a warning, and the circuits match. The run exits 0.
 
-Colon labels: two met1 rails 1 µm apart, each labelled `VDD:`, compared with a reference whose top cell has the one port `VDD`. With no `virtual_connect` line `VDD:` is a name of its own on two nets: a `lvs.label_conflict` error, and a mismatch (`layout net 0 (VDD:) has no partner`). With `lvs virtual_connect colon`:
+Colon labels: two met1 rails 1 µm apart, each labelled `VDD:`, compared with a reference whose top cell has the one port `VDD`. With no `virtual_connect` line `VDD:` is a name of its own on two nets: a `lvs.label_conflict` error, and a mismatch (`layout net VDD: has no partner`). With `lvs virtual_connect colon`:
 
 ```sh
 gpurify lvs rails.gds --deck colon.deck --reference top.spice
 ```
 
 ```text
+lvs: match
+...
 rules:
 ...
   lvs.label_conflict: ran, examined 2 shapes, found 0 violations
 ...
 violations: 0
-lvs: match
 ```
 
 With `lvs virtual_connect report` added, the same join is reported:
 
 ```text
-  lvs.label_conflict warning layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
 lvs: match
+...
+violations: 4
+  lvs.label_conflict warning layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 1
+  lvs.open_piece warning layer met1 at (0 nm, 0 nm) measured 1 against limit 2 on shape 0
+  lvs.open_piece warning layer met1 at (0 nm, 2000 nm) measured 2 against limit 2 on shape 1
+  lvs.open_gap warning layer met1 at (0 nm, 0 nm) measured 1000 nm against limit 10000 nm on shape 0 and shape 1
 ```
 
 Both runs exit 0.
@@ -164,14 +179,19 @@ gpurify lvs top.def --deck mj.deck --lef tap.lef --reference top.spice
 ```
 
 ```text
+lvs: mismatch, 1 discrepancy
+...
 rules:
 ...
   lvs.must_join: ran, examined 2 shapes, found 1 violations
 ...
+violations: 6
+  lvs.unpaired_net error layer met1 at (10000 nm, 10000 nm) on shape 0: layout net A has no partner
+  lvs.label_conflict error layer met1 at (10000 nm, 10000 nm) measured 2 against limit 1 on shape 0 and shape 1
   lvs.must_join error layer met1 at (10000 nm, 10000 nm) measured 2 against limit 1 on shape 0 and shape 1
-...
-lvs: mismatch, 1 discrepancies:
-  layout net 1 (A) has no partner
+  lvs.open_piece error layer met1 at (10000 nm, 10000 nm) measured 1 against limit 2 on shape 0
+  lvs.open_piece error layer met1 at (11500 nm, 10000 nm) measured 2 against limit 2 on shape 1
+  lvs.open_gap error layer met1 at (10000 nm, 10000 nm) measured 1000 nm against limit 10000 nm on shape 0 and shape 1
 ```
 
 The two ports are two nets: one row, 2 against 1, and the run exits 1. With a met1 strap routed across the macro (`+ ROUTED met1 ( 10000 10500 ) ( 12000 10500 )`), the row is clean, `lvs: match`, and the run exits 0.
@@ -217,12 +237,11 @@ gpurify lvs pads.gds --deck pads.deck --reference top.spice
 ```
 
 ```text
+lvs: mismatch, 2 discrepancies
+...
 violations: 2
-  lvs.unpaired_net error at (0 nm, 0 nm) measured 1 against limit 0
-  lvs.unpaired_net error at (0 nm, 0 nm) measured 1 against limit 0
-lvs: mismatch, 2 discrepancies:
-  layout net 1 (B) has no partner
-  reference net 1 (B) has no partner
+  lvs.unpaired_net error layer met1 at (3000 nm, 0 nm) on shape 1: layout net B has no partner
+  lvs.unpaired_net error: reference net B has no partner
 ```
 
 `B` names its net, but no port text does, so the reference port `B` finds no layout port. Without the `lvs port_text` line the same layout matches.
@@ -291,7 +310,7 @@ The `VDD` net falls into two pieces once the well is taken out; the row sits on 
 
 **What it catches.** A device marker whose terminals cannot all be bound: a transistor gate with diffusion on one side only, or a terminal layer missing under the marker. Such a shape is no device, so the comparison would silently lose it.
 
-**How GPurify measures it.** Each marker shape is bound against the terminal layers its `device` line lists, in order. Each position needs a shape of its own that touches the marker; a source drawn twice with no drain is not a shorted transistor. A marker no recogniser binds is reported as `lvs.terminal_net` on the marker, measured as the terminals bound against the terminals listed. A device whose terminal count its kind does not allow (a transistor 3 or 4, a bipolar 3, a two-pin device 2) is reported as `lvs.terminal_count`. Recognition does not depend on the order in which duplicated terminal shapes are drawn, and a hole in a marker is part of the marker, never a marker of its own.
+**How GPurify measures it.** Each marker shape is bound against the terminal layers its `device` line lists, in order. Each position needs a shape of its own that touches the marker; a source drawn twice with no drain is not a shorted transistor. A marker no recogniser binds is reported as `lvs.terminal_net` on the marker, measured as the terminals bound against the terminals listed. A device whose terminal count its kind does not allow (a transistor 3 or 4, a bipolar 3, a resistor or a capacitor 2, or 3 with its body, a diode or an inductor 2) is reported as `lvs.terminal_count`. Recognition does not depend on the order in which duplicated terminal shapes are drawn, and a hole in a marker is part of the marker, never a marker of its own.
 
 ![A diffusion whose poly crosses its right end: the gate marker touches diffusion on one side only, two of three terminals bound](../../diagrams/lvs-004.svg)
 
@@ -304,16 +323,16 @@ gpurify lvs malformed.gds --deck example.deck --reference inv.spice
 ```
 
 ```text
+lvs: mismatch, 2 discrepancies
+...
 rules:
 ...
   lvs.terminal_net: ran, examined 7 shapes, found 1 violations
 ...
 violations: 3
-...
+  lvs.unpaired_net error layer li at (6650 nm, 400 nm) on shape 0: layout net D has no partner
+  lvs.unpaired_net error layer li at (7075 nm, 2450 nm) on shape 1: layout net G has no partner
   lvs.terminal_net error layer ngate at (7100 nm, 1000 nm) measured 2 against limit 3 on shape 1
-lvs: mismatch, 2 discrepancies:
-  layout net 0 (D) has no partner
-  layout net 1 (G) has no partner
 ```
 
 The marker binds 2 of the 3 terminals its line lists, so it is no transistor; its labelled nets `D` and `G` then have no partner in the reference.
@@ -389,7 +408,7 @@ See [issue 8](https://github.com/OpenFAT/GPurify/issues/8).
 
 **What it catches.** A net that no device terminal reaches and no label names: a stray piece of metal, or a well with no tap. It does nothing electrically: a leftover shape, or the dummy poly and diffusion of a fill cell. A connection forgotten from a device is a mismatch of its own.
 
-**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1. It is a warning: the comparison decides the exit code, so a layout that matches exits 0 with its floating nets listed, and one that does not match exits 1.
+**How GPurify measures it.** Every net is examined. A net with no device terminal on it is reported, unless it carries a label or is made only of a global layer's shapes (such as the substrate). The row is placed on the net's lowest shape, measured 0 against 1. It is a warning: the comparison decides the exit code, so a layout that matches exits 0 with its floating nets listed, and one that does not match exits 1. A label makes the metal under it a net the reference must have too: labelled metal no device touches, under a name the reference gives no port, is an `lvs.unpaired_net` and a mismatch. KLayout drops such a net and its label before it compares.
 
 ![The example inverter beside an unlabelled met1 square that touches nothing, flagged as a floating net](../../diagrams/lvs-006.svg)
 
@@ -402,12 +421,13 @@ gpurify lvs stray_metal.gds --deck example.deck --reference inv.spice
 ```
 
 ```text
+lvs: match
+...
 rules:
   lvs.floating_net: ran, examined 6 shapes, found 1 violations
 ...
 violations: 1
   lvs.floating_net warning layer met1 at (-3000 nm, 0 nm) measured 0 against limit 1 on shape 0
-lvs: match
 ```
 
 The square at (−3000 nm, 0 nm) is a net of its own with no terminal and no label. The circuits still match, since the comparison skips a net with nothing on it, and the run exits 0.
@@ -603,12 +623,17 @@ gpurify lvs rails.gds --deck rails.deck --reference top.spice
 ```
 
 ```text
+lvs: match
+...
 rules:
 ...
   lvs.supply_error: ran, examined 3 shapes, found 1 violations
 ...
+violations: 4
+  lvs.net_seed_conflict error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels VDD and GND
+  lvs.short_path error layer met1 at (0 nm, 0 nm) measured 1 against limit 1 on shape 0 labels VDD and GND
   lvs.supply_error error layer met1 at (0 nm, 0 nm) measured 2 against limit 1 on shape 0 and shape 0 labels VDD and GND
-lvs: match
+  lvs.short_uncuttable error layer met1 at (0 nm, 0 nm) measured 1 against limit 1 on shape 0 labels VDD and GND
 ```
 
 The rail carries `VDD` and `GND`, so it is one net with a power and a ground name. The same short is also `lvs.net_seed_conflict` and its short isolation rows. With `lvs abort_on_supply_error` added, the comparison is not made:

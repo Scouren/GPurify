@@ -16,6 +16,7 @@
 //! - `pub fn prepare(arena: Allocator, layout: *const Layout, dir: []const u8) !Prepared`
 //! - `pub fn foundry(arena: Allocator, layout: *const Layout, dir: []const u8) !Foundry`
 //! - `pub fn labels(arena: Allocator, text: []const u8) Allocator.Error![]const []const u8`: IHP's compound rule texts.
+//! - `pub fn klayout(arena: Allocator, script: []const u8, args: []const []const u8, dir: []const u8) !void`: one script run, which must succeed.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -215,6 +216,20 @@ pub fn labels(arena: Allocator, text: []const u8) Allocator.Error![]const []cons
     return out.items;
 }
 
+/// `klayout -b -r script args...` in `dir`, through the one tool runner
+/// (`testgen.oracle.run`: a missing, failed or overlong run is an error
+/// after printing its output, and both streams stay in `dir`).
+pub fn klayout(arena: Allocator, script: []const u8, args: []const []const u8, dir: []const u8) !void {
+    var argv: std.ArrayList([]const u8) = .empty;
+    try argv.appendSlice(arena, &.{ "klayout", "-b", "-r", script });
+    try argv.appendSlice(arena, args);
+    var cwd = try std.Io.Dir.cwd().openDir(io, dir, .{});
+    defer cwd.close(io);
+    var diag: oracle.Diagnostic = .{};
+    _ = try oracle.run(arena, io, cwd, argv.items, limit_s, &diag);
+    assert(diag.term != null);
+}
+
 // ---- private ----
 
 fn rd(arena: Allocator, args: *std.ArrayList([]const u8), key: []const u8, value: []const u8) Allocator.Error!void {
@@ -224,20 +239,6 @@ fn rd(arena: Allocator, args: *std.ArrayList([]const u8), key: []const u8, value
 
 fn helper(arena: Allocator) Allocator.Error![]const u8 {
     return std.fmt.allocPrint(arena, "{s}/tests/foundry/xcheck.rb", .{paths.root});
-}
-
-/// `klayout -b -r script args...` in `dir`, through the one tool runner
-/// (`testgen.oracle.run`: a missing, failed or overlong run is an error
-/// after printing its output, and both streams stay in `dir`).
-fn klayout(arena: Allocator, script: []const u8, args: []const []const u8, dir: []const u8) !void {
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "klayout", "-b", "-r", script });
-    try argv.appendSlice(arena, args);
-    var cwd = try std.Io.Dir.cwd().openDir(io, dir, .{});
-    defer cwd.close(io);
-    var diag: oracle.Diagnostic = .{};
-    _ = try oracle.run(arena, io, cwd, argv.items, limit_s, &diag);
-    assert(diag.term != null);
 }
 
 /// Four integer fields: x1 y1 x2 y2.

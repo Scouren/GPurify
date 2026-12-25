@@ -84,6 +84,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "pplus_u_r", .model = "pplus_u", .terminals = &.{ "sd", "sd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "nplus_s_r", .model = "nplus_s", .terminals = &.{ "sd", "sd" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "pplus_s_r", .model = "pplus_s", .terminals = &.{ "sd", "sd" } });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "nwell_r", .model = "nwell", .terminals = &.{ "nwell_con", "nwell_con", "psub" } });
+    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "pwell_r", .model = "pwell", .terminals = &.{ "lvpwell_con", "lvpwell_con", "dnwell" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rm1_r", .model = "rm1", .terminals = &.{ "metal1_con", "metal1_con" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rm2_r", .model = "rm2", .terminals = &.{ "metal2_con", "metal2_con" } });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rm3_r", .model = "rm3", .terminals = &.{ "metal3_con", "metal3_con" } });
@@ -147,8 +149,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("ESD.pl", row(.edge_width, .{ .edges = l("gate").interacting(l("poly2").overlapping(l("dualgate")).interacting(l("esd"))).edges().@"and"(l("poly2").edges()) }, .{ .limit = 800 }));
     try b.rule("NAT.4", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).@"and"(l("poly2").@"and"(l("nat")).group().notInteracting(l("v5_xtor")).notInteracting(l("dualgate"))).group().edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
     try b.rule("NAT.5", row(.edge_width, .{ .edges = l("ngate").@"and"(l("nat")).@"and"(l("poly2").@"and"(l("nat")).group().overlapping(l("dualgate"))).group().edges().@"and"(l("poly2").edges()) }, .{ .limit = 1800 }));
-    try b.rule("PRES.6", row(.edge_enclosure, .{ .edges = l("pres_poly").edges().insidePart(l("sab")), .outer = l("sab") }, .{ .limit = 280 }));
-    try b.rule("LRES.6", row(.edge_enclosure, .{ .edges = l("lres_poly").edges().insidePart(l("sab")), .outer = l("sab") }, .{ .limit = 280 }));
+    try b.rule("PRES.6", row(.edge_enclosure, .{ .edges = l("pres_poly").edges().not(l("pres_poly").edges().outsidePart(l("sab"))), .outer = l("sab") }, .{ .limit = 280 }));
+    try b.rule("LRES.6", row(.edge_enclosure, .{ .edges = l("lres_poly").edges().not(l("lres_poly").edges().outsidePart(l("sab"))), .outer = l("sab") }, .{ .limit = 280 }));
     try b.rule("MIMTM.8b", row(.forbidden, .{ .layer = l("fusetop").withArea(&.{.{ .above = 10_000_000_000 }}) }, .{}));
     try b.derived("dn3_ring", l("pcomp").holes().not(l("pcomp")));
     try b.rule("LU.1", row(.conditional_tie, .{ .region = l("pcomp_dn_nolvp"), .tap = l("ntap_dn"), .well = l("lvpwell_in_dn"), .other = l("pcomp_dn_nolvp") }, .{ .within = 50000, .spacing = &.{ 1000, 2000 }, .max_distance = &.{ 15000, 30000, 50000 } }));

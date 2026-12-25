@@ -8,7 +8,8 @@
 //! `cells` (the reference's, with placements), `matching`, `shorts and
 //! opens`, `discrepancies` (per class, each entry once in its cell with
 //! the placements that show it, at most `max_listed_per_class` entries
-//! and `max_listed_paths` paths, the rest counted). A comparison made
+//! and `max_listed_paths` paths, the rest counted), `merges` (every group of
+//! devices reduced to one, layout first). A comparison made
 //! cell by cell (`lvs hierarchical`) prints the header, `settings`, then
 //! `cell pairs` (`cell_pairs` in JSON) in place of the flat sections; a
 //! hierarchical deck compared flat says why in its header
@@ -28,6 +29,7 @@ const geom = @import("geom");
 const StrTable = geom.StrTable;
 const lvs_result = @import("../lvs_result/root.zig");
 const Report = lvs_result.Report;
+const Merges = @import("check").lvs.Merges;
 const places = lvs_result.places;
 const counts = lvs_result.counts;
 const writeString = @import("json.zig").writeString;
@@ -35,6 +37,9 @@ const notes = @import("notes.zig");
 
 /// The inputs as the report names them: file names as given.
 pub const Header = struct { layout: []const u8, reference: []const u8 };
+
+/// One side's merges and its graph rows' names.
+const SideMerges = struct { name: []const u8, merges: *const Merges, device: []const []const u8 };
 
 /// The text form.
 pub fn writeText(w: *Writer, header: Header, r: *const Report, strings: *const StrTable) Writer.Error!void {
@@ -106,6 +111,14 @@ pub fn writeText(w: *Writer, header: Header, r: *const Report, strings: *const S
         if (beyond > 0) try w.print("    {d} more entries not listed (limit {d} per class)\n", .{ beyond, places.max_listed_per_class });
     }
     if (!any) try w.writeAll("  none\n");
+
+    try w.writeAll("\nmerges:\n");
+    if (r.layout_merges.len() + r.reference_merges.len() == 0) try w.writeAll("  none\n");
+    for (mergesOf(r)) |side| for (0..side.merges.len()) |k| {
+        try w.print("  {s} {t}, {s}: ", .{ side.name, side.merges.kind.items[k], strings.resolve(side.merges.model.items[k]) });
+        for (side.merges.devicesOf(@intCast(k)), 0..) |row, at| try w.print("{s}{s}", .{ if (at > 0) ", " else "", side.device[row] });
+        try w.writeAll(" are one\n");
+    };
 }
 
 /// The JSON form: one object, keys in the text form's section order.
@@ -198,12 +211,33 @@ pub fn writeJson(w: *Writer, header: Header, r: *const Report, strings: *const S
         }
         try w.writeAll("]}");
     }
+    try w.writeAll("],\"merges\":[");
+    first = true;
+    for (mergesOf(r)) |side| for (0..side.merges.len()) |k| {
+        if (!first) try w.writeByte(',');
+        first = false;
+        try w.print("{{\"side\":\"{s}\",\"kind\":\"{t}\",\"model\":", .{ side.name, side.merges.kind.items[k] });
+        try writeString(w, strings.resolve(side.merges.model.items[k]));
+        try w.writeAll(",\"devices\":[");
+        for (side.merges.devicesOf(@intCast(k)), 0..) |row, at| {
+            if (at > 0) try w.writeByte(',');
+            try writeString(w, side.device[row]);
+        }
+        try w.writeAll("]}");
+    };
     try w.writeByte(']');
     try notes.writeJson(w, "lvs", r.notes);
     try w.writeAll("}\n");
 }
 
 // ---- private ----
+
+fn mergesOf(r: *const Report) [2]SideMerges {
+    return .{
+        .{ .name = "layout", .merges = &r.layout_merges, .device = r.layout_device },
+        .{ .name = "reference", .merges = &r.reference_merges, .device = r.reference_device_name },
+    };
+}
 
 /// The text form's cell pairs section, parents first, the last section of
 /// a comparison made cell by cell.

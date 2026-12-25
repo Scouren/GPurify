@@ -10,11 +10,12 @@
 //!
 //! Contents:
 //! - `pub const rule_ids: [29][]const u8`, `pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void`
-//! - `pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: *const StrTable, out: *Violations) Allocator.Error!void`
+//! - `pub const Located = struct`
+//! - `pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, located: []const Located, strings: *const StrTable, out: *Violations) Allocator.Error!void`
 //! - `pub fn markBentGates(traced: *Traced, names: ParamNames, drawn: anytype) void`, `pub fn isBent(devices: *const DeviceTable, device: DeviceId) bool`
 //! - `pub const UnpairedInstance = struct { placement: u32, devices: u32 }`
 //! - `pub fn unpairedInstancesInto(gpa: Allocator, found: []const Discrepancy, row_start: []const u32, rows_of: []const u32, placements: []const Placement, out: *std.ArrayList(UnpairedInstance)) Allocator.Error!void`
-//! - `pub fn recordUnpairedInstances(gpa: Allocator, instances: []const UnpairedInstance, strings: *const StrTable, out: *Violations) Allocator.Error!void`
+//! - `pub fn recordUnpairedInstances(gpa: Allocator, instances: []const UnpairedInstance, placements: []const Placement, strings: *const StrTable, out: *Violations) Allocator.Error!void`
 //! - `pub fn checkParamRanges(gpa: Allocator, design: Design, ranges: []const LvsRange, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn checkDeviceCounts(gpa: Allocator, design: Design, counts: []const LvsCount, strings: *const StrTable, out: *Violations, runs: *std.ArrayList(RuleRun)) Allocator.Error!void`
 //! - `pub fn graphViolation(rule: StrId, shape_a: PolyId, shape_b: PolyId, measured: u32, limit: u32) Violation`
@@ -22,9 +23,12 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const assert = std.debug.assert;
 const geom = @import("geom");
 const StrId = geom.StrId;
 const StrTable = geom.StrTable;
+const LayerId = geom.LayerId;
+const Point = geom.Point;
 const PolyId = geom.PolyId;
 const GeometryStore = geom.GeometryStore;
 const ingest = @import("ingest");
@@ -36,6 +40,7 @@ const Placement = ingest.netlist.Placement;
 const report = @import("../report.zig");
 const Violation = report.Violation;
 const Violations = report.Violations;
+const Difference = report.Difference;
 const Measurement = report.Measurement;
 const RuleRun = report.RuleRun;
 const device_mod = @import("../topology/device.zig");
@@ -74,6 +79,17 @@ pub const rule_ids = [29][]const u8{
 /// `devices` how many of its devices the comparison kept, all unpaired.
 pub const UnpairedInstance = struct { placement: u32, devices: u32 };
 
+/// Where a discrepancy lies and what its two ends are called. `box`, low
+/// corner first, holds the layout's end; null for one the reference alone
+/// has. `shape` is a row of the flat store, or `no_shape` in a comparison
+/// made cell by cell.
+pub const Located = struct {
+    layer: LayerId = report.no_layer,
+    shape: PolyId = report.no_shape,
+    box: ?[2]Point = null,
+    about: Difference = .{},
+};
+
 /// How a measure stands against a bound.
 const Judged = union(enum) { inside, broken: [2]Measurement, incomparable };
 
@@ -83,12 +99,15 @@ pub fn internRuleIds(gpa: Allocator, strings: *StrTable) Allocator.Error!void {
     for (rule_ids) |name| _ = try strings.intern(gpa, name);
 }
 
-/// One error row per discrepancy, under its variant's id, with no layer,
-/// location or shape; measured 1 against 0, except `lvs.class_imbalance`
-/// (layout nodes against reference nodes) and `lvs.parameter_mismatch` (the
-/// two values, when both are finite). Records no `RuleRun`.
-pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: *const StrTable, out: *Violations) Allocator.Error!void {
-    for (found) |d| {
+/// One error row per discrepancy, under its variant's id; measured 1
+/// against 0, except `lvs.class_imbalance` (layout nodes against reference
+/// nodes) and `lvs.parameter_mismatch` (the two values, when both are
+/// finite). Each lies where its `located` says, with a box marker; without
+/// `located` (a system run, which names its rows itself) nowhere. Records
+/// no `RuleRun`. Asserts one `located` per discrepancy, or none.
+pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, located: []const Located, strings: *const StrTable, out: *Violations) Allocator.Error!void {
+    assert(located.len == found.len or located.len == 0);
+    for (found, 0..) |d, k| {
         const name: []const u8, const measured: u32, const limit: u32 = switch (d) {
             .unpaired_device => .{ "lvs.unpaired_device", 1, 0 },
             .unpaired_net => .{ "lvs.unpaired_net", 1, 0 },
@@ -98,7 +117,10 @@ pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: 
             .model_mismatch => .{ "lvs.model_mismatch", 1, 0 },
             .class_imbalance => |c| .{ "lvs.class_imbalance", c.layout_nodes, c.ref_nodes },
         };
-        var row = graphViolation(report.ruleId(strings, name), report.no_shape, report.no_shape, measured, limit);
+        const at: Located = if (located.len == 0) .{} else located[k];
+        var row = graphViolation(report.ruleId(strings, name), at.shape, report.no_shape, measured, limit);
+        row.layer = at.layer;
+        if (at.box) |b| row.at = b[0];
         switch (d) {
             .parameter_mismatch => |p| if (std.math.isFinite(p.layout_value) and std.math.isFinite(p.ref_value)) {
                 row.measured = .ratio(p.layout_value);
@@ -107,6 +129,9 @@ pub fn recordDiscrepancies(gpa: Allocator, found: []const Discrepancy, strings: 
             .unpaired_device, .unpaired_net, .terminal_mismatch, .undeclared_param, .model_mismatch, .class_imbalance => {},
         }
         try out.push(gpa, row);
+        if (located.len == 0) continue;
+        try out.differences.append(gpa, out.len() - 1, at.about);
+        if (at.box) |*b| try out.setMarker(gpa, out.len() - 1, .{ .shape = .box, .points = b });
     }
 }
 
@@ -176,9 +201,14 @@ pub fn unpairedInstancesInto(gpa: Allocator, found: []const Discrepancy, row_sta
 }
 
 /// One error row `lvs.unpaired_instance` per instance, measured its device
-/// count against 0, with no layer, location or shape. Records no `RuleRun`.
-pub fn recordUnpairedInstances(gpa: Allocator, instances: []const UnpairedInstance, strings: *const StrTable, out: *Violations) Allocator.Error!void {
-    for (instances) |i| try out.push(gpa, graphViolation(report.ruleId(strings, "lvs.unpaired_instance"), report.no_shape, report.no_shape, i.devices, 0));
+/// count against 0, named by its path and cell in `placements`, with no
+/// layer, location or shape. Records no `RuleRun`.
+pub fn recordUnpairedInstances(gpa: Allocator, instances: []const UnpairedInstance, placements: []const Placement, strings: *const StrTable, out: *Violations) Allocator.Error!void {
+    for (instances) |i| {
+        const p = placements[i.placement];
+        try out.push(gpa, graphViolation(report.ruleId(strings, "lvs.unpaired_instance"), report.no_shape, report.no_shape, i.devices, 0));
+        try out.differences.append(gpa, out.len() - 1, .{ .reference = .{ .model = p.cell, .path = p.path } });
+    }
 }
 
 /// The `lvs.param_range` row (catalog LVS-068): every layout device of a

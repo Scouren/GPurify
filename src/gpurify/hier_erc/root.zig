@@ -261,7 +261,7 @@ pub fn checkCells(scratch: Allocator, run_arena: Allocator, req: Request, out: *
     const hs = try layoutCells(scratch, loaded, lib) orelse return "the layout's hierarchy could not be read cell by cell, or it has several top cells";
     const ext = try scratch.create(hier_lvs.Extraction);
     var hdiag: hier_lvs.Diagnostic = .{};
-    hier_lvs.extractInto(scratch, hs, lib, hs.roots.items[0], deck, &loaded.strings, ext, &hdiag) catch |err| switch (err) {
+    hier_lvs.extractInto(scratch, hs, lib, hs.roots.items[0], deck, &loaded.strings, &loaded.net_names, ext, &hdiag) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return try std.fmt.allocPrint(run_arena, "the extraction of cell {s} alone could not be made ({t})", .{ loaded.strings.resolve(lib.cells.items(.name)[@backingInt(hdiag.cell)]), err }),
     };

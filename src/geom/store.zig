@@ -22,6 +22,7 @@
 //!   `edgesOnLayer(s: *const GeometryStore, layer: LayerId) []const Seg`,
 //!   `appendEdges(s: *GeometryStore, gpa: Allocator, layer: LayerId, edges: []const Seg) Allocator.Error!void`,
 //!   `appendLayer(s: *GeometryStore, gpa: Allocator, layer: LayerId, xs: []const Dbu, ys: []const Dbu, vert_start: []const u32, vert_len: []const u32) Allocator.Error!void`,
+//!   `cutBack(s: *GeometryStore, gpa: Allocator, first: LayerId) void`,
 //!   `moveExact(s: *GeometryStore, from: Allocator, to: Allocator) Allocator.Error!GeometryStore`
 //! - `pub const GeometryStoreBuilder = struct`, `GeometryStoreBuilder.empty`, `deinit`,
 //!   `ensureUnusedCapacity(b: *GeometryStoreBuilder, gpa: Allocator, polys: usize, verts: usize) Allocator.Error!void`,
@@ -244,6 +245,32 @@ pub const GeometryStore = struct {
         }
         // Every later layer was empty, so its offset moves by the same amount.
         for (s.layer_start.items[l + 1 ..]) |*offset| offset.* += @intCast(rings);
+    }
+
+    /// Empties every layer from `first` on, and forgets which of them were
+    /// left out or could not be computed: the store as it was before the
+    /// first of them was appended. Gives their memory back.
+    pub fn cutBack(s: *GeometryStore, gpa: Allocator, first: LayerId) void {
+        const l = @backingInt(first);
+        assert(l <= s.layerCount());
+        const polys = s.layer_start.items[l];
+        const verts = if (polys == s.polyCount()) s.verts_x.items.len else s.poly_vert_start.items[polys];
+        s.verts_x.shrinkAndFree(gpa, verts);
+        s.verts_y.shrinkAndFree(gpa, verts);
+        s.poly_layer.shrinkAndFree(gpa, polys);
+        s.poly_vert_start.shrinkAndFree(gpa, polys);
+        s.poly_vert_len.shrinkAndFree(gpa, polys);
+        s.poly_bbox.shrinkAndFree(gpa, polys);
+        @memset(s.layer_start.items[l..], polys);
+        const edges = s.edge_layer_start.items[l];
+        s.edges.shrinkAndFree(gpa, edges);
+        @memset(s.edge_layer_start.items[l..], edges);
+        s.uncomputed.shrinkRetainingCapacity(std.sort.lowerBound(LayerId, s.uncomputed.items, first, orderLayer));
+        // Drawn layers are never left out, and `first` is the first derived.
+        if (s.skipped.items.len > 0) assert(std.mem.allEqual(u32, s.skipped.items[0..l], 0));
+        s.skipped.clearRetainingCapacity();
+        s.skipped_names.clearRetainingCapacity();
+        assert(s.polyCount() == polys and s.verts_x.items.len == s.verts_y.items.len);
     }
 
     /// The store moved from `from`, which holds it, to `to`, every column

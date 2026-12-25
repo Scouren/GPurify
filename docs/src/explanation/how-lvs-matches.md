@@ -36,7 +36,9 @@ Some circuits are symmetric: the two halves of a differential pair look alike fr
 
 Sizes may. GPurify first splits such a class of devices by size, and refines again: two devices whose sizes differ by more than the tolerance never pair, so each size is a class of its own. Values that lie within the tolerance of their neighbours stay together, however many there are. When the two sides hold different sizes, some pair has to disagree. GPurify then keeps the devices of a size one side has more of in one class with the size it lacks, and among the splits left it takes the one that makes the fewest pairs disagree. So a wrong width among a thousand like stages is one size mismatch, on the device that has it.
 
-What is left looks alike in wiring and size. GPurify pairs one node by trial and refines again. It keeps the trial when no class comes up short and every device pair it formed agrees on its parameters; otherwise it undoes the trial and tries the next candidate, up to eight. Candidates rank by closeness: for a device, its parameters; for a net, how well the diffusions of the transistors at its channel ends agree. Between equally close candidates, the reference net that the layout net's label names comes first.
+Next it looks at what hangs together. The nodes that have their partner are left out, the supplies most of all, and the rest falls into parts. Two nodes can only be partners when their parts hold as many nodes of every class, so a class is split by part. An inverter in a ring of 3 looks like one in a ring of 12 from up close, and this tells them apart. A pair may cut a part in two, so GPurify looks again when a trial does not fit, 64 times at most in one comparison.
+
+What is left looks alike in wiring, size and part. GPurify pairs one node by trial and refines again. It keeps the trial when no class comes up short and every device pair it formed agrees on its parameters; otherwise it undoes the trial and tries the next candidate, up to eight. A mismatch reached after such a choice may be the choice's fault, and an `lvs note:` line then says that it is not proven. Candidates rank by closeness: for a device, its parameters; for a net, how well the diffusions of the transistors at its channel ends agree. Between equally close candidates, the reference net that the layout net's label names comes first.
 
 That is the only place names matter. A layout label decides which of two interchangeable nets is which; it never forces a pairing that the wiring contradicts. The sky130 differential pair below shows the consequence. Its reference wires `M2`'s source to `outp` where the layout has `tail`:
 
@@ -80,7 +82,9 @@ Not compared: a parameter the reference card leaves out, whatever the layout mea
 
 Refinement alone would spread one error over the whole circuit. A net with one terminal too many no longer looks like its partner, a round later neither do the devices on it, and through the supplies everything follows. So when the netlists differ, GPurify pairs them a second time for the report. It starts from the devices and nets that nothing else resembles, and goes from each pair to its neighbours: two devices, or two nets, are paired when they alone hang on the same paired neighbours by the same terminals. Only what this leaves may pair with a difference in size, in model or in some of its connections: with the partner that hangs on most of the same neighbours. Pairs in conflict are then taken back once more and paired again from the rest. A name is a hint: it pairs two nets only when they look alike as well. A size or a model that only one side has is no difference to start with, so a netlist whose sizes are all wrong still pairs.
 
-The report is made from this second pairing when it has fewer rows than the first. The verdict is always the first one's: a mismatch stays a mismatch.
+The report is made from this second pairing when it has fewer rows than the first.
+
+The second pairing can also show that there is no difference. When it pairs every device and every net one to one, holds to every name the deck makes count, and no pair differs in anything, the circuits are the same by definition, and the verdict is `match`. The first pairing had then tried only some of the look-alikes. Anything less leaves the mismatch as it was.
 
 Read a mismatch from the kind of difference it lists.
 
@@ -91,15 +95,15 @@ gpurify lvs chain3.gds --deck example.deck --reference chain3_l.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 5 and reference device 5 differ in l: 0.00000014999999999999997 against 0.0000003
+violations: 1
+  lvs.parameter_mismatch error layer pgate at (19450 nm, 0 nm) on shape 2: l is 1.5e-7 on layout pfet, 3e-7 on reference M6 (pfet)
 ```
 
-The layout's sixth device, its 0.15 µm pfet, pairs with the reference's sixth and differs from it in `l`.
+The row's place is the layout's last pfet, drawn 0.15 µm long, which pairs with the last card and differs from it in `l`.
 
-A wrong connection changes the circuit's shape. One terminal on the wrong net changes two nets: the net it should reach and the net it does reach. Both still pair by their other terminals, and so does the device. It reports the terminal twice as `lvs.terminal_mismatch`, once for each of the two nets. Everything else pairs. So look at that terminal: the wrong connection runs between the two nets. A net that an open or a short leaves too many of on one side is `lvs.unpaired_net`.
+A wrong connection changes the circuit's shape. One terminal on the wrong net changes two nets: the net it should reach and the net it does reach. Both still pair by their other terminals, and so does the device. The terminal is reported once as `lvs.terminal_mismatch`, with both nets. Everything else pairs. So look at that terminal: the wrong connection runs between the two nets. A net that an open or a short leaves too many of on one side is `lvs.unpaired_net`.
 
 ![Two inverter chains: the reference's last pfet gate on n6, the layout's on n7; nets n6 and n7 marked as the two the gate is reported for](../diagrams/how-lvs-matches-3.svg)
 

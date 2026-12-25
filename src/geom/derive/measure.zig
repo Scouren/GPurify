@@ -12,6 +12,7 @@
 //! - `pub fn rectanglesInto(gpa: Allocator, a: *const ValidatedLayer, square: bool, keep: bool, out: *ValidatedLayer) Allocator.Error!void`
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const assert = std.debug.assert;
 const dbu = @import("../dbu.zig");
@@ -112,25 +113,42 @@ pub fn withHolesInto(gpa: Allocator, a: *const ValidatedLayer, lo: i128, hi: i12
 /// Calibre `ENCLOSE RECTANGLE` (`keep`) or `NOT ENCLOSE RECTANGLE`: the
 /// polygons of merged `a` that can hold an axis-aligned `w` x `h` box, either
 /// way round, its boundary allowed on theirs (KLayout forum thread 2141).
-/// Exact on rectilinear input: a polygon with whole-unit vertices holds the
-/// box exactly when its erosion by `[0, w - 1] x [0, h - 1]` keeps a positive
-/// area. `error.NotRectilinear` for a layer with a 45-degree edge; asserts
-/// `w, h > 0`.
+/// Exact on rectilinear input: a box holds what is no larger, and any other
+/// polygon with whole-unit vertices holds the box exactly when its erosion by
+/// `[0, w - 1] x [0, h - 1]` keeps a positive area. `error.NotRectilinear`
+/// for a layer with a 45-degree edge; asserts `w, h > 0`.
 pub fn withRectInto(gpa: Allocator, a: *const ValidatedLayer, w: Dbu, h: Dbu, keep: bool, out: *ValidatedLayer) Error!void {
     assert(w > 0 and h > 0);
     if (!a.isRectilinear()) return error.NotRectilinear;
+    if (builtin.mode == .debug) try size.assertMerged(gpa, a);
     const flags = try gpa.alloc(bool, a.len());
     defer gpa.free(flags);
-    const turned = try gpa.alloc(bool, a.len());
-    defer gpa.free(turned);
-    var room: ValidatedLayer = .empty;
-    defer room.deinit(gpa);
-    try roomInto(gpa, a, w, h, &room);
-    try relate.overlappingFlags(gpa, a, &room, flags);
-    if (w != h) {
-        try roomInto(gpa, a, h, w, &room);
-        try relate.overlappingFlags(gpa, a, &room, turned);
-        for (flags, turned) |*f, t| f.* = f.* or t;
+    const others = try gpa.alloc(bool, a.len());
+    defer gpa.free(others);
+    for (flags, others, 0..) |*f, *other, i| {
+        const p = a.get(@intCast(i));
+        const b = p.bbox();
+        other.* = !size.isBox(p);
+        f.* = !other.* and @max(b.width(), b.height()) >= @max(w, h) and @min(b.width(), b.height()) >= @min(w, h);
+    }
+    var some: ValidatedLayer = .empty;
+    defer some.deinit(gpa);
+    try a.selectInto(gpa, others, &some);
+    const holds = try gpa.alloc(bool, some.len());
+    defer gpa.free(holds);
+    for ([_][2]Dbu{ .{ w, h }, .{ h, w } }, 0..) |box, turn| {
+        if (some.len() == 0 or (turn == 1 and w == h)) break;
+        var room: ValidatedLayer = .empty;
+        defer room.deinit(gpa);
+        try roomInto(gpa, &some, box[0], box[1], &room);
+        try relate.overlappingFlags(gpa, &some, &room, holds);
+        var next: usize = 0;
+        for (flags, others) |*f, other| {
+            if (!other) continue;
+            f.* = f.* or holds[next];
+            next += 1;
+        }
+        assert(next == holds.len);
     }
     for (flags) |*f| f.* = f.* == keep;
     try a.selectInto(gpa, flags, out);
@@ -147,16 +165,7 @@ pub fn rectanglesInto(gpa: Allocator, a: *const ValidatedLayer, square: bool, ke
     for (flags, 0..) |*f, i| {
         const poly = a.get(@intCast(i));
         const b = poly.bbox();
-        // A merged ring has no collinear vertex: four corners, every edge
-        // horizontal or vertical, are a box (a diamond has four too).
-        const r = poly.outer();
-        var axis = true;
-        for (0..r.xs.len) |v| {
-            const e = ops.ringEdge(r.xs, r.ys, v);
-            axis = axis and (e.a.x == e.b.x or e.a.y == e.b.y);
-        }
-        const boxed = r.xs.len == 4 and axis and poly.ringCount() == 1;
-        f.* = (boxed and (!square or b.width() == b.height())) == keep;
+        f.* = (size.isBox(poly) and (!square or b.width() == b.height())) == keep;
     }
     try a.selectInto(gpa, flags, out);
 }

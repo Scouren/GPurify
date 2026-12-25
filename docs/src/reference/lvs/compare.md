@@ -78,14 +78,13 @@ gpurify lvs inv.gds --deck example.deck --reference hier_load.spice
 ```
 
 ```text
-violations: 4
+lvs: mismatch, 3 discrepancies
 ...
-lvs unpaired instances:
-  X2 (load): none of its 1 devices has a partner in the layout
-lvs: mismatch, 3 discrepancies:
-  reference device 2 (rpoly) has no partner
-  reference net 2 (P) has no partner
-  reference net 3 (Q) has no partner
+violations: 4
+  lvs.unpaired_device error: reference X2.R1 (rpoly) has no partner
+  lvs.unpaired_net error: reference net P has no partner
+  lvs.unpaired_net error: reference net Q has no partner
+  lvs.unpaired_instance error: the one device of reference X2 (load) has no partner
 ```
 
 The inverter pairs; the resistor of instance `X2` and its nets `P` and `Q` have no partner in the
@@ -149,12 +148,12 @@ gpurify lvs nfet.gds --deck example.deck --reference nfet_cap.spice
 ```
 
 ```text
-violations: 3
+lvs: mismatch, 3 discrepancies
 ...
-lvs: mismatch, 3 discrepancies:
-  reference device 1 (cmim) has no partner
-  reference net 3 (P) has no partner
-  reference net 4 (Q) has no partner
+violations: 3
+  lvs.unpaired_device error: reference C1 (cmim) has no partner
+  lvs.unpaired_net error: reference net P has no partner
+  lvs.unpaired_net error: reference net Q has no partner
 ```
 
 The reference's `cmim` capacitor has no layout device of its model, so it and its nets `P` and `Q`
@@ -200,12 +199,12 @@ gpurify lvs inv.gds --deck example.deck --reference extra.spice
 ```
 
 ```text
-violations: 3
+lvs: mismatch, 3 discrepancies
 ...
-lvs: mismatch, 3 discrepancies:
-  reference device 2 (nfet) has no partner
-  reference net 2 (P) has no partner
-  reference net 3 (Q) has no partner
+violations: 3
+  lvs.unpaired_device error: reference M3 (nfet) has no partner
+  lvs.unpaired_net error: reference net P has no partner
+  lvs.unpaired_net error: reference net Q has no partner
 ```
 
 The reference's third `nfet` and its nets `P` and `Q` have no partner; the inverter pairs.
@@ -246,10 +245,10 @@ gpurify lvs inv.gds --deck example.deck --reference model.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in model: nfet against pfet
+violations: 1
+  lvs.model_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: layout nfet is paired with reference M1 (pfet), another model
 ```
 
 Every device and net pairs; the one pair whose models differ is reported once, `nfet` drawn against
@@ -321,10 +320,10 @@ gpurify lvs inv.gds --deck example.deck --reference param.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 0 differ in w: 0.000001 against 0.00000105
+violations: 1
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: w is 1e-6 on layout nfet, 1.05e-6 on reference M1 (nfet)
 ```
 
 The widths 1 µm and 1.05 µm differ by 4.8% of the larger, more than the 3% the deck allows for `w` of
@@ -352,8 +351,9 @@ open, two nets shorted together, or a terminal wired to the wrong net. A miswire
 breaks the circuit even when every device is present and sized right.
 
 **How GPurify measures it.** Nets pair by the devices and terminals they connect. A paired device with a
-terminal on a net that is not its partner's is `lvs.terminal_mismatch`, naming the terminal, once for
-the net it is on and once for the net it should be on. A net one side has too many, as an open leaves,
+terminal on a net that is not its partner's is `lvs.terminal_mismatch`, naming the terminal, the
+net it is on and the net it should be on. Where several terminals of one role differ, as a source and
+a drain that swap, no net belongs to another and each has its own row. A net one side has too many, as an open leaves,
 is `lvs.unpaired_net`. The rest of the circuit pairs, and has no row. A report made from the
 first pairing alone also has `lvs.class_imbalance`, as for a [missing device](#lvs-012-missing-or-extra-device).
 
@@ -376,17 +376,16 @@ gpurify lvs nfet.gds --deck example.deck --reference diodeconn.spice
 ```
 
 ```text
-violations: 4
+lvs: mismatch, 3 discrepancies
 ...
-lvs: mismatch, 4 discrepancies:
-  layout device 0 and reference device 0 disagree on the net at gate
-  layout device 0 and reference device 0 disagree on the net at gate
-  layout net 2 (G) has no partner
-  reference net 0 (G) has no partner
+violations: 3
+  lvs.unpaired_net error layer li at (675 nm, 2450 nm) on shape 2: layout net G has no partner
+  lvs.unpaired_net error: reference net G has no partner
+  lvs.terminal_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: the gate of layout nfet is on net G, of reference M1 (nfet) on net D
 ```
 
 The transistors pair, and so do their sources and drains. Each side's gate is on a net the other side
-does not have there, which is a row for each net.
+does not have there: the gate's row names both.
 
 **Status and limits.** Implemented. Two errors side by side may be told apart wrongly: the rows then name
 both, and a device or two between them. A search that finds no end after 1,000 rounds is given up with
@@ -433,10 +432,10 @@ gpurify lvs inv.gds --deck example.deck --reference openport.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  reference net 2 (Z) has no partner
+violations: 1
+  lvs.unpaired_net error: reference net Z has no partner
 ```
 
 Port `Z` has no layout net labelled `Z`. Without `lvs ports_by_name` the same run reports `lvs: match`.
@@ -457,8 +456,8 @@ of unpaired transistors would not.
 
 **How GPurify measures it.** While flattening the reference, GPurify records each instance it expands:
 its path, its cell and the devices it holds. After a mismatch, each reference instance none of whose
-devices paired is reported once, as `lvs.unpaired_instance`, with its path and cell under
-`lvs unpaired instances:`. Only the outermost such instance is named, not every level inside it. The
+devices paired is reported once, as `lvs.unpaired_instance`, with its path, its cell and the
+number of its devices. Only the outermost such instance is named, not every level inside it. The
 verdict itself comes from the flat comparison.
 
 ![Reference hierarchy top, X1 (inv) and X2 (bias) holding XR (load) and R1; X2 is named as the outermost unpaired instance](../../diagrams/lvs-017.svg)
@@ -491,14 +490,13 @@ gpurify lvs inv.gds --deck example.deck --reference hier_deep.spice
 ```
 
 ```text
-violations: 4
+lvs: mismatch, 3 discrepancies
 ...
-lvs unpaired instances:
-  X2 (bias): none of its 1 devices has a partner in the layout
-lvs: mismatch, 3 discrepancies:
-  reference device 2 (rpoly) has no partner
-  reference net 2 (P) has no partner
-  reference net 3 (Q) has no partner
+violations: 4
+  lvs.unpaired_device error: reference X2.XR.R1 (rpoly) has no partner
+  lvs.unpaired_net error: reference net P has no partner
+  lvs.unpaired_net error: reference net Q has no partner
+  lvs.unpaired_instance error: the one device of reference X2 (bias) has no partner
 ```
 
 `X2` of cell `bias` is named, not `XR` inside it: it is the outermost instance with no device paired.
@@ -525,7 +523,9 @@ parameter mismatch, or hide a real one.
 look-alikes until each holds one part per side. When a group of devices stops splitting with several
 on each side, GPurify first splits it by size: devices whose `w`, `l` or other compared parameter
 differ by more than the tolerance cannot pair. A size one side holds more of stays grouped with the
-size it lacks, so a wrong size is reported as that. When a group still holds several parts, GPurify picks
+size it lacks, so a wrong size is reported as that. Then it splits by connected part, with the parts that
+have their partner left out: a ring of 3 inverters and one of 12 on the same supplies are told apart
+there, since the one has fewer devices. When a group still holds several parts, GPurify picks
 one layout part and pairs it with the reference part whose parameters are closest. For a net, the closest is the pairing that puts the paired transistors' diffusions closest at
 each channel end. On a tie, the net whose name its layout label carries wins, then the first. The
 choice is a trial: if refinement then shows it wrong, GPurify undoes it and tries the next closest, up
@@ -552,10 +552,10 @@ gpurify lvs pair.gds --deck example.deck --reference tie.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  layout device 0 and reference device 1 differ in w: 0.000001 against 0.0000015
+violations: 1
+  lvs.parameter_mismatch error layer ngate at (700 nm, 0 nm) on shape 0: w is 1e-6 on layout nfet, 1.5e-6 on reference M2 (nfet)
 ```
 
 The 2 µm halves pair, and the 1 µm layout transistor pairs with the 1.5 µm card, the closest: one
@@ -563,6 +563,8 @@ mismatch, not two. With `M2` at 1 µm the same run reports `lvs: match`.
 
 **Status and limits.** Implemented. A trial is judged only against what follows it directly: a wrong
 pairing that a later stall exposes is kept, and so is one whose right partner ranks past the eighth.
+Where net names in common then pair every part with nothing left to report, the verdict is `match` all
+the same. A mismatch that rests on such a trial says that it is not proven, in an `lvs note:` line.
 Splitting by size does not read `as`, `ad`, `ps` and `pd`, which swap with a transistor's ends, and it
 cannot tell apart sizes joined by a run of others, each within the tolerance of the next. Where a size
 is wrong and another device could as well stand in for the wrong one, either is named.
@@ -584,7 +586,7 @@ at all. A run that could not decide must not read as a pass.
 | Verdict | Exit code | Meaning |
 |---|---|---|
 | `match` | 0, if nothing else failed | After reduction every device, and every net with a terminal or a name, paired one to one, and every pair agrees in kind, model, terminals and parameters. |
-| `mismatch, <n> discrepancies:` | 1 | At least one difference, each listed on a line of its own below and reported as an error row. |
+| `mismatch, <n> discrepancies` | 1 | At least one difference, each reported as an error row. |
 | `inconclusive, the reference has no unique top subcircuit` | 1 | The reference has no single top: more than one subcircuit that nothing places. LVS is refused. |
 | `inconclusive, refinement kept splitting a class past its round limit` | 1 | Refinement split groups for more than 1000 passes in a row without settling. LVS is refused, and nothing is said about whether the circuits match. |
 
@@ -622,13 +624,13 @@ gpurify lvs inv.gds --deck example.deck --reference twotops.spice
 ```
 
 ```text
-violations: 0
 lvs: inconclusive, the reference has no unique top subcircuit
+...
+violations: 0
 summary:
   drc: not selected
   erc: not selected
   lvs: refused, the comparison did not conclude: AmbiguousTop
-...
 ```
 
 Zero violations and still a failed run: LVS is refused, and the exit code is 1. A matching run prints
@@ -673,10 +675,10 @@ gpurify lvs inv.gds --deck example.deck --reference undeclared.spice
 ```
 
 ```text
-violations: 1
+lvs: mismatch, 1 discrepancy
 ...
-lvs: mismatch, 1 discrepancies:
-  reference device 0 states sa, which layout device 0 does not measure
+violations: 1
+  lvs.undeclared_param error layer ngate at (700 nm, 0 nm) on shape 0: reference M1 (nfet) states sa, which layout nfet does not measure
 ```
 
 The card states `sa`, which the example deck does not measure, so the pair is reported rather than
@@ -721,6 +723,7 @@ differences too long to read.
    the row count of each short and open check.
 7. **Discrepancies.** One block per kind of difference with how many were found. A block lists at
    most 50 entries and says how many more it did not list.
+8. **Merges.** Every group of devices one side reduced to one before the comparison, by name.
 
 **Example.** `TOP` places the cell `INV` twice, as `X1` and `X2`, and the cell `PASS` once, as `X3`.
 The schematic's `INV` makes its nmos 3 µm wide; the layout draws both 1 µm wide. The layout also

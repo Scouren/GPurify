@@ -115,7 +115,7 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
     // The comparison reads the extraction's tables after this returns.
     const ext = try run_arena.create(hier_lvs.Extraction);
     var hdiag: hier_lvs.Diagnostic = .{};
-    hier_lvs.extractInto(run_arena, hs, lib, hs.roots.items[0], deck, &loaded.strings, ext, &hdiag) catch |err| switch (err) {
+    hier_lvs.extractInto(run_arena, hs, lib, hs.roots.items[0], deck, &loaded.strings, &loaded.net_names, ext, &hdiag) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => {
             out.lvs_flat_because = try std.fmt.allocPrint(run_arena, "the extraction of cell {s} alone could not be made ({t})", .{ loaded.strings.resolve(lib.cells.items(.name)[@backingInt(hdiag.cell)]), err });
@@ -153,16 +153,22 @@ pub fn compareCells(scratch: Allocator, run_arena: Allocator, loaded: *const Loa
         },
     };
     var traced: lvs.Traced = .{ .verdict = compared.verdict };
-    for (compared.traced) |t| {
+    for (compared.traced, try lvs_result.cell_pairs.timesInto(scratch, compared)) |t, times| {
+        for (t.bodiless.items) |b| try lvs.prepare.addBodiless(run_arena, &traced.bodiless, .{ .model = b.model, .devices = b.devices *| times });
         try traced.found.appendSlice(run_arena, t.found.items);
         traced.spread = traced.spread or t.spread;
+        traced.unproven = traced.unproven or t.unproven;
     }
     out.lvs = traced;
     out.lvs_mode = how.mode;
     out.lvs_cells = compared;
     // Row 0 is the top; a cell it keeps whole is a device of its graph.
-    out.lvs_notes = try lvs_result.notes.notesOf(run_arena, &loaded.strings, &compared.layout[0].g, &compared.reference[0].g, traced.spread);
-    if (traced.verdict == .mismatch) try lvs.records.recordDiscrepancies(run_arena, traced.found.items, &loaded.strings, &out.violations);
+    out.lvs_notes = try lvs_result.notes.notesOf(run_arena, &loaded.strings, &compared.layout[0].g, &compared.reference[0].g, &traced);
+    if (traced.verdict == .mismatch) {
+        var located: std.ArrayList(lvs.Located) = .empty;
+        try lvs_result.ends.cellsInto(scratch, loaded, compared, ext.circuits, &located);
+        try lvs.records.recordDiscrepancies(run_arena, traced.found.items, located.items, &loaded.strings, &out.violations);
+    }
     if (how.report and traced.verdict != .inconclusive) {
         out.lvs_report = .{};
         try lvs_result.cell_pairs.buildInto(run_arena, scratch, loaded, compared, compare, &out.lvs_report.?);

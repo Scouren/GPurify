@@ -1,4 +1,4 @@
-//! The Zig twin of `pdks/sky130.deck`, part 1 of 2 (rules `dnwell.2` to `nsm.2`, in
+//! The Zig twin of `pdks/sky130.deck`, part 1 of 2 (rules `dnwell.2` to `m5.3`, in
 //! statement order). Translated mechanically from
 //! crates/check/tests/deck/twins/sky130.rs, itself translated from the deck
 //! text by a reader independent of the parser; its `for` loops unrolled
@@ -208,8 +208,8 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("via3_box", l("via3").withHoles(&.{.{ .exactly = 0 }}));
     try b.derived("via4_ring", l("via4").withHoles(&.{.{ .at_least = 1 }}));
     try b.derived("via4_box", l("via4").withHoles(&.{.{ .exactly = 0 }}));
-    try b.derived("ngate", l("nfet").not(l("psdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")));
-    try b.derived("pgate", l("pfet").not(l("nsdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")));
+    try b.derived("ngate", l("nfet").not(l("psdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")).not(l("tunm")));
+    try b.derived("pgate", l("pfet").not(l("nsdm")).not(l("tap")).not(l("rpm")).not(l("areaid_diode")).not(l("areaid_ce")).not(l("tunm")));
     try b.derived("nfet_01v8", l("ngate").not(l("hvi")).group().not(l("lvtn")));
     try b.derived("nfet_01v8_lvt", l("ngate").@"and"(l("lvtn")).group().not(l("hvi")));
     try b.derived("nfet_g5v0d10v5", l("ngate").@"and"(l("hvi")).group().not(l("lvtn")).group().not(l("areaid_ed")));
@@ -425,26 +425,43 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("via4.3", row(.min_width, .{ .layer = l("via4_ring") }, .{ .limit = 800 }));
     try b.rule("via4.3.max", row(.max_width, .{ .layer = l("via4_ring") }, .{ .limit = 800 }));
     try b.rule("via4.3.seal", row(.forbidden, .{ .layer = l("via4_ring").not(l("areaid_seal")) }, .{}));
+    try b.derived("m1_huge", l("met1").sized(-1500).sized(1500).@"and"(l("met1")));
+    try b.derived("m2_huge", l("met2").sized(-1500).sized(1500).@"and"(l("met2")));
+    try b.derived("m3_huge", l("met3").sized(-1500).sized(1500).@"and"(l("met3")));
+    try b.derived("m4_huge", l("met4").sized(-1500).sized(1500).@"and"(l("met4")));
+    inline for (.{ "1", "2", "3", "4" }) |n| try b.derived("m" ++ n ++ "_slant", l("met" ++ n).sized(-1060).sized(1060).@"and"(l("met" ++ n)));
+    inline for (.{ "1", "2", "3", "4" }) |n| {
+        const slant = comptime l("m" ++ n ++ "_slant").edges();
+        try b.derived("m" ++ n ++ "_side", comptime l("m" ++ n ++ "_huge").edges().@"or"(slant.not(slant.horizontal()).group().not(slant.vertical())).@"and"(l("met" ++ n).edges()));
+    }
+    try b.derived("m1_beside", l("m1_huge").@"or"(l("m1_slant")).sized(280).not(l("met1")));
+    try b.derived("m2_beside", l("m2_huge").@"or"(l("m2_slant")).sized(280).not(l("met2")));
+    try b.derived("m3_beside", l("m3_huge").@"or"(l("m3_slant")).sized(400).not(l("met3")));
+    try b.derived("m4_beside", l("m4_huge").@"or"(l("m4_slant")).sized(400).not(l("met4")));
     try b.rule("m1.1", row(.min_width, .{ .layer = l("met1") }, .{ .limit = 140 }));
     try b.rule("m1.2", row(.min_spacing, .{ .layer = l("met1") }, .{ .limit = 140 }));
     try b.rule("m1.2.notch", row(.notch, .{ .layer = l("met1") }, .{ .limit = 140 }));
-    try b.rule("m1.3b", row(.wide_dependent_spacing, .{ .layer = l("met1") }, .{ .width_threshold = 3000, .limit = 280 }));
+    try b.rule("m1.3b", row(.wide_dependent_spacing, .{ .layer = l("met1") }, .{ .width_threshold = 3010, .limit = 280 }));
+    try b.rule("m1.3b.notch", row(.edge_enclosure_euclidean, .{ .edges = l("m1_side"), .outer = l("m1_beside") }, .{ .limit = 280 }));
     try b.rule("m2.1", row(.min_width, .{ .layer = l("met2") }, .{ .limit = 140 }));
     try b.rule("m2.2", row(.min_spacing, .{ .layer = l("met2") }, .{ .limit = 140 }));
     try b.rule("m2.2.notch", row(.notch, .{ .layer = l("met2") }, .{ .limit = 140 }));
-    try b.rule("m2.3b", row(.wide_dependent_spacing, .{ .layer = l("met2") }, .{ .width_threshold = 3000, .limit = 280 }));
+    try b.rule("m2.3b", row(.wide_dependent_spacing, .{ .layer = l("met2") }, .{ .width_threshold = 3010, .limit = 280 }));
+    try b.rule("m2.3b.notch", row(.edge_enclosure_euclidean, .{ .edges = l("m2_side"), .outer = l("m2_beside") }, .{ .limit = 280 }));
     try b.rule("m3.1", row(.min_width, .{ .layer = l("met3") }, .{ .limit = 300 }));
     try b.rule("m3.2", row(.min_spacing, .{ .layer = l("met3") }, .{ .limit = 300 }));
     try b.rule("m3.2.notch", row(.notch, .{ .layer = l("met3") }, .{ .limit = 300 }));
-    try b.rule("m3.3d", row(.wide_dependent_spacing, .{ .layer = l("met3") }, .{ .width_threshold = 3000, .limit = 400 }));
+    try b.rule("m3.3d", row(.wide_dependent_spacing, .{ .layer = l("met3") }, .{ .width_threshold = 3010, .limit = 400 }));
+    try b.rule("m3.3d.notch", row(.edge_enclosure_euclidean, .{ .edges = l("m3_side"), .outer = l("m3_beside") }, .{ .limit = 400 }));
     try b.rule("m4.1", row(.min_width, .{ .layer = l("met4") }, .{ .limit = 300 }));
     try b.rule("m4.2", row(.min_spacing, .{ .layer = l("met4") }, .{ .limit = 300 }));
     try b.rule("m4.2.notch", row(.notch, .{ .layer = l("met4") }, .{ .limit = 300 }));
-    try b.rule("m4.5b", row(.wide_dependent_spacing, .{ .layer = l("met4") }, .{ .width_threshold = 3000, .limit = 400 }));
-    try b.rule("m1.3a", row(.attached_wide_spacing, .{ .layer = l("met1") }, .{ .width_threshold = 3000, .attached = 280, .limit = 280 }));
-    try b.rule("m2.3a", row(.attached_wide_spacing, .{ .layer = l("met2") }, .{ .width_threshold = 3000, .attached = 280, .limit = 280 }));
-    try b.rule("m3.3c", row(.attached_wide_spacing, .{ .layer = l("met3") }, .{ .width_threshold = 3000, .attached = 400, .limit = 400 }));
-    try b.rule("m4.5a", row(.attached_wide_spacing, .{ .layer = l("met4") }, .{ .width_threshold = 3000, .attached = 400, .limit = 400 }));
+    try b.rule("m4.5b", row(.wide_dependent_spacing, .{ .layer = l("met4") }, .{ .width_threshold = 3010, .limit = 400 }));
+    try b.rule("m4.5b.notch", row(.edge_enclosure_euclidean, .{ .edges = l("m4_side"), .outer = l("m4_beside") }, .{ .limit = 400 }));
+    try b.rule("m1.3a", row(.attached_wide_spacing, .{ .layer = l("met1") }, .{ .width_threshold = 3010, .attached = 280, .limit = 280 }));
+    try b.rule("m2.3a", row(.attached_wide_spacing, .{ .layer = l("met2") }, .{ .width_threshold = 3010, .attached = 280, .limit = 280 }));
+    try b.rule("m3.3c", row(.attached_wide_spacing, .{ .layer = l("met3") }, .{ .width_threshold = 3010, .attached = 400, .limit = 400 }));
+    try b.rule("m4.5a", row(.attached_wide_spacing, .{ .layer = l("met4") }, .{ .width_threshold = 3010, .attached = 400, .limit = 400 }));
     try b.rule("m1.6", row(.min_area, .{ .layer = l("met1") }, .{ .limit = 83000 }));
     try b.rule("m2.6", row(.min_area, .{ .layer = l("met2") }, .{ .limit = 67600 }));
     try b.rule("m3.6", row(.min_area, .{ .layer = l("met3") }, .{ .limit = 240000 }));
@@ -484,25 +501,4 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.rule("via4.2", row(.min_spacing, .{ .layer = l("via4") }, .{ .limit = 800 }));
     try b.rule("via4.4", row(.min_enclosure, .{ .inner = l("via4"), .outer = l("met4") }, .{ .limit = 190 }));
     try b.rule("m5.3", row(.min_enclosure, .{ .inner = l("via4"), .outer = l("met5") }, .{ .limit = 310 }));
-    try b.rule("rdl.1", row(.min_width, .{ .layer = l("rdl") }, .{ .limit = 10000 }));
-    try b.rule("rdl.2", row(.min_spacing, .{ .layer = l("rdl") }, .{ .limit = 10000 }));
-    try b.rule("rdl.2.notch", row(.notch, .{ .layer = l("rdl") }, .{ .limit = 10000 }));
-    try b.rule("capm.1", row(.min_width, .{ .layer = l("capm") }, .{ .limit = 1000 }));
-    try b.rule("capm.2a", row(.min_spacing, .{ .layer = l("capm") }, .{ .limit = 840 }));
-    try b.rule("capm.3", row(.min_enclosure, .{ .inner = l("capm"), .outer = l("met3") }, .{ .limit = 140 }));
-    try b.rule("capm.4", row(.min_enclosure, .{ .inner = l("via3").interacting(l("capm")), .outer = l("capm") }, .{ .limit = 140 }));
-    try b.rule("capm.5", row(.min_spacing_diff, .{ .a = l("via3").outside(l("capm")), .b = l("capm") }, .{ .limit = 140 }));
-    try b.rule("capm.11", row(.min_spacing_diff, .{ .a = l("capm_m3_free"), .b = l("capm") }, .{ .limit = 500 }));
-    try b.rule("capm.7", row(.forbidden, .{ .layer = l("capm").nonRectangles() }, .{}));
-    try b.rule("cap2m.1", row(.min_width, .{ .layer = l("cap2m") }, .{ .limit = 1000 }));
-    try b.rule("cap2m.2a", row(.min_spacing, .{ .layer = l("cap2m") }, .{ .limit = 840 }));
-    try b.rule("cap2m.3", row(.min_enclosure, .{ .inner = l("cap2m"), .outer = l("met4") }, .{ .limit = 140 }));
-    try b.rule("cap2m.4", row(.min_enclosure, .{ .inner = l("via4").interacting(l("cap2m")), .outer = l("cap2m") }, .{ .limit = 200 }));
-    try b.rule("cap2m.5", row(.min_spacing_diff, .{ .a = l("via4").outside(l("cap2m")), .b = l("cap2m") }, .{ .limit = 200 }));
-    try b.rule("cap2m.11", row(.min_spacing_diff, .{ .a = l("cap2m_m4_free"), .b = l("cap2m") }, .{ .limit = 500 }));
-    try b.rule("pad.2", row(.min_spacing, .{ .layer = l("pad") }, .{ .limit = 1270 }));
-    try b.derived("pad_huge", l("pad").withWidth(&.{.{ .above = 100000 }}));
-    try b.rule("pad.3", row(.forbidden, .{ .layer = l("pad_huge").not(l("met5")).group().withArea(&.{.{ .above = 30000000000 }}) }, .{}));
-    try b.rule("nsm.1", row(.min_width, .{ .layer = l("nsm") }, .{ .limit = 3000 }));
-    try b.rule("nsm.2", row(.min_spacing, .{ .layer = l("nsm") }, .{ .limit = 4000 }));
 }

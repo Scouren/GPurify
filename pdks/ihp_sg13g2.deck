@@ -163,8 +163,6 @@ layer edgeseal_bound = gds(39, 4)
 layer radhard = gds(68, 0)
 # Device recognition.
 layer activ_lvs = gds(1, 19)
-layer heattrans = gds(51, 0)
-layer heatres = gds(52, 0)
 layer fbe = gds(54, 0)
 layer digisub = gds(60, 0)
 layer memcap = gds(69, 0)
@@ -382,6 +380,10 @@ ignore gds(46, 3)     # PWell.net
 ignore gds(49, 3)     # Via3.net
 ignore gds(50, 1)     # Metal4.label
 ignore gds(50, 3)     # Metal4.net
+# [LR] §4's layer table: "Defines heat source for transistors" and "Defines
+# heat source for resistors". Neither [DRC] nor [LVS] reads one.
+ignore gds(51, 0)     # HeatTrans.drawing
+ignore gds(52, 0)     # HeatRes.drawing
 ignore gds(66, 3)     # Via4.net
 ignore gds(67, 1)     # Metal5.label
 ignore gds(67, 3)     # Metal5.net
@@ -447,6 +449,13 @@ layer gatpoly_c = gatpoly not res_mk
 # DigiSub ring, each a net of its own.
 layer pwell_own = ((nwell.holes() and nbulay) or (digisub not nwell)) not pwell_block
 layer psub      = ((activ not nwell) not pwell_block) not pwell_own
+# [LVS] tap_derivations reads two ties as devices: ptap1 on a `substrate` shape
+# labelled "sub!", ntap1 in an NWell labelled "well". No row extracts them, so
+# LVS refuses a layout that holds one by name. They join their wells as every
+# tie does: [DRC]'s nets go through them.
+layer tap1_exc  = ((gatpoly or nsd or trans or emwind or emwihv) or salblock or polyres or extblock) or (res or activ_mask or recog_diode or ind)
+layer ptap1     = (ptap and (substrate not pwell_block).with_text(text, "sub!", any_case)) not tap1_exc
+layer ntap1     = (ntap and nwell.with_text(text, "well", any_case)) not tap1_exc
 layer psub_tie  = ptap and psub
 layer pwell_tie = ptap and pwell_own
 layer nwell_tie = ntap and nwell
@@ -474,14 +483,33 @@ layer pgate_hv  = pgate and thickgateox
 layer gate_nw   = (gate and nwell) not nbulay
 layer gate_pw   = (gate not psd) not nwell
 
-# Poly resistors ([LVS] res_derivations): the body is the GatPoly under PolyRes.
-layer rbody      = gatpoly and polyres
-layer rsil_body  = ((rbody and res) not psd) not salblock
-layer rppd_body  = ((rbody and psd) and salblock) not nsd
-layer rhigh_body = ((rbody and psd) and nsd) and salblock
-layer rsil_poly  = gatpoly.interacting(rsil_body)
-layer rppd_poly  = gatpoly.interacting(rppd_body)
-layer rhigh_poly = gatpoly.interacting(rhigh_body)
+# Poly resistors ([LVS] res_derivations): the body is the PolyRes in EXTBlock
+# that meets GatPoly, over none of the layers other devices use. IHP's own cells
+# draw it on PolyRes alone, between two heads of GatPoly.
+layer rbody_exc  = ((activ or pwell_block or nsd_block or nbulay or thickgateox or trans or emwind) or
+                    (emwihv or activ_mask or recog_diode or recog_esd or ind or substrate))
+layer rbody      = (polyres and extblock).interacting(gatpoly) not rbody_exc
+layer rsil_run   = (((rbody and res) not psd) not salblock) not nsd
+layer rppd_run   = ((rbody and psd) and salblock) not nsd
+layer rhigh_run  = ((rbody and psd) and nsd) and salblock
+# IHP's folded cells leave RES or SalBlock off the turns between the runs.
+layer rbody_turn = rbody not gatpoly
+layer rsil_body  = rsil_run or rbody_turn.interacting(rsil_run)
+layer rppd_body  = rppd_run or rbody_turn.interacting(rppd_run)
+layer rhigh_body = rhigh_run or rbody_turn.interacting(rhigh_run)
+layer rbody_other = polyres.not_interacting((rsil_body or rppd_body) or rhigh_body)
+# What the rules hold is what [LR] §6.2 to §6.4 recognize: "RES + GatPoly",
+# "SalBlock + GatPoly + pSD" and the last with nSD, GatPoly being drawn as
+# GatPoly or PolyRes ([DRC] sg13g2_maximal.drc GatPoly_res, Rppd_all, Rhigh_a);
+# a gate or an ESD device under SalBlock is no resistor.
+layer poly_res    = gatpoly or polyres
+layer sal_res     = salblock not (recog_esd or nsd_block)
+layer rsil_drawn  = ((poly_res and res) not psd) not salblock
+layer rppd_drawn  = (((poly_res and psd) and sal_res) not nsd).not_interacting(activ)
+layer rhigh_drawn = ((poly_res and psd) and nsd) and sal_res
+layer rsil_poly = poly_res.interacting(rsil_drawn)
+layer rppd_poly = poly_res.interacting(rppd_drawn)
+layer rhigh_poly = poly_res.interacting(rhigh_drawn)
 
 # ESD diodes ([LVS] esd_derivations): diodevdd has P+Activ in NWell, diodevss does not.
 layer esd_vdd = recog_esd.interacting(psd_c).not_interacting(gatpoly).not_interacting(nbulay)
@@ -489,6 +517,8 @@ layer esd_vss = recog_esd.interacting(nsd_c).not_interacting(psd_c).not_interact
 
 # TopVia1 on MIM lands on the MIM top plate, not on Metal5 ([LVS] cap_derivations).
 layer topvia1_m5 = topvia1 not mim
+# [LR] §6.11: "Within MIM capacitor layer Vmim can be used instead of TopVia1".
+layer mim_via = (topvia1 or vmim) and mim
 
 # Density layers ([DRC] density.drc: drawing or filler, less slits).
 layer activ_den     = (activ or activ_filler) or activ_mask
@@ -589,7 +619,7 @@ layer nfet_gate_hv = gate_pw and thickgateox
 layer psd_unrel_nsdb = psd.not_interacting(nsd_block)
 layer psd_unrel_ext = psd.not_interacting(extblock)
 layer activ_unrel_sal = activ.not_interacting(salblock)
-layer gatpoly_unrel_sal = gatpoly.not_interacting(salblock)
+layer gatpoly_unrel_sal = poly_res.not_interacting(salblock)
 # "Any Cont shape not being a square shape is considered a ContBar" ([LR] §5.15);
 # §5.14 "describes design rules for square-shaped Cont regions".
 # "Corresponding standard metal and via rules are not checked within EdgeSeal
@@ -610,8 +640,8 @@ layer contbar_activ = contbar_out and activ
 layer contbar_poly = contbar_out and gatpoly
 layer contbar_nact = contbar_out and nact
 layer contbar_pact = contbar_out and pact
-layer sal_rppd = salblock.interacting(rppd_body)
-layer sal_rhigh = salblock.interacting(rhigh_body)
+layer sal_rppd = salblock.interacting(rppd_drawn)
+layer sal_rhigh = salblock.interacting(rhigh_drawn)
 layer iso_pwell_activ = activ and iso_pwell
 layer nsdb_iso = nsd_block.inside(iso_pwell)
 layer topvia1_mim = topvia1.interacting(mim)
@@ -839,7 +869,7 @@ rule Sal.b.notch notch(salblock) >= 420nm
 # In schottky_nbl1 the SalBlock lies on the Activ and over its ContBar ([LR] §6.7).
 layer salblock_out = salblock.outside(schottky_nbl1)
 rule Sal.c.Activ   extension(salblock_out, activ) >= 200nm
-rule Sal.c.GatPoly extension(salblock, gatpoly) >= 200nm
+rule Sal.c.GatPoly extension(salblock, poly_res) >= 200nm
 rule Sal.d.Activ   space(salblock, activ_unrel_sal) >= 200nm
 rule Sal.d.GatPoly space(salblock, gatpoly_unrel_sal) >= 200nm
 rule Sal.e space(salblock_out, cont) >= 200nm
@@ -1060,30 +1090,30 @@ rule npn13G2V.b forbidden(npnv_emit.with_bbox_max(> 5um))
 rule npn13G2V.cR warning count(npnv_emit) <= 800
 
 # 6.2 Rsil
-rule Rsil.a width(rsil_body) >= 500nm
+rule Rsil.a width(rsil_drawn) >= 500nm
 rule Rsil.b space(res, cont) >= 120nm
 # RES reaches across the GatPoly: of its edges inside the poly, none turns there.
-layer res_across = res.interacting(rsil_body).edges().inside_part(gatpoly)
+layer res_across = res.interacting(rsil_drawn).edges().inside_part(poly_res)
 rule Rsil.c forbidden(res_across.horizontal().interacting(res_across.vertical().extended(begin: 0nm, end: 0nm, out: 0nm, in: 5nm)))
 rule Rsil.d space(psd, rsil_poly) >= 180nm
 rule Rsil.e enclosure(rsil_poly, extblock) >= 180nm
 rule Rsil.f width(res) >= 500nm
 
 # 6.3 Rppd
-rule Rppd.a width(rppd_body) >= 500nm
+rule Rppd.a width(rppd_drawn) >= 500nm
 rule Rppd.b enclosure(rppd_poly, psd) >= 180nm
 rule Rppd.c space(sal_rppd, cont) >= 200nm
-rule Rppd.c.max forbidden((cont and extblock.covering(rppd_body)).not_interacting(rppd_body.sized(200nm)))
+rule Rppd.c.max forbidden((cont and extblock.covering(rppd_drawn)).not_interacting(rppd_drawn.sized(200nm)))
 rule Rppd.d enclosure(rppd_poly, extblock) >= 180nm
 rule Rppd.e width(sal_rppd) >= 500nm
 
 # 6.4 Rhigh
-rule Rhi.a width(rhigh_body) >= 500nm
-rule Rhi.b forbidden((psd.interacting(rhigh_body) not nsd) or (nsd.interacting(rhigh_body) not psd))
+rule Rhi.a width(rhigh_drawn) >= 500nm
+rule Rhi.b forbidden((psd.interacting(rhigh_drawn) not nsd) or (nsd.interacting(rhigh_drawn) not psd))
 rule Rhi.c.pSD enclosure(rhigh_poly, psd) >= 180nm
 rule Rhi.c.nSD enclosure(rhigh_poly, nsd) >= 180nm
 rule Rhi.d space(sal_rhigh, cont) >= 200nm
-rule Rhi.d.max forbidden((cont and extblock.covering(rhigh_body)).not_interacting(rhigh_body.sized(200nm)))
+rule Rhi.d.max forbidden((cont and extblock.covering(rhigh_drawn)).not_interacting(rhigh_drawn.sized(200nm)))
 rule Rhi.e enclosure(rhigh_poly, extblock) >= 180nm
 rule Rhi.f width(sal_rhigh) >= 500nm
 
@@ -1451,7 +1481,7 @@ rule VDS.lv drain_source(; models: lv_mos, max: 1.2V)
 rule VDS.hv drain_source(; models: hv_mos, max: 3.3V)
 
 # [LR] §6.8 / [LVS]: pad nets must reach both rails through the ESD diodes.
-rule ESD.pad esd_topological(dfpad; clamps: ["diodevdd_2kv", "diodevss_2kv", "nmoscl_2", "nmoscl_4"])
+rule ESD.pad esd_topological(dfpad; clamps: ["diodevdd_2kv", "diodevdd_4kv", "diodevss_2kv", "diodevss_4kv", "idiodevdd_2kv", "idiodevdd_4kv", "idiodevss_2kv", "idiodevss_4kv", "nmoscl_2", "nmoscl_4"])
 
 rule floating_gate floating_gate(; labels_are_ports: true)
 rule tie_high_low warning tie_high_low()
@@ -1462,7 +1492,7 @@ rule unconnected_conductor unconnected_pin(gatpoly_c, metal1, metal2, metal3, me
 # ======================= Connectivity =======================
 
 # Bottom-up: the antenna rows cut the stack at each etch step in this order.
-connect conductors [nsd_c, psd_c, ntap, ptap, nwell, nbl, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, topmetal1, topmetal2]
+connect conductors [nsd_c, psd_c, ntap, ptap, nwell, nbl, pwell_own, gatpoly_c, metal1, metal2, metal3, metal4, metal5, mim, topmetal1, topmetal2]
 connect touch_within_layer
 connect global psub
 connect via psub_tie [ptap, psub]
@@ -1481,6 +1511,7 @@ connect via via1 [metal1, metal2]
 connect via via2 [metal2, metal3]
 connect via via3 [metal3, metal4]
 connect via via4 [metal4, metal5]
+connect via mim_via [mim, topmetal1]
 connect via topvia1_m5 [metal5, topmetal1]
 connect via topvia2 [topmetal1, topmetal2]
 connect label metal1_label names metal1
@@ -1533,14 +1564,59 @@ lvs ignore_parameter "sg13_hv_pmos" as
 lvs ignore_parameter "sg13_hv_pmos" ad
 lvs ignore_parameter "sg13_hv_pmos" ps
 lvs ignore_parameter "sg13_hv_pmos" pd
-device resistor rsil_body  model "rsil"  terminals [gatpoly_c, gatpoly_c] subckt
-device resistor rppd_body  model "rppd"  terminals [gatpoly_c, gatpoly_c] subckt
-device resistor rhigh_body model "rhigh" terminals [gatpoly_c, gatpoly_c] subckt
-# Top plate reaches TopMetal1 through TopVia1 on the MIM; bottom plate is Metal5.
-device capacitor mim model "cap_cmim" terminals [topmetal1, metal5]
+# A card's `l` is one run, beside its folds `b` and the gap `ps` between them
+# (resistors_mod.lib: leff = (b+1)*l + (2/kappa*w + ps)*b). Its resistance is a
+# schematic's note, with the heads' in it, which [LVS] custom_devices.lvs does
+# not compare either. The third pin is not extracted: the well a resistor lies in
+# is not compared.
+device resistor rsil_body  model "rsil"  terminals [gatpoly_c, gatpoly_c] measure folds subckt
+device resistor rppd_body  model "rppd"  terminals [gatpoly_c, gatpoly_c] measure folds subckt
+device resistor rhigh_body model "rhigh" terminals [gatpoly_c, gatpoly_c] measure folds subckt
+lvs ignore_parameter "rsil" r
+lvs ignore_parameter "rppd" r
+lvs ignore_parameter "rhigh" r
+# Top plate, which `mim_via` joins to TopMetal1; bottom plate is Metal5.
+# A MIM in a PWell:block is the RF capacitor, whose shield is a third terminal
+# ([LVS] cap_derivations.lvs, rfmim_area).
+layer mim_rf = mim and pwell_block.covering(mim)
+layer cmim   = mim not mim_rf
+device capacitor cmim model "cap_cmim" terminals [mim, metal5]
+# The PNP ([LVS] bjt_derivations): P+ and a base tie in an NWell over drawn
+# nBuLay, in a hole of a substrate tie. [LVS] reads the P+ beside a gate as an
+# emitter too; here a MOS keeps its source and drain.
+layer pnp_off = ((salblock or polyres or extblock or res) or (recog_diode or recog_esd or ind or substrate)) or ((trans or emwind or emwihv) or nsd_block)
+layer pnp_hole = (ptap.holes() not pnp_off).interacting(ntap and nbulay)
+layer pnp_mpa = pnp_hole.interacting((psd_c.not_interacting(gatpoly) and nbulay) and pnp_hole)
+device bjt pnp_mpa model "pnpMPA" terminals [ntap, psd_c, ptap]
 # ESD diodes as the LVS extracts them (bjt3: base, emitter, collector).
-device bjt esd_vdd model "diodevdd_2kv" terminals [ntap, psd_c, ptap]
-device bjt esd_vss model "diodevss_2kv" terminals [ptap, nsd_c, ntap]
+# The 4 kV one has two emitters in the ring of its base's tie, the 2 kV one a
+# single one; the isolated ones stand over nBuLay, idiodevdd in a well with
+# PWell:block on it and idiodevss in its own p-well.
+layer esd_nring  = ntap and recog_esd
+layer esd_pring  = ptap and recog_esd
+layer esd_vdd_1  = esd_nring.interacting(esd_nring.extents().interacting(psd_c and recog_esd, 1, 1))
+layer esd_vdd_2  = esd_nring.interacting(esd_nring.extents().interacting(psd_c and recog_esd, 2, 2))
+layer esd_vss_1  = esd_pring.interacting(esd_pring.extents().interacting(nsd_c and recog_esd, 1, 1))
+layer esd_vss_2  = esd_pring.interacting(esd_pring.extents().interacting(nsd_c and recog_esd, 2, 2))
+layer esd_ivdd   = recog_esd.interacting(psd_c).not_interacting(gatpoly).interacting(nbulay).interacting(pwell_block)
+layer esd_ivss   = recog_esd.interacting(nsd_c).not_interacting(psd_c).not_interacting(gatpoly).interacting(nbulay).not_interacting(pwell_block)
+layer esd_vdd2   = esd_vdd.interacting(esd_vdd_1).not_interacting(esd_vdd_2)
+layer esd_vdd4   = esd_vdd.interacting(esd_vdd_2).not_interacting(esd_vdd_1)
+layer esd_vss2   = esd_vss.interacting(esd_vss_1).not_interacting(esd_vss_2)
+layer esd_vss4   = esd_vss.interacting(esd_vss_2).not_interacting(esd_vss_1)
+layer esd_ivdd2  = esd_ivdd.interacting(esd_vdd_1).not_interacting(esd_vdd_2)
+layer esd_ivdd4  = esd_ivdd.interacting(esd_vdd_2).not_interacting(esd_vdd_1)
+layer esd_ivss2  = esd_ivss.interacting(esd_vss_1).not_interacting(esd_vss_2)
+layer esd_ivss4  = esd_ivss.interacting(esd_vss_2).not_interacting(esd_vss_1)
+layer esd_other  = recog_esd.interacting(psd_c or nsd_c).not_interacting(gatpoly) not esd_vdd2 not esd_vdd4 not esd_vss2 not esd_vss4 not esd_ivdd2 not esd_ivdd4 not esd_ivss2 not esd_ivss4
+device bjt esd_vdd2  model "diodevdd_2kv"  terminals [ntap, psd_c, ptap]
+device bjt esd_vdd4  model "diodevdd_4kv"  terminals [ntap, psd_c, ptap]
+device bjt esd_vss2  model "diodevss_2kv"  terminals [ptap, nsd_c, ntap]
+device bjt esd_vss4  model "diodevss_4kv"  terminals [ptap, nsd_c, ntap]
+device bjt esd_ivdd2 model "idiodevdd_2kv" terminals [ntap, psd_c, ptap]
+device bjt esd_ivdd4 model "idiodevdd_4kv" terminals [ntap, psd_c, ptap]
+device bjt esd_ivss2 model "idiodevss_2kv" terminals [ptap, nsd_c, ntap]
+device bjt esd_ivss4 model "idiodevss_4kv" terminals [ptap, nsd_c, ntap]
 
 # ======================= Matching ([PS], [MM]) =======================
 # [PS] fits resistor pairs to s(dR/R) = k*A^-0.5 (measurement condition A.ac)
@@ -1586,6 +1662,8 @@ pex ptap       thickness 400nm height 0nm sheet 1ohm dielectric 3.95 area_cap 0a
 # none, and Magic's ihp-sg13g2-extract.tech:75 says "TBD values for nwell".
 pex nwell sheet unstated
 pex nbl sheet unstated
+# No source states the MIM plate's sheet either.
+pex mim sheet unstated
 # A p-well's 3 kohm/sq is an average, that file's lines 68-77 from an earlier
 # [LR] (Rev. 0.3, 6.5), not a [PS] target. It states no contact from a tap to
 # its well, so the tie stands in with its tap's sheet.
@@ -1620,6 +1698,35 @@ for (n, m, below, den) in thin_metals {
     rule M{n}.e space_table(m; prl: [0um, 1um], width: [0um, 390nm], space: [[0nm, 0nm], [0nm, 240nm]])
     rule M{n}.f space_table(m; prl: [0um, 10um], width: [0um, 10um], space: [[0nm, 0nm], [0nm, 600nm]])
 }
+# The same rows along a line's own sides: a gap that one shape closes elsewhere,
+# a slot in a line, two lines joined at their ends, a stub folded back. A side of
+# a line's wide part reaches the row's space out from it, and what metal it meets
+# there may not face it over more than the row's run. Only level and upright sides
+# are read. On a metal with a 45-degree side M{n}.e, M{n}.f and TM2.bR refuse by
+# name; M{n}.i above holds M{n}.e's space there, and no rule holds M{n}.f's 0.6 um
+# or TM2.bR's 5 um, which IHP's KLayout deck does.
+layer metal1_wide_side = (metal1.sized(-150nm).sized(150nm) and metal1).edges() and metal1.edges()
+layer metal2_wide_side = (metal2.sized(-195nm).sized(195nm) and metal2).edges() and metal2.edges()
+layer metal3_wide_side = (metal3.sized(-195nm).sized(195nm) and metal3).edges() and metal3.edges()
+layer metal4_wide_side = (metal4.sized(-195nm).sized(195nm) and metal4).edges() and metal4.edges()
+layer metal5_wide_side = (metal5.sized(-195nm).sized(195nm) and metal5).edges() and metal5.edges()
+layer metal1_broad_side = (metal1.sized(-5um).sized(5um) and metal1).edges() and metal1.edges()
+layer metal2_broad_side = (metal2.sized(-5um).sized(5um) and metal2).edges() and metal2.edges()
+layer metal3_broad_side = (metal3.sized(-5um).sized(5um) and metal3).edges() and metal3.edges()
+layer metal4_broad_side = (metal4.sized(-5um).sized(5um) and metal4).edges() and metal4.edges()
+layer metal5_broad_side = (metal5.sized(-5um).sized(5um) and metal5).edges() and metal5.edges()
+let wide_lines = [(M1.e, metal1, metal1_wide_side, 220nm, 1um), (M2.e, metal2, metal2_wide_side, 240nm, 1um),
+                  (M3.e, metal3, metal3_wide_side, 240nm, 1um), (M4.e, metal4, metal4_wide_side, 240nm, 1um),
+                  (M5.e, metal5, metal5_wide_side, 240nm, 1um), (M1.f, metal1, metal1_broad_side, 600nm, 10um),
+                  (M2.f, metal2, metal2_broad_side, 600nm, 10um), (M3.f, metal3, metal3_broad_side, 600nm, 10um),
+                  (M4.f, metal4, metal4_broad_side, 600nm, 10um), (M5.f, metal5, metal5_broad_side, 600nm, 10um)]
+for (id, m, side, s, run) in wide_lines {
+    rule {id}.notch forbidden(((side.horizontal().extended(begin: 0nm, end: 0nm, out: s, in: 0nm) and m).edges() and m.edges()).horizontal().with_length(> run)
+                           or ((side.vertical().extended(begin: 0nm, end: 0nm, out: s, in: 0nm) and m).edges() and m.edges()).vertical().with_length(> run))
+}
+layer topmetal2_wide_side = (topmetal2_noind.sized(-2.5um).sized(2.5um) and topmetal2_noind).edges() and topmetal2_noind.edges()
+rule TM2.bR.notch warning forbidden(((topmetal2_wide_side.horizontal().extended(begin: 0nm, end: 0nm, out: 5um, in: 0nm) and topmetal2_noind).edges() and topmetal2_noind.edges()).horizontal().with_length(> 50um)
+                                 or ((topmetal2_wide_side.vertical().extended(begin: 0nm, end: 0nm, out: 5um, in: 0nm) and topmetal2_noind).edges() and topmetal2_noind.edges()).vertical().with_length(> 50um))
 
 # Forbidden layers [LR] §3.2: any shape on them is an error.
 layer biwind  = gds(3, 0)
@@ -1726,11 +1833,18 @@ lvs ignore_parameter "dpantenna" l
 # The rest of [LVS] mos_derivations.lvs' `mos_exclude`, and an n gate in an
 # n-well, which it reads no transistor in either; the rules hold such gates all
 # the same. After the last rule, as the ties' layers are.
+# MOS capacitors ([LVS] cap_derivations): a thin-oxide gate its text names, the
+# gate over the p-substrate or the n-well.
+layer moscap_off = (nwell.holes() or trans or nsd_block) or (emwind or emwihv or nwell)
+layer moscap_n  = ((gate_dev not psd) not thickgateox).with_text(text, "moscap_n", any_case) not moscap_off
+layer moscap_p  = (((gate_dev and psd) and nwell) not thickgateox).with_text(text, "moscap_p", any_case) not (emwind or emwihv or trans)
 layer mos_off = ((activ_mask or nsd) or nsd_block) or substrate
-layer nmos_lv_g = (ngate_lv not mos_off) not nwell
+layer nmos_lv_g = (ngate_lv not mos_off) not nwell not moscap_n
 layer nmos_hv_g = (ngate_hv not mos_off) not nwell
-layer pmos_lv_g = pgate_lv not mos_off
+layer pmos_lv_g = pgate_lv not mos_off not moscap_p
 layer pmos_hv_g = pgate_hv not mos_off
+device capacitor moscap_n model "sg13_moscap_n" terminals [gatpoly_c, psub] measure plate
+device capacitor moscap_p model "sg13_moscap_p" terminals [gatpoly_c, nwell] measure plate
 # `measure edges` sizes a gate as [LVS] mos_extraction.lvs does (`mos4`): W is
 # the mean of its edge lengths on the source and on the drain, L its area over
 # W. A bent gate's box gives neither.
@@ -1743,7 +1857,7 @@ device mos nmos_hv_g model "sg13_hv_nmos" terminals [gatpoly_c, nsd_c, nsd_c, pw
 device mos pmos_lv_g model "sg13_lv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
 device mos pmos_hv_g model "sg13_hv_pmos" terminals [gatpoly_c, psd_c, psd_c, nwell] measure edges subckt
 # Every gate no device row reads, under whatever marker or implant.
-layer gate_other = gate not nmos_lv_g not nmos_hv_g not pmos_lv_g not pmos_hv_g not nmoscl_2 not nmoscl_4
+layer gate_other = gate not nmos_lv_g not nmos_hv_g not pmos_lv_g not pmos_hv_g not nmoscl_2 not nmoscl_4 not moscap_n not moscap_p
 
 # ======================= Not carried, and why =======================
 # - The metal-to-metal area capacitances ([PS] §2.17, 68 aF/um2 M(n)-M(n+1), 42.5
@@ -1752,9 +1866,8 @@ layer gate_other = gate not nmos_lv_g not nmos_hv_g not pmos_lv_g not pmos_hv_g 
 #   only, no activation energy or current exponent.
 # - well_bias: no row yet; every MOS row has its bulk now, and no foundry check asks for it.
 # - esd_latchup: [LR] gives no guard-ring width or tap distance for pads.
-# - ESD devices diodevdd_4kv/diodevss_4kv (two bases) and the isolated
-#   idiodevdd/idiodevss (nBuLay) are not recognised; a pad using only them is
-#   reported unclamped. scr1, isolbox, rfmos, moscap, SVaricap, schottky_nbl1
+# - scr1 is no device yet: a pad using it alone is reported unclamped. It,
+#   isolbox, rfmos, SVaricap, schottky_nbl1
 #   and npn13G2/L/V are held by the rules above and not extracted: they wire to
 #   two well nets or to the substrate. Metal resistors res_metal1..res_topmetal2
 #   need each metal split at its :res marker.
@@ -1793,7 +1906,10 @@ unwritten module.unwritten [
 unwritten gate.unrecognised gate_other devices ["scr1", "SVaricap", "a gate under a marker or an implant that makes it no transistor"]
 unwritten npn.unrecognised [
     trans, nldb, emwind, pldb, emwind3, emwihv3, redbulay, colopen, inldpwl, nbulaycut, emwihv] devices ["npn13G2", "npn13G2L", "npn13G2V"]
-unwritten diode.unrecognised diode_other devices ["schottky_nbl1", "the isolated diodes"]
+unwritten diode.unrecognised [diode_other, esd_other] devices ["schottky_nbl1", "the isolated diodes", "an ESD diode of neither one emitter nor two"]
+unwritten poly_res.unrecognised rbody_other devices ["a PolyRes body without EXTBlock, or whose implants make it none of rsil, rppd and rhigh"]
+unwritten mim.unrecognised mim_rf devices ["rfcmim"]
+unwritten tap.unrecognised [ntap1, ptap1] devices ["ntap1", "ptap1"]
 unwritten metal_res.unrecognised [
     metal1_res, metal2_res, backmetal1_res, metal3_res, metal4_res, metal5_res, topmetal1_res,
     topmetal2_res, thinfilmres] devices ["res_metal1 to res_topmetal2", "the thin-film resistor"]
@@ -1803,10 +1919,10 @@ unwritten probe.unrecognised [
     metal5_iprobe, metal5_diffprb, recog_iprobe, recog_diffprb, topmetal1_iprobe,
     topmetal1_diffprb, topmetal2_iprobe, topmetal2_diffprb] devices ["iprobe", "diffprb"]
 unwritten special.unrecognised [
-    activ_lvs, heattrans, heatres, fbe, digisub, memcap, varicap, smos, recog, recog_tsv,
-    recog_pillar, recog_sbump, recog_otp, recog_pdiode, recog_mom, recog_momf, recog_pcm, vmim,
+    activ_lvs, fbe, digisub, memcap, varicap, smos, recog, recog_tsv,
+    recog_pillar, recog_sbump, recog_otp, recog_pdiode, recog_mom, recog_momf, recog_pcm,
     ind, radhard] devices [
-    "SVaricap", "the inductors", "the heaters", "the OTP cell", "the MoM capacitors",
+    "SVaricap", "the inductors", "the OTP cell", "the MoM capacitors",
     "the photodiode", "the memory cells", "the isolated digital substrate"]
 unwritten norcx.unrecognised [
     activ_noqrc, gatpoly_noqrc, metal1_noqrc, metal2_noqrc, backmetal1_noqrc, metal3_noqrc,

@@ -453,7 +453,7 @@ test "nested arrays whose flat expansion passes 2^28 transistors compare cell by
     try ingest.layout.hierarchyInto(arena, &lib, &deck.layers, .reject, &hs, &gdiag);
     var ext: hier_lvs.Extraction = undefined;
     var hdiag: hier_lvs.Diagnostic = .{};
-    try hier_lvs.extractInto(arena, &hs, &lib, hs.roots.items[0], &deck, &strings, &ext, &hdiag);
+    try hier_lvs.extractInto(arena, &hs, &lib, hs.roots.items[0], &deck, &strings, &.{}, &ext, &hdiag);
     var c: hier_lvs.Compared = .{};
     try hier_lvs.compareInto(arena, .{
         .work = &ext.work,
