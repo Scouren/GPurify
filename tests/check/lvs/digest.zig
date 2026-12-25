@@ -1,15 +1,16 @@
 //! Byte-identity lock on the whole comparison: every verdict of a seeded
-//! corpus, folded into one FNV-1a hash twice: as listed (Rust's `{:?}`),
-//! and with each report's lines sorted. Class numbering orders
-//! `ClassImbalance`, so a numbering change moves only the first; a change in
-//! what is reported moves both. Ported from crates/check/tests/lvs/digest.rs
-//! and common/mod.rs (`seeded_corpus`): 320 random graphs against a
-//! permuted twin, every other one perturbed, then chains and a differential
-//! pair against themselves. The hashes are Rust's, last moved when unsized
-//! transistors in parallel began to keep their count in `m` (testing-plan
-//! F83): 186 of 325 verdicts match. They lock refinement's own report, so
-//! the search near the error is off; a second comparison with it on must
-//! reach the same verdict in no more rows.
+//! corpus, folded into two FNV-1a hashes: who is whose partner with the rows
+//! as listed, and each report's lines sorted. Class numbering orders only
+//! the `ClassImbalance` rows, which the first leaves out, as it does a net
+//! with nothing on it, so a renumbering moves neither; a change in what is
+//! reported moves the second. Ported from crates/check/tests/lvs/digest.rs
+//! and common/mod.rs (`seeded_corpus`): 320 random graphs against a permuted
+//! twin, every other one perturbed, then chains and a differential pair
+//! against themselves. The second hash was Rust's until nets that need no
+//! partner left the classes: 13 imbalance rows about them went and no
+//! verdict, pair or other row changed. 186 of 325 verdicts match. They lock
+//! refinement's own report, so the search near the error is off; a second
+//! comparison with it on must reach the same verdict in no more rows.
 
 const std = @import("std");
 const testing = std.testing;
@@ -18,7 +19,7 @@ const Graph = @import("check").lvs.Graph;
 const common = @import("common.zig");
 const gpa = testing.allocator;
 
-const Digests = struct { listed: u64, canonical: u64, verdicts: u32 };
+const Digests = struct { paired: u64, canonical: u64, verdicts: u32 };
 
 // ---- private ----
 
@@ -26,11 +27,17 @@ fn fnv(hash: *u64, text: []const u8) void {
     for (text) |byte| hash.* = (hash.* ^ byte) *% 0x100_0000_01b3;
 }
 
-fn fold(d: *Digests, r: *const common.Result) !void {
+fn fold(d: *Digests, reference: *const Graph, r: *const common.Result) !void {
     var buf: std.Io.Writer.Allocating = .init(gpa);
     defer buf.deinit();
-    try common.writeVerdict(&buf.writer, r);
-    fnv(&d.listed, buf.written());
+    try buf.writer.print("{t}", .{r.verdict});
+    const devices = r.reference_row_start.items.len - 1;
+    for (r.foundMate(), 0..) |mate, node| {
+        if (node >= devices and reference.terminalsOn(r.reference_net_origin.items[node - devices]).devices.len == 0) continue;
+        try buf.writer.print(" {d}", .{mate});
+    }
+    for (r.found.items) |row| if (row != .class_imbalance) try common.writeDiscrepancy(&buf.writer, row);
+    fnv(&d.paired, buf.written());
     buf.clearRetainingCapacity();
     try common.writeCanonical(&buf.writer, r);
     fnv(&d.canonical, buf.written());
@@ -40,7 +47,7 @@ fn fold(d: *Digests, r: *const common.Result) !void {
 fn run(d: *Digests, layout: *const Graph, reference: *const Graph) !void {
     var r = try common.compare(layout, reference, .{ .max_sweeps = 0 });
     defer r.deinit(gpa);
-    try fold(d, &r);
+    try fold(d, reference, &r);
     var near = try common.compare(layout, reference, .{});
     defer near.deinit(gpa);
     try testing.expectEqual(r.verdict, near.verdict);
@@ -51,7 +58,7 @@ fn run(d: *Digests, layout: *const Graph, reference: *const Graph) !void {
 /// Every verdict of the seeded corpus, folded as Rust's `seeded_corpus`
 /// orders them.
 fn seededCorpus() !Digests {
-    var d: Digests = .{ .listed = 0xcbf2_9ce4_8422_2325, .canonical = 0xcbf2_9ce4_8422_2325, .verdicts = 0 };
+    var d: Digests = .{ .paired = 0xcbf2_9ce4_8422_2325, .canonical = 0xcbf2_9ce4_8422_2325, .verdicts = 0 };
     var rng = Rng.init(0x5eed);
     for (0..320) |round| {
         const scale: u64 = if (round < 300) 40 else 400;
@@ -83,11 +90,11 @@ fn seededCorpus() !Digests {
 }
 
 test "the seeded corpus verdicts are unchanged" {
-    // Oracle: golden, Rust's digest.rs hashes over the same corpus; its
-    // change log is the review. Both the order each report lists its
-    // discrepancies in and what each report says, whatever its order.
+    // Oracle: golden, digest.rs over the same corpus, last moved after
+    // a separate search for a match by definition agreed with all 325
+    // verdicts. Who is whose partner, and what each report says.
     const d = try seededCorpus();
     try testing.expectEqual(@as(u32, 325), d.verdicts);
-    try testing.expectEqual(@as(u64, 15_831_399_851_773_943_039), d.listed);
-    try testing.expectEqual(@as(u64, 13_774_904_995_842_023_266), d.canonical);
+    try testing.expectEqual(@as(u64, 9_792_559_013_036_891_059), d.paired);
+    try testing.expectEqual(@as(u64, 9_450_828_150_092_790_147), d.canonical);
 }
