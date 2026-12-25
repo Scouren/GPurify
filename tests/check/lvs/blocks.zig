@@ -35,6 +35,12 @@ pub const Block = struct {
     /// The names a net has: `id(first_name + n)` for net `n`, or another's.
     name: std.ArrayList(?u32) = .empty,
     resistor: ?Resistor = null,
+    /// How many such resistors, no two alike, and on how many of them the
+    /// card names a body, each a net of its own.
+    resistors: u32 = 1,
+    bodies: u32 = 1,
+    /// Nets with nothing on them and no name.
+    idle: u32 = 0,
 };
 
 /// A resistor between the two supplies, and what its card says of its body.
@@ -281,16 +287,19 @@ pub fn written(a: Allocator, b: *const Block, rng: *Rng, was: *std.ArrayList(u32
     try net.resize(a, b.nets);
     for (net.items, 0..) |*n, i| n.* = @intCast(i);
     rng.shuffle(u32, net.items);
-    const body = b.nets;
-    var g = common.GraphBuilder.init(b.nets + @intFromBool(b.resistor != null and b.resistor != .no_body));
+    const bodies = if (b.resistor != null and b.resistor != .no_body) b.bodies else 0;
+    var g = common.GraphBuilder.init(b.nets + bodies + b.idle);
     defer g.deinit();
-    if (b.resistor) |r| {
+    if (b.resistor) |r| for (0..b.resistors) |k| {
+        const body: u32 = b.nets + @as(u32, @intCast(k));
         const all = [_]common.T{ .{ .{ .pin = 0 }, net.items[vss] }, .{ .{ .pin = 1 }, net.items[vdd] }, .{ .bulk, body } };
-        _ = try g.deviceWithParams(.resistor, common.res, all[0..if (r == .no_body) 2 else 3], &.{ .{ common.width, 1e-6 }, .{ common.length, 5e-6 } });
+        const long = 5e-6 * @as(f64, @floatFromInt(k + 1));
+        _ = try g.deviceWithParams(.resistor, common.res, all[0..if (k < bodies) 3 else 2], &.{ .{ common.width, 1e-6 }, .{ common.length, long } });
         try was.append(a, std.math.maxInt(u32));
-        if (r != .no_body) try g.nameNet(body, body_name);
+        if (k >= bodies) continue;
+        try g.nameNet(body, if (k == 0) body_name else id(900 + @as(u32, @intCast(k))));
         if (r == .port_body) try g.port(body);
-    }
+    };
     for (rows.items) |d| {
         if (d.was == std.math.maxInt(u32)) continue;
         const ends: [2]u32 = if (rng.below(2) == 0) d.ends else .{ d.ends[1], d.ends[0] };

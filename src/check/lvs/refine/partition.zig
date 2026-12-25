@@ -12,7 +12,7 @@
 //!
 //! Contents:
 //! - `pub const Sides = struct`, `forEachNeighbour(s: Sides, node: u32, ctx: anytype) void`
-//! - `pub const Undo = union(enum)`, `pub const Partition = struct`, `deinit`,
+//! - `pub const Undo = union(enum)`, `pub const no_class: u32`, `pub const Partition = struct`, `deinit`,
 //!   `short(p: *const Partition, class: u32) bool`, `seed(p: *Partition, gpa: Allocator, sides: Sides) Allocator.Error!void`,
 //!   `place(p: *Partition, gpa: Allocator, node: u32, to: u32) Allocator.Error!void`,
 //!   `carve(p: *Partition, gpa: Allocator, parent: u32, from: u32, count: u32, split: u32) Allocator.Error!void`,
@@ -28,6 +28,7 @@ const TerminalRole = @import("../../topology/device.zig").TerminalRole;
 const graph = @import("../graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
+const no_part = graph.no_part;
 const ParamNames = @import("../reduce/root.zig").law.ParamNames;
 
 /// Both graphs as one node space, and what a trial's devices are held to.
@@ -39,7 +40,8 @@ pub const Sides = struct {
     names: ParamNames,
     controls: *const LvsControls,
     /// Each node's seed, layout nodes first: nets of one seed start in a
-    /// class of their own; `no_net`, or a node past the end, has none.
+    /// class of their own; `no_net`, or a node past the end, has none;
+    /// `no_part` is in no class.
     seeds: []const u32,
     /// Devices of one kind start in one class whatever their model.
     models_aside: bool,
@@ -72,13 +74,17 @@ pub const Undo = union(enum) {
     start: [2]u32,
 };
 
+/// The class of a node in none (`graph.no_part`). No edge leads to it.
+pub const no_class: u32 = std.math.maxInt(u32);
+
 /// Refinement state for both graphs. Invariants (`assertValid`): `member` is
-/// a permutation of the nodes that `slot` inverts; the classes, none empty,
-/// tile it, each member labelled by its own class; `layout_size` counts each
-/// class's layout members; `deficit` counts the short classes.
+/// a permutation of the nodes that take part, which `slot` inverts; the
+/// classes, none empty, tile it, each member labelled by its own class;
+/// `layout_size` counts each class's layout members; `deficit` counts the
+/// short classes.
 pub const Partition = struct {
     /// Output, valid after a refinement that did not run out: each layout
-    /// node's class, nodes per class on each side, the lowest reference node
+    /// node's class (`no_class` for none), nodes per class on each side, the lowest reference node
     /// per class (`no_net` when none).
     layout_class: std.ArrayList(u32) = .empty,
     layout_tally: std.ArrayList(u32) = .empty,
@@ -144,14 +150,18 @@ pub const Partition = struct {
                 const node = offset + g.deviceCount() + @as(u32, @intCast(n));
                 // Below every unseeded net and above every device key.
                 const s = if (node < sides.seeds.len) sides.seeds[node] else no_net;
+                if (s == no_part) {
+                    assert(g.terminalsOn(@intCast(n)).devices.len == 0);
+                    continue;
+                }
                 try key.append(gpa, .{ if (s != no_net) std.math.maxInt(u64) - 1 - @as(u64, s) else std.math.maxInt(u64), node });
             }
         }
         std.mem.sortUnstable([2]u64, key.items, {}, lessPair);
-        const nodes = key.items.len;
+        const nodes = @as(usize, sides.split) + sides.reference.deviceCount() + sides.reference.netCount();
         inline for (.{ "class", "slot", "member", "start", "size", "layout_size", "dirty", "seen", "log" }) |f| @field(p, f).clearRetainingCapacity();
-        try p.class.resize(gpa, nodes);
-        try p.slot.resize(gpa, nodes);
+        try p.class.appendNTimes(gpa, no_class, nodes);
+        try p.slot.appendNTimes(gpa, no_class, nodes);
         for (key.items, 0..) |k, at| {
             if (at == 0 or k[0] != key.items[at - 1][0]) {
                 try p.start.append(gpa, @intCast(at));
@@ -166,7 +176,7 @@ pub const Partition = struct {
             p.size.items[class] += 1;
             p.layout_size.items[class] += @intFromBool(node < sides.split);
         }
-        for (0..nodes) |n| try p.dirty.append(gpa, @intCast(n));
+        for (p.class.items, 0..) |class, n| if (class != no_class) try p.dirty.append(gpa, @intCast(n));
         try p.seen.appendNTimes(gpa, 0, nodes);
         p.deficit = 0;
         for (0..p.start.items.len) |c| p.deficit += @intFromBool(p.short(@intCast(c)));
@@ -302,9 +312,9 @@ pub const Partition = struct {
     /// Asserts the invariants in the type's doc comment (Debug only).
     pub fn assertValid(p: *const Partition, split: u32) void {
         if (!std.debug.runtime_safety) return;
-        const nodes = p.class.items.len;
-        assert(p.member.items.len == nodes and p.slot.items.len == nodes);
-        for (0..nodes) |at| assert(p.slot.items[p.member.items[at]] == at);
+        const nodes = p.member.items.len;
+        assert(nodes <= p.class.items.len and p.slot.items.len == p.class.items.len);
+        for (p.member.items, 0..) |node, at| assert(p.slot.items[node] == at);
         var total: usize = 0;
         var deficit: u32 = 0;
         for (0..p.start.items.len) |c| {

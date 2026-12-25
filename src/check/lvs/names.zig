@@ -20,6 +20,7 @@
 //! - `pub fn userNamesInto(gpa: Allocator, g: *Graph, patterns: []const []const u8, any_case: bool, strings: ?*const StrTable, saved: *std.ArrayList(?StrId)) Allocator.Error!void`
 //! - `pub fn equivalenceSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, first: u32, seeds: *std.ArrayList(u32)) Allocator.Error!void`
 //! - `pub fn idleSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Graph, seeds: *std.ArrayList(u32)) Allocator.Error!void`
+//! - `pub fn leaveIdleOut(gpa: Allocator, layout: *const Graph, reference: *const Graph, seeds: *std.ArrayList(u32)) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -31,6 +32,7 @@ const max_name_pattern = @import("ingest").deck.max_name_pattern;
 const graph = @import("graph.zig");
 const Graph = graph.Graph;
 const no_net = graph.no_net;
+const no_part = graph.no_part;
 const verdict = @import("verdict.zig");
 
 /// Whether `pattern` matches the whole of `text`, ASCII letters without
@@ -153,6 +155,25 @@ pub fn idleSeedsInto(gpa: Allocator, layout: *const Graph, reference: *const Gra
     for (idle.items, 0..) |net, i| {
         if (i > 0 and idle.items[i - 1].name != net.name) rank += 1;
         if (seeds.items[net.node] == no_net) seeds.items[net.node] = rank;
+    }
+}
+
+/// Leaves out of refinement (`graph.no_part`) every net on no device that
+/// needs no partner (`verdict.needsPartner`) and has no seed: any number of
+/// them on one side goes with any number on the other, so they may be in no
+/// class, whose sizes are compared. After every other seed; the graphs'
+/// names are the whole ones, as the report reads them.
+pub fn leaveIdleOut(gpa: Allocator, layout: *const Graph, reference: *const Graph, seeds: *std.ArrayList(u32)) Allocator.Error!void {
+    const split = layout.deviceCount() + layout.netCount();
+    const total = @as(usize, split) + reference.deviceCount() + reference.netCount();
+    assert(seeds.items.len == 0 or seeds.items.len == total);
+    for ([_]*const Graph{ layout, reference }, [_]verdict.Side{ .layout, .reference }, [_]u32{ layout.deviceCount(), split + reference.deviceCount() }) |g, side, base| {
+        for (0..g.netCount()) |n| {
+            if (verdict.needsPartner(side, g, @intCast(n))) continue;
+            if (seeds.items.len == 0) try seeds.appendNTimes(gpa, no_net, total);
+            const seed = &seeds.items[base + n];
+            if (seed.* == no_net) seed.* = no_part;
+        }
     }
 }
 

@@ -8,7 +8,7 @@
 //! crates/check/src/lvs/refine.rs.
 //!
 //! Contents:
-//! - `pub const Param`, `pub const no_net: u32`
+//! - `pub const Param`, `pub const no_net: u32`, `pub const no_part: u32`
 //! - `pub const Terminals`, `pub const NetTerminals`
 //! - `pub const Graph = struct`, `deinit`, `clone(g: *const Graph, gpa: Allocator) Allocator.Error!Graph`,
 //!   `deviceCount(g: *const Graph) u32`, `netCount(g: *const Graph) u32`,
@@ -37,6 +37,10 @@ pub const Param = ingest.netlist.Param;
 
 /// A terminal on no net.
 pub const no_net: u32 = std.math.maxInt(u32);
+
+/// The seed of a net that takes no part in refinement: nothing is on it and
+/// it needs no partner (`names.leaveIdleOut`).
+pub const no_part: u32 = no_net - 1;
 
 /// One device's terminals, parallel.
 pub const Terminals = struct { nets: []const u32, roles: []const TerminalRole };

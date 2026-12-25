@@ -74,9 +74,7 @@ const Runs = struct {
 pub fn splitByPart(p: *Partition, gpa: Allocator, sides: Sides) Allocator.Error!Split {
     assert(p.dirty.items.len == 0 and !p.trial);
     const nodes: u32 = @intCast(p.class.items.len);
-    for (p.size.items, p.layout_size.items, 0..) |all, layout, c| {
-        if (all != 2 * layout and !idle(p, sides, @intCast(c))) return .apart;
-    }
+    for (p.size.items, p.layout_size.items) |all, layout| if (all != 2 * layout) return .apart;
     const root = try gpa.alloc(u32, nodes);
     defer gpa.free(root);
     for (root, 0..) |*r, n| r.* = @intCast(n);
@@ -104,7 +102,7 @@ pub fn splitByPart(p: *Partition, gpa: Allocator, sides: Sides) Allocator.Error!
     var some = false;
     for (0..classes) |c| {
         const n = try placedInto(gpa, p, root, held, @intCast(c), &members);
-        if (n < 2 or idle(p, sides, @intCast(c))) continue;
+        if (n < 2) continue;
         some = true;
         var it: Runs = .{ .all = members.items };
         while (it.next()) |run| {
@@ -118,7 +116,6 @@ pub fn splitByPart(p: *Partition, gpa: Allocator, sides: Sides) Allocator.Error!
     for (0..classes) |c| {
         const class: u32 = @intCast(c);
         var left = try placedInto(gpa, p, root, held, class, &members);
-        if (idle(p, sides, class)) continue;
         // The largest count keeps the class, each other goes to its tail.
         var it: Runs = .{ .all = members.items };
         while (it.next()) |run| : (left -= 1) {
@@ -138,17 +135,6 @@ pub fn splitByPart(p: *Partition, gpa: Allocator, sides: Sides) Allocator.Error!
 
 fn paired(p: *const Partition, class: u32) bool {
     return p.size.items[class] == 2 and p.layout_size.items[class] == 1;
-}
-
-/// A class of nets with nothing on them and no name to go by, which are
-/// nobody's partner and may be more on one side.
-fn idle(p: *const Partition, sides: Sides, class: u32) bool {
-    const node = p.member.items[p.start.items[class]];
-    const g = if (node < sides.split) sides.layout else sides.reference;
-    const local = if (node < sides.split) node else node - sides.split;
-    if (local < g.deviceCount()) return false;
-    const seeded = node < sides.seeds.len and sides.seeds[node] != graph.no_net;
-    return !seeded and g.terminalsOn(local - g.deviceCount()).devices.len == 0;
 }
 
 /// `class`'s members by what their part holds into `out`; how many counts there are.
