@@ -138,15 +138,17 @@ ngspice MOS mismatch models.
   IHP's KLayout decks, the spacings of wells on different nets among them. The recommended rules
   are warnings.
 - Current limits and supply voltages from the process specification.
-- 25 device models: the low- and high-voltage MOS transistors, the ESD diodes, isolated ones
+- 23 device models: the low- and high-voltage MOS transistors, the ESD diodes, isolated ones
   included, and clamps, the antenna diodes, the `pnpMPA` bipolar transistor, the MiM and MOS
-  capacitors, the `rsil`, `rppd` and `rhigh` resistors and the `ntap1` and `ptap1` ties.
+  capacitors, and the `rsil`, `rppd` and `rhigh` resistors.
 - A parasitic stack from the diffusion contacts to TopMetal2, and MOS mismatch coefficients.
 
 **Does not cover.**
 
 - Metal-to-metal area capacitance beyond Metal1 to substrate, and electromigration lifetime:
   the process specification gives neither in a form the deck states.
+- The `ntap1` and `ptap1` ties as devices: a layout with one is refused by name in LVS. Such a tie
+  joins its well, as in IHP's DRC deck.
 - LVS joins n-wells through drawn nBuLay, as the silicon does; IHP's LVS deck does not, so a pair
   it keeps apart is one net here. To compare as IHP's does, take a copy of the deck and write
   `layer nbl_tie = (nbl not nbulay) and nwell`.

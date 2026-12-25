@@ -80,8 +80,6 @@ const cases = [_]Case{
     .{ .pdk = .ihp_sg13g2, .model = "pnpMPA", .neighbour = "diodevdd_2kv", .card = "Q1 b e c {s}", .rects = &(base_ring ++ outer_ring ++ p_outer ++ one ++ buried ++ [_]Rect{ .{ "nwell", -3500, -3500, 3500, 3500 }, .{ "psd", -2000, -2000, 2000, 2000 } }) },
     .{ .pdk = .ihp_sg13g2, .model = "sg13_moscap_n", .neighbour = "cap_cmim", .card = "C1 g b {s} w=1u l=1u", .rects = &ihp_gate, .text = "moscap_n" },
     .{ .pdk = .ihp_sg13g2, .model = "sg13_moscap_p", .neighbour = "sg13_moscap_n", .card = "C1 g b {s} w=1u l=1u", .rects = &ihp_pfet, .text = "moscap_p" },
-    .{ .pdk = .ihp_sg13g2, .model = "ntap1", .neighbour = "ptap1", .card = "R1 t w {s}", .rects = &.{ .{ "activ", -500, -500, 500, 500 }, .{ "nwell", -2000, -2000, 2000, 2000 } }, .text = "well" },
-    .{ .pdk = .ihp_sg13g2, .model = "ptap1", .neighbour = "ntap1", .card = "R1 t w {s}", .rects = &.{ .{ "activ", -500, -500, 500, 500 }, .{ "psd", -700, -700, 700, 700 }, .{ "substrate", -500, -500, 500, 500 } }, .text = "sub!" },
     .{ .pdk = .sky130, .model = "sky130_fd_pr__diode_pd2nw_05v5", .neighbour = "sky130_fd_pr__diode_pw2nd_05v5", .card = "D1 a c {s}", .rects = &sky_diode },
     .{ .pdk = .sky130, .model = "sky130_fd_pr__diode_pd2nw_05v5_lvt", .neighbour = "sky130_fd_pr__diode_pd2nw_05v5", .card = "D1 a c {s}", .rects = &(sky_diode ++ [_]Rect{.{ "lvtn", -700, -700, 700, 700 }}) },
     .{ .pdk = .sky130, .model = "sky130_fd_pr__diode_pd2nw_05v5_hvt", .neighbour = "sky130_fd_pr__diode_pd2nw_05v5", .card = "D1 a c {s}", .rects = &(sky_diode ++ [_]Rect{.{ "hvtp", -700, -700, 700, 700 }}) },
@@ -131,9 +129,8 @@ test "each drawn device is read as itself, not as its neighbour and not as nothi
     // tests/foundry/devices.zig holds row by row: esd_derivations.lvs (one
     // emitter in the base's ring is the 2 kV diode, two are the 4 kV one, over
     // nBuLay the isolated one), bjt_derivations.lvs (pnp_mpa),
-    // cap_derivations.lvs (moscap_n, moscap_p) and tap_derivations.lvs of
-    // SG13G2; sky130.lvs (diode_pd2nw_*); gf180mcu's res_derivations.lvs
-    // (nwell_res, pwell_res).
+    // cap_derivations.lvs (moscap_n, moscap_p) of SG13G2; sky130.lvs
+    // (diode_pd2nw_*); gf180mcu's res_derivations.lvs (nwell_res, pwell_res).
     var wrong: usize = 0;
     for (&cases) |*c| {
         var arena: std.heap.ArenaAllocator = .init(gpa);

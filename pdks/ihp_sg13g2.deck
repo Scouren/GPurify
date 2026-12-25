@@ -449,15 +449,16 @@ layer gatpoly_c = gatpoly not res_mk
 # DigiSub ring, each a net of its own.
 layer pwell_own = ((nwell.holes() and nbulay) or (digisub not nwell)) not pwell_block
 layer psub      = ((activ not nwell) not pwell_block) not pwell_own
-# The tie of a tap device ([LVS] tap_derivations): ptap1 on a `substrate` shape
-# labelled "sub!", ntap1 in an NWell labelled "well". The device stands between
-# such a tie and its well, so the tie joins none.
+# [LVS] tap_derivations reads two ties as devices: ptap1 on a `substrate` shape
+# labelled "sub!", ntap1 in an NWell labelled "well". No row extracts them, so
+# LVS refuses a layout that holds one by name. They join their wells as every
+# tie does: [DRC]'s nets go through them.
 layer tap1_exc  = ((gatpoly or nsd or trans or emwind or emwihv) or salblock or polyres or extblock) or (res or activ_mask or recog_diode or ind)
 layer ptap1     = (ptap and (substrate not pwell_block).with_text(text, "sub!", any_case)) not tap1_exc
 layer ntap1     = (ntap and nwell.with_text(text, "well", any_case)) not tap1_exc
-layer psub_tie  = (ptap and psub) not ptap1
-layer pwell_tie = (ptap and pwell_own) not ptap1
-layer nwell_tie = (ntap and nwell) not ntap1
+layer psub_tie  = ptap and psub
+layer pwell_tie = ptap and pwell_own
+layer nwell_tie = ntap and nwell
 layer pact_nw   = pact and nwell
 layer pact_pw   = (pact not nwell) not pwell_block
 layer nact_pw   = (nact not nwell) not pwell_block
@@ -1571,11 +1572,6 @@ lvs ignore_parameter "sg13_hv_pmos" pd
 device resistor rsil_body  model "rsil"  terminals [gatpoly_c, gatpoly_c] measure folds subckt
 device resistor rppd_body  model "rppd"  terminals [gatpoly_c, gatpoly_c] measure folds subckt
 device resistor rhigh_body model "rhigh" terminals [gatpoly_c, gatpoly_c] measure folds subckt
-# A tie's resistance to its well: the tie, then the well. Its area and
-# perimeter are the marker's, which no `measure` of a resistor states.
-device resistor ntap1 model "ntap1" terminals [ntap, nwell] subckt
-device resistor ptap1 model "ptap1" terminals [ptap, psub] subckt
-device resistor ptap1 model "ptap1" terminals [ptap, pwell_own] subckt
 lvs ignore_parameter "rsil" r
 lvs ignore_parameter "rppd" r
 lvs ignore_parameter "rhigh" r
@@ -1913,6 +1909,7 @@ unwritten npn.unrecognised [
 unwritten diode.unrecognised [diode_other, esd_other] devices ["schottky_nbl1", "the isolated diodes", "an ESD diode of neither one emitter nor two"]
 unwritten poly_res.unrecognised rbody_other devices ["a PolyRes body without EXTBlock, or whose implants make it none of rsil, rppd and rhigh"]
 unwritten mim.unrecognised mim_rf devices ["rfcmim"]
+unwritten tap.unrecognised [ntap1, ptap1] devices ["ntap1", "ptap1"]
 unwritten metal_res.unrecognised [
     metal1_res, metal2_res, backmetal1_res, metal3_res, metal4_res, metal5_res, topmetal1_res,
     topmetal2_res, thinfilmres] devices ["res_metal1 to res_topmetal2", "the thin-film resistor"]

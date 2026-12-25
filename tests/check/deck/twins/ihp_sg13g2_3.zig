@@ -352,9 +352,6 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rsil_body", .model = "rsil", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .measure = .folds, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rppd_body", .model = "rppd", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .measure = .folds, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "rhigh_body", .model = "rhigh", .terminals = &.{ "gatpoly_c", "gatpoly_c" }, .measure = .folds, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ntap1", .model = "ntap1", .terminals = &.{ "ntap", "nwell" }, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ptap1", .model = "ptap1", .terminals = &.{ "ptap", "psub" }, .subckt = true });
-    try b.doc.devices.append(a, .{ .kind = .resistor, .marker = "ptap1", .model = "ptap1", .terminals = &.{ "ptap", "pwell_own" }, .subckt = true });
     try b.doc.devices.append(a, .{ .kind = .capacitor, .marker = "cmim", .model = "cap_cmim", .terminals = &.{ "mim", "metal5" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "pnp_mpa", .model = "pnpMPA", .terminals = &.{ "ntap", "psd_c", "ptap" } });
     try b.doc.devices.append(a, .{ .kind = .bjt, .marker = "esd_vdd2", .model = "diodevdd_2kv", .terminals = &.{ "ntap", "psd_c", "ptap" } });

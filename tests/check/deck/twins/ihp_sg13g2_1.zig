@@ -112,9 +112,9 @@ pub fn build(b: *DeckBuilder) Allocator.Error!void {
     try b.derived("tap1_exc", l("gatpoly").@"or"(l("nsd")).@"or"(l("trans")).@"or"(l("emwind")).@"or"(l("emwihv")).group().@"or"(l("salblock")).@"or"(l("polyres")).@"or"(l("extblock")).group().@"or"(l("res").@"or"(l("activ_mask")).@"or"(l("recog_diode")).@"or"(l("ind")).group()));
     try b.derived("ptap1", l("ptap").@"and"(l("substrate").not(l("pwell_block")).group().withTextAnyCase(l("text"), "sub!")).group().not(l("tap1_exc")));
     try b.derived("ntap1", l("ntap").@"and"(l("nwell").withTextAnyCase(l("text"), "well")).group().not(l("tap1_exc")));
-    try b.derived("psub_tie", l("ptap").@"and"(l("psub")).group().not(l("ptap1")));
-    try b.derived("pwell_tie", l("ptap").@"and"(l("pwell_own")).group().not(l("ptap1")));
-    try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")).group().not(l("ntap1")));
+    try b.derived("psub_tie", l("ptap").@"and"(l("psub")));
+    try b.derived("pwell_tie", l("ptap").@"and"(l("pwell_own")));
+    try b.derived("nwell_tie", l("ntap").@"and"(l("nwell")));
     try b.derived("pact_nw", l("pact").@"and"(l("nwell")));
     try b.derived("pact_pw", l("pact").not(l("nwell")).group().not(l("pwell_block")));
     try b.derived("nact_pw", l("nact").not(l("nwell")).group().not(l("pwell_block")));

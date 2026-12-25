@@ -28,14 +28,12 @@ const Case = struct {
     rects: []const Rect = &.{},
     texts: []const Text = &.{},
     one_net: bool,
-    /// The tap device the marker and text make of the tie.
-    tap: ?[]const u8 = null,
+    /// The marker and text make the tie a tap device, which LVS names.
+    tap: bool = false,
 };
 
 // ---- private ----
 
-/// Whether source and tie are one net: the layout matches the netlist that
-/// joins them, or does not match the one that parts them.
 fn verdict(a: Allocator, dir: std.Io.Dir, case: Case) !bool {
     var rects: std.ArrayList(Rect) = .empty;
     try rects.appendSlice(a, &.{
@@ -61,20 +59,17 @@ fn verdict(a: Allocator, dir: std.Io.Dir, case: Case) !bool {
     try testgen.gds.writeLibrary(a, &.{.{ .name = "TOP", .rects = rects.items, .texts = texts.items }}, &bytes);
     try dir.writeFile(io, .{ .sub_path = "top.gds", .data = bytes.items });
     const model = if (case.pfet) "sg13_lv_pmos" else "sg13_lv_nmos";
-    // A tap device stands between the tie and the well, and the source beside
-    // the tie, on no contact, is a net of its own.
-    const netlist = if (case.tap) |tap|
-        try std.fmt.allocPrint(a, ".SUBCKT TOP D G S\nM0 D G SRC WELL {s} w=1u l=130n\nXR1 S WELL {s}\n.ENDS\n", .{ model, tap })
-    else
-        try std.fmt.allocPrint(a, ".SUBCKT TOP D G S\nM0 D G S S {s} w=1u l=130n\n.ENDS\n", .{model});
-    try dir.writeFile(io, .{ .sub_path = "top.cdl", .data = netlist });
+    try dir.writeFile(io, .{ .sub_path = "top.cdl", .data = try std.fmt.allocPrint(a, ".SUBCKT TOP D G S\nM0 D G S S {s} w=1u l=130n\n.ENDS\n", .{model}) });
     var diag: gpurify.RunDiagnostic = .{};
     const r = try gpurify.run(gpa, a, io, dir, .{ .layout = "top.gds", .deck = "ihp_sg13g2", .reference = &.{"top.cdl"} }, .{ .checks = .{ .lvs = true } }, &gpurify.pdks.decks, &diag);
     const traced = r.outputs.lvs.?;
-    // One transistor is read whatever the source reaches, and the tap device.
-    try testing.expectEqual(@as(usize, if (case.tap == null) 1 else 2), traced.layout_row.items.len);
-    // With a tap device the netlist has the two nets apart.
-    return (traced.verdict == .match) == (case.tap == null);
+    // One transistor is read whatever the source reaches.
+    try testing.expectEqual(1, traced.layout_row.items.len);
+    const named = for (r.outputs.runs.items) |x| {
+        if (std.mem.eql(u8, r.loaded.strings.resolve(x.rule), "tap.unrecognised")) break x.outcome == .refused;
+    } else false;
+    try testing.expectEqual(case.tap, named);
+    return traced.verdict == .match;
 }
 
 // ---- tests ----
@@ -85,8 +80,6 @@ test "an abutted tie is one net with its source, and a grid step or a blocked sa
     // ties without recog_diode, "sub!" and "well" markers, :95-108) and
     // general_connections.lvs:49-53 (each joins the two). The netlist has one
     // net on source and tie: the layout matches it exactly where they join.
-    // Under those two markers tap_derivations.lvs reads the tie as a device,
-    // and the netlist with it and a source of its own is the one that matches.
     const apart_n = [_]Rect{.{ 28, 0, .{ 350, -100, 450, 1100 } }};
     const cases = [_]Case{
         .{ .pfet = false, .one_net = true },
@@ -98,8 +91,8 @@ test "an abutted tie is one net with its source, and a grid step or a blocked sa
         .{ .pfet = true, .rects = &apart_n, .one_net = false },
         .{ .pfet = false, .rects = &.{.{ 99, 31, .{ -50, -50, 400, 1050 } }}, .one_net = false },
         .{ .pfet = true, .rects = &.{.{ 99, 31, .{ -50, -50, 400, 1050 } }}, .one_net = false },
-        .{ .pfet = false, .rects = &.{.{ 40, 0, .{ -50, -50, 400, 1050 } }}, .texts = &.{.{ 63, 0, 200, 900, "SUB!" }}, .one_net = false, .tap = "ptap1" },
-        .{ .pfet = true, .texts = &.{.{ 63, 0, 200, 900, "well" }}, .one_net = false, .tap = "ntap1" },
+        .{ .pfet = false, .rects = &.{.{ 40, 0, .{ -50, -50, 400, 1050 } }}, .texts = &.{.{ 63, 0, 200, 900, "SUB!" }}, .one_net = false, .tap = true },
+        .{ .pfet = true, .texts = &.{.{ 63, 0, 200, 900, "well" }}, .one_net = false, .tap = true },
         // The substrate marker with another text is no ptap1 device.
         .{ .pfet = false, .rects = &.{.{ 40, 0, .{ -50, -50, 400, 1050 } }}, .texts = &.{.{ 63, 0, 200, 900, "core" }}, .one_net = true },
     };
