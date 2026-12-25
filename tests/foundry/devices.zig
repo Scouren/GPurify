@@ -300,11 +300,10 @@ fn held(a: Allocator, dir: std.Io.Dir, root: []const u8, pdk: *const Pdk, drawn:
 
 // ---- tests ----
 
-// Oracle: a reference implementation. The foundry's LVS deck says which
-// devices a layout holds, of which model and of what size; its netlist of the
-// same layout is what ours is compared with.
-
 test "device table: ihp_sg13g2 against IHP-Open-PDK's LVS deck on its own test layouts" {
+    // Oracle: a reference implementation: the foundry's LVS deck says which
+    // devices a layout holds, of which model and of what size; its netlist of
+    // the same layout is what ours is compared with.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -322,6 +321,9 @@ test "device table: ihp_sg13g2 against IHP-Open-PDK's LVS deck on its own test l
 }
 
 test "device table: sky130 against sky130_klayout_pdk's LVS deck on SkyWater's cells and on sky130_devices.rb's" {
+    // Oracle: a reference implementation: sky130_klayout_pdk's LVS deck says which
+    // devices a layout holds, of which model and of what size; its netlist of
+    // the same layout is what ours is compared with.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -350,6 +352,9 @@ test "device table: sky130 against sky130_klayout_pdk's LVS deck on SkyWater's c
 }
 
 test "device table: gf180mcu against gf180mcu_fd_pv's LVS deck on its own test layouts" {
+    // Oracle: a reference implementation: the foundry's LVS deck says which
+    // devices a layout holds, of which model and of what size; its netlist of
+    // the same layout is what ours is compared with.
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
