@@ -14,8 +14,8 @@ use-default-preprocessors = false
 
 [output.html]
 mathjax-support = true
-git-repository-url = "https://github.com/OpenFAT/GPurify"
-edit-url-template = "https://github.com/OpenFAT/GPurify/edit/main/docs/{path}"
+git-repository-url = "https://github.com/Scouren/GPurify"
+edit-url-template = "https://github.com/Scouren/GPurify/edit/main/docs/{path}"
 site-url = "/GPurify/"
 
 [output.html.search]
